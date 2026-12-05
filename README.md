@@ -3,6 +3,9 @@
 Checks for the coding rules of all my projects. The rules are in
 `~/Documents/dev/CLAUDE.md`; Hardening makes a tool check them.
 
+How Hardening grows to more languages, and how it works with AI agents:
+[docs/strategy.md](docs/strategy.md).
+
 ## Dart
 
 An analyzer plugin. Its warnings show in the editor, in `dart analyze` and
