@@ -22,9 +22,16 @@ uses.
 |---|---|---|---|
 | Dart | `dart format` | analyzer plugin | Done. |
 | GitHub Actions | none | actionlint | Order of the keys: a `yq` script or ast-grep. |
-| Kotlin | ktfmt or ktlint, not both | detekt rule set, with autocorrect | Konsist tests the architecture, with no fix: optional. |
+| Kotlin | ktlint | ktlint rule set, with autocorrect | Add detekt only for a rule that needs the types, or for a baseline. Konsist tests the architecture, with no fix: optional. Pin the ktlint version: its rule API can change. |
 | Rust | rustfmt | clippy configuration: `expect_used`, `unwrap_used` | Order of the items needs dylint or a small `syn` tool: later, it costs more. |
 | Shell | shfmt | shellcheck | Long options: an ast-grep rule. |
+
+What Hardening writes for each language:
+
+- Dart: the analyzer plugin and the `sort_arguments` CLI. A plugin fix
+  applies to one list at a time, so the CLI sorts a whole project.
+- Kotlin: one ktlint rule set. `ktlint --format` applies all the fixes to a
+  whole project, so no CLI is necessary.
 
 ast-grep is the cheap layer for all languages. Its rules are YAML, on
 tree-sitter, with a `fix`. Use it for simple bans, like `let … else` or a
@@ -50,5 +57,6 @@ Write a rule only when the error is frequent and a tool can decide it. Leave
 the other errors to a review. On Podkast, `sorted_arguments` found 598
 errors: it was worth the cost.
 
-Next step: Kotlin with ktfmt and detekt, and one rule, `sorted_arguments`, on
-`simple_poker_hands_kotlin`. Measure the real cost before more rules.
+Next step: Kotlin with ktlint only, and one rule, `sorted_arguments`, on
+`simple_poker_hands_kotlin`. One tool formats and checks, so no two styles
+conflict. Measure the real cost before more rules.
