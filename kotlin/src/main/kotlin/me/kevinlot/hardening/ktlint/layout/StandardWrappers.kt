@@ -1,4 +1,4 @@
-package me.kevinlot.hardening.ktlint
+package me.kevinlot.hardening.ktlint.layout
 
 import com.pinterest.ktlint.rule.engine.core.api.AutocorrectDecision
 import com.pinterest.ktlint.rule.engine.core.api.Rule
@@ -8,6 +8,8 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
 import com.pinterest.ktlint.ruleset.standard.rules.ArgumentListWrappingRule
 import com.pinterest.ktlint.ruleset.standard.rules.ChainWrappingRule
 import com.pinterest.ktlint.ruleset.standard.rules.StringTemplateIndentRule
+import me.kevinlot.hardening.ktlint.Emit
+import me.kevinlot.hardening.ktlint.HardeningRule
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.psi.KtStringTemplateEntry
@@ -17,13 +19,11 @@ abstract class StandardWrapper(
     id: String,
     private val delegate: Rule,
     visitorModifiers: Set<VisitorModifier> = delegate.visitorModifiers,
-) : Rule(
-        about = HARDENING,
-        ruleId = RuleId(id),
+) : HardeningRule(
+        id = id,
         usesEditorConfigProperties = delegate.usesEditorConfigProperties,
         visitorModifiers = visitorModifiers,
-    ),
-    RuleAutocorrectApproveHandler {
+    ) {
     // the standard rules visit through the API that asks before a correction
     private val handler = delegate as RuleAutocorrectApproveHandler
 
@@ -37,17 +37,17 @@ abstract class StandardWrapper(
         delegate.beforeFirstNode(editorConfig)
     }
 
-    override fun beforeVisitChildNodes(
+    override fun before(
         node: ASTNode,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         if (!visits(node)) return
         handler.beforeVisitChildNodes(node, filter(emit))
     }
 
-    override fun afterVisitChildNodes(
+    override fun after(
         node: ASTNode,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         if (!visits(node)) return
         handler.afterVisitChildNodes(node, filter(emit))
@@ -57,9 +57,7 @@ abstract class StandardWrapper(
         delegate.afterLastNode()
     }
 
-    private fun filter(
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
-    ): (Int, String, Boolean) -> AutocorrectDecision {
+    private fun filter(emit: Emit): (Int, String, Boolean) -> AutocorrectDecision {
         return { offset, message, canBeAutoCorrected ->
             if (keep(message)) emit(offset, message, canBeAutoCorrected) else AutocorrectDecision.NO_AUTOCORRECT
         }

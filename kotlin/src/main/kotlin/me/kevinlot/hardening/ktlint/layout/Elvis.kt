@@ -1,4 +1,4 @@
-package me.kevinlot.hardening.ktlint
+package me.kevinlot.hardening.ktlint.layout
 
 import com.pinterest.ktlint.rule.engine.core.api.ElementType
 import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline20

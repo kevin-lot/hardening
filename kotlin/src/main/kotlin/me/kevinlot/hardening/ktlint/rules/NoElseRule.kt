@@ -1,10 +1,12 @@
-package me.kevinlot.hardening.ktlint
+package me.kevinlot.hardening.ktlint.rules
 
 import com.pinterest.ktlint.rule.engine.core.api.AutocorrectDecision
 import com.pinterest.ktlint.rule.engine.core.api.Rule
 import com.pinterest.ktlint.rule.engine.core.api.RuleAutocorrectApproveHandler
 import com.pinterest.ktlint.rule.engine.core.api.RuleId
 import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
+import me.kevinlot.hardening.ktlint.Emit
+import me.kevinlot.hardening.ktlint.HardeningRule
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtBreakExpression
@@ -17,16 +19,13 @@ import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.KtThrowExpression
 
 /**
- * No `else` after an `if` used as a statement: the special case goes first and leaves (`return`, `continue`, `break`,
- * `throw`), the main path follows, one indent out. Corrected when the `if` branch already leaves; reported otherwise.
- * An `if` whose value is used (`val x = if (a) b else c`, the last line of a lambda) keeps its `else`.
+ * No `else` after an `if` statement. The fix removes it when the `if` branch leaves (`return`, `continue`, `break`,
+ * `throw`). An `if` whose value is used keeps its `else`.
  */
-class NoElseRule :
-    Rule(about = HARDENING, ruleId = RuleId("hardening:no-else")),
-    RuleAutocorrectApproveHandler {
-    override fun afterVisitChildNodes(
+class NoElseRule : HardeningRule(id = "hardening:no-else") {
+    override fun after(
         node: ASTNode,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         val statement = node.psi as? KtIfExpression ?: return
         val elseKeyword = statement.elseKeyword ?: return

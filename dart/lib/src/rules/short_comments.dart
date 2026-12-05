@@ -54,7 +54,9 @@ class _Visitor extends SimpleAstVisitor<void> {
 
   @override
   void visitCompilationUnit(CompilationUnit node) {
-    if (isGenerated(context.currentUnit?.content ?? '')) return;
+    final unit = context.currentUnit;
+    if (unit == null) return;
+    if (isGenerated(content: unit.content, path: unit.file.path)) return;
     for (final block in commentBlocks(node.beginToken, node.lineInfo)) {
       final lines = countedLines(block, node.lineInfo);
       if (lines <= maxCommentLines) continue;

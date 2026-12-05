@@ -1,4 +1,4 @@
-package me.kevinlot.hardening.ktlint
+package me.kevinlot.hardening.ktlint.layout
 
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY
 import com.pinterest.ktlint.test.KtLintAssertThat.Companion.assertThatRule

@@ -1,4 +1,4 @@
-package me.kevinlot.hardening.ktlint
+package me.kevinlot.hardening.ktlint.layout
 
 import com.pinterest.ktlint.rule.engine.core.api.AutocorrectDecision
 import com.pinterest.ktlint.rule.engine.core.api.ElementType
@@ -13,6 +13,8 @@ import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace20
 import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline20
 import com.pinterest.ktlint.rule.engine.core.api.remove
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
+import me.kevinlot.hardening.ktlint.Emit
+import me.kevinlot.hardening.ktlint.HardeningRule
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
@@ -27,22 +29,15 @@ import org.jetbrains.kotlin.psi.KtStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 
 /**
- * A chain (`a.b().c`, `?.` included) is on one line when it fits in the line length; otherwise every `.` / `?.` starts a
- * line, from the first one after the root on (`file` / `.containingDirectory` / `?.files`), and after a multi-line
- * argument or lambda too (`}` / `.map { … }`). Only the last link may run over several lines (`.forEach { x ->` / … /
- * `}`). A package-qualified name (`com.intellij.psi.PsiManager`) is one root, a multi-line string (`"""…"""`) too.
- * Wrapped when it does not fit, joined when it does. In a wrapped chain, a lambda of a single one-line statement is on the
- * line of its link when it fits there (`.filter { it > 0 }`). The root's own lambda too, first (`guarded { a.b() }` /
- * `.ifEmpty { c }`).
+ * A chain is on one line when it fits. If not, each `.` and `?.` after the root starts a line, and only the last link
+ * can have more lines. In a wrapped chain, a lambda with one short statement stays on the line of its link.
  */
 class ChainWrappingRule :
-    Rule(
-        about = HARDENING,
-        ruleId = RuleId("hardening:chain-wrapping"),
+    HardeningRule(
+        id = "hardening:chain-wrapping",
         usesEditorConfigProperties = setOf(MAX_LINE_LENGTH_PROPERTY),
         visitorModifiers = RUN_AFTER,
-    ),
-    RuleAutocorrectApproveHandler {
+    ) {
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
     override fun beforeFirstNode(editorConfig: EditorConfig) {
@@ -50,9 +45,9 @@ class ChainWrappingRule :
     }
 
     // after the children: a chain inside a lambda of this one is settled first
-    override fun afterVisitChildNodes(
+    override fun after(
         node: ASTNode,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         val chain = node.psi as? KtQualifiedExpression ?: return
         val parent = chain.parent as? KtQualifiedExpression
@@ -103,7 +98,7 @@ class ChainWrappingRule :
         text: String,
         indent: String,
         links: List<KtQualifiedExpression>,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         links.filter { fitsFolded(text, indent, it, it == links.last()) }.forEach { link ->
             val literal = foldable(link) ?: return@forEach

@@ -1,0 +1,42 @@
+package me.kevinlot.hardening.ktlint.rules
+
+import com.pinterest.ktlint.test.KtLintAssertThat.Companion.assertThatRule
+import org.junit.jupiter.api.Test
+
+class ShortCommentsRuleTest {
+    private val assertThatRule = assertThatRule { ShortCommentsRule() }
+
+    private fun message(lines: Int) = "This comment has $lines lines; the most is 2"
+
+    @Test
+    fun `a block comment of three lines`() {
+        assertThatRule("/* One.\n   Two.\n   Three. */\nval x = 1\n").hasLintViolationWithoutAutoCorrect(1, 1, message(3))
+    }
+
+    @Test
+    fun `a code block does not count`() {
+        assertThatRule("/**\n * Adds one:\n * ```\n * val two = f(1)\n * ```\n */\nfun f(x: Int) = x + 1\n").hasNoLintViolations()
+    }
+
+    @Test
+    fun `a directive does not count`() {
+        assertThatRule("// One.\n// Two.\n// noinspection unused\nval x = 1\n").hasNoLintViolations()
+    }
+
+    @Test
+    fun `a doc comment of three lines`() {
+        assertThatRule("/**\n * One.\n * Two.\n * Three.\n */\nval x = 1\n").hasLintViolationWithoutAutoCorrect(1, 1, message(3))
+    }
+
+    @Test
+    fun `line comments of three lines`() {
+        assertThatRule("fun f() {\n    // One.\n    // Two.\n    // Three.\n    g()\n}\n")
+            .hasLintViolationWithoutAutoCorrect(2, 5, message(3))
+    }
+
+    @Test
+    fun `two lines, and a comment apart`() {
+        val code = "/**\n * One.\n * Two.\n */\nfun f() {\n    // One.\n    // Two.\n    g()\n    // Three, apart.\n}\n"
+        assertThatRule(code).hasNoLintViolations()
+    }
+}

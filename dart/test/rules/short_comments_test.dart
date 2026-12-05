@@ -71,6 +71,12 @@ void f() {}
 ''');
   }
 
+  void test_file_named_g_dart() async {
+    final path = '$testPackageLibPath/a.g.dart';
+    newFile(path, '/// One.\n/// Two.\n/// Three.\nvoid f() {}\n');
+    await assertNoDiagnosticsInFile(path);
+  }
+
   void test_generated_file() async {
     await assertNoDiagnostics(r'''
 // GENERATED CODE - DO NOT MODIFY BY HAND

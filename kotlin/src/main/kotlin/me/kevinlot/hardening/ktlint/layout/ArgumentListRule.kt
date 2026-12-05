@@ -1,4 +1,4 @@
-package me.kevinlot.hardening.ktlint
+package me.kevinlot.hardening.ktlint.layout
 
 import com.pinterest.ktlint.rule.engine.core.api.AutocorrectDecision
 import com.pinterest.ktlint.rule.engine.core.api.ElementType
@@ -14,6 +14,8 @@ import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline20
 import com.pinterest.ktlint.rule.engine.core.api.remove
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceAfterMe
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
+import me.kevinlot.hardening.ktlint.Emit
+import me.kevinlot.hardening.ktlint.HardeningRule
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
@@ -22,14 +24,12 @@ import org.jetbrains.kotlin.psi.KtStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtValueArgumentList
 
 /**
- * The arguments of a call: one per line before a lambda over several lines, so that the lambda lines up with them
- * (`find(` / `this,` / `) {` / … / `}`); otherwise on the line of the call when they fit there, joined if ktlint or a
- * hand wrapped them. A call inside a string is left as written.
+ * Arguments before a lambda over several lines: one on each line. Other arguments: on the line of the call when they fit.
+ * A call inside a string stays as it is.
  */
 class ArgumentListRule :
-    Rule(
-        about = HARDENING,
-        ruleId = RuleId("hardening:argument-list"),
+    HardeningRule(
+        id = "hardening:argument-list",
         usesEditorConfigProperties = setOf(MAX_LINE_LENGTH_PROPERTY),
         visitorModifiers =
             setOf(
@@ -38,8 +38,7 @@ class ArgumentListRule :
                     VisitorModifier.RunAfterRule.Mode.REGARDLESS_WHETHER_RUN_AFTER_RULE_IS_LOADED_OR_DISABLED,
                 ),
             ),
-    ),
-    RuleAutocorrectApproveHandler {
+    ) {
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
     override fun beforeFirstNode(editorConfig: EditorConfig) {
@@ -47,9 +46,9 @@ class ArgumentListRule :
     }
 
     // after the children: a call inside an argument is settled first
-    override fun afterVisitChildNodes(
+    override fun after(
         node: ASTNode,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         val call = node.psi as? KtCallExpression ?: return
         // a call inside a string: left as written
@@ -65,7 +64,7 @@ class ArgumentListRule :
     /** One argument per line, and `)` on a line of its own. */
     private fun wrap(
         list: KtValueArgumentList,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         val parenthesis = list.rightParenthesis?.node ?: return
         val starts = list.arguments.map { it.node } + parenthesis

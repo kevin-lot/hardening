@@ -43,6 +43,7 @@ class HardeningRuleSetProviderTest {
                 "hardening:chain-wrapping",
                 "hardening:expression-body",
                 "hardening:no-else",
+                "hardening:short-comments",
                 "hardening:sorted-arguments",
                 "hardening:standard-argument-list-wrapping",
                 "hardening:standard-chain-wrapping",

@@ -9,10 +9,10 @@ import 'package:analyzer/source/source_range.dart';
 import '../fixes/sort_arguments.dart';
 import '../generated.dart';
 
-/// [source] with the named arguments of each list sorted. A generated file
-/// stays as it is.
-String sortFile(String source) {
-  if (isGenerated(source)) return source;
+/// [source], the file at [path], with the named arguments of each list
+/// sorted. A generated file stays as it is.
+String sortFile(String source, {required String path}) {
+  if (isGenerated(content: source, path: path)) return source;
   var text = source;
   // An argument can hold a list of its own: edit the outer lists first,
   // then parse again for the lists inside.

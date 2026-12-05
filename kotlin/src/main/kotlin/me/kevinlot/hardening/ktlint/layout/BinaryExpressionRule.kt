@@ -1,4 +1,4 @@
-package me.kevinlot.hardening.ktlint
+package me.kevinlot.hardening.ktlint.layout
 
 import com.pinterest.ktlint.rule.engine.core.api.AutocorrectDecision
 import com.pinterest.ktlint.rule.engine.core.api.ElementType
@@ -13,6 +13,8 @@ import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace20
 import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline20
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceAfterMe
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
+import me.kevinlot.hardening.ktlint.Emit
+import me.kevinlot.hardening.ktlint.HardeningRule
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -20,18 +22,15 @@ import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtExpression
 
 /**
- * An expression of operators (`a && b`, `x == y`, `a ?: b`…) is on one line when it fits there, joined if ktlint or a
- * hand wrapped it. When it does not fit, ktlint puts one operand per line, but for an elvis: a jump, `?:` alone on its
- * line between its operands ([Elvis]).
+ * An expression of operators is on one line when it fits. If not, ktlint puts one operand on each line.
+ * An elvis over several lines is a jump: `?:` is alone on its line ([Elvis]).
  */
 class BinaryExpressionRule :
-    Rule(
-        about = HARDENING,
-        ruleId = RuleId("hardening:binary-expression"),
+    HardeningRule(
+        id = "hardening:binary-expression",
         usesEditorConfigProperties = setOf(MAX_LINE_LENGTH_PROPERTY),
         visitorModifiers = RUN_AFTER,
-    ),
-    RuleAutocorrectApproveHandler {
+    ) {
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
     override fun beforeFirstNode(editorConfig: EditorConfig) {
@@ -39,9 +38,9 @@ class BinaryExpressionRule :
     }
 
     // after the children: an expression inside an operand is settled first
-    override fun afterVisitChildNodes(
+    override fun after(
         node: ASTNode,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         val binary = node.psi as? KtBinaryExpression ?: return
         if (!isOperator(binary) || (binary.parent as? KtBinaryExpression)?.let(::isOperator) == true) return

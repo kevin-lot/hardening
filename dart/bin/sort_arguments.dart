@@ -15,7 +15,7 @@ void main(List<String> paths) {
   var changed = 0;
   for (final file in paths.expand(_dartFiles)) {
     final source = file.readAsStringSync();
-    final sorted = sortFile(source);
+    final sorted = sortFile(source, path: file.path);
     if (sorted == source) continue;
     file.writeAsStringSync(sorted);
     changed++;

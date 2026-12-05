@@ -51,7 +51,9 @@ class _Visitor extends SimpleAstVisitor<void> {
 
   @override
   void visitArgumentList(ArgumentList node) {
-    if (isGenerated(context.currentUnit?.content ?? '')) return;
+    final unit = context.currentUnit;
+    if (unit == null) return;
+    if (isGenerated(content: unit.content, path: unit.file.path)) return;
     final named = namedArguments(node);
     final sorted = sortedArguments(node);
     for (var i = 0; i < named.length; i++) {

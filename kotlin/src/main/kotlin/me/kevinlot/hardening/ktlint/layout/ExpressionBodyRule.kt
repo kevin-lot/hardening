@@ -1,4 +1,4 @@
-package me.kevinlot.hardening.ktlint
+package me.kevinlot.hardening.ktlint.layout
 
 import com.pinterest.ktlint.rule.engine.core.api.AutocorrectDecision
 import com.pinterest.ktlint.rule.engine.core.api.ElementType
@@ -9,6 +9,8 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY
 import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY_OFF
 import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
+import me.kevinlot.hardening.ktlint.Emit
+import me.kevinlot.hardening.ktlint.HardeningRule
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
@@ -20,22 +22,14 @@ import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.KtWhenExpression
 
 /**
- * A function's expression body fits on one line (`fun f(): Int = 1`); otherwise it is a block with a `return`. A `when`
- * and the body of a test (a backtick name starting with `test `) may run over several lines, as long as they start on
- * the line of the `=`. Corrected when the function declares its return type, or is a test (which returns nothing: the
- * block holds the call); reported only otherwise, the type a `return` needs being unknown.
- *
- * One form for one body: a body that fits on the line of its `=` moves there, and a block of a single `return x` (a
- * function that declares its type) becomes `= x` when that form is allowed. A test's block stays a block: as `= x`, a test
- * whose call returns a value returns it too, and JUnit 3 does not run a test that does not return `void`.
+ * An expression body fits on one line (`fun f(): Int = 1`). If not, it is a block with a `return`.
+ * A `when` and the body of a test can have more lines when they start on the line of the `=`.
  */
 class ExpressionBodyRule :
-    Rule(
-        about = HARDENING,
-        ruleId = RuleId("hardening:expression-body"),
+    HardeningRule(
+        id = "hardening:expression-body",
         usesEditorConfigProperties = setOf(MAX_LINE_LENGTH_PROPERTY),
-    ),
-    RuleAutocorrectApproveHandler {
+    ) {
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
     override fun beforeFirstNode(editorConfig: EditorConfig) {
@@ -43,9 +37,9 @@ class ExpressionBodyRule :
     }
 
     // after the children: the body is replaced once ktlint and the other rules are done with it
-    override fun afterVisitChildNodes(
+    override fun after(
         node: ASTNode,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         if (node.elementType != ElementType.FUN) return
         val function = node.psi as? KtNamedFunction ?: return
@@ -72,8 +66,9 @@ class ExpressionBodyRule :
     private fun checkBlock(
         function: KtNamedFunction,
         block: KtBlockExpression,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
+        // A test has no type, so it stays a block: JUnit 3 does not run a test that returns a value.
         if (function.typeReference == null) return
         val expression = singleExpression(block) ?: return
         if (!fitsAsExpression(function, block.textOffset, expression, false, block.textRange.endOffset)) return

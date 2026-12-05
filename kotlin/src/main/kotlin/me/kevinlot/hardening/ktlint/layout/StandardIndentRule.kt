@@ -1,4 +1,4 @@
-package me.kevinlot.hardening.ktlint
+package me.kevinlot.hardening.ktlint.layout
 
 import com.pinterest.ktlint.rule.engine.core.api.AutocorrectDecision
 import com.pinterest.ktlint.rule.engine.core.api.ElementType
@@ -10,6 +10,8 @@ import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
 import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace20
 import com.pinterest.ktlint.rule.engine.core.api.prevLeaf
 import com.pinterest.ktlint.ruleset.standard.rules.IndentationRule
+import me.kevinlot.hardening.ktlint.Emit
+import me.kevinlot.hardening.ktlint.HardeningRule
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.impl.source.tree.LeafElement
 import org.jetbrains.kotlin.psi.KtBinaryExpression
@@ -19,13 +21,11 @@ import org.jetbrains.kotlin.psi.KtBinaryExpression
  * `?:` on: one indent less than ktlint's continuation, at the indent of the line the expression starts on ([Elvis]).
  */
 class StandardIndentRule :
-    Rule(
-        about = HARDENING,
-        ruleId = RuleId("hardening:standard-indent"),
+    HardeningRule(
+        id = "hardening:standard-indent",
         usesEditorConfigProperties = IndentationRule().usesEditorConfigProperties,
         visitorModifiers = IndentationRule().visitorModifiers,
-    ),
-    RuleAutocorrectApproveHandler {
+    ) {
     private val delegate = IndentationRule()
 
     // the lines of jumps ktlint gave an indent for, in this file, by the node after their white space: reindenting replaces
@@ -37,16 +37,16 @@ class StandardIndentRule :
         delegate.beforeFirstNode(editorConfig)
     }
 
-    override fun beforeVisitChildNodes(
+    override fun before(
         node: ASTNode,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         delegate.beforeVisitChildNodes(node, filter(node, emit))
     }
 
-    override fun afterVisitChildNodes(
+    override fun after(
         node: ASTNode,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         delegate.afterVisitChildNodes(node, filter(node, emit))
         val jump = node.psi as? KtBinaryExpression ?: return
@@ -65,7 +65,7 @@ class StandardIndentRule :
     /** ktlint's reports, but for a line of a jump: there, its indent less one level. */
     private fun filter(
         node: ASTNode,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ): (Int, String, Boolean) -> AutocorrectDecision {
         return { offset, message, canBeAutoCorrected ->
             val expected = EXPECTED.find(message)
@@ -83,7 +83,7 @@ class StandardIndentRule :
     private fun reindent(
         space: ASTNode,
         indent: Int,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         val current = indentOf(space)
         if (current == indent || indent < 0) return

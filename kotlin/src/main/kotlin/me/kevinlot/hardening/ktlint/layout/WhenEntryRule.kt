@@ -1,4 +1,4 @@
-package me.kevinlot.hardening.ktlint
+package me.kevinlot.hardening.ktlint.layout
 
 import com.pinterest.ktlint.rule.engine.core.api.AutocorrectDecision
 import com.pinterest.ktlint.rule.engine.core.api.Rule
@@ -10,6 +10,8 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PR
 import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
 import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace20
 import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceAfterMe
+import me.kevinlot.hardening.ktlint.Emit
+import me.kevinlot.hardening.ktlint.HardeningRule
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.com.intellij.psi.impl.source.tree.LeafElement
@@ -22,18 +24,14 @@ import org.jetbrains.kotlin.psi.KtWhenEntry
 import org.jetbrains.kotlin.psi.KtWhenExpression
 
 /**
- * One form for a branch of a `when`: a single expression on the line of its `->` when it fits there (`a -> b`);
- * otherwise a block (`a -> {` / … / `}`). A block of a single one-line expression that fits on the `->` line loses its
- * braces; an expression over several lines, or too long, gets them. The branches follow each other, no blank line
- * between them.
+ * A branch of a `when` is on the line of its `->` when it fits. If not, it is a block.
+ * There is no blank line between the branches.
  */
 class WhenEntryRule :
-    Rule(
-        about = HARDENING,
-        ruleId = RuleId("hardening:when-entry"),
+    HardeningRule(
+        id = "hardening:when-entry",
         usesEditorConfigProperties = setOf(MAX_LINE_LENGTH_PROPERTY),
-    ),
-    RuleAutocorrectApproveHandler {
+    ) {
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
     override fun beforeFirstNode(editorConfig: EditorConfig) {
@@ -41,9 +39,9 @@ class WhenEntryRule :
     }
 
     // after the children: a `when` inside a branch is settled first
-    override fun afterVisitChildNodes(
+    override fun after(
         node: ASTNode,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         val whenExpression = node.psi as? KtWhenExpression
         if (whenExpression != null) return checkBlankLines(whenExpression, emit)
@@ -65,7 +63,7 @@ class WhenEntryRule :
     /** No blank line before a branch but the first. */
     private fun checkBlankLines(
         whenExpression: KtWhenExpression,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         whenExpression.entries.drop(1).forEach { entry ->
             val space = entry.node.treePrev?.takeIf { it.isWhiteSpace20 && it.text.count { c -> c == '\n' } > 1 } ?: return@forEach
@@ -80,7 +78,7 @@ class WhenEntryRule :
         entry: KtWhenEntry,
         arrow: ASTNode,
         block: KtBlockExpression,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         if (PsiTreeUtil.getChildOfType(block, PsiComment::class.java) != null) return
         val statement = block.statements.singleOrNull() ?: return

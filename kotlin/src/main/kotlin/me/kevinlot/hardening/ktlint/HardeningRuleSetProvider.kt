@@ -4,6 +4,18 @@ import com.pinterest.ktlint.cli.ruleset.core.api.RuleSetProviderV3
 import com.pinterest.ktlint.rule.engine.core.api.Rule
 import com.pinterest.ktlint.rule.engine.core.api.RuleProvider
 import com.pinterest.ktlint.rule.engine.core.api.RuleSetId
+import me.kevinlot.hardening.ktlint.layout.ArgumentListRule
+import me.kevinlot.hardening.ktlint.layout.BinaryExpressionRule
+import me.kevinlot.hardening.ktlint.layout.ChainWrappingRule
+import me.kevinlot.hardening.ktlint.layout.ExpressionBodyRule
+import me.kevinlot.hardening.ktlint.layout.StandardArgumentListWrappingRule
+import me.kevinlot.hardening.ktlint.layout.StandardChainWrappingRule
+import me.kevinlot.hardening.ktlint.layout.StandardIndentRule
+import me.kevinlot.hardening.ktlint.layout.StandardStringTemplateIndentRule
+import me.kevinlot.hardening.ktlint.layout.WhenEntryRule
+import me.kevinlot.hardening.ktlint.rules.NoElseRule
+import me.kevinlot.hardening.ktlint.rules.ShortCommentsRule
+import me.kevinlot.hardening.ktlint.rules.SortedArgumentsRule
 
 /** The maintainer of the Hardening rules. */
 internal val HARDENING =
@@ -18,6 +30,7 @@ class HardeningRuleSetProvider : RuleSetProviderV3(RuleSetId("hardening")) {
             RuleProvider { ChainWrappingRule() },
             RuleProvider { ExpressionBodyRule() },
             RuleProvider { NoElseRule() },
+            RuleProvider { ShortCommentsRule() },
             RuleProvider { SortedArgumentsRule() },
             RuleProvider { StandardArgumentListWrappingRule() },
             RuleProvider { StandardChainWrappingRule() },

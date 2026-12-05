@@ -8,6 +8,11 @@ only checks them.
 
 - One folder for each language: `dart/` (an analyzer plugin), `kotlin/` (a
   ktlint rule set), later `rust/`, `shell/`, `github-actions/`.
+- In each language: the rules of the conventions in `rules/`, with the same
+  names. Kotlin adds the layout rules in `layout/`: `dart format` does that
+  for Dart.
+- The rules skip generated files: a name or folder of the language first,
+  then the `GENERATED … DO NOT MODIFY` mark.
 - `mise-tasks/check` runs every check, here and in the CI.
 
 ## Rules

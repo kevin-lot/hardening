@@ -1,4 +1,4 @@
-package me.kevinlot.hardening.ktlint
+package me.kevinlot.hardening.ktlint.rules
 
 import com.pinterest.ktlint.rule.engine.core.api.AutocorrectDecision
 import com.pinterest.ktlint.rule.engine.core.api.ElementType
@@ -6,6 +6,8 @@ import com.pinterest.ktlint.rule.engine.core.api.Rule
 import com.pinterest.ktlint.rule.engine.core.api.RuleAutocorrectApproveHandler
 import com.pinterest.ktlint.rule.engine.core.api.RuleId
 import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
+import me.kevinlot.hardening.ktlint.Emit
+import me.kevinlot.hardening.ktlint.HardeningRule
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -27,12 +29,10 @@ import org.jetbrains.kotlin.psi.KtValueArgumentList
  * Checks the rule "Order" of ~/Documents/dev/CLAUDE.md for named arguments: they are in alphabetical order.
  * Kotlin runs the arguments in the order of the source, so the fix sorts only values that run no code.
  */
-class SortedArgumentsRule :
-    Rule(about = HARDENING, ruleId = RuleId("hardening:sorted-arguments")),
-    RuleAutocorrectApproveHandler {
-    override fun beforeVisitChildNodes(
+class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {
+    override fun before(
         node: ASTNode,
-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision,
+        emit: Emit,
     ) {
         if (node.elementType != ElementType.VALUE_ARGUMENT_LIST) return
         val list = node.psi as? KtValueArgumentList ?: return
