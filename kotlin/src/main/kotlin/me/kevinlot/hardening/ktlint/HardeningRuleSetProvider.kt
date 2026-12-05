@@ -16,6 +16,7 @@ import me.kevinlot.hardening.ktlint.layout.WhenEntryRule
 import me.kevinlot.hardening.ktlint.rules.NoElseRule
 import me.kevinlot.hardening.ktlint.rules.ShortCommentsRule
 import me.kevinlot.hardening.ktlint.rules.SortedArgumentsRule
+import me.kevinlot.hardening.ktlint.rules.SortedFunctionsRule
 
 /** The maintainer of the Hardening rules. */
 internal val HARDENING =
@@ -32,6 +33,7 @@ class HardeningRuleSetProvider : RuleSetProviderV3(RuleSetId("hardening")) {
             RuleProvider { NoElseRule() },
             RuleProvider { ShortCommentsRule() },
             RuleProvider { SortedArgumentsRule() },
+            RuleProvider { SortedFunctionsRule() },
             RuleProvider { StandardArgumentListWrappingRule() },
             RuleProvider { StandardChainWrappingRule() },
             RuleProvider { StandardIndentRule() },

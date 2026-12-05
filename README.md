@@ -16,6 +16,7 @@ in `flutter analyze`.
 | `no_else` | No `else` after an `if` statement. A quick fix removes it when the `if` branch leaves (`return`, `throw`, `rethrow`, `break`, `continue`). | Conventions, no `else` |
 | `short_comments` | A comment has 1 or 2 lines. Code blocks in doc comments, and `ignore` comments, do not count. | Conventions, Comments |
 | `sorted_arguments` | Named arguments are in alphabetical order. `child` and `children` come last (Flutter's `sort_child_properties_last`). A quick fix sorts them. | Conventions, Order |
+| `sorted_functions` | The functions of a file, and the methods of a class, are in alphabetical order. A leading `_` does not count. Getters, setters and operators do not count. A quick fix sorts them, with their doc and annotations. | Conventions, Order |
 
 The rules do not check generated files: a tool writes them again. A file is
 generated when its name ends with `.g.dart` (build_runner). If not, it is
@@ -40,6 +41,7 @@ plugins:
       no_else: true
       short_comments: true
       sorted_arguments: true
+      sorted_functions: true
 ```
 
 Restart the analysis server of the editor after a change to `plugins`.
@@ -107,6 +109,7 @@ from the project Lite (lite-lsp).
 | `hardening:no-else` | No `else` after an `if` statement. The fix removes it when the `if` branch leaves. An `if` whose value is used keeps its `else`. | Conventions, no `else` |
 | `hardening:short-comments` | A comment has 1 or 2 lines. Code blocks in doc comments, and `noinspection` and `@formatter:` comments, do not count. | Conventions, Comments |
 | `hardening:sorted-arguments` | Named arguments are in alphabetical order. A trailing lambda stays last. A list with a positional argument after the named ones stays as it is. | Conventions, Order |
+| `hardening:sorted-functions` | The functions of a file, and of a class, are in alphabetical order. Local functions do not count. The fix moves each function with its doc and annotations. | Conventions, Order |
 | `hardening:when-entry` | A branch of a `when` is on the line of its `->` when it fits. If not, it is a block. No blank line between the branches. | Conventions, Kotlin |
 
 The rules do not check generated files. A file is generated when it is in a

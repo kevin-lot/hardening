@@ -106,6 +106,7 @@ class HardeningRuleSetProviderTest {
                 "hardening:no-else",
                 "hardening:short-comments",
                 "hardening:sorted-arguments",
+                "hardening:sorted-functions",
                 "hardening:standard-argument-list-wrapping",
                 "hardening:standard-chain-wrapping",
                 "hardening:standard-indent",
