@@ -17,7 +17,7 @@ check_shell() {
 check_dart() {
   cd "${DART_PATH}"
   dart pub get
-  dart format --output=none --set-exit-if-changed lib test
+  dart format --output=none --set-exit-if-changed bin lib test
   dart analyze --fatal-infos
   dart test
 }

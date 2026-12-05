@@ -75,6 +75,14 @@ void g() => f(child: 1, z: 2);
     );
   }
 
+  void test_generated_file() async {
+    await assertNoDiagnostics(r'''
+// GENERATED CODE - DO NOT MODIFY BY HAND
+void f({int? a, int? b}) {}
+void g() => f(b: 1, a: 2);
+''');
+  }
+
   void test_not_sorted() async {
     await assertDiagnostics(
       r'''

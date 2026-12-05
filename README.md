@@ -3,6 +3,9 @@
 Checks for the coding rules of all my projects. The rules are in
 `~/Documents/dev/CLAUDE.md`; Hardening makes a tool check them.
 
+How Hardening grows to more languages, and how it works with AI agents:
+[docs/strategy.md](docs/strategy.md).
+
 ## Dart
 
 An analyzer plugin. Its warnings show in the editor, in `dart analyze` and
@@ -12,6 +15,10 @@ in `flutter analyze`.
 |---|---|---|
 | `sorted_arguments` | Named arguments are in alphabetical order. `child` and `children` come last (Flutter's `sort_child_properties_last`). A quick fix sorts them. | Conventions, Order |
 | `short_comments` | A comment has 1 or 2 lines. Code blocks in doc comments, and `ignore` comments, do not count. | Conventions, Comments |
+
+The rules do not check generated files: a tool writes them again. A file is
+generated when a `//` comment in its first 10 lines has `GENERATED` and then
+`DO NOT MODIFY` or `DO NOT EDIT`.
 
 ### Use it in a project
 
@@ -29,6 +36,25 @@ plugins:
 ```
 
 Restart the analysis server of the editor after a change to `plugins`.
+
+### Sort a whole project at once
+
+The quick fix sorts one list at a time. To sort all the files of a project:
+
+```bash
+dart pub get --directory=tool/hardening/dart
+```
+
+```bash
+dart tool/hardening/dart/bin/sort_arguments.dart lib test
+```
+
+A comment on the lines above an argument moves with it. A list with a
+comment at the end of a line stays as it is. Generated files stay as they
+are.
+
+Changing the order of named arguments changes the order in which Dart
+runs them. Run the tests of the project after it.
 
 To keep a different order, write the reason next to an ignore comment:
 

@@ -71,6 +71,16 @@ void f() {}
 ''');
   }
 
+  void test_generated_file() async {
+    await assertNoDiagnostics(r'''
+// GENERATED CODE - DO NOT MODIFY BY HAND
+/// One.
+/// Two.
+/// Three.
+void f() {}
+''');
+  }
+
   void test_two_lines() async {
     await assertNoDiagnostics(r'''
 /// One.

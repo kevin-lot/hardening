@@ -4,6 +4,7 @@ library;
 import 'package:analysis_server_plugin/edit/dart/correction_producer.dart';
 import 'package:analysis_server_plugin/edit/dart/dart_fix_kind_priority.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/source/source_range.dart';
 import 'package:analyzer_plugin/utilities/change_builder/change_builder_core.dart';
 import 'package:analyzer_plugin/utilities/fixes/fixes.dart';
@@ -42,25 +43,57 @@ class SortArguments extends ResolvedCorrectionProducer {
 }
 
 /// The replacements that sort the named arguments of [list]: each named
-/// argument takes the place of another. Null when a comment is in the list.
+/// argument takes the place of another, with the comments on the lines above
+/// it. Null when a comment is in another place, such as at the end of a line.
 List<(SourceRange, String)>? sortEdits(ArgumentList list, String content) {
-  // A comment belongs to the argument near it: moving one without the
-  // other would mislead.
-  for (
-    var token = list.leftParenthesis;
-    token != list.rightParenthesis;
-    token = token.next!
-  ) {
-    if (token.next!.precedingComments != null) return null;
-  }
+  final starts = _startsWithComments(list, content);
+  if (starts == null) return null;
   final named = namedArguments(list);
   final sorted = sortedArguments(list);
   return [
     for (var i = 0; i < named.length; i++)
       if (named[i] != sorted[i])
         (
-          SourceRange(named[i].offset, named[i].length),
-          content.substring(sorted[i].offset, sorted[i].end),
+          SourceRange(starts[named[i]]!, named[i].end - starts[named[i]]!),
+          content.substring(starts[sorted[i]]!, sorted[i].end),
         ),
   ];
+}
+
+/// The offset of each argument, or of the comments on the lines above it.
+/// Null when a comment of the list belongs to no argument.
+Map<Argument, int>? _startsWithComments(ArgumentList list, String content) {
+  final starts = {
+    for (final argument in list.arguments) argument: argument.offset,
+  };
+  for (
+    var token = list.leftParenthesis.next!;
+    token != list.rightParenthesis.next;
+    token = token.next!
+  ) {
+    final comment = token.precedingComments;
+    if (comment == null) continue;
+    if (_isInside(list, token)) continue;
+    final argument = _startingAt(list, token);
+    // A comment at the end of a line belongs to the code before it.
+    if (argument == null) return null;
+    final before = content.substring(token.previous!.end, comment.offset);
+    if (!before.contains('\n')) return null;
+    starts[argument] = comment.offset;
+  }
+  return starts;
+}
+
+/// Whether [token] is inside an argument of [list], after its first token:
+/// a comment there moves with the argument.
+bool _isInside(ArgumentList list, Token token) => list.arguments.any(
+  (argument) => token.offset > argument.offset && token.end <= argument.end,
+);
+
+/// The argument of [list] that starts with [token].
+Argument? _startingAt(ArgumentList list, Token token) {
+  for (final argument in list.arguments) {
+    if (argument.beginToken == token) return argument;
+  }
+  return null;
 }

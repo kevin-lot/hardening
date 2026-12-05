@@ -8,6 +8,8 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/error/error.dart';
 
+import '../generated.dart';
+
 /// Flutter wants these last (`sort_child_properties_last`): a rule of the
 /// language, in this order.
 const _last = ['child', 'children'];
@@ -37,17 +39,19 @@ class SortedArguments extends AnalysisRule {
     RuleVisitorRegistry registry,
     RuleContext context,
   ) {
-    registry.addArgumentList(this, _Visitor(this));
+    registry.addArgumentList(this, _Visitor(this, context));
   }
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule);
+  _Visitor(this.rule, this.context);
 
+  final RuleContext context;
   final AnalysisRule rule;
 
   @override
   void visitArgumentList(ArgumentList node) {
+    if (isGenerated(context.currentUnit?.content ?? '')) return;
     final named = namedArguments(node);
     final sorted = sortedArguments(node);
     for (var i = 0; i < named.length; i++) {
