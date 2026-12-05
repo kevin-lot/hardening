@@ -30,6 +30,21 @@ plugins:
 
 Restart the analysis server of the editor after a change to `plugins`.
 
+### Sort a whole project at once
+
+The quick fix sorts one list at a time. To sort all the files of a project:
+
+```bash
+dart pub get --directory=tool/hardening/dart
+```
+
+```bash
+dart tool/hardening/dart/bin/sort_arguments.dart lib test
+```
+
+Changing the order of named arguments changes the order in which Dart
+runs them. Run the tests of the project after it.
+
 To keep a different order, write the reason next to an ignore comment:
 
 ```dart
