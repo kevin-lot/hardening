@@ -10,6 +10,8 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/error/error.dart';
 import 'package:analyzer/source/line_info.dart';
 
+import '../generated.dart';
+
 /// The most lines a comment can have.
 const maxCommentLines = 2;
 
@@ -40,17 +42,19 @@ class ShortComments extends AnalysisRule {
     RuleVisitorRegistry registry,
     RuleContext context,
   ) {
-    registry.addCompilationUnit(this, _Visitor(this));
+    registry.addCompilationUnit(this, _Visitor(this, context));
   }
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule);
+  _Visitor(this.rule, this.context);
 
+  final RuleContext context;
   final AnalysisRule rule;
 
   @override
   void visitCompilationUnit(CompilationUnit node) {
+    if (isGenerated(context.currentUnit?.content ?? '')) return;
     for (final block in commentBlocks(node.beginToken, node.lineInfo)) {
       final lines = countedLines(block, node.lineInfo);
       if (lines <= maxCommentLines) continue;

@@ -24,12 +24,11 @@ void main(List<String> paths) {
   stdout.writeln('$changed files changed.');
 }
 
-/// The Dart files at [path]. Generated files are left out.
+/// The Dart files at [path]. [sortFile] leaves generated files as they are.
 Iterable<File> _dartFiles(String path) {
   if (FileSystemEntity.isFileSync(path)) return [File(path)];
   return Directory(path)
       .listSync(recursive: true)
       .whereType<File>()
-      .where((file) => file.path.endsWith('.dart'))
-      .where((file) => !file.path.endsWith('.g.dart'));
+      .where((file) => file.path.endsWith('.dart'));
 }
