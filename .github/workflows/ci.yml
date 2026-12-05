@@ -1,0 +1,27 @@
+# Keys are in alphabetical order, except: `jobs` is the last top-level key, and a job comes after
+# the jobs in its needs. Steps keep their execution order.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # Workflows, shell, then each language: the same checks as on the computer (mise-tasks/check).
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    steps:
+      # No token left in .git: nothing here pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - name: Check
+        run: mise run check
+    timeout-minutes: 15

@@ -1,0 +1,10 @@
+include: package:lints/recommended.yaml
+
+linter:
+  # On top of the recommended lints. Sorted.
+  rules:
+    - always_declare_return_types
+    - directives_ordering
+    - prefer_final_locals
+    - prefer_single_quotes
+    - unawaited_futures

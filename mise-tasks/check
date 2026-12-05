@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+#MISE description="Check the code as the CI does: workflows, shell, then each language"
+set -euo pipefail
+
+DART_PATH="dart"
+
+check_workflows() {
+  actionlint
+  zizmor --offline .github/workflows
+}
+
+check_shell() {
+  find mise-tasks -type f -exec shellcheck --external-sources {} +
+  find mise-tasks -type f -exec shfmt --diff {} +
+}
+
+check_dart() {
+  cd "${DART_PATH}"
+  dart pub get
+  dart format --output=none --set-exit-if-changed lib test
+  dart analyze --fatal-infos
+  dart test
+}
+
+main() {
+  check_workflows
+  check_shell
+  check_dart
+}
+
+main "$@"
