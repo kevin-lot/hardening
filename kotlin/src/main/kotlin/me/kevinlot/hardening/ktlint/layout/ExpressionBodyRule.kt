@@ -32,10 +32,6 @@ class ExpressionBodyRule :
     ) {
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
-    override fun beforeFirstNode(editorConfig: EditorConfig) {
-        maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
-    }
-
     // after the children: the body is replaced once ktlint and the other rules are done with it
     override fun after(
         node: ASTNode,
@@ -62,6 +58,10 @@ class ExpressionBodyRule :
         }
     }
 
+    override fun beforeFirstNode(editorConfig: EditorConfig) {
+        maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
+    }
+
     /** A block that would be allowed as an expression body becomes one: the block of a single `return` of a typed function. */
     private fun checkBlock(
         function: KtNamedFunction,
@@ -73,20 +73,6 @@ class ExpressionBodyRule :
         val expression = singleExpression(block) ?: return
         if (!fitsAsExpression(function, block.textOffset, expression, false, block.textRange.endOffset)) return
         emit(block.textOffset, TO_EXPRESSION, true).ifAutocorrectAllowed { toExpression(function, start(block.node), expression) }
-    }
-
-    /** What a block of one `return x` gives as an expression body: `x`. */
-    private fun singleExpression(block: KtBlockExpression): KtExpression? {
-        if (PsiTreeUtil.getChildOfType(block, PsiComment::class.java) != null) return null
-        val statement = block.statements.singleOrNull() ?: return null
-        val expression = returned(statement)
-        // a `return` inside would not compile in an expression body
-        if (expression == null || PsiTreeUtil.findChildOfType(expression, KtReturnExpression::class.java) != null) return null
-        return expression
-    }
-
-    private fun returned(statement: KtExpression): KtExpression? {
-        return (statement as? KtReturnExpression)?.takeIf { it.getLabelName() == null }?.returnedExpression
     }
 
     /**
@@ -110,22 +96,33 @@ class ExpressionBodyRule :
         return line.length <= maxLineLength
     }
 
-    /** The first node a new body replaces: the space before [node], else [node]. */
-    private fun start(node: ASTNode): ASTNode = node.treePrev?.takeIf { it.elementType == ElementType.WHITE_SPACE } ?: node
-
-    /** The body from [first] on → ` = x`, on the line of the signature, the following lines of `x` one indent out. */
-    private fun toExpression(
+    /** Replaces the body of [function] from [first] to its end by the nodes of a made-up function from [created] on. */
+    private fun graft(
         function: KtNamedFunction,
         first: ASTNode,
-        expression: KtExpression,
+        created: ASTNode,
     ) {
-        val lines = expression.text.lines()
-        val rest = lines.drop(1).map { it.removePrefix("    ") }
-        val factory = KtPsiFactory(function.project)
-        val created = factory.createFunction("fun hardening() = " + (listOf(lines.first()) + rest).joinToString("\n"))
-        val eq = created.equalsToken ?: return
-        graft(function, first, start(eq.node))
+        val kept = function.bodyExpression?.node?.treeNext
+        function.node.removeRange(first, kept)
+        function.node.addChildren(created, null, kept)
     }
+
+    private fun returned(statement: KtExpression): KtExpression? {
+        return (statement as? KtReturnExpression)?.takeIf { it.getLabelName() == null }?.returnedExpression
+    }
+
+    /** What a block of one `return x` gives as an expression body: `x`. */
+    private fun singleExpression(block: KtBlockExpression): KtExpression? {
+        if (PsiTreeUtil.getChildOfType(block, PsiComment::class.java) != null) return null
+        val statement = block.statements.singleOrNull() ?: return null
+        val expression = returned(statement)
+        // a `return` inside would not compile in an expression body
+        if (expression == null || PsiTreeUtil.findChildOfType(expression, KtReturnExpression::class.java) != null) return null
+        return expression
+    }
+
+    /** The first node a new body replaces: the space before [node], else [node]. */
+    private fun start(node: ASTNode): ASTNode = node.treePrev?.takeIf { it.elementType == ElementType.WHITE_SPACE } ?: node
 
     /** `fun f(): T = x` → `fun f(): T {` / `return x` / `}`, the body one indent deeper. */
     private fun toBlock(
@@ -150,15 +147,18 @@ class ExpressionBodyRule :
         graft(function, start(eq.node), start(created.node))
     }
 
-    /** Replaces the body of [function] from [first] to its end by the nodes of a made-up function from [created] on. */
-    private fun graft(
+    /** The body from [first] on → ` = x`, on the line of the signature, the following lines of `x` one indent out. */
+    private fun toExpression(
         function: KtNamedFunction,
         first: ASTNode,
-        created: ASTNode,
+        expression: KtExpression,
     ) {
-        val kept = function.bodyExpression?.node?.treeNext
-        function.node.removeRange(first, kept)
-        function.node.addChildren(created, null, kept)
+        val lines = expression.text.lines()
+        val rest = lines.drop(1).map { it.removePrefix("    ") }
+        val factory = KtPsiFactory(function.project)
+        val created = factory.createFunction("fun hardening() = " + (listOf(lines.first()) + rest).joinToString("\n"))
+        val eq = created.equalsToken ?: return
+        graft(function, first, start(eq.node))
     }
 
     private companion object {

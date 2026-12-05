@@ -9,9 +9,9 @@ class NoElseRuleTest {
     private val message = "No `else` after an `if` statement: leave early in the `if` branch, then the main path"
 
     @Test
-    fun `an if used as a value keeps its else`() {
-        assertThatRule("fun f(a: Boolean) {\n    val x = if (a) 1 else 2\n    print(x)\n}\n").hasNoLintViolations()
-        assertThatRule("val f = { a: Boolean ->\n    if (a) 1 else 2\n}\n").hasNoLintViolations()
+    fun `an else after a branch that does not leave is reported only`() {
+        val code = "fun f(a: Boolean) {\n    if (a) print(1) else print(2)\n}\n"
+        assertThatRule(code).hasLintViolationWithoutAutoCorrect(2, 21, "$message (the `if` branch does not leave: restructure it)")
     }
 
     @Test
@@ -30,8 +30,8 @@ class NoElseRuleTest {
     }
 
     @Test
-    fun `an else after a branch that does not leave is reported only`() {
-        val code = "fun f(a: Boolean) {\n    if (a) print(1) else print(2)\n}\n"
-        assertThatRule(code).hasLintViolationWithoutAutoCorrect(2, 21, "$message (the `if` branch does not leave: restructure it)")
+    fun `an if used as a value keeps its else`() {
+        assertThatRule("fun f(a: Boolean) {\n    val x = if (a) 1 else 2\n    print(x)\n}\n").hasNoLintViolations()
+        assertThatRule("val f = { a: Boolean ->\n    if (a) 1 else 2\n}\n").hasNoLintViolations()
     }
 }

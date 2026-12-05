@@ -41,10 +41,6 @@ class ArgumentListRule :
     ) {
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
-    override fun beforeFirstNode(editorConfig: EditorConfig) {
-        maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
-    }
-
     // after the children: a call inside an argument is settled first
     override fun after(
         node: ASTNode,
@@ -61,19 +57,18 @@ class ArgumentListRule :
         emit(list.textOffset, JOIN, true).ifAutocorrectAllowed { join(list) }
     }
 
-    /** One argument per line, and `)` on a line of its own. */
-    private fun wrap(
-        list: KtValueArgumentList,
-        emit: Emit,
-    ) {
-        val parenthesis = list.rightParenthesis?.node ?: return
-        val starts = list.arguments.map { it.node } + parenthesis
-        if (starts.all { it.treePrev.isWhiteSpaceWithNewline20 }) return
-        emit(list.textOffset, WRAP, true).ifAutocorrectAllowed {
-            val text = list.containingFile.text
-            val indent = text.substring(text.lastIndexOf('\n', list.textOffset - 1) + 1).takeWhile { it == ' ' || it == '\t' }
-            list.arguments.forEach { it.node.upsertWhitespaceBeforeMe("\n$indent    ") }
-            parenthesis.upsertWhitespaceBeforeMe("\n$indent")
+    override fun beforeFirstNode(editorConfig: EditorConfig) {
+        maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
+    }
+
+    /** `(` / `a,` / `b,` / `)` → `(a, b)`. */
+    private fun join(list: KtValueArgumentList) {
+        val children = list.node.getChildren(null).toList()
+        children.filter { it.isWhiteSpace20 }.forEach { it.remove() }
+        val commas = list.node.getChildren(null).filter { it.elementType == ElementType.COMMA }
+        commas.forEach { comma ->
+            if (comma.treeNext?.elementType == ElementType.RPAR) return@forEach comma.remove()
+            comma.upsertWhitespaceAfterMe(" ")
         }
     }
 
@@ -92,14 +87,19 @@ class ArgumentListRule :
         return start - lineStart + joined.length + lineEnd - end <= maxLineLength
     }
 
-    /** `(` / `a,` / `b,` / `)` → `(a, b)`. */
-    private fun join(list: KtValueArgumentList) {
-        val children = list.node.getChildren(null).toList()
-        children.filter { it.isWhiteSpace20 }.forEach { it.remove() }
-        val commas = list.node.getChildren(null).filter { it.elementType == ElementType.COMMA }
-        commas.forEach { comma ->
-            if (comma.treeNext?.elementType == ElementType.RPAR) return@forEach comma.remove()
-            comma.upsertWhitespaceAfterMe(" ")
+    /** One argument per line, and `)` on a line of its own. */
+    private fun wrap(
+        list: KtValueArgumentList,
+        emit: Emit,
+    ) {
+        val parenthesis = list.rightParenthesis?.node ?: return
+        val starts = list.arguments.map { it.node } + parenthesis
+        if (starts.all { it.treePrev.isWhiteSpaceWithNewline20 }) return
+        emit(list.textOffset, WRAP, true).ifAutocorrectAllowed {
+            val text = list.containingFile.text
+            val indent = text.substring(text.lastIndexOf('\n', list.textOffset - 1) + 1).takeWhile { it == ' ' || it == '\t' }
+            list.arguments.forEach { it.node.upsertWhitespaceBeforeMe("\n$indent    ") }
+            parenthesis.upsertWhitespaceBeforeMe("\n$indent")
         }
     }
 

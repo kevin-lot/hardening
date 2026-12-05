@@ -34,10 +34,6 @@ class WhenEntryRule :
     ) {
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
-    override fun beforeFirstNode(editorConfig: EditorConfig) {
-        maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
-    }
-
     // after the children: a `when` inside a branch is settled first
     override fun after(
         node: ASTNode,
@@ -58,6 +54,10 @@ class WhenEntryRule :
             return
         }
         emit(expression.textOffset, TO_BLOCK, true).ifAutocorrectAllowed { toBlock(entry, arrow.node, expression, onArrowLine) }
+    }
+
+    override fun beforeFirstNode(editorConfig: EditorConfig) {
+        maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
     }
 
     /** No blank line before a branch but the first. */

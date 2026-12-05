@@ -6,8 +6,6 @@ import org.junit.jupiter.api.Test
 class SortedArgumentsRuleTest {
     private val assertThatRule = assertThatRule { SortedArgumentsRule() }
 
-    private fun message(name: String) = "The named argument '$name' is not in alphabetical order"
-
     @Test
     fun `a call that runs code in a value is reported only`() {
         assertThatRule("val x = f(b = g(), a = 1)\n").hasLintViolationWithoutAutoCorrect(1, 11, message("b"))
@@ -38,6 +36,8 @@ class SortedArgumentsRuleTest {
             .hasLintViolation(1, 6, message("b"))
             .isFormattedAs("@Foo(a = 1, b = 2)\nval x = 1\n")
     }
+
+    private fun message(name: String) = "The named argument '$name' is not in alphabetical order"
 
     @Test
     fun `named arguments after positional ones are sorted`() {

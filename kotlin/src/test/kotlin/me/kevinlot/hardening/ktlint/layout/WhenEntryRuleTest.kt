@@ -14,14 +14,6 @@ class WhenEntryRuleTest {
     private val toExpression = "Block of a single expression that fits on the line of its `->`: drop the braces"
 
     @Test
-    fun `branches on their arrow line and blocks of several statements are kept`() {
-        val code =
-            "fun f(x: Int) {\n    when (x) {\n        1 -> print(1)\n        else -> {\n            print(2)\n            print(3)\n" +
-                "        }\n    }\n}\n"
-        assertThatRule(code).hasNoLintViolations()
-    }
-
-    @Test
     fun `a block of a single expression that fits loses its braces`() {
         val code = "fun f(x: Int) = when (x) {\n    1 -> {\n        null\n    }\n    else -> x\n}\n"
         assertThatRule(code)
@@ -65,5 +57,13 @@ class WhenEntryRuleTest {
         assertThatRule(code)
             .hasLintViolation(4, 5, "No blank line between the branches of a `when`")
             .isFormattedAs("fun f(x: Int) = when (x) {\n    1 -> 2\n    else -> 3\n}\n")
+    }
+
+    @Test
+    fun `branches on their arrow line and blocks of several statements are kept`() {
+        val code =
+            "fun f(x: Int) {\n    when (x) {\n        1 -> print(1)\n        else -> {\n            print(2)\n            print(3)\n" +
+                "        }\n    }\n}\n"
+        assertThatRule(code).hasNoLintViolations()
     }
 }

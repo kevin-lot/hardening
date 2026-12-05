@@ -16,19 +16,6 @@ class GeneratedTest {
 
     private val unsorted = "val x = f(b = 1, a = 2)\n"
 
-    private fun errors(
-        content: String,
-        path: String,
-    ): List<String> {
-        val file = dir.resolve(path)
-        Files.createDirectories(file.parent)
-        Files.writeString(file, content)
-        val errors = mutableListOf<String>()
-        KtLintRuleEngine(ruleProviders = HardeningRuleSetProvider().getRuleProviders())
-            .lint(Code.fromFile(file.toFile())) { errors.add(it.ruleId.value) }
-        return errors
-    }
-
     @Test
     fun `a file in build generated is not checked`() {
         assertEquals(emptyList<String>(), errors(unsorted, "build/generated/ksp/main/kotlin/T.kt"))
@@ -42,6 +29,19 @@ class GeneratedTest {
     @Test
     fun `a file without the mark is checked`() {
         assertEquals(listOf("hardening:sorted-arguments"), errors(unsorted, "src/main/kotlin/T.kt"))
+    }
+
+    private fun errors(
+        content: String,
+        path: String,
+    ): List<String> {
+        val file = dir.resolve(path)
+        Files.createDirectories(file.parent)
+        Files.writeString(file, content)
+        val errors = mutableListOf<String>()
+        KtLintRuleEngine(ruleProviders = HardeningRuleSetProvider().getRuleProviders())
+            .lint(Code.fromFile(file.toFile())) { errors.add(it.ruleId.value) }
+        return errors
     }
 
     @Test

@@ -27,24 +27,6 @@ abstract class StandardWrapper(
     // the standard rules visit through the API that asks before a correction
     private val handler = delegate as RuleAutocorrectApproveHandler
 
-    /** A node the standard rule visits. */
-    open fun visits(node: ASTNode): Boolean = true
-
-    /** A report of the standard rule kept. */
-    open fun keep(message: String): Boolean = true
-
-    override fun beforeFirstNode(editorConfig: EditorConfig) {
-        delegate.beforeFirstNode(editorConfig)
-    }
-
-    override fun before(
-        node: ASTNode,
-        emit: Emit,
-    ) {
-        if (!visits(node)) return
-        handler.beforeVisitChildNodes(node, filter(emit))
-    }
-
     override fun after(
         node: ASTNode,
         emit: Emit,
@@ -57,11 +39,29 @@ abstract class StandardWrapper(
         delegate.afterLastNode()
     }
 
+    override fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {
+        if (!visits(node)) return
+        handler.beforeVisitChildNodes(node, filter(emit))
+    }
+
+    override fun beforeFirstNode(editorConfig: EditorConfig) {
+        delegate.beforeFirstNode(editorConfig)
+    }
+
     private fun filter(emit: Emit): (Int, String, Boolean) -> AutocorrectDecision {
         return { offset, message, canBeAutoCorrected ->
             if (keep(message)) emit(offset, message, canBeAutoCorrected) else AutocorrectDecision.NO_AUTOCORRECT
         }
     }
+
+    /** A report of the standard rule kept. */
+    open fun keep(message: String): Boolean = true
+
+    /** A node the standard rule visits. */
+    open fun visits(node: ASTNode): Boolean = true
 }
 
 /**

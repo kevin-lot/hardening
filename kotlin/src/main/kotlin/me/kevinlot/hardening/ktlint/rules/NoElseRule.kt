@@ -38,12 +38,6 @@ class NoElseRule : HardeningRule(id = "hardening:no-else") {
         }
     }
 
-    /** The branch ends with a `return`, `continue`, `break` or `throw`. */
-    private fun leaves(branch: KtExpression?): Boolean {
-        val last = (branch as? KtBlockExpression)?.statements?.lastOrNull() ?: branch
-        return last is KtReturnExpression || last is KtContinueExpression || last is KtBreakExpression || last is KtThrowExpression
-    }
-
     /** `if (a) { … return } else { b }` → `if (a) { … return }` / `b`, the `else` block's lines one indent out. */
     private fun dropElse(statement: KtIfExpression) {
         val otherwise = statement.`else` ?: return
@@ -68,6 +62,12 @@ class NoElseRule : HardeningRule(id = "hardening:no-else") {
         val parent = statement.node.treeParent
         parent.addChildren(statements.first().node, statements.last().node.treeNext, statement.node)
         parent.removeChild(statement.node)
+    }
+
+    /** The branch ends with a `return`, `continue`, `break` or `throw`. */
+    private fun leaves(branch: KtExpression?): Boolean {
+        val last = (branch as? KtBlockExpression)?.statements?.lastOrNull() ?: branch
+        return last is KtReturnExpression || last is KtContinueExpression || last is KtBreakExpression || last is KtThrowExpression
     }
 
     private companion object {

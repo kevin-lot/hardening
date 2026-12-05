@@ -32,18 +32,6 @@ class StandardIndentRule :
     // the white space itself
     private val handled = HashSet<ASTNode>()
 
-    override fun beforeFirstNode(editorConfig: EditorConfig) {
-        handled.clear()
-        delegate.beforeFirstNode(editorConfig)
-    }
-
-    override fun before(
-        node: ASTNode,
-        emit: Emit,
-    ) {
-        delegate.beforeVisitChildNodes(node, filter(node, emit))
-    }
-
     override fun after(
         node: ASTNode,
         emit: Emit,
@@ -60,6 +48,18 @@ class StandardIndentRule :
 
     override fun afterLastNode() {
         delegate.afterLastNode()
+    }
+
+    override fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {
+        delegate.beforeVisitChildNodes(node, filter(node, emit))
+    }
+
+    override fun beforeFirstNode(editorConfig: EditorConfig) {
+        handled.clear()
+        delegate.beforeFirstNode(editorConfig)
     }
 
     /** ktlint's reports, but for a line of a jump: there, its indent less one level. */
@@ -79,6 +79,8 @@ class StandardIndentRule :
             }
         }
     }
+
+    private fun indentOf(space: ASTNode): Int = space.text.substringAfterLast('\n').length
 
     private fun reindent(
         space: ASTNode,
@@ -113,8 +115,6 @@ class StandardIndentRule :
         walk(node)
         return out
     }
-
-    private fun indentOf(space: ASTNode): Int = space.text.substringAfterLast('\n').length
 
     private companion object {
         const val INDENT = 4

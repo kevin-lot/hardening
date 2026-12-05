@@ -14,16 +14,6 @@ class ExpressionBodyRuleTest {
     private val toExpression = "A block of a single return that fits is an expression body"
 
     @Test
-    fun `a body on one line is kept`() {
-        assertThatRule("fun f(): Int = compute(1, 2)\n").hasNoLintViolations()
-    }
-
-    @Test
-    fun `a block of several statements is kept`() {
-        assertThatRule("fun f(): Int {\n    val a = compute(1, 2)\n    return a\n}\n").hasNoLintViolations()
-    }
-
-    @Test
     fun `a block of a single return that fits becomes an expression body`() {
         assertThatRule("fun f(): Int {\n    return compute(1, 2)\n}\n")
             .hasLintViolation(1, 14, toExpression)
@@ -38,12 +28,6 @@ class ExpressionBodyRuleTest {
     }
 
     @Test
-    fun `a block with a comment or a return inside a lambda is kept`() {
-        assertThatRule("fun f(): Int {\n    // why\n    return compute(1, 2)\n}\n").hasNoLintViolations()
-        assertThatRule("fun f(): Int {\n    return items.firstOrNull { return 0 } ?: 1\n}\n").hasNoLintViolations()
-    }
-
-    @Test
     fun `a block of a single when becomes an expression body from the = line`() {
         val code = "fun f(x: Int): Int {\n    return when (x) {\n        1 -> 2\n        else -> 3\n    }\n}\n"
         assertThatRule(code)
@@ -52,9 +36,22 @@ class ExpressionBodyRuleTest {
     }
 
     @Test
-    fun `a test's block of a single call is kept`() {
-        // as `= parse(…)`, a test returns what the call returns, and JUnit 3 does not run it
-        assertThatRule("class T {\n    fun `test a thing`() {\n        parse(a)\n    }\n}\n").hasNoLintViolations()
+    fun `a block of several statements is kept`() {
+        assertThatRule("fun f(): Int {\n    val a = compute(1, 2)\n    return a\n}\n").hasNoLintViolations()
+    }
+
+    @Test
+    fun `a block with a comment or a return inside a lambda is kept`() {
+        assertThatRule("fun f(): Int {\n    // why\n    return compute(1, 2)\n}\n").hasNoLintViolations()
+        assertThatRule("fun f(): Int {\n    return items.firstOrNull { return 0 } ?: 1\n}\n").hasNoLintViolations()
+    }
+
+    @Test
+    fun `a body after its = that does not fit becomes a block`() {
+        assertThatRule("fun f(): Int =\n    compute(1, 2)\n")
+            .withEditorConfigOverride(MAX_LINE_LENGTH_PROPERTY to 20)
+            .hasLintViolation(1, 14, message)
+            .isFormattedAs("fun f(): Int {\n    return compute(1, 2)\n}\n")
     }
 
     @Test
@@ -65,8 +62,13 @@ class ExpressionBodyRuleTest {
     }
 
     @Test
-    fun `a body after its = that does not fit becomes a block`() {
-        assertThatRule("fun f(): Int =\n    compute(1, 2)\n")
+    fun `a body on one line is kept`() {
+        assertThatRule("fun f(): Int = compute(1, 2)\n").hasNoLintViolations()
+    }
+
+    @Test
+    fun `a body too long for its line becomes a block`() {
+        assertThatRule("fun f(): Int = compute(1, 2)\n")
             .withEditorConfigOverride(MAX_LINE_LENGTH_PROPERTY to 20)
             .hasLintViolation(1, 14, message)
             .isFormattedAs("fun f(): Int {\n    return compute(1, 2)\n}\n")
@@ -81,11 +83,9 @@ class ExpressionBodyRuleTest {
     }
 
     @Test
-    fun `a body too long for its line becomes a block`() {
-        assertThatRule("fun f(): Int = compute(1, 2)\n")
-            .withEditorConfigOverride(MAX_LINE_LENGTH_PROPERTY to 20)
-            .hasLintViolation(1, 14, message)
-            .isFormattedAs("fun f(): Int {\n    return compute(1, 2)\n}\n")
+    fun `a function without its return type is reported only`() {
+        val code = "fun f() = items\n    .filter { it > 0 }\n"
+        assertThatRule(code).hasLintViolationWithoutAutoCorrect(1, 9, "$message (declare its return type to have it corrected)")
     }
 
     @Test
@@ -103,6 +103,12 @@ class ExpressionBodyRuleTest {
     }
 
     @Test
+    fun `a test's block of a single call is kept`() {
+        // as `= parse(…)`, a test returns what the call returns, and JUnit 3 does not run it
+        assertThatRule("class T {\n    fun `test a thing`() {\n        parse(a)\n    }\n}\n").hasNoLintViolations()
+    }
+
+    @Test
     fun `a when runs over several lines from its = line`() {
         assertThatRule("fun f(x: Int): Int = when (x) {\n    1 -> 2\n    else -> 3\n}\n").hasNoLintViolations()
     }
@@ -113,11 +119,5 @@ class ExpressionBodyRuleTest {
         assertThatRule(code)
             .hasLintViolation(1, 20, toEqLine)
             .isFormattedAs("fun f(x: Int): Int = when (x) {\n    1 -> 2\n    else -> 3\n}\n")
-    }
-
-    @Test
-    fun `a function without its return type is reported only`() {
-        val code = "fun f() = items\n    .filter { it > 0 }\n"
-        assertThatRule(code).hasLintViolationWithoutAutoCorrect(1, 9, "$message (declare its return type to have it corrected)")
     }
 }

@@ -33,10 +33,6 @@ class BinaryExpressionRule :
     ) {
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
-    override fun beforeFirstNode(editorConfig: EditorConfig) {
-        maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
-    }
-
     // after the children: an expression inside an operand is settled first
     override fun after(
         node: ASTNode,
@@ -69,26 +65,8 @@ class BinaryExpressionRule :
             }
     }
 
-    /** An operator, not an assignment (`=`, `+=`…), which ends a statement. */
-    private fun isOperator(binary: KtBinaryExpression): Boolean = binary.operationToken !in KtTokens.ALL_ASSIGNMENTS
-
-    /** The operators of the tree of [binary], in order. */
-    private fun operators(binary: KtBinaryExpression): List<ASTNode> {
-        val left = (binary.left as? KtBinaryExpression)?.takeIf(::isOperator)?.let(::operators).orEmpty()
-        val right = (binary.right as? KtBinaryExpression)?.takeIf(::isOperator)?.let(::operators).orEmpty()
-        return left + binary.operationReference.node + right
-    }
-
-    /** [expression] on one line, or null: an operand over several lines, or a comment. */
-    private fun joined(expression: KtExpression?): String? {
-        if (expression == null) return null
-        val binary = expression as? KtBinaryExpression
-        if (binary == null || !isOperator(binary)) return expression.text.takeIf { !it.contains('\n') }
-        val comment = binary.node.getChildren(null).any { it.psi is PsiComment }
-        if (comment) return null
-        val left = joined(binary.left) ?: return null
-        val right = joined(binary.right) ?: return null
-        return "$left ${binary.operationReference.text} $right"
+    override fun beforeFirstNode(editorConfig: EditorConfig) {
+        maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
     }
 
     /**
@@ -106,6 +84,33 @@ class BinaryExpressionRule :
         return start - lineStart + joined.length + tail(text, binary.textRange.endOffset).length <= maxLineLength
     }
 
+    /** An operator, not an assignment (`=`, `+=`…), which ends a statement. */
+    private fun isOperator(binary: KtBinaryExpression): Boolean = binary.operationToken !in KtTokens.ALL_ASSIGNMENTS
+
+    /** [expression] on one line, or null: an operand over several lines, or a comment. */
+    private fun joined(expression: KtExpression?): String? {
+        if (expression == null) return null
+        val binary = expression as? KtBinaryExpression
+        if (binary == null || !isOperator(binary)) return expression.text.takeIf { !it.contains('\n') }
+        val comment = binary.node.getChildren(null).any { it.psi is PsiComment }
+        if (comment) return null
+        val left = joined(binary.left) ?: return null
+        val right = joined(binary.right) ?: return null
+        return "$left ${binary.operationReference.text} $right"
+    }
+
+    private fun lineIndent(
+        text: String,
+        offset: Int,
+    ): String = text.substring(text.lastIndexOf('\n', offset - 1) + 1).takeWhile { it == ' ' || it == '\t' }
+
+    /** The operators of the tree of [binary], in order. */
+    private fun operators(binary: KtBinaryExpression): List<ASTNode> {
+        val left = (binary.left as? KtBinaryExpression)?.takeIf(::isOperator)?.let(::operators).orEmpty()
+        val right = (binary.right as? KtBinaryExpression)?.takeIf(::isOperator)?.let(::operators).orEmpty()
+        return left + binary.operationReference.node + right
+    }
+
     /** The text after [end] up to the end of its line, or of the line of a `)` that follows on the next one. */
     private fun tail(
         text: String,
@@ -118,11 +123,6 @@ class BinaryExpressionRule :
         if (!next.startsWith(")")) return line
         return next.substringBefore('\n')
     }
-
-    private fun lineIndent(
-        text: String,
-        offset: Int,
-    ): String = text.substring(text.lastIndexOf('\n', offset - 1) + 1).takeWhile { it == ' ' || it == '\t' }
 
     private companion object {
         const val JOIN = "Expression fits on one line: join it"

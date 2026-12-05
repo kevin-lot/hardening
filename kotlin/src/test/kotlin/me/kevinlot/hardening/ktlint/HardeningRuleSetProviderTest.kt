@@ -17,63 +17,6 @@ class HardeningRuleSetProviderTest {
 
     private val rules = StandardRuleSetProvider().getRuleProviders() + HardeningRuleSetProvider().getRuleProviders()
 
-    private fun format(code: String): String {
-        Files.copy(Path.of("../.editorconfig"), dir.resolve(".editorconfig"))
-        val file = dir.resolve("src/test/kotlin/T.kt")
-        Files.createDirectories(file.parent)
-        Files.writeString(file, code)
-        val formatted = KtLintRuleEngine(ruleProviders = rules).format(
-            Code.fromFile(file.toFile()),
-        ) {
-            AutocorrectDecision.ALLOW_AUTOCORRECT
-        }
-        Files.writeString(file, formatted)
-        val again = KtLintRuleEngine(ruleProviders = rules).format(Code.fromFile(file.toFile())) { AutocorrectDecision.ALLOW_AUTOCORRECT }
-        assertEquals(formatted, again, "a second run changes nothing")
-        return formatted
-    }
-
-    @Test
-    fun `the rule set gives each rule`() {
-        val ids = HardeningRuleSetProvider().getRuleProviders().map { it.createNewRuleInstance().ruleId.value }
-        val expected =
-            listOf(
-                "hardening:argument-list",
-                "hardening:binary-expression",
-                "hardening:chain-wrapping",
-                "hardening:expression-body",
-                "hardening:no-else",
-                "hardening:short-comments",
-                "hardening:sorted-arguments",
-                "hardening:standard-argument-list-wrapping",
-                "hardening:standard-chain-wrapping",
-                "hardening:standard-indent",
-                "hardening:standard-string-template-indent",
-                "hardening:when-entry",
-            )
-        assertEquals(expected, ids)
-    }
-
-    @Test
-    fun `a test too long for its = line keeps its call in a block`() {
-        val call = "resolve.check(foo, descriptor(\"<extensions><x implementationClass=\\\"me.x.<ref>Foo\\\"/></extensions>\"))"
-        val name = "`test a class written in full, among the sources`"
-        assertEquals("class T {\n    fun $name() {\n        $call\n    }\n}\n", format("class T {\n    fun $name() =\n        $call\n}\n"))
-    }
-
-    @Test
-    fun `the rules settle together`() {
-        val long = "a".repeat(60)
-        val code = "class T {\n    fun f(x: Int): List<Int> {\n        return items.filter { it > x }.map { it * 2 }.sortedBy { it }" +
-            ".distinct().take($long.length)\n    }\n\n    fun g(a: Boolean) {\n        if (a) {\n            return\n        } else {\n" +
-            "            print(1)\n        }\n    }\n}\n"
-        val expected = "class T {\n    fun f(x: Int): List<Int> {\n        return items\n            .filter { it > x }\n" +
-            "            .map { it * 2 }\n            .sortedBy { it }\n            .distinct()\n" +
-            "            .take($long.length)\n    }\n\n" +
-            "    fun g(a: Boolean) {\n        if (a) {\n            return\n        }\n        print(1)\n    }\n}\n"
-        assertEquals(expected, format(code))
-    }
-
     /** A line of a raw string is the string's: a call in its `${'$'}{…}` is not wrapped, however long the line. */
     @Test
     fun `a call inside a long line of a raw string is left as written`() {
@@ -85,14 +28,11 @@ class HardeningRuleSetProviderTest {
         assertEquals(code, format(code))
     }
 
-    /** The root's lambda is folded first; the chain, then on one line, is joined. */
     @Test
-    fun `the lambda of the root of a chain`() {
-        val body = "RsTypes.typeTargets(target.child(RS_TYPES)).flatMap { member(it, name, ns) }"
-        val code = "class T {\n    fun f() {\n        guarded {\n            $body\n        }\n" +
-            "            .ifEmpty { associated(target, name) }\n    }\n}\n"
-        val expected = "class T {\n    fun f() {\n        guarded { $body }.ifEmpty { associated(target, name) }\n    }\n}\n"
-        assertEquals(expected, format(code))
+    fun `a test too long for its = line keeps its call in a block`() {
+        val call = "resolve.check(foo, descriptor(\"<extensions><x implementationClass=\\\"me.x.<ref>Foo\\\"/></extensions>\"))"
+        val name = "`test a class written in full, among the sources`"
+        assertEquals("class T {\n    fun $name() {\n        $call\n    }\n}\n", format("class T {\n    fun $name() =\n        $call\n}\n"))
     }
 
     /** Reindenting a line replaces its white space: the jump's lines are reindented once, not once more. */
@@ -125,6 +65,66 @@ class HardeningRuleSetProviderTest {
             "                PsiTreeUtil.findFirstParent(\n                    this,\n                ) {\n" +
             "                    it.node?.elementType == me.kevinlot.lite.python.upstream.PyElementTypes.LAMBDA_EXPRESSION\n" +
             "                }\n            }\n            else -> null\n        }\n        return found\n    }\n}\n"
+        assertEquals(expected, format(code))
+    }
+
+    private fun format(code: String): String {
+        Files.copy(Path.of("../.editorconfig"), dir.resolve(".editorconfig"))
+        val file = dir.resolve("src/test/kotlin/T.kt")
+        Files.createDirectories(file.parent)
+        Files.writeString(file, code)
+        val formatted = KtLintRuleEngine(ruleProviders = rules).format(
+            Code.fromFile(file.toFile()),
+        ) {
+            AutocorrectDecision.ALLOW_AUTOCORRECT
+        }
+        Files.writeString(file, formatted)
+        val again = KtLintRuleEngine(ruleProviders = rules).format(Code.fromFile(file.toFile())) { AutocorrectDecision.ALLOW_AUTOCORRECT }
+        assertEquals(formatted, again, "a second run changes nothing")
+        return formatted
+    }
+
+    /** The root's lambda is folded first; the chain, then on one line, is joined. */
+    @Test
+    fun `the lambda of the root of a chain`() {
+        val body = "RsTypes.typeTargets(target.child(RS_TYPES)).flatMap { member(it, name, ns) }"
+        val code = "class T {\n    fun f() {\n        guarded {\n            $body\n        }\n" +
+            "            .ifEmpty { associated(target, name) }\n    }\n}\n"
+        val expected = "class T {\n    fun f() {\n        guarded { $body }.ifEmpty { associated(target, name) }\n    }\n}\n"
+        assertEquals(expected, format(code))
+    }
+
+    @Test
+    fun `the rule set gives each rule`() {
+        val ids = HardeningRuleSetProvider().getRuleProviders().map { it.createNewRuleInstance().ruleId.value }
+        val expected =
+            listOf(
+                "hardening:argument-list",
+                "hardening:binary-expression",
+                "hardening:chain-wrapping",
+                "hardening:expression-body",
+                "hardening:no-else",
+                "hardening:short-comments",
+                "hardening:sorted-arguments",
+                "hardening:standard-argument-list-wrapping",
+                "hardening:standard-chain-wrapping",
+                "hardening:standard-indent",
+                "hardening:standard-string-template-indent",
+                "hardening:when-entry",
+            )
+        assertEquals(expected, ids)
+    }
+
+    @Test
+    fun `the rules settle together`() {
+        val long = "a".repeat(60)
+        val code = "class T {\n    fun f(x: Int): List<Int> {\n        return items.filter { it > x }.map { it * 2 }.sortedBy { it }" +
+            ".distinct().take($long.length)\n    }\n\n    fun g(a: Boolean) {\n        if (a) {\n            return\n        } else {\n" +
+            "            print(1)\n        }\n    }\n}\n"
+        val expected = "class T {\n    fun f(x: Int): List<Int> {\n        return items\n            .filter { it > x }\n" +
+            "            .map { it * 2 }\n            .sortedBy { it }\n            .distinct()\n" +
+            "            .take($long.length)\n    }\n\n" +
+            "    fun g(a: Boolean) {\n        if (a) {\n            return\n        }\n        print(1)\n    }\n}\n"
         assertEquals(expected, format(code))
     }
 }

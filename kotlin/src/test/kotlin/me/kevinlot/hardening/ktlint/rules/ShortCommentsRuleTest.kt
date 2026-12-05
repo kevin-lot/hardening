@@ -6,8 +6,6 @@ import org.junit.jupiter.api.Test
 class ShortCommentsRuleTest {
     private val assertThatRule = assertThatRule { ShortCommentsRule() }
 
-    private fun message(lines: Int) = "This comment has $lines lines; the most is 2"
-
     @Test
     fun `a block comment of three lines`() {
         assertThatRule("/* One.\n   Two.\n   Three. */\nval x = 1\n").hasLintViolationWithoutAutoCorrect(1, 1, message(3))
@@ -33,6 +31,8 @@ class ShortCommentsRuleTest {
         assertThatRule("fun f() {\n    // One.\n    // Two.\n    // Three.\n    g()\n}\n")
             .hasLintViolationWithoutAutoCorrect(2, 5, message(3))
     }
+
+    private fun message(lines: Int) = "This comment has $lines lines; the most is 2"
 
     @Test
     fun `two lines, and a comment apart`() {

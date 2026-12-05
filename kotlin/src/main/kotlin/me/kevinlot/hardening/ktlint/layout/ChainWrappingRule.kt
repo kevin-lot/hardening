@@ -40,10 +40,6 @@ class ChainWrappingRule :
     ) {
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
-    override fun beforeFirstNode(editorConfig: EditorConfig) {
-        maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
-    }
-
     // after the children: a chain inside a lambda of this one is settled first
     override fun after(
         node: ASTNode,
@@ -93,18 +89,11 @@ class ChainWrappingRule :
         }
     }
 
-    /** In a wrapped chain, a lambda over several lines that would fit on the line of its link is folded there. */
-    private fun foldLambdas(
-        text: String,
-        indent: String,
-        links: List<KtQualifiedExpression>,
-        emit: Emit,
-    ) {
-        links.filter { fitsFolded(text, indent, it, it == links.last()) }.forEach { link ->
-            val literal = foldable(link) ?: return@forEach
-            emit(literal.textOffset, FOLD, true).ifAutocorrectAllowed { fold(literal) }
-        }
+    override fun beforeFirstNode(editorConfig: EditorConfig) {
+        maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
     }
+
+    private fun fits(length: Int): Boolean = maxLineLength == MAX_LINE_LENGTH_PROPERTY_OFF || length <= maxLineLength
 
     /** [link] has a lambda to fold, and would fit on a line of its own, at [indent]. */
     private fun fitsFolded(
@@ -132,6 +121,26 @@ class ChainWrappingRule :
         return fits(start - lineStart(text, start) + folded.length + lineEnd(text, end) - end)
     }
 
+    /** The spaces of a lambda on one line. */
+    private fun fold(literal: KtFunctionLiteral) {
+        literal.node.getChildren(null).filter { it.isWhiteSpace20 }.forEach { it.treeNext.upsertWhitespaceBeforeMe(" ") }
+        val block = literal.bodyExpression?.node ?: return
+        listOfNotNull(block.firstChildNode, block.lastChildNode).filter { it.isWhiteSpace20 }.forEach { it.remove() }
+    }
+
+    /** In a wrapped chain, a lambda over several lines that would fit on the line of its link is folded there. */
+    private fun foldLambdas(
+        text: String,
+        indent: String,
+        links: List<KtQualifiedExpression>,
+        emit: Emit,
+    ) {
+        links.filter { fitsFolded(text, indent, it, it == links.last()) }.forEach { link ->
+            val literal = foldable(link) ?: return@forEach
+            emit(literal.textOffset, FOLD, true).ifAutocorrectAllowed { fold(literal) }
+        }
+    }
+
     /** The lambda ending [link], over several lines, of a single one-line statement and no comment: its function literal. */
     private fun foldable(link: KtQualifiedExpression): KtFunctionLiteral? = foldableCall(link.selectorExpression as? KtCallExpression)
 
@@ -145,11 +154,6 @@ class ChainWrappingRule :
         return literal
     }
 
-    /** `.filter {` / `it > 0` / `}` → `.filter { it > 0 }`, as text. */
-    private fun oneLine(link: KtQualifiedExpression): String {
-        return link.operationTokenNode.text + folded(link.selectorExpression?.text.orEmpty(), foldable(link))
-    }
-
     /** [text], which holds [literal], with the lambda on one line. */
     private fun folded(
         text: String,
@@ -161,39 +165,6 @@ class ChainWrappingRule :
         return text.replace(literal.text, "{ $parameters$statement }")
     }
 
-    /** The spaces of a lambda on one line. */
-    private fun fold(literal: KtFunctionLiteral) {
-        literal.node.getChildren(null).filter { it.isWhiteSpace20 }.forEach { it.treeNext.upsertWhitespaceBeforeMe(" ") }
-        val block = literal.bodyExpression?.node ?: return
-        listOfNotNull(block.firstChildNode, block.lastChildNode).filter { it.isWhiteSpace20 }.forEach { it.remove() }
-    }
-
-    /** The root and the links after it, in order; the links of a package-qualified name belong to the root. */
-    private fun links(chain: KtQualifiedExpression): Pair<KtExpression, List<KtQualifiedExpression>> {
-        val all = generateSequence(chain) { it.receiverExpression as? KtQualifiedExpression }.toList().reversed()
-        val first = all.first().receiverExpression
-        val packageEnd = packageEnd(first, all)
-        if (packageEnd < 0) return first to all
-        return all[packageEnd] to all.drop(packageEnd + 1)
-    }
-
-    /** The link that ends a package-qualified name (`com.intellij.psi.PsiManager`), or -1. */
-    private fun packageEnd(
-        first: KtExpression,
-        all: List<KtQualifiedExpression>,
-    ): Int {
-        if (!isPackagePart(first)) return -1
-        val end = all.indexOfFirst { !isPackagePart(it.selectorExpression) }
-        if (end < 1) return -1
-        val name = (all[end].selectorExpression as? KtCallExpression)?.calleeExpression ?: all[end].selectorExpression
-        if (name !is KtNameReferenceExpression || !name.getReferencedName().first().isUpperCase()) return -1
-        return end
-    }
-
-    private fun isPackagePart(expression: KtExpression?): Boolean {
-        return expression is KtNameReferenceExpression && expression.getReferencedName().first().isLowerCase()
-    }
-
     /** Every operator on the line where the root ends, and that line within the length. */
     private fun isOneLine(
         text: String,
@@ -202,6 +173,10 @@ class ChainWrappingRule :
     ): Boolean {
         if (text.substring(rootEnd, operators.last().startOffset).contains('\n')) return false
         return fits(lineEnd(text, rootEnd) - lineStart(text, rootEnd))
+    }
+
+    private fun isPackagePart(expression: KtExpression?): Boolean {
+        return expression is KtNameReferenceExpression && expression.getReferencedName().first().isLowerCase()
     }
 
     /** The chain would fit on the line where its root ends: no comment, no link but the last over several lines. */
@@ -221,13 +196,6 @@ class ChainWrappingRule :
         return fits(joined.length)
     }
 
-    private fun fits(length: Int): Boolean = maxLineLength == MAX_LINE_LENGTH_PROPERTY_OFF || length <= maxLineLength
-
-    private fun lineStart(
-        text: String,
-        offset: Int,
-    ): Int = text.lastIndexOf('\n', offset - 1) + 1
-
     private fun lineEnd(
         text: String,
         offset: Int,
@@ -237,6 +205,38 @@ class ChainWrappingRule :
         text: String,
         offset: Int,
     ): String = text.substring(lineStart(text, offset)).takeWhile { it == ' ' || it == '\t' }
+
+    private fun lineStart(
+        text: String,
+        offset: Int,
+    ): Int = text.lastIndexOf('\n', offset - 1) + 1
+
+    /** The root and the links after it, in order; the links of a package-qualified name belong to the root. */
+    private fun links(chain: KtQualifiedExpression): Pair<KtExpression, List<KtQualifiedExpression>> {
+        val all = generateSequence(chain) { it.receiverExpression as? KtQualifiedExpression }.toList().reversed()
+        val first = all.first().receiverExpression
+        val packageEnd = packageEnd(first, all)
+        if (packageEnd < 0) return first to all
+        return all[packageEnd] to all.drop(packageEnd + 1)
+    }
+
+    /** `.filter {` / `it > 0` / `}` → `.filter { it > 0 }`, as text. */
+    private fun oneLine(link: KtQualifiedExpression): String {
+        return link.operationTokenNode.text + folded(link.selectorExpression?.text.orEmpty(), foldable(link))
+    }
+
+    /** The link that ends a package-qualified name (`com.intellij.psi.PsiManager`), or -1. */
+    private fun packageEnd(
+        first: KtExpression,
+        all: List<KtQualifiedExpression>,
+    ): Int {
+        if (!isPackagePart(first)) return -1
+        val end = all.indexOfFirst { !isPackagePart(it.selectorExpression) }
+        if (end < 1) return -1
+        val name = (all[end].selectorExpression as? KtCallExpression)?.calleeExpression ?: all[end].selectorExpression
+        if (name !is KtNameReferenceExpression || !name.getReferencedName().first().isUpperCase()) return -1
+        return end
+    }
 
     private companion object {
         const val WRAP = "Chain does not fit on one line: every `.` starts a line, from the first one after the root"

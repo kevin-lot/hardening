@@ -12,18 +12,6 @@ class BinaryExpressionRuleTest {
     private val jump = "Elvis over several lines: `?:` alone on its line, between its operands"
 
     @Test
-    fun `an expression on one line is kept`() {
-        assertThatRule("val a = b == c && d ?: e\n").hasNoLintViolations()
-    }
-
-    @Test
-    fun `a wrapped expression that fits is joined`() {
-        assertThatRule("val a =\n    b ==\n        c &&\n        d\n")
-            .hasLintViolation(2, 5, join)
-            .isFormattedAs("val a =\n    b == c && d\n")
-    }
-
-    @Test
     fun `a condition counts the closing parenthesis that would come back to its line`() {
         val code = "fun f() {\n    if (aaaa &&\n        bbbb\n    ) {\n        g()\n    }\n}\n"
         assertThatRule(code).withEditorConfigOverride(MAX_LINE_LENGTH_PROPERTY to 22).hasNoLintViolations()
@@ -34,9 +22,20 @@ class BinaryExpressionRuleTest {
     }
 
     @Test
-    fun `an expression with a comment or an operand over several lines is kept`() {
-        assertThatRule("val a =\n    b && // why\n        c\n").hasNoLintViolations()
-        assertThatRule("val a =\n    b &&\n        f(\n            c,\n        )\n").hasNoLintViolations()
+    fun `a wrapped expression that fits is joined`() {
+        assertThatRule("val a =\n    b ==\n        c &&\n        d\n")
+            .hasLintViolation(2, 5, join)
+            .isFormattedAs("val a =\n    b == c && d\n")
+    }
+
+    @Test
+    fun `an assignment is not an operator`() {
+        assertThatRule("fun f() {\n    a =\n        b\n}\n").hasNoLintViolations()
+    }
+
+    @Test
+    fun `an elvis jump is kept`() {
+        assertThatRule("fun f() {\n    first(\n        1,\n    )\n    ?:\n    second(2)\n}\n").hasNoLintViolations()
     }
 
     @Test
@@ -57,12 +56,13 @@ class BinaryExpressionRuleTest {
     }
 
     @Test
-    fun `an elvis jump is kept`() {
-        assertThatRule("fun f() {\n    first(\n        1,\n    )\n    ?:\n    second(2)\n}\n").hasNoLintViolations()
+    fun `an expression on one line is kept`() {
+        assertThatRule("val a = b == c && d ?: e\n").hasNoLintViolations()
     }
 
     @Test
-    fun `an assignment is not an operator`() {
-        assertThatRule("fun f() {\n    a =\n        b\n}\n").hasNoLintViolations()
+    fun `an expression with a comment or an operand over several lines is kept`() {
+        assertThatRule("val a =\n    b && // why\n        c\n").hasNoLintViolations()
+        assertThatRule("val a =\n    b &&\n        f(\n            c,\n        )\n").hasNoLintViolations()
     }
 }

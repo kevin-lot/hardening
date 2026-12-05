@@ -8,15 +8,9 @@ class StandardIndentRuleTest {
     private val assertThatRule = assertThatRule { StandardIndentRule() }
 
     @Test
-    fun `ktlint's indent is kept elsewhere`() {
-        assertThatRule("fun f() {\n  val a = 1\n}\n")
-            .hasLintViolation(2, 1, "Unexpected indentation (2) (should be 4)")
-            .isFormattedAs("fun f() {\n    val a = 1\n}\n")
-    }
-
-    @Test
-    fun `an elvis jump is at the indent of its first line`() {
-        assertThatRule("fun f() {\n    first()\n    ?:\n    second(\n        2,\n    )\n}\n").hasNoLintViolations()
+    fun `a chain of elvis jumps is at one indent`() {
+        assertThatRule("fun f() {\n    val a =\n        first()\n        ?:\n        second()\n        ?:\n        third()\n}\n")
+            .hasNoLintViolations()
     }
 
     @Test
@@ -33,8 +27,14 @@ class StandardIndentRuleTest {
     }
 
     @Test
-    fun `a chain of elvis jumps is at one indent`() {
-        assertThatRule("fun f() {\n    val a =\n        first()\n        ?:\n        second()\n        ?:\n        third()\n}\n")
-            .hasNoLintViolations()
+    fun `an elvis jump is at the indent of its first line`() {
+        assertThatRule("fun f() {\n    first()\n    ?:\n    second(\n        2,\n    )\n}\n").hasNoLintViolations()
+    }
+
+    @Test
+    fun `ktlint's indent is kept elsewhere`() {
+        assertThatRule("fun f() {\n  val a = 1\n}\n")
+            .hasLintViolation(2, 1, "Unexpected indentation (2) (should be 4)")
+            .isFormattedAs("fun f() {\n    val a = 1\n}\n")
     }
 }
