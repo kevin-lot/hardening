@@ -8,6 +8,20 @@ import 'package:hardening/src/rules/sorted_functions.dart';
 import 'package:test/test.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
+/// [source] after the fix on the file, or on its first class.
+String? fixed(String source, {bool inClass = false}) {
+  final unit = parseString(content: source).unit;
+  final container = inClass ? containers(unit)[1] : unit;
+  final edits = sortFunctionsEdits(container, source);
+  if (edits == null) return null;
+  var text = source;
+  // From the end: the offsets before stay right.
+  for (final (range, replacement) in edits.reversed) {
+    text = text.replaceRange(range.offset, range.end, replacement);
+  }
+  return text;
+}
+
 void main() {
   defineReflectiveSuite(() {
     defineReflectiveTests(SortedFunctionsTest);
@@ -37,20 +51,6 @@ void main() {
       );
     });
   });
-}
-
-/// [source] after the fix on the file, or on its first class.
-String? fixed(String source, {bool inClass = false}) {
-  final unit = parseString(content: source).unit;
-  final container = inClass ? containers(unit)[1] : unit;
-  final edits = sortFunctionsEdits(container, source);
-  if (edits == null) return null;
-  var text = source;
-  // From the end: the offsets before stay right.
-  for (final (range, replacement) in edits.reversed) {
-    text = text.replaceRange(range.offset, range.end, replacement);
-  }
-  return text;
 }
 
 @reflectiveTest

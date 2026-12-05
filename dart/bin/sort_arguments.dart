@@ -6,6 +6,15 @@ import 'dart:io';
 
 import 'package:hardening/src/cli/sort_file.dart';
 
+/// The Dart files at [path]. [sortFile] leaves generated files as they are.
+Iterable<File> _dartFiles(String path) {
+  if (FileSystemEntity.isFileSync(path)) return [File(path)];
+  return Directory(path)
+      .listSync(recursive: true)
+      .whereType<File>()
+      .where((file) => file.path.endsWith('.dart'));
+}
+
 void main(List<String> paths) {
   if (paths.isEmpty) {
     stderr.writeln('Usage: dart run hardening:sort_arguments <path>...');
@@ -22,13 +31,4 @@ void main(List<String> paths) {
     stdout.writeln(file.path);
   }
   stdout.writeln('$changed files changed.');
-}
-
-/// The Dart files at [path]. [sortFile] leaves generated files as they are.
-Iterable<File> _dartFiles(String path) {
-  if (FileSystemEntity.isFileSync(path)) return [File(path)];
-  return Directory(path)
-      .listSync(recursive: true)
-      .whereType<File>()
-      .where((file) => file.path.endsWith('.dart'));
 }

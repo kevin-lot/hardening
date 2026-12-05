@@ -65,15 +65,6 @@ class _Visitor extends SimpleAstVisitor<void> {
   }
 }
 
-/// The named arguments of [list], in their order in the source.
-List<NamedArgument> namedArguments(ArgumentList list) =>
-    list.arguments.whereType<NamedArgument>().toList();
-
-/// The named arguments of [list], in the order of the rule.
-List<NamedArgument> sortedArguments(ArgumentList list) =>
-    namedArguments(list)
-      ..sort((a, b) => compareArgumentNames(a.name.lexeme, b.name.lexeme));
-
 /// Alphabetical order, then the names of [_last] in their own order.
 int compareArgumentNames(String a, String b) {
   final lastA = _last.indexOf(a);
@@ -83,3 +74,12 @@ int compareArgumentNames(String a, String b) {
   if (lastB == -1) return 1;
   return lastA.compareTo(lastB);
 }
+
+/// The named arguments of [list], in their order in the source.
+List<NamedArgument> namedArguments(ArgumentList list) =>
+    list.arguments.whereType<NamedArgument>().toList();
+
+/// The named arguments of [list], in the order of the rule.
+List<NamedArgument> sortedArguments(ArgumentList list) =>
+    namedArguments(list)
+      ..sort((a, b) => compareArgumentNames(a.name.lexeme, b.name.lexeme));

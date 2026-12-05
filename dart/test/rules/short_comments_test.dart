@@ -50,6 +50,15 @@ void _f() {}
 ''');
   }
 
+  void test_doc_and_line_comments_are_apart() async {
+    await assertNoDiagnostics(r'''
+// One.
+// Two.
+/// Three.
+void f() {}
+''');
+  }
+
   void test_doc_comment_of_three_lines() async {
     await assertDiagnostics(
       r'''
@@ -60,15 +69,6 @@ void f() {}
 ''',
       [lint(0, 28)],
     );
-  }
-
-  void test_doc_and_line_comments_are_apart() async {
-    await assertNoDiagnostics(r'''
-// One.
-// Two.
-/// Three.
-void f() {}
-''');
   }
 
   void test_file_named_g_dart() async {

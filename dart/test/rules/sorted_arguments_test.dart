@@ -10,6 +10,20 @@ import 'package:hardening/src/rules/sorted_arguments.dart';
 import 'package:test/test.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
+/// [source] after the fix on its first argument list.
+String? fixed(String source) {
+  final unit = parseString(content: source).unit;
+  final list = (_Lists()..visitCompilationUnit(unit)).first!;
+  final edits = sortEdits(list, source);
+  if (edits == null) return null;
+  var text = source;
+  // From the end: the offsets before stay right.
+  for (final (range, replacement) in edits.reversed) {
+    text = text.replaceRange(range.offset, range.end, replacement);
+  }
+  return text;
+}
+
 void main() {
   defineReflectiveSuite(() {
     defineReflectiveTests(SortedArgumentsTest);
@@ -27,20 +41,6 @@ void main() {
       expect(fixed('void g() => f(b: 2, // two\n a: 1);'), isNull);
     });
   });
-}
-
-/// [source] after the fix on its first argument list.
-String? fixed(String source) {
-  final unit = parseString(content: source).unit;
-  final list = (_Lists()..visitCompilationUnit(unit)).first!;
-  final edits = sortEdits(list, source);
-  if (edits == null) return null;
-  var text = source;
-  // From the end: the offsets before stay right.
-  for (final (range, replacement) in edits.reversed) {
-    text = text.replaceRange(range.offset, range.end, replacement);
-  }
-  return text;
 }
 
 class _Lists extends RecursiveAstVisitor<void> {

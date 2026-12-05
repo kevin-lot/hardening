@@ -10,6 +10,15 @@ import 'package:hardening/src/rules/no_else.dart';
 import 'package:test/test.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
+/// [source] after the fix on its first `if` statement, or null.
+String? fixed(String source) {
+  final unit = parseString(content: source).unit;
+  final statement = (_Ifs()..visitCompilationUnit(unit)).first!;
+  final edit = dropElseEdit(statement, source);
+  if (edit == null) return null;
+  return source.replaceRange(edit.$1.offset, edit.$1.end, edit.$2);
+}
+
 void main() {
   defineReflectiveSuite(() {
     defineReflectiveTests(NoElseTest);
@@ -56,15 +65,6 @@ void main() {
       );
     });
   });
-}
-
-/// [source] after the fix on its first `if` statement, or null.
-String? fixed(String source) {
-  final unit = parseString(content: source).unit;
-  final statement = (_Ifs()..visitCompilationUnit(unit)).first!;
-  final edit = dropElseEdit(statement, source);
-  if (edit == null) return null;
-  return source.replaceRange(edit.$1.offset, edit.$1.end, edit.$2);
 }
 
 class _Ifs extends RecursiveAstVisitor<void> {
