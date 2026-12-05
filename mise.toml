@@ -4,6 +4,10 @@
 # Lint of the GitHub workflows and of the shell scripts (mise run check).
 actionlint = "1.7.12"
 flutter = "3.50.1-stable"
+# Runs Gradle and is the toolchain of kotlin/ (mise run check).
+java = "temurin-25"
+# Lint of the Kotlin of kotlin/, and the version its rule set compiles against (kotlin/build.gradle.kts).
+ktlint = "1.8.0"
 shellcheck = "0.11.0"
 # Format of the shell scripts, with the options of .editorconfig (mise run check).
 shfmt = "3.15.0"

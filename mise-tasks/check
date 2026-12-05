@@ -3,6 +3,7 @@
 set -euo pipefail
 
 DART_PATH="dart"
+KOTLIN_PATH="kotlin"
 
 check_workflows() {
   actionlint
@@ -22,10 +23,18 @@ check_dart() {
   dart test
 }
 
+check_kotlin() {
+  cd "${KOTLIN_PATH}"
+  ./gradlew --quiet test jar
+  # The rule set checks its own code, with the standard rules of ktlint.
+  ktlint --relative --ruleset=build/libs/hardening-ktlint.jar 'src/**/*.kt' '*.kts'
+}
+
 main() {
   check_workflows
   check_shell
-  check_dart
+  (check_dart)
+  (check_kotlin)
 }
 
 main "$@"

@@ -6,8 +6,8 @@ only checks them.
 
 ## Layout
 
-- One folder for each language: `dart/` (an analyzer plugin), later
-  `rust/`, `shell/`, `github-actions/`.
+- One folder for each language: `dart/` (an analyzer plugin), `kotlin/` (a
+  ktlint rule set), later `rust/`, `shell/`, `github-actions/`.
 - `mise-tasks/check` runs every check, here and in the CI.
 
 ## Rules
@@ -28,6 +28,19 @@ only checks them.
 - The plugin follows the Dart SDK: `analyzer` moves in lockstep with
   `analysis_server_plugin`. Upgrade them together.
 - Commands: `mise run check`, or in `dart/`: `dart test`, `dart analyze`.
+
+## Kotlin
+
+- The rule set follows the ktlint of `mise.toml`: change it there and in
+  `kotlin/build.gradle.kts` together, then
+  `./gradlew dependencies --write-locks`.
+- A fix of sorted-arguments sorts only values that run no code: Kotlin runs
+  the arguments in the order of the source.
+- The Kotlin part of `.editorconfig` is the reference for the projects:
+  some rules replace a standard rule that it disables.
+- Commands: `mise run check`, or in `kotlin/`: `./gradlew test jar`, then
+  `ktlint --format --ruleset=build/libs/hardening-ktlint.jar` on the files
+  a change touches.
 
 ## Memory
 

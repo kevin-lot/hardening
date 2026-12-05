@@ -6,3 +6,7 @@
 # Dart
 .dart_tool/
 build/
+
+# Kotlin
+.gradle/
+.kotlin/

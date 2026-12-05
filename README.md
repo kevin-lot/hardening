@@ -85,6 +85,60 @@ the key (a secret of the project):
     ssh-key: ${{ secrets.HARDENING_DEPLOY_KEY }}
 ```
 
+## Kotlin
+
+A rule set for [ktlint](https://pinterest.github.io/ktlint/), the rule set
+`hardening`. ktlint formats the code and runs these rules. The rules came
+from the project Lite (lite-lsp).
+
+| Rule | What it checks | Rule of CLAUDE.md |
+|---|---|---|
+| `hardening:argument-list` | Arguments before a lambda over several lines: one on each line. Other arguments: on the line of the call when they fit. | Conventions, Kotlin |
+| `hardening:binary-expression` | An expression of operators is on one line when it fits. An elvis over several lines is a jump: `?:` alone on its line. | Conventions, Kotlin |
+| `hardening:chain-wrapping` | A chain is on one line when it fits. If not, each `.` and `?.` starts a line. | Conventions, Kotlin |
+| `hardening:expression-body` | An expression body fits on one line. If not, it is a block with a `return`. | Conventions, Kotlin |
+| `hardening:no-else` | No `else` after an `if` statement. The fix removes it when the `if` branch leaves. | Conventions, no `else` |
+| `hardening:sorted-arguments` | Named arguments are in alphabetical order. A trailing lambda stays last. A list with a positional argument after the named ones stays as it is. | Conventions, Order |
+| `hardening:when-entry` | A branch of a `when` is on the line of its `->` when it fits. If not, it is a block. No blank line between the branches. | Conventions, Kotlin |
+
+The `hardening:standard-*` rules are standard rules of ktlint, changed for
+an elvis over several lines and for a call inside a string. They replace
+the standard rules that `.editorconfig` disables.
+
+Kotlin runs the arguments in the order of the source. So the fix sorts a
+list only when each value runs no code: a literal, a name, a property, a
+lambda or a reference. A list with a call in a value, or with a comment
+between the arguments, is reported only. A property with a getter that
+has an effect is the one risk: run the tests of the project after a fix.
+
+### Use it in a project
+
+Pin the ktlint of Hardening (`ktlint = "1.8.0"` in `mise.toml`): the rule
+API of ktlint can change between versions. Copy the Kotlin part of the
+[`.editorconfig`](.editorconfig) of Hardening into the `.editorconfig` of
+the project. Build the jar once:
+
+```bash
+tool/hardening/kotlin/gradlew --project-dir=tool/hardening/kotlin --quiet jar
+```
+
+Check, then fix, the whole project:
+
+```bash
+ktlint --ruleset=tool/hardening/kotlin/build/libs/hardening-ktlint.jar
+```
+
+```bash
+ktlint --format --ruleset=tool/hardening/kotlin/build/libs/hardening-ktlint.jar
+```
+
+To keep a different order, write the reason next to a suppression:
+
+```kotlin
+// The months in calendar order: the picker shows them so.
+@Suppress("ktlint:hardening:sorted-arguments")
+```
+
 ## Development
 
 ```bash
