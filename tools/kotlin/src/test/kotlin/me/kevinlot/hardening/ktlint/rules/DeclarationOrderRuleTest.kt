@@ -60,6 +60,13 @@ class DeclarationOrderRuleTest {
     }
 
     @Test
+    fun `a moved function gets a blank line`() {
+        val code = "class C {\n    fun f() = 1\n    val a = 1\n}\n"
+        val formatted = "class C {\n    val a = 1\n\n    fun f() = 1\n}\n"
+        assertThatRule(code).hasLintViolation(2, 9, message("f", CLASS_ORDER)).isFormattedAs(formatted)
+    }
+
+    @Test
     fun `a private class goes after the public ones`() {
         val code = "private class A\n\nobject B\n"
         assertThatRule(code).hasLintViolation(1, 15, message("A", FILE_ORDER)).isFormattedAs("object B\n\nprivate class A\n")
@@ -91,6 +98,15 @@ class DeclarationOrderRuleTest {
         val code = "fun String.a() = 1\n\nfun Int.b() = 2\n"
         val formatted = "fun Int.b() = 2\n\nfun String.a() = 1\n"
         assertThatRule(code).hasLintViolation(1, 12, message("a", FILE_ORDER)).isFormattedAs(formatted)
+    }
+
+    @Test
+    fun `moved properties keep their blank lines, and a long one gets one`() {
+        val code =
+            "object O {\n    val a = 1\n    val b = 2\n\n    const val C = 3\n    const val D = 4\n    val e =\n        listOf(1)\n}\n"
+        val formatted =
+            "object O {\n    const val C = 3\n    const val D = 4\n\n    val a = 1\n    val b = 2\n\n    val e =\n        listOf(1)\n}\n"
+        assertThatRule(code).hasLintViolation(2, 9, message("a", CLASS_ORDER)).isFormattedAs(formatted)
     }
 
     @Test

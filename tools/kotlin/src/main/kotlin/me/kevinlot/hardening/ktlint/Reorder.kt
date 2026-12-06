@@ -3,7 +3,9 @@ package me.kevinlot.hardening.ktlint
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.com.intellij.psi.PsiWhiteSpace
+import org.jetbrains.kotlin.com.intellij.psi.impl.source.tree.LeafElement
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtProperty
 
 /** Whether the fix can move [items]: no comment apart from an item, like a section title, which would stay in its place. */
 fun canReorder(items: List<ASTNode>): Boolean {
@@ -37,13 +39,19 @@ fun leadingComments(node: ASTNode): List<ASTNode> {
     return nodes
 }
 
-/** Puts a copy of each of [sorted], with its comment lines, in the place of the item of [items] at its index. */
+/**
+ * Puts a copy of each of [sorted], with its comment lines, in the place of the item of [items] at its index.
+ * Two properties on one line each keep their blank line or its absence. The other declarations get a blank line.
+ */
 fun reorder(
     parent: ASTNode,
     items: List<ASTNode>,
     sorted: List<ASTNode>,
 ) {
     val leadings = items.associateWith { leadingComments(it) }
+    val blanks = items.associateWith { item ->
+        item == items.first() || lineBreaksBefore(leadings.getValue(item).firstOrNull() ?: item) > 1
+    }
     val copies = sorted.map { item -> leadings.getValue(item).map { it.clone() as ASTNode } to item.clone() as ASTNode }
     items.forEachIndexed { index, item ->
         leadings.getValue(item).forEach { parent.removeChild(it) }
@@ -51,4 +59,22 @@ fun reorder(
         comments.forEach { parent.addChild(it, item) }
         parent.replaceChild(item, copy)
     }
+    for (index in 1 until copies.size) {
+        val (comments, copy) = copies[index]
+        val first = comments.firstOrNull() ?: copy
+        val whitespace = first.treePrev as? LeafElement ?: continue
+        if (whitespace.psi !is PsiWhiteSpace || whitespace.treePrev != copies[index - 1].second) continue
+        val group = isShortProperty(copy) && comments.isEmpty() && isShortProperty(copies[index - 1].second)
+        val lines = if (!group || blanks.getValue(sorted[index])) 2 else 1
+        whitespace.rawReplaceWithText("\n".repeat(lines) + whitespace.text.substringAfterLast('\n'))
+    }
+}
+
+/** Whether [node] is a property on one line: only such properties can follow each other without a blank line. */
+private fun isShortProperty(node: ASTNode): Boolean = node.psi is KtProperty && '\n' !in node.text
+
+/** The number of line breaks in the whitespace just before [node]. */
+private fun lineBreaksBefore(node: ASTNode): Int {
+    val whitespace = node.treePrev?.takeIf { it.psi is PsiWhiteSpace } ?: return 0
+    return whitespace.text.count { it == '\n' }
 }
