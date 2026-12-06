@@ -42,12 +42,6 @@ class SortArguments extends ResolvedCorrectionProducer {
   }
 }
 
-/// Whether [token] is inside an argument of [list], after its first token:
-/// a comment there moves with the argument.
-bool _isInside(ArgumentList list, Token token) => list.arguments.any(
-  (argument) => token.offset > argument.offset && token.end <= argument.end,
-);
-
 /// The replacements that sort the named arguments of [list]: each named
 /// argument takes the place of another, with the comments on the lines above
 /// it. Null when a comment is in another place, such as at the end of a line.
@@ -65,6 +59,12 @@ List<(SourceRange, String)>? sortEdits(ArgumentList list, String content) {
         ),
   ];
 }
+
+/// Whether [token] is inside an argument of [list], after its first token:
+/// a comment there moves with the argument.
+bool _isInside(ArgumentList list, Token token) => list.arguments.any(
+  (argument) => token.offset > argument.offset && token.end <= argument.end,
+);
 
 /// The argument of [list] that starts with [token].
 Argument? _startingAt(ArgumentList list, Token token) {

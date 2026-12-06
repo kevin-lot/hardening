@@ -32,11 +32,11 @@ class ShortCommentsRuleTest {
             .hasLintViolationWithoutAutoCorrect(2, 5, message(3))
     }
 
-    private fun message(lines: Int) = "This comment has $lines lines; the most is 2"
-
     @Test
     fun `two lines, and a comment apart`() {
         val code = "/**\n * One.\n * Two.\n */\nfun f() {\n    // One.\n    // Two.\n    g()\n    // Three, apart.\n}\n"
         assertThatRule(code).hasNoLintViolations()
     }
+
+    private fun message(lines: Int) = "This comment has $lines lines; the most is 2"
 }

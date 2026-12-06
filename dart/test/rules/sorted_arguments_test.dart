@@ -10,8 +10,27 @@ import 'package:hardening/src/rules/sorted_arguments.dart';
 import 'package:test/test.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
+void main() {
+  defineReflectiveSuite(() {
+    defineReflectiveTests(SortedArgumentsTest);
+  });
+
+  group('the fix', () {
+    test('sorts the named arguments, positional ones stay', () {
+      expect(
+        _fixed('void g() => f(1, c: 3, a: 1, child: 0, b: 2);'),
+        'void g() => f(1, a: 1, b: 2, c: 3, child: 0);',
+      );
+    });
+
+    test('keeps a list with a comment as it is', () {
+      expect(_fixed('void g() => f(b: 2, // two\n a: 1);'), isNull);
+    });
+  });
+}
+
 /// [source] after the fix on its first argument list.
-String? fixed(String source) {
+String? _fixed(String source) {
   final unit = parseString(content: source).unit;
   final list = (_Lists()..visitCompilationUnit(unit)).first!;
   final edits = sortEdits(list, source);
@@ -22,25 +41,6 @@ String? fixed(String source) {
     text = text.replaceRange(range.offset, range.end, replacement);
   }
   return text;
-}
-
-void main() {
-  defineReflectiveSuite(() {
-    defineReflectiveTests(SortedArgumentsTest);
-  });
-
-  group('the fix', () {
-    test('sorts the named arguments, positional ones stay', () {
-      expect(
-        fixed('void g() => f(1, c: 3, a: 1, child: 0, b: 2);'),
-        'void g() => f(1, a: 1, b: 2, c: 3, child: 0);',
-      );
-    });
-
-    test('keeps a list with a comment as it is', () {
-      expect(fixed('void g() => f(b: 2, // two\n a: 1);'), isNull);
-    });
-  });
 }
 
 class _Lists extends RecursiveAstVisitor<void> {

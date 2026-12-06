@@ -9,6 +9,22 @@ import 'package:analyzer/source/source_range.dart';
 import '../fixes/sort_arguments.dart';
 import '../generated.dart';
 
+/// [source], the file at [path], with the named arguments of each list
+/// sorted. A generated file stays as it is.
+String sortFile(String source, {required String path}) {
+  if (isGenerated(content: source, path: path)) return source;
+  var text = source;
+  // An argument can hold a list of its own: edit the outer lists first,
+  // then parse again for the lists inside.
+  while (true) {
+    final edits = _outermostEdits(text);
+    if (edits.isEmpty) return text;
+    for (final (range, replacement) in edits.reversed) {
+      text = text.replaceRange(range.offset, range.end, replacement);
+    }
+  }
+}
+
 /// The edits of the lists to sort, without one inside another.
 List<(SourceRange, String)> _outermostEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
@@ -24,22 +40,6 @@ List<(SourceRange, String)> _outermostEdits(String text) {
     end = list.end;
   }
   return chosen;
-}
-
-/// [source], the file at [path], with the named arguments of each list
-/// sorted. A generated file stays as it is.
-String sortFile(String source, {required String path}) {
-  if (isGenerated(content: source, path: path)) return source;
-  var text = source;
-  // An argument can hold a list of its own: edit the outer lists first,
-  // then parse again for the lists inside.
-  while (true) {
-    final edits = _outermostEdits(text);
-    if (edits.isEmpty) return text;
-    for (final (range, replacement) in edits.reversed) {
-      text = text.replaceRange(range.offset, range.end, replacement);
-    }
-  }
 }
 
 /// The argument lists of a file, outer ones before the lists inside them.

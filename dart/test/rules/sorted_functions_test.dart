@@ -8,20 +8,6 @@ import 'package:hardening/src/rules/sorted_functions.dart';
 import 'package:test/test.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
-/// [source] after the fix on the file, or on its first class.
-String? fixed(String source, {bool inClass = false}) {
-  final unit = parseString(content: source).unit;
-  final container = inClass ? containers(unit)[1] : unit;
-  final edits = sortFunctionsEdits(container, source);
-  if (edits == null) return null;
-  var text = source;
-  // From the end: the offsets before stay right.
-  for (final (range, replacement) in edits.reversed) {
-    text = text.replaceRange(range.offset, range.end, replacement);
-  }
-  return text;
-}
-
 void main() {
   defineReflectiveSuite(() {
     defineReflectiveTests(SortedFunctionsTest);
@@ -29,12 +15,12 @@ void main() {
 
   group('the fix', () {
     test('keeps a file with a comment before a function as it is', () {
-      expect(fixed('// Why b.\nvoid b() {}\n\nvoid a() {}\n'), isNull);
+      expect(_fixed('// Why b.\nvoid b() {}\n\nvoid a() {}\n'), isNull);
     });
 
     test('moves the doc and the annotations with a method', () {
       expect(
-        fixed(
+        _fixed(
           'class C {\n  /// Bee.\n  @deprecated\n  void b() {}\n\n'
           '  int get x => 1;\n\n  void a() {}\n}\n',
           inClass: true,
@@ -46,11 +32,25 @@ void main() {
 
     test('sorts the functions of a file', () {
       expect(
-        fixed('void c() {}\n\nvoid _b() {}\n\nvoid a() {}\n'),
-        'void a() {}\n\nvoid _b() {}\n\nvoid c() {}\n',
+        _fixed('void c() {}\n\nvoid _b() {}\n\nvoid a() {}\n'),
+        'void a() {}\n\nvoid c() {}\n\nvoid _b() {}\n',
       );
     });
   });
+}
+
+/// [source] after the fix on the file, or on its first class.
+String? _fixed(String source, {bool inClass = false}) {
+  final unit = parseString(content: source).unit;
+  final container = inClass ? containers(unit)[1] : unit;
+  final edits = sortFunctionsEdits(container, source);
+  if (edits == null) return null;
+  var text = source;
+  // From the end: the offsets before stay right.
+  for (final (range, replacement) in edits.reversed) {
+    text = text.replaceRange(range.offset, range.end, replacement);
+  }
+  return text;
 }
 
 @reflectiveTest
@@ -99,11 +99,21 @@ class C {
     );
   }
 
-  void test_private_names_sort_without_the_underscore() async {
+  void test_private_after_public() async {
+    await assertDiagnostics(
+      r'''
+void _a() {}
+void b() {}
+''',
+      [lint(5, 2)],
+    );
+  }
+
+  void test_public_then_private() async {
     await assertNoDiagnostics(r'''
-void a() {}
-void _b() {}
+void b() {}
 void c() {}
+void _a() {}
 ''');
   }
 

@@ -11,18 +11,20 @@ import 'package:analyzer/error/error.dart';
 
 import '../generated.dart';
 
-/// The functions of a file, and the methods of a class, sorted by name.
+/// The functions of a file, and the methods of a class: the public ones,
+/// then the private ones, each group by name.
 class SortedFunctions extends AnalysisRule {
   SortedFunctions()
     : super(
-        description: 'Functions and methods are in alphabetical order.',
+        description:
+            'Functions and methods are public, then private, each by name.',
         name: 'sorted_functions',
       );
 
   static const code = LintCode(
     'sorted_functions',
-    "The function '{0}' is not in alphabetical order.",
-    correctionMessage: 'Try sorting the functions by name.',
+    "The function '{0}' is not in order: public, then private, each by name.",
+    correctionMessage: 'Try sorting the functions.',
   );
 
   @override
@@ -103,11 +105,15 @@ Token nameOf(Declaration function) => switch (function) {
   _ => function.beginToken,
 };
 
-/// [functions] sorted by name. A leading `_` marks a private name, so it
-/// does not count. Functions with the same name keep their order.
+/// [functions] sorted: the public ones, then the private ones (`_`), each
+/// group by name. Functions with the same name keep their order.
 List<Declaration> sortedFunctions(List<Declaration> functions) {
-  String key(Declaration function) =>
-      nameOf(function).lexeme.replaceFirst(RegExp('^_+'), '');
+  String key(Declaration function) {
+    final name = nameOf(function).lexeme;
+    final group = name.startsWith('_') ? '1' : '0';
+    return '$group${name.replaceFirst(RegExp('^_+'), '')}';
+  }
+
   final indices = [for (var i = 0; i < functions.length; i++) i]
     ..sort((a, b) {
       final byName = key(functions[a]).compareTo(key(functions[b]));

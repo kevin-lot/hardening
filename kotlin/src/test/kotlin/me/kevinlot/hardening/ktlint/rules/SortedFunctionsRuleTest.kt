@@ -38,11 +38,16 @@ class SortedFunctionsRuleTest {
         assertThatRule("fun f() {\n    fun b() {}\n    fun a() {}\n}\n").hasNoLintViolations()
     }
 
-    private fun message(name: String) = "The function '$name' is not in alphabetical order"
-
     @Test
     fun `overloads keep their order`() {
         assertThatRule("fun a(x: Int) {}\n\nfun a(x: String) {}\n\nfun b() {}\n").hasNoLintViolations()
+    }
+
+    @Test
+    fun `public functions come before private ones`() {
+        val code = "class C {\n    private fun a() = 1\n\n    fun b() = 2\n}\n"
+        val formatted = "class C {\n    fun b() = 2\n\n    private fun a() = 1\n}\n"
+        assertThatRule(code).hasLintViolation(2, 17, message("a")).isFormattedAs(formatted)
     }
 
     @Test
@@ -51,4 +56,6 @@ class SortedFunctionsRuleTest {
         val formatted = "class T {\n    fun `a test`() {}\n\n    fun `b test`() {}\n}\n"
         assertThatRule(code).hasLintViolation(2, 9, message("b test")).isFormattedAs(formatted)
     }
+
+    private fun message(name: String) = "The function '$name' is not in order: public, then private, each by name"
 }

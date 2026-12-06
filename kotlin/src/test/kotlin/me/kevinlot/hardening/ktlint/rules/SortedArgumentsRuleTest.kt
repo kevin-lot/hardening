@@ -37,8 +37,6 @@ class SortedArgumentsRuleTest {
             .isFormattedAs("@Foo(a = 1, b = 2)\nval x = 1\n")
     }
 
-    private fun message(name: String) = "The named argument '$name' is not in alphabetical order"
-
     @Test
     fun `named arguments after positional ones are sorted`() {
         assertThatRule("val x = f(0, c = 3, a = 1, b = 2)\n")
@@ -71,4 +69,6 @@ class SortedArgumentsRuleTest {
             "val x =\n    f(\n        a = { g() },\n        b = \"\$name px\",\n        c = Color.Red,\n        d = -1,\n    )\n"
         assertThatRule(code).hasLintViolation(3, 9, message("c")).isFormattedAs(formatted)
     }
+
+    private fun message(name: String) = "The named argument '$name' is not in alphabetical order"
 }

@@ -51,17 +51,17 @@ abstract class StandardWrapper(
         delegate.beforeFirstNode(editorConfig)
     }
 
-    private fun filter(emit: Emit): (Int, String, Boolean) -> AutocorrectDecision {
-        return { offset, message, canBeAutoCorrected ->
-            if (keep(message)) emit(offset, message, canBeAutoCorrected) else AutocorrectDecision.NO_AUTOCORRECT
-        }
-    }
-
     /** A report of the standard rule kept. */
     open fun keep(message: String): Boolean = true
 
     /** A node the standard rule visits. */
     open fun visits(node: ASTNode): Boolean = true
+
+    private fun filter(emit: Emit): (Int, String, Boolean) -> AutocorrectDecision {
+        return { offset, message, canBeAutoCorrected ->
+            if (keep(message)) emit(offset, message, canBeAutoCorrected) else AutocorrectDecision.NO_AUTOCORRECT
+        }
+    }
 }
 
 /**

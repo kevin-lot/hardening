@@ -10,15 +10,6 @@ import 'package:hardening/src/rules/no_else.dart';
 import 'package:test/test.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
-/// [source] after the fix on its first `if` statement, or null.
-String? fixed(String source) {
-  final unit = parseString(content: source).unit;
-  final statement = (_Ifs()..visitCompilationUnit(unit)).first!;
-  final edit = dropElseEdit(statement, source);
-  if (edit == null) return null;
-  return source.replaceRange(edit.$1.offset, edit.$1.end, edit.$2);
-}
-
 void main() {
   defineReflectiveSuite(() {
     defineReflectiveTests(NoElseTest);
@@ -26,19 +17,19 @@ void main() {
 
   group('the fix', () {
     test('keeps an else after a branch that does not leave', () {
-      expect(fixed('void f(bool a) {\n  if (a) g(); else h();\n}\n'), isNull);
+      expect(_fixed('void f(bool a) {\n  if (a) g(); else h();\n}\n'), isNull);
     });
 
     test('keeps an else next to a comment', () {
       const source =
           'void f(bool a) {\n  if (a) {\n    return;\n  } // why\n'
           '  else {\n    h();\n  }\n}\n';
-      expect(fixed(source), isNull);
+      expect(_fixed(source), isNull);
     });
 
     test('moves an else if after a branch that continues', () {
       expect(
-        fixed(
+        _fixed(
           'void f(List<int> xs) {\n  for (final x in xs) {\n'
           '    if (x > 0) continue; else if (x < 0) g(x);\n  }\n}\n',
         ),
@@ -49,7 +40,7 @@ void main() {
 
     test('moves the else block one level out', () {
       expect(
-        fixed(
+        _fixed(
           'void f(bool a) {\n  if (a) {\n    g();\n    return;\n  } else {\n'
           '    h();\n\n    i();\n  }\n}\n',
         ),
@@ -60,11 +51,22 @@ void main() {
 
     test('removes an else after a throw', () {
       expect(
-        fixed('void f(bool a) {\n  if (a) throw 1; else {\n    h();\n  }\n}\n'),
+        _fixed(
+          'void f(bool a) {\n  if (a) throw 1; else {\n    h();\n  }\n}\n',
+        ),
         'void f(bool a) {\n  if (a) throw 1;\n  h();\n}\n',
       );
     });
   });
+}
+
+/// [source] after the fix on its first `if` statement, or null.
+String? _fixed(String source) {
+  final unit = parseString(content: source).unit;
+  final statement = (_Ifs()..visitCompilationUnit(unit)).first!;
+  final edit = dropElseEdit(statement, source);
+  if (edit == null) return null;
+  return source.replaceRange(edit.$1.offset, edit.$1.end, edit.$2);
 }
 
 class _Ifs extends RecursiveAstVisitor<void> {
