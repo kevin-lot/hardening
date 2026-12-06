@@ -17,9 +17,11 @@ that apply them in each project.
 ## Layout
 
 ```
-rules/              The rules for the other projects, one rule in each file.
-  TEMPLATE.md       The template of a rule.
-  index.md          The file that the projects import.
+skills/hardening/   The skill that the projects load.
+  SKILL.md          The steps: read the rules, write the code, check it.
+  rules/            The rules for the other projects, one rule in each file.
+    TEMPLATE.md     The template of a rule.
+    index.md        The file that imports each rule.
 tasks/
   hardening/        The mise tasks that the projects include.
 tools/
@@ -36,7 +38,7 @@ warning. The `check` of Hardening must not replace the `check` of a project.
 
 ## Rules
 
-Each rule is a Markdown file in `rules/`, in English ASD-STE100. The text
+Each rule is a Markdown file in `skills/hardening/rules/`, in English ASD-STE100. The text
 is for the agents. A YAML header is for the tasks:
 
 ```yaml
@@ -68,7 +70,7 @@ Hardening is strict: most style rules are `HARD_STYLE`.
 The rules come from these sources, from the most general to the most
 specific:
 
-1. `rules/` of Hardening.
+1. `skills/hardening/rules/` of Hardening.
 2. `~/Documents/dev/CLAUDE.md`.
 3. The `CLAUDE.md` of the project.
 
@@ -76,8 +78,9 @@ When two sources do not agree, the level decides first, then the rank of
 the source. The `CLAUDE.md` of Hardening is not a source: it is about the
 development of Hardening only.
 
-Each rule that a tool checks is only in `rules/`. `~/Documents/dev/CLAUDE.md`
-keeps the persona and the workflow, and refers to `rules/`. This file is
+Each rule that a tool checks is only in `skills/hardening/rules/`.
+`~/Documents/dev/CLAUDE.md` keeps the persona and the workflow, and refers
+to these rules. This file is
 only on one computer: the CI, the cloud agents and the other contributors do
 not see it.
 
@@ -138,7 +141,7 @@ without a reason. It also finds the other ways to turn a rule off:
 | `hardening:audit` | Reads the GitHub settings. It changes nothing. | Yes | No |
 | `hardening:check` | Checks the code, the repository and the managed files. | Yes | Yes |
 | `hardening:fix` | Applies the automatic fixes, to all the project or to the files given. | Yes | No |
-| `hardening:uninstall` | Removes the managed blocks and the import line. It keeps the exceptions. | Yes | No |
+| `hardening:uninstall` | Removes the managed blocks and the link to the skill. It keeps the exceptions outside the blocks. | Yes | No |
 | `hardening:update` | Moves the submodule to the last commit, then writes the managed files. | Yes | No |
 
 The `check` of the project runs `hardening:check`. The CI runs
@@ -149,14 +152,30 @@ settings of the administration, such as `sha_pinning_required`.
 
 ### Managed files
 
-`hardening:update` writes these parts. Outside them, the project is free.
+`hardening:update` writes these parts. Each one is a block between the
+marks `>>> hardening` and `<<< hardening`, in a comment of the format.
+Outside the blocks, the project is free.
 
-- `.editorconfig`: the Kotlin configuration.
-- `analysis_options.yaml`: the key `plugins.hardening`, and
-  `tools/hardening/**` in `analyzer.exclude`. YAML keys are unique, so
-  marks cannot merge a block with the keys of the project: yq changes
-  these keys.
-- `CLAUDE.md`: the first line, `@tools/hardening/rules/index.md`.
+| File | Block | Place |
+|---|---|---|
+| `.editorconfig` | The Kotlin configuration. | Before the first section. |
+| `.gitignore` | `.claude/skills/hardening`. | At the end. |
+| `analysis_options.yaml` | `tools/hardening/**`. | First in `analyzer.exclude`. |
+| `analysis_options.yaml` | The key `hardening`, with the exceptions of the project. | First in `plugins`. |
+| `CLAUDE.md` | One line: load the skill `/hardening`. HTML comments mark it: Claude Code drops them. | At the top. |
+
+YAML keys are unique, so `analysis_options.yaml` has two blocks, one under
+each key. `update` makes a key that is missing, and `uninstall` removes a
+key that stays empty.
+
+`update` also writes the link `.claude/skills/hardening` to the skill of the
+submodule. Git ignores the link. In a project, Claude Code gives the path
+of the link as the folder of the skill, so the links in the skill stay in
+the skill folder.
+
+`update` stops on a part of the old layout: the long mark, the import line
+of `CLAUDE.md`, or a `hardening` key outside a block. The user removes it by
+hand.
 
 The project does not check the code of Hardening. Hardening checks its own
 code with its own rules, in its own `mise run check`.

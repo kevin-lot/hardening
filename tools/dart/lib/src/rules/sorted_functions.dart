@@ -1,4 +1,4 @@
-/// Checks the rule rules/order.md of Hardening for functions.
+/// Checks the rule skills/hardening/rules/order.md of Hardening for functions.
 library;
 
 import 'package:analyzer/analysis_rule/analysis_rule.dart';

@@ -8,7 +8,7 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
 
 /**
- * Checks the rule rules/no-infix.md: no `infix` function, because one more parameter changes each call.
+ * Checks the rule skills/hardening/rules/no-infix.md: no `infix` function, because one more parameter changes each call.
  * A call of an `infix` function of a library stays possible.
  */
 class NoInfixDeclarationRule : HardeningRule(id = "hardening:no-infix-declaration") {

@@ -2,19 +2,22 @@
 # It is not executable, so mise does not show it as a task.
 # shellcheck shell=bash
 
-readonly BEGIN_MARK="# >>> hardening: managed by mise run hardening:update"
-readonly END_MARK="# <<< hardening"
+readonly BEGIN_MARK=">>> hardening"
+readonly END_MARK="<<< hardening"
 # The real folder of Hardening: the parent of tasks/lib.
 HARDENING_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly HARDENING_PATH
-readonly IMPORT_LINE="@tools/hardening/rules/index.md"
 readonly KOTLIN_PATH="${HARDENING_PATH}/tools/kotlin"
-readonly MANAGED_FILES=".editorconfig analysis_options.yaml CLAUDE.md"
+readonly MANAGED_FILES=".editorconfig .gitignore analysis_options.yaml CLAUDE.md"
 readonly PROJECT_PATH="${MISE_PROJECT_ROOT:-${PWD}}"
 readonly RULESET_PATH="${KOTLIN_PATH}/build/libs/hardening-ktlint.jar"
+readonly SKILL_LINK_PATH=".claude/skills/hardening"
 readonly SUBMODULE_PATH="tools/hardening"
 readonly DART_EXCLUDE="${SUBMODULE_PATH}/**"
 readonly DART_PLUGIN_PATH="${SUBMODULE_PATH}/tools/dart"
+# A mark line: a comment of the format around the mark, with any indent.
+readonly BEGIN_REGEX="^[[:space:]]*(#|<!--) ${BEGIN_MARK}( -->)?[[:space:]]*\$"
+readonly END_REGEX="^[[:space:]]*(#|<!--) ${END_MARK}( -->)?[[:space:]]*\$"
 
 # Builds the ktlint rule set. Gradle does nothing when it is up to date.
 build_ruleset() {
@@ -25,11 +28,11 @@ build_ruleset() {
 # block would then replace the exceptions of that section.
 check_block_first() {
   local file_path="${PROJECT_PATH}/.editorconfig"
-  if ! grep --fixed-strings --line-regexp --quiet -- "${BEGIN_MARK}" "${file_path}" 2>/dev/null; then
+  if ! has_block "${file_path}"; then
     return
   fi
-  if BEGIN="${BEGIN_MARK}" awk '
-    $0 == ENVIRON["BEGIN"] { exit 0 }
+  if awk -v begin="${BEGIN_REGEX}" '
+    $0 ~ begin { exit 0 }
     /^\[/ { exit 1 }
   ' "${file_path}"; then
     return
@@ -124,6 +127,27 @@ check_mise_lock() {
   fail "The CI does not install with the lock. Set MISE_LOCKED: \"1\" in the env of jdx/mise-action."
 }
 
+# Fails when a file still has a part of the old layout of Hardening. The
+# user removes it by hand: update would add a second copy.
+check_old_layout() {
+  local file_path found=""
+  for file_path in "$@"; do
+    if [[ ! -f "${file_path}" ]]; then
+      continue
+    fi
+    found="${found}$(awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" -v name="${file_path##*/}" '
+      $0 ~ begin { on = 1 }
+      /^# >>> hardening: managed/ || $0 == "@tools/hardening/rules/index.md" ||
+        (!on && ($0 == "  hardening:" || $0 == "    - tools/hardening/**")) { printf "  %s:%d: %s\n", name, NR, $0 }
+      $0 ~ end { on = 0 }
+    ' "${file_path}")"$'\n'
+  done
+  if [[ -z "${found//$'\n'/}" ]]; then
+    return
+  fi
+  fail "Remove these lines of the old layout by hand, then run mise run hardening:update:"$'\n'"${found}"
+}
+
 # Fails when a rule of Hardening is off without a reason. The reason is a
 # comment in the lines just above, with no blank line between them.
 check_reasons() {
@@ -167,6 +191,50 @@ check_workflows() {
   return "${status}"
 }
 
+# The block of CLAUDE.md: Claude Code drops HTML comments, so the marks cost
+# no tokens.
+claude_block() {
+  printf '%s\n' "<!-- ${BEGIN_MARK} -->" \
+    "Load the skill \`/hardening\` before you change code, and follow its last step when the change is done." \
+    "<!-- ${END_MARK} -->"
+}
+
+# The block of analysis_options.yaml in analyzer.exclude.
+dart_exclude_block() {
+  printf '%s\n' "    # ${BEGIN_MARK}" "    - ${DART_EXCLUDE}" "    # ${END_MARK}"
+}
+
+# The block of analysis_options.yaml in plugins. A rule that is false stays
+# false with the comments above it: it is an exception of the project.
+dart_plugin_block() {
+  local file_path="$1"
+  printf '%s\n' "  # ${BEGIN_MARK}" "  hardening:" "    path: ${DART_PLUGIN_PATH}" "    diagnostics:"
+  RULES="$(dart_rules)" awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
+    $0 ~ begin { on = 1; next }
+    $0 ~ end { on = 0; next }
+    on && /^[[:space:]]*#/ { comments = comments $0 "\n"; next }
+    on && match($0, /^[[:space:]]+[a-z_]+:[[:space:]]*false[[:space:]]*$/) {
+      rule = $0
+      sub(/^[[:space:]]+/, "", rule)
+      sub(/:.*/, "", rule)
+      kept[rule] = comments
+    }
+    { comments = "" }
+    END {
+      count = split(ENVIRON["RULES"], rules, /[[:space:]]+/)
+      for (n = 1; n <= count; n++) {
+        if (rules[n] == "") continue
+        if (rules[n] in kept) {
+          printf "%s      %s: false\n", kept[rules[n]], rules[n]
+          continue
+        }
+        printf "      %s: true\n", rules[n]
+      }
+    }
+  ' "${file_path}"
+  printf '%s\n' "  # ${END_MARK}"
+}
+
 # The ids of the rules of the Dart plugin: one file in rules/ for each.
 dart_rules() {
   local rule_path
@@ -177,10 +245,10 @@ dart_rules() {
 
 # The managed block of .editorconfig, with its marks.
 editorconfig_block() {
-  BEGIN="${BEGIN_MARK}" END="${END_MARK}" awk '
-    $0 == ENVIRON["BEGIN"] { on = 1 }
+  awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
+    $0 ~ begin { on = 1 }
     on { print }
-    $0 == ENVIRON["END"] { on = 0 }
+    $0 ~ end { on = 0 }
   ' "${HARDENING_PATH}/.editorconfig"
 }
 
@@ -203,6 +271,16 @@ fix_gradle_checksum() {
   done
 }
 
+# The block of .gitignore: the link to the skill is not in git.
+gitignore_block() {
+  printf '%s\n' "# ${BEGIN_MARK}" "${SKILL_LINK_PATH}" "# ${END_MARK}"
+}
+
+# Whether the file has a managed block.
+has_block() {
+  grep --extended-regexp --quiet -- "${BEGIN_REGEX}" "$1" 2>/dev/null
+}
+
 # Whether the language is in the languages of the project.
 has_language() {
   in_list "$1" "$(languages)"
@@ -218,7 +296,7 @@ has_reason() {
     END {
       for (n = target - 1; n >= 1; n--) {
         if (lines[n] ~ /^[[:space:]]*$/) exit 1
-        if (lines[n] ~ /^[[:space:]]*(\/\/|#)/ && lines[n] !~ /ignore(_for_file)?:|Suppress|ktlint_|zizmor:/) exit 0
+        if (lines[n] ~ /^[[:space:]]*(\/\/|#)/ && lines[n] !~ /ignore(_for_file)?:|Suppress|ktlint_|zizmor:|[<>]{3} hardening/) exit 0
       }
       exit 1
     }
@@ -266,20 +344,23 @@ languages() {
   echo "${found# }"
 }
 
-# Removes the managed block and the blank lines at the end of the file.
-# Removes the file when nothing stays in it.
+# Removes each managed block, the blank lines just after it, and the blank
+# lines at the start and at the end. Removes the file when nothing stays.
 remove_block() {
   local file_path="$1" tmp_path
   if [[ ! -f "${file_path}" ]]; then
     return
   fi
   tmp_path="$(mktemp)"
-  BEGIN="${BEGIN_MARK}" END="${END_MARK}" awk '
-    $0 == ENVIRON["BEGIN"] { skip = 1; next }
-    skip && $0 == ENVIRON["END"] { skip = 0; next }
+  awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
+    $0 ~ begin { skip = 1; next }
+    skip && $0 ~ end { skip = 0; after = 1; next }
     skip { next }
-    /^$/ { blanks = blanks "\n"; next }
-    { printf "%s%s\n", blanks, $0; blanks = "" }
+    /^[[:space:]]*$/ {
+      if (!after && printed) blanks = blanks "\n"
+      next
+    }
+    { after = 0; printed = 1; printf "%s%s\n", blanks, $0; blanks = "" }
   ' "${file_path}" >"${tmp_path}"
   mv "${tmp_path}" "${file_path}"
   if [[ ! -s "${file_path}" ]]; then
@@ -287,41 +368,58 @@ remove_block() {
   fi
 }
 
-# Removes the import of the rules from the first line, and the blank line
-# after it.
-remove_claude_import() {
-  local file_path="$1" tmp_path
-  if [[ ! -f "${file_path}" ]]; then
-    return
-  fi
-  tmp_path="$(mktemp)"
-  IMPORT="${IMPORT_LINE}" awk '
-    NR == 1 && $0 == ENVIRON["IMPORT"] { removed = 1; next }
-    NR == 2 && removed && $0 == "" { next }
-    { print }
-  ' "${file_path}" >"${tmp_path}"
-  mv "${tmp_path}" "${file_path}"
-  if [[ ! -s "${file_path}" ]]; then
-    rm -f "${file_path}"
-  fi
-}
-
-# Removes the plugin and the exclude that write_dart_options adds.
+# Removes the blocks of analysis_options.yaml, and the keys that stay empty.
 remove_dart_options() {
   local file_path="$1"
+  remove_block "${file_path}"
   if [[ ! -f "${file_path}" ]]; then
     return
   fi
-  exclude="${DART_EXCLUDE}" yq_in_place '
-    del(.plugins.hardening)
-    | del(.analyzer.exclude[] | select(. == strenv(exclude)))
-    | del(.plugins | select(length == 0))
-    | del(.analyzer.exclude | select(length == 0))
-    | del(.analyzer | select(length == 0))
-  ' "${file_path}"
-  if [[ "$(yq 'length == 0' "${file_path}")" == "true" ]]; then
-    rm -f "${file_path}"
+  remove_empty_keys "${file_path}"
+  if grep --quiet --invert-match --extended-regexp '^[[:space:]]*$' "${file_path}"; then
+    return
   fi
+  rm -f "${file_path}"
+}
+
+# Removes the keys analyzer, exclude and plugins when they have no value and
+# no child. The exclude key goes first, then its analyzer key.
+remove_empty_keys() {
+  local file_path="$1" pass tmp_path
+  for pass in exclude parents; do
+    tmp_path="$(mktemp)"
+    awk -v pass="${pass}" '
+      { lines[NR] = $0 }
+      END {
+        for (n = 1; n <= NR; n++) {
+          if (is_empty_key(n)) continue
+          print lines[n]
+        }
+      }
+      function is_empty_key(n,    indent, next_line, m) {
+        if (pass == "exclude" && lines[n] !~ /^  exclude:[[:space:]]*$/) return 0
+        if (pass == "parents" && lines[n] !~ /^(analyzer|plugins):[[:space:]]*$/) return 0
+        indent = (pass == "exclude") ? 2 : 0
+        for (m = n + 1; m <= NR; m++) {
+          if (lines[m] ~ /^[[:space:]]*$/) continue
+          next_line = lines[m]
+          match(next_line, /^ */)
+          return RLENGTH <= indent
+        }
+        return 1
+      }
+    ' "${file_path}" >"${tmp_path}"
+    mv "${tmp_path}" "${file_path}"
+  done
+}
+
+# Removes the link to the skill, and the folders of .claude that stay empty.
+remove_skill_link() {
+  local link_path="${PROJECT_PATH}/${SKILL_LINK_PATH}"
+  if [[ -L "${link_path}" ]]; then
+    rm -f "${link_path}"
+  fi
+  rmdir "${PROJECT_PATH}/.claude/skills" "${PROJECT_PATH}/.claude" 2>/dev/null || true
 }
 
 # Stops in the CI: the task changes files, and only a person runs it.
@@ -357,84 +455,87 @@ wrapper_properties() {
   git -C "${PROJECT_PATH}" ls-files -- ':(glob)**/gradle/wrapper/gradle-wrapper.properties'
 }
 
-# Replaces the managed block, or puts it before the first section. The last
-# section wins, so the exceptions of the project must come after the block.
+# Replaces the managed block, or puts it in its place: before the first
+# section, at the top or at the end. In .editorconfig, the last section
+# wins, so the exceptions of the project must come after the block.
 write_block() {
-  local file_path="$1" block="$2" tmp_path
+  local block="$2" file_path="$1" place="$3" tmp_path
   if [[ ! -f "${file_path}" ]]; then
     printf '%s\n' "${block}" >"${file_path}"
     return
   fi
   tmp_path="$(mktemp)"
-  if ! grep --fixed-strings --line-regexp --quiet -- "${BEGIN_MARK}" "${file_path}"; then
-    BLOCK="${block}" awk '
-      !done && /^\[/ { print ENVIRON["BLOCK"]; print ""; done = 1 }
-      { print }
-      END { if (!done) { print ""; print ENVIRON["BLOCK"] } }
+  if has_block "${file_path}"; then
+    BLOCK="${block}" awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
+      $0 ~ begin { print ENVIRON["BLOCK"]; skip = 1; next }
+      skip && $0 ~ end { skip = 0; next }
+      !skip { print }
     ' "${file_path}" >"${tmp_path}"
     mv "${tmp_path}" "${file_path}"
     return
   fi
-  BEGIN="${BEGIN_MARK}" BLOCK="${block}" END="${END_MARK}" awk '
-    $0 == ENVIRON["BEGIN"] { print ENVIRON["BLOCK"]; skip = 1; next }
-    skip && $0 == ENVIRON["END"] { skip = 0; next }
-    !skip { print }
+  BLOCK="${block}" awk -v place="${place}" '
+    NR == 1 && place == "top" { print ENVIRON["BLOCK"]; print ""; done = 1 }
+    !done && place == "section" && /^\[/ { print ENVIRON["BLOCK"]; print ""; done = 1 }
+    { print }
+    END { if (!done) { print ""; print ENVIRON["BLOCK"] } }
   ' "${file_path}" >"${tmp_path}"
   mv "${tmp_path}" "${file_path}"
 }
 
-# Puts the import of the rules on the first line of CLAUDE.md.
-write_claude_import() {
-  local file_path="$1" tmp_path
-  if [[ ! -f "${file_path}" ]]; then
-    printf '%s\n' "${IMPORT_LINE}" >"${file_path}"
-    return
-  fi
-  if [[ "$(head -n 1 "${file_path}")" == "${IMPORT_LINE}" ]]; then
-    return
-  fi
-  tmp_path="$(mktemp)"
-  {
-    printf '%s\n\n' "${IMPORT_LINE}"
-    cat "${file_path}"
-  } >"${tmp_path}"
-  mv "${tmp_path}" "${file_path}"
-}
-
-# Sets the plugin of Hardening in analysis_options.yaml. YAML keys are
-# unique, so yq changes the keys: a block between marks cannot merge.
-# A rule that is false stays false: it is an exception of the project.
+# Writes the two blocks of analysis_options.yaml. YAML keys are unique, so
+# each block goes under its key: analyzer.exclude and plugins.
 write_dart_options() {
-  local file_path="$1" rule rules
-  rules="$(dart_rules)"
+  local exclude_block file_path="$1" plugin_block tmp_path
   touch "${file_path}"
-  yq_in_place "
-    .plugins.hardening.path = \"${DART_PLUGIN_PATH}\"
-    | .plugins.hardening.diagnostics |= (. // {})
-    | .analyzer.exclude = ((.analyzer.exclude // []) + [\"${DART_EXCLUDE}\"] | unique | sort)
-  " "${file_path}"
-  for rule in ${rules}; do
-    yq_in_place "with(.plugins.hardening.diagnostics; select(has(\"${rule}\") | not) | .${rule} = true)" "${file_path}"
-  done
-  for rule in $(yq '.plugins.hardening.diagnostics | keys | .[]' "${file_path}"); do
-    if in_list "${rule}" "${rules}"; then
-      continue
-    fi
-    yq_in_place "del(.plugins.hardening.diagnostics.${rule})" "${file_path}"
-  done
-  yq_in_place '.plugins.hardening.diagnostics |= sort_keys(.)' "${file_path}"
+  plugin_block="$(dart_plugin_block "${file_path}")"
+  exclude_block="$(dart_exclude_block)"
+  remove_block "${file_path}"
+  touch "${file_path}"
+  tmp_path="$(mktemp)"
+  EXCLUDE="${exclude_block}" PLUGIN="${plugin_block}" awk '
+    { lines[NR] = $0 }
+    /^  exclude:[[:space:]]*$/ && in_analyzer { exclude_line = NR }
+    /^[^[:space:]#]/ { in_analyzer = ($0 ~ /^analyzer:[[:space:]]*$/) }
+    /^analyzer:[[:space:]]*$/ { analyzer_line = NR }
+    /^plugins:[[:space:]]*$/ { plugins_line = NR }
+    END {
+      if (!analyzer_line) { print "analyzer:"; print "  exclude:"; print ENVIRON["EXCLUDE"] }
+      for (n = 1; n <= NR; n++) {
+        print lines[n]
+        if (n == exclude_line) print ENVIRON["EXCLUDE"]
+        if (n == analyzer_line && !exclude_line) { print "  exclude:"; print ENVIRON["EXCLUDE"] }
+        if (n == plugins_line) print ENVIRON["PLUGIN"]
+      }
+      if (!plugins_line) { if (NR) print ""; print "plugins:"; print ENVIRON["PLUGIN"] }
+    }
+  ' "${file_path}" >"${tmp_path}"
+  mv "${tmp_path}" "${file_path}"
 }
 
 # Writes the managed files of the project into the folder.
 write_managed_files() {
   local target_path="$1"
-  write_claude_import "${target_path}/CLAUDE.md"
+  check_old_layout "${target_path}/.editorconfig" "${target_path}/analysis_options.yaml" "${target_path}/CLAUDE.md"
+  write_block "${target_path}/CLAUDE.md" "$(claude_block)" top
+  write_block "${target_path}/.gitignore" "$(gitignore_block)" end
   if has_language dart; then
     write_dart_options "${target_path}/analysis_options.yaml"
   fi
   if has_language kotlin; then
-    write_block "${target_path}/.editorconfig" "$(editorconfig_block)"
+    write_block "${target_path}/.editorconfig" "$(editorconfig_block)" section
   fi
+}
+
+# Links the skill of the submodule into the project: Claude Code loads it,
+# and git ignores it. A folder of the project with the same name stays.
+write_skill_link() {
+  local link_path="${PROJECT_PATH}/${SKILL_LINK_PATH}"
+  if [[ -e "${link_path}" && ! -L "${link_path}" ]]; then
+    fail "${SKILL_LINK_PATH} is not a link of Hardening. Move it, then run mise run hardening:update."
+  fi
+  mkdir -p "${PROJECT_PATH}/.claude/skills"
+  ln -sfn "../../${SUBMODULE_PATH}/skills/hardening" "${link_path}"
 }
 
 # Writes the zizmor configuration: the one of the project keeps its
@@ -449,15 +550,4 @@ write_zizmor_config() {
     # shellcheck disable=SC2016 # $item is a variable of yq, not of the shell.
     yq eval-all '. as $item ireduce ({}; . * $item)' "${project_config_path}" "${hardening_config_path}" >"$1"
   done
-}
-
-# Edits a YAML file with yq. yq removes the blank lines but keeps the
-# comments, so a mark comment stands in for each blank line.
-yq_in_place() {
-  local expression="$1" file_path="$2" tmp_path
-  tmp_path="$(mktemp)"
-  sed 's/^[[:space:]]*$/#hardening-blank/' "${file_path}" >"${tmp_path}"
-  yq --inplace "${expression}" "${tmp_path}"
-  sed 's/^[[:space:]]*#hardening-blank$//' "${tmp_path}" >"${file_path}"
-  rm -f "${tmp_path}"
 }

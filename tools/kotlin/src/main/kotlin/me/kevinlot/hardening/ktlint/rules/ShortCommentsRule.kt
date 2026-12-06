@@ -33,7 +33,7 @@ fun countedLines(block: List<PsiComment>): Int {
     return count
 }
 
-/** Checks the rule rules/short-comments.md of Hardening. Code blocks do not count. */
+/** Checks the rule skills/hardening/rules/short-comments.md of Hardening. Code blocks do not count. */
 class ShortCommentsRule : HardeningRule(id = "hardening:short-comments") {
     override fun before(
         node: ASTNode,

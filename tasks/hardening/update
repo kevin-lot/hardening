@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 #MISE description="Move Hardening to its last commit, then write the managed files"
-#MISE tools={yq="4.54.3"}
 set -euo pipefail
 
 # shellcheck source=tasks/lib/hardening.sh
@@ -26,6 +25,7 @@ main() {
   fi
   echo "hardening: languages: $(languages)"
   write_managed_files "${PROJECT_PATH}"
+  write_skill_link
 }
 
 main "$@"

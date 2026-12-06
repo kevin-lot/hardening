@@ -1,25 +1,25 @@
 # Hardening
 
 Hardening makes projects stricter. It gives the rules, in
-[rules/](rules/index.md), and the tools that check them, one tool for each
+[skills/hardening/rules/](skills/hardening/rules/index.md), and the tools that check them, one tool for each
 language. The strategy is in [docs/strategy.md](docs/strategy.md).
 
 ## Rules
 
 | Rule | Dart | Kotlin |
 |---|---|---|
-| [GitHub Actions security](rules/github-actions-security.md) | zizmor | zizmor |
-| [GitHub settings](rules/github-settings.md) | `hardening:audit` | `hardening:audit` |
-| [Gradle checksum](rules/gradle-checksum.md) | | `hardening:check` |
-| [Kotlin layout](rules/kotlin-layout.md) | `dart format` | [Layout rules](tools/kotlin/README.md#layout-rules) |
-| [mise lock](rules/mise-lock.md) | `hardening:check` | `hardening:check` |
-| [No else](rules/no-else.md) | `no_else` | `hardening:no-else` |
-| [No infix](rules/no-infix.md) | | `hardening:no-infix-declaration` |
-| [Order](rules/order.md): named arguments | `sorted_arguments` | `hardening:sorted-arguments` |
-| [Order](rules/order.md): kinds of declarations | `declaration_order` | `hardening:declaration-order` |
-| [Order](rules/order.md): functions, in groups | `sorted_functions` | `hardening:sorted-functions` |
-| [Order](rules/order.md): named parameters | `sorted_parameters` | |
-| [Short comments](rules/short-comments.md) | `short_comments` | `hardening:short-comments` |
+| [GitHub Actions security](skills/hardening/rules/github-actions-security.md) | zizmor | zizmor |
+| [GitHub settings](skills/hardening/rules/github-settings.md) | `hardening:audit` | `hardening:audit` |
+| [Gradle checksum](skills/hardening/rules/gradle-checksum.md) | | `hardening:check` |
+| [Kotlin layout](skills/hardening/rules/kotlin-layout.md) | `dart format` | [Layout rules](tools/kotlin/README.md#layout-rules) |
+| [mise lock](skills/hardening/rules/mise-lock.md) | `hardening:check` | `hardening:check` |
+| [No else](skills/hardening/rules/no-else.md) | `no_else` | `hardening:no-else` |
+| [No infix](skills/hardening/rules/no-infix.md) | | `hardening:no-infix-declaration` |
+| [Order](skills/hardening/rules/order.md): named arguments | `sorted_arguments` | `hardening:sorted-arguments` |
+| [Order](skills/hardening/rules/order.md): kinds of declarations | `declaration_order` | `hardening:declaration-order` |
+| [Order](skills/hardening/rules/order.md): functions, in groups | `sorted_functions` | `hardening:sorted-functions` |
+| [Order](skills/hardening/rules/order.md): named parameters | `sorted_parameters` | |
+| [Short comments](skills/hardening/rules/short-comments.md) | `short_comments` | `hardening:short-comments` |
 
 Each rule has a fix, but the comment rule has no fix. The rules do not
 check generated files.
@@ -70,10 +70,14 @@ check generated files.
 A project does not pin ktlint itself: `mise run hardening:fix -- <file>`
 formats a file with the ktlint of Hardening.
 
-The managed files are the `.editorconfig` block, the `hardening` plugin of
-`analysis_options.yaml`, and the first line of `CLAUDE.md`. The block of
-`.editorconfig` comes before the sections of the project: the last section
-wins, so the exceptions of the project come after it. The guides of
+The managed parts are blocks between the marks `>>> hardening` and
+`<<< hardening`: in `.editorconfig`, `.gitignore`, `analysis_options.yaml`
+and `CLAUDE.md`. Outside the blocks, the project is free. The block of
+`CLAUDE.md` tells Claude to load the skill `/hardening`. The link
+`.claude/skills/hardening` goes to the skill of the submodule, and git
+ignores it. The block of `.editorconfig` comes before the sections of the
+project: the last section wins, so the exceptions of the project come after
+it. The guides of
 the languages tell how to disable a rule: [Dart](tools/dart/README.md),
 [Kotlin](tools/kotlin/README.md).
 

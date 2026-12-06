@@ -25,7 +25,7 @@ only when a move can change the behaviour.
 
 ### Kotlin
 
-[Decision 0001](../docs/decisions/0001-kotlin-declaration-order.md) gives the
+[Decision 0001](../../../docs/decisions/0001-kotlin-declaration-order.md) gives the
 full order and its reasons. In short:
 
 - File: properties, type aliases, functions, classes, then the extensions of
@@ -96,7 +96,7 @@ fun String.slug() = lowercase()
 
 ### Dart
 
-[Decision 0002](../docs/decisions/0002-dart-declaration-order.md) gives the
+[Decision 0002](../../../docs/decisions/0002-dart-declaration-order.md) gives the
 full order and its reasons. In short:
 
 - File: variables, `typedef`, functions, types, then the extensions of other

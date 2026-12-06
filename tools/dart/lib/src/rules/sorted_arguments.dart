@@ -1,4 +1,5 @@
-/// Checks the rule rules/order.md of Hardening for named arguments.
+/// Checks the rule skills/hardening/rules/order.md of Hardening for named
+/// arguments.
 library;
 
 import 'package:analyzer/analysis_rule/analysis_rule.dart';

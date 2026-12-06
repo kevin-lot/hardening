@@ -2,7 +2,7 @@
 # the hardening marks into the projects.
 root = true
 
-# >>> hardening: managed by mise run hardening:update
+# >>> hardening
 # Kotlin: the style of ktlint (ktlint_official, experimental rules, 140 columns),
 # and the rule set hardening. Some hardening rules replace a standard rule.
 [*.{kt,kts}]

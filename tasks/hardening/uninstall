@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 #MISE description="Remove the managed parts of the files. The exceptions of the project stay."
-#MISE tools={yq="4.54.3"}
 set -euo pipefail
 
 # shellcheck source=tasks/lib/hardening.sh
@@ -9,8 +8,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
 main() {
   require_local
   remove_block "${PROJECT_PATH}/.editorconfig"
+  remove_block "${PROJECT_PATH}/.gitignore"
+  remove_block "${PROJECT_PATH}/CLAUDE.md"
   remove_dart_options "${PROJECT_PATH}/analysis_options.yaml"
-  remove_claude_import "${PROJECT_PATH}/CLAUDE.md"
+  remove_skill_link
   echo "hardening: removed. Remove the submodule ${SUBMODULE_PATH} and the include in mise.toml."
 }
 

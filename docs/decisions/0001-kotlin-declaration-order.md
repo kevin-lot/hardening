@@ -6,7 +6,7 @@
 
 ## Context
 
-The rule [order](../../rules/order.md) sorts everything in alphabetical order.
+The rule [order](../../skills/hardening/rules/order.md) sorts everything in alphabetical order.
 Before this decision, the Kotlin tools sorted only the functions: public, then private.
 The other declarations had no order.
 

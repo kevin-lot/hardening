@@ -1,4 +1,4 @@
-/// Checks the rule rules/no-else.md of Hardening.
+/// Checks the rule skills/hardening/rules/no-else.md of Hardening.
 library;
 
 import 'package:analyzer/analysis_rule/analysis_rule.dart';

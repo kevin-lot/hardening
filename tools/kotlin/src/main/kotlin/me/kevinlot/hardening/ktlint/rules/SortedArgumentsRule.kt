@@ -28,7 +28,7 @@ import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtValueArgumentList
 
 /**
- * Checks the rule rules/order.md for named arguments: they are in alphabetical order, without case.
+ * Checks the rule skills/hardening/rules/order.md for named arguments: they are in alphabetical order, without case.
  * Kotlin runs the arguments in the order of the source: a call with a value that runs code is not checked.
  */
 class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {

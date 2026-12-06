@@ -30,7 +30,7 @@ main() {
     echo "hardening: ${repo}: the GitHub settings are hardened."
     return
   fi
-  fail "${repo}: change these settings in GitHub (rules/github-settings.md):"$'\n'"${findings}"
+  fail "${repo}: change these settings in GitHub (skills/hardening/rules/github-settings.md):"$'\n'"${findings}"
 }
 
 main "$@"

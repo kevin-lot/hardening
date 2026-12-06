@@ -145,12 +145,65 @@ test_check_takes_the_reason_above_a_section() {
   fi
 }
 
+test_claude_block_goes_on_top() {
+  local project_path
+  project_path="$(new_project)"
+  printf '%s\n' '# Project' >"${project_path}/CLAUDE.md"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  if [[ "$(head -n 1 "${project_path}/CLAUDE.md")" != "<!-- >>> hardening -->" ]]; then
+    echo "FAIL: the block is not on the first line" >&2
+    cat "${project_path}/CLAUDE.md" >&2
+    exit 1
+  fi
+  assert_contains "${project_path}/CLAUDE.md" "Load the skill \`/hardening\`"
+  assert_contains "${project_path}/CLAUDE.md" "# Project"
+}
+
+test_dart_blocks_go_under_their_keys() {
+  local options_path project_path
+  project_path="$(new_project dart)"
+  options_path="${project_path}/analysis_options.yaml"
+  printf '%s\n' 'analyzer:' '  exclude:' '    - build/**' 'plugins:' '  riverpod_lint: ^3.2.0' >"${options_path}"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  if [[ "$(yq '.analyzer.exclude | join(" ")' "${options_path}")" != "tools/hardening/** build/**" ]]; then
+    echo "FAIL: the exclude of Hardening is not first in analyzer.exclude" >&2
+    cat "${options_path}" >&2
+    exit 1
+  fi
+  if [[ "$(yq '.plugins | keys | join(" ")' "${options_path}")" != "hardening riverpod_lint" ]]; then
+    echo "FAIL: the plugin of Hardening is not in plugins" >&2
+    cat "${options_path}" >&2
+    exit 1
+  fi
+  assert_contains "${options_path}" "sorted_arguments: true"
+  run_in "${project_path}" check_managed_files >/dev/null
+}
+
+test_dart_blocks_make_their_keys() {
+  local options_path project_path
+  project_path="$(new_project dart)"
+  options_path="${project_path}/analysis_options.yaml"
+  printf '%s\n' 'include: package:lints/recommended.yaml' >"${options_path}"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  if [[ "$(yq '.analyzer.exclude[0] + " " + .plugins.hardening.path' "${options_path}")" != "tools/hardening/** tools/hardening/tools/dart" ]]; then
+    echo "FAIL: the keys of Hardening are missing" >&2
+    cat "${options_path}" >&2
+    exit 1
+  fi
+  run_in "${project_path}" remove_dart_options "${options_path}"
+  if [[ "$(cat "${options_path}")" != "include: package:lints/recommended.yaml" ]]; then
+    echo "FAIL: uninstall does not give back the file" >&2
+    cat "${options_path}" >&2
+    exit 1
+  fi
+}
+
 test_dart_exception_stays() {
   local project_path options_path
   project_path="$(new_project dart)"
   options_path="${project_path}/analysis_options.yaml"
-  printf '%s\n' 'plugins:' '  hardening:' '    diagnostics:' '      # The generated API needs it.' \
-    '      no_else: false' '      old_rule: true' >"${options_path}"
+  printf '%s\n' 'plugins:' '  # >>> hardening' '  hardening:' '    diagnostics:' '      # The generated API needs it.' \
+    '      no_else: false' '      old_rule: false' '  # <<< hardening' >"${options_path}"
   run_in "${project_path}" write_managed_files "${project_path}"
   assert_contains "${options_path}" "no_else: false"
   assert_contains "${options_path}" "# The generated API needs it."
@@ -158,19 +211,7 @@ test_dart_exception_stays() {
   assert_contains "${options_path}" "path: tools/hardening/tools/dart"
   assert_contains "${options_path}" "- tools/hardening/**"
   assert_not_contains "${options_path}" "old_rule"
-}
-
-test_dart_exclude_is_sorted() {
-  local options_path project_path
-  project_path="$(new_project dart)"
-  options_path="${project_path}/analysis_options.yaml"
-  printf '%s\n' 'analyzer:' '  exclude:' '    - build/**' '    - web/**' >"${options_path}"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ "$(yq '.analyzer.exclude | join(" ")' "${options_path}")" != "build/** tools/hardening/** web/**" ]]; then
-    echo "FAIL: the excludes are not in alphabetical order" >&2
-    cat "${options_path}" >&2
-    exit 1
-  fi
+  run_in "${project_path}" check_managed_files >/dev/null
 }
 
 test_dart_options_keep_blank_lines() {
@@ -185,6 +226,19 @@ test_dart_options_keep_blank_lines() {
     exit 1
   fi
   assert_not_contains "${options_path}" "hardening-blank"
+  run_in "${project_path}" check_managed_files >/dev/null
+}
+
+test_gitignore_block_goes_at_the_end() {
+  local project_path
+  project_path="$(new_project)"
+  printf '%s\n' 'build/' >"${project_path}/.gitignore"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  if [[ "$(head -n 1 "${project_path}/.gitignore")" != "build/" || "$(tail -n 1 "${project_path}/.gitignore")" != "# <<< hardening" ]]; then
+    echo "FAIL: the block is not at the end of .gitignore" >&2
+    cat "${project_path}/.gitignore" >&2
+    exit 1
+  fi
   run_in "${project_path}" check_managed_files >/dev/null
 }
 
@@ -252,6 +306,48 @@ test_mise_lock_is_needed() {
   run_in "${project_path}" check_mise_lock
 }
 
+test_old_layout_stops_the_update() {
+  local project_path
+  project_path="$(new_project)"
+  printf '%s\n' '@tools/hardening/rules/index.md' >"${project_path}/CLAUDE.md"
+  if run_in "${project_path}" write_managed_files "${project_path}" 2>/dev/null; then
+    echo "FAIL: an old import passes" >&2
+    exit 1
+  fi
+  printf '%s\n' '# >>> hardening: managed by mise run hardening:update' '# <<< hardening' >"${project_path}/.editorconfig"
+  rm "${project_path}/CLAUDE.md"
+  if run_in "${project_path}" write_managed_files "${project_path}" 2>/dev/null; then
+    echo "FAIL: an old mark passes" >&2
+    exit 1
+  fi
+  rm "${project_path}/.editorconfig"
+  printf '%s\n' 'plugins:' '  hardening:' '    path: x' >"${project_path}/analysis_options.yaml"
+  if run_in "${project_path}" write_managed_files "${project_path}" 2>/dev/null; then
+    echo "FAIL: an old plugin key passes" >&2
+    exit 1
+  fi
+}
+
+test_skill_link() {
+  local link_path project_path
+  project_path="$(new_project)"
+  link_path="${project_path}/.claude/skills/hardening"
+  run_in "${project_path}" write_skill_link
+  run_in "${project_path}" write_skill_link
+  assert_contains "${link_path}/SKILL.md" "name: hardening"
+  if [[ "$(readlink "${link_path}")" != "../../tools/hardening/skills/hardening" ]]; then
+    echo "FAIL: the link is $(readlink "${link_path}")" >&2
+    exit 1
+  fi
+  run_in "${project_path}" write_managed_files "${project_path}"
+  if [[ -n "$(git -C "${project_path}" status --porcelain -- .claude)" ]]; then
+    echo "FAIL: git does not ignore the link" >&2
+    exit 1
+  fi
+  run_in "${project_path}" remove_skill_link
+  assert_missing "${project_path}/.claude"
+}
+
 test_skip_needs_a_reason() {
   local project_path
   project_path="$(new_project)"
@@ -271,16 +367,23 @@ test_uninstall_keeps_the_exceptions() {
   project_path="$(new_project dart kotlin)"
   printf '%s\n' '# Project' >"${project_path}/CLAUDE.md"
   printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
+  printf '%s\n' 'build/' >"${project_path}/.gitignore"
   run_in "${project_path}" write_managed_files "${project_path}"
   printf '%s\n' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled' >>"${project_path}/.editorconfig"
   run_in "${project_path}" remove_block "${project_path}/.editorconfig"
+  run_in "${project_path}" remove_block "${project_path}/.gitignore"
+  run_in "${project_path}" remove_block "${project_path}/CLAUDE.md"
   run_in "${project_path}" remove_dart_options "${project_path}/analysis_options.yaml"
-  run_in "${project_path}" remove_claude_import "${project_path}/CLAUDE.md"
   assert_not_contains "${project_path}/.editorconfig" "# >>> hardening"
   assert_contains "${project_path}/.editorconfig" "ktlint_hardening_no-else = disabled"
   assert_missing "${project_path}/analysis_options.yaml"
-  if [[ "$(cat "${project_path}/CLAUDE.md")" != "# Project" ]]; then
-    echo "FAIL: CLAUDE.md is not as before" >&2
+  if [[ "$(cat "${project_path}/CLAUDE.md")" != "# Project" || "$(cat "${project_path}/.gitignore")" != "build/" ]]; then
+    echo "FAIL: CLAUDE.md or .gitignore is not as before" >&2
+    exit 1
+  fi
+  if [[ "$(cat "${project_path}/.editorconfig")" != "$(printf '%s\n' 'root = true' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled')" ]]; then
+    echo "FAIL: .editorconfig is not as before" >&2
+    cat "${project_path}/.editorconfig" >&2
     exit 1
   fi
 }
@@ -291,10 +394,8 @@ test_update_is_stable() {
   printf '%s\n' '# Project' >"${project_path}/CLAUDE.md"
   run_in "${project_path}" write_managed_files "${project_path}"
   assert_contains "${project_path}/.editorconfig" "ktlint_code_style = ktlint_official"
-  if [[ "$(head -n 1 "${project_path}/CLAUDE.md")" != "@tools/hardening/rules/index.md" ]]; then
-    echo "FAIL: the import is not on the first line" >&2
-    exit 1
-  fi
+  run_in "${project_path}" check_managed_files >/dev/null
+  run_in "${project_path}" write_managed_files "${project_path}"
   run_in "${project_path}" check_managed_files >/dev/null
 }
 
