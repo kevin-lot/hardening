@@ -5,64 +5,152 @@ import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
 import me.kevinlot.hardening.ktlint.Emit
 import me.kevinlot.hardening.ktlint.HardeningRule
 import me.kevinlot.hardening.ktlint.canReorder
-import me.kevinlot.hardening.ktlint.isExtension
+import me.kevinlot.hardening.ktlint.compareKeys
+import me.kevinlot.hardening.ktlint.nameKey
 import me.kevinlot.hardening.ktlint.reorder
+import me.kevinlot.hardening.ktlint.visibilityRank
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
+import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
+import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.psi.KtCallableDeclaration
+import org.jetbrains.kotlin.psi.KtClass
+import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtDeclaration
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
+import org.jetbrains.kotlin.psi.KtProperty
+import org.jetbrains.kotlin.psi.KtSecondaryConstructor
+import org.jetbrains.kotlin.psi.KtTypeAlias
+import org.jetbrains.kotlin.psi.psiUtil.containingClass
 
-/** The kinds of a class body, in their order. */
-private val CLASS_KINDS = listOf("companion object", "properties", "constructors", "functions", "classes", "extensions")
+/** The order of a class body, for the messages. */
+private const val CLASS_ORDER = "companion object, constructors, properties, functions, classes, extensions"
 
-/** The kinds of a file, in their order. */
-private val FILE_KINDS = listOf("properties", "type aliases", "functions", "classes", "extensions")
-
-/** The kinds whose items keep their order: it is the order of the initialization, or [SortedFunctionsRule] sorts them. */
-private val KEPT = setOf("constructors", "functions", "properties")
+/** The order of a file, for the messages. */
+private const val FILE_ORDER = "properties, type aliases, functions, classes with their extensions, other extensions"
 
 /**
- * Checks the rule rules/order.md for the kinds of declarations, in a file ([FILE_KINDS]) and in a class ([CLASS_KINDS]).
- * Classes and type aliases are sorted by name, extensions by type and then by name.
+ * Checks the rule rules/order.md for the declarations of a file and of a class, as decision 0001 tells.
+ * The functions keep their order here: [SortedFunctionsRule] sorts them.
  */
 class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {
     override fun before(
         node: ASTNode,
         emit: Emit,
     ) {
-        val kinds =
-            when (node.elementType) {
-                ElementType.FILE -> FILE_KINDS
-                ElementType.CLASS_BODY -> CLASS_KINDS
-                else -> return
-            }
+        val inFile = node.elementType == ElementType.FILE
+        if (!inFile && node.elementType != ElementType.CLASS_BODY) return
         val items = node.getChildren(null).filter { it.psi is KtDeclaration && it.elementType != ElementType.ENUM_ENTRY }
-        val sorted = items.sortedWith(compareBy({ kinds.indexOf(kind(it)) }, { key(it) }))
+        val classes = items.mapNotNull { it.psi as? KtClassOrObject }.associateBy { it.name.orEmpty() }
+        val keys = items.associateWith { if (inFile) fileKey(it, classes) else classKey(it) }
+        val sorted = constantsFirstUsed(items.sortedWith { a, b -> compareKeys(keys.getValue(a), keys.getValue(b)) })
         val first = items.indices.firstOrNull { items[it] != sorted[it] } ?: return
         val item = items[first]
         val offset = (item.psi as? KtNamedDeclaration)?.nameIdentifier?.textOffset ?: item.startOffset
-        val order = kinds.joinToString(", ")
+        val order = if (inFile) FILE_ORDER else CLASS_ORDER
         emit(offset, "The declaration '${name(item)}' is not in its place: $order", canReorder(items))
             .ifAutocorrectAllowed { reorder(node, items, sorted) }
     }
 
-    /** What sorts [item] in its kind: nothing for a kept kind, its type and name for an extension, else its name. */
-    private fun key(item: ASTNode): String {
-        val kind = kind(item)
-        if (kind in KEPT || kind == "companion object") return ""
-        if (kind == "extensions") return "${(item.psi as KtNamedFunction).receiverTypeReference?.text} ${name(item)}"
-        return name(item)
+    /** The key of [item] in a class body. */
+    private fun classKey(item: ASTNode): List<Comparable<*>> {
+        val psi = item.psi
+        if ((psi as? KtObjectDeclaration)?.isCompanion() == true) return listOf(0)
+        if (psi is KtSecondaryConstructor) return listOf(1, psi.valueParameterList?.text.orEmpty().lowercase())
+        if (psi is KtCallableDeclaration && psi.receiverTypeReference != null) return listOf(5) + extensionKey(psi)
+        if (psi is KtNamedFunction) return listOf(3)
+        if (psi is KtClassOrObject) return listOf(4) + typeKey(psi)
+        return listOf(2) + propertyKey(item)
     }
 
-    private fun kind(item: ASTNode): String = when (item.elementType) {
-        ElementType.CLASS -> "classes"
-        ElementType.FUN -> if (isExtension(item)) "extensions" else "functions"
-        ElementType.OBJECT_DECLARATION -> if ((item.psi as KtObjectDeclaration).isCompanion()) "companion object" else "classes"
-        ElementType.SECONDARY_CONSTRUCTOR -> "constructors"
-        ElementType.TYPEALIAS -> "type aliases"
-        else -> "properties"
+    /**
+     * Moves each `const` after the `const` that it reads, because Kotlin needs them in this order.
+     * The other `const` keep their order by name.
+     */
+    private fun constantsFirstUsed(sorted: List<ASTNode>): List<ASTNode> {
+        val constants = sorted.filter { (it.psi as? KtProperty)?.hasModifier(KtTokens.CONST_KEYWORD) == true }
+        val names = constants.associateBy { (it.psi as KtProperty).name.orEmpty() }
+        val reads =
+            constants.associateWith { constant ->
+                val initializer = (constant.psi as KtProperty).initializer
+                val used = PsiTreeUtil.collectElementsOfType(initializer, KtNameReferenceExpression::class.java)
+                used.mapNotNull { names[it.getReferencedName()] }.filter { it != constant }.toSet()
+            }
+        val ordered = mutableListOf<ASTNode>()
+        val waiting = constants.toMutableList()
+        while (waiting.isNotEmpty()) {
+            val next = waiting.firstOrNull { constant -> reads.getValue(constant).all { it in ordered } } ?: waiting.first()
+            ordered.add(next)
+            waiting.remove(next)
+        }
+        val queue = ordered.iterator()
+        return sorted.map { if (it in names.values) queue.next() else it }
     }
 
-    private fun name(item: ASTNode): String = (item.psi as? KtNamedDeclaration)?.name.orEmpty()
+    /** The parts of a key for an extension: its type, `val` before `fun`, then its name. */
+    private fun extensionKey(extension: KtCallableDeclaration): List<Comparable<*>> {
+        val type = extension.receiverTypeReference?.text.orEmpty()
+        return nameKey(type) + listOf(if (extension is KtProperty) 0 else 1) + nameKey(extension.name.orEmpty())
+    }
+
+    /** The key of [item] in a file. An extension of a class of the file comes just after that class. */
+    private fun fileKey(
+        item: ASTNode,
+        classes: Map<String, KtClassOrObject>,
+    ): List<Comparable<*>> {
+        val psi = item.psi
+        if (psi is KtTypeAlias) return listOf(1, visibilityRank(psi)) + nameKey(psi.name.orEmpty())
+        if (psi is KtCallableDeclaration && psi.receiverTypeReference != null) {
+            val type = psi.receiverTypeReference?.text.orEmpty()
+            val owner = classes[type.removeSuffix("?")] ?: return listOf(4) + extensionKey(psi)
+            val kind = if (psi is KtProperty) 0 else 1
+            return listOf(3) + typeKey(owner) + listOf(1, kind) + nameKey(psi.name.orEmpty()) + listOf(type.length)
+        }
+        if (psi is KtNamedFunction) return listOf(2)
+        if (psi is KtClassOrObject) return listOf(3) + typeKey(psi) + listOf(0)
+        return listOf(0) + propertyKey(item)
+    }
+
+    /** The kind of [type], in the order of the decision. */
+    private fun kindRank(type: KtClassOrObject): Int {
+        if (type !is KtClass) return 10
+        val sealed = type.hasModifier(KtTokens.SEALED_KEYWORD)
+        if (type.isInterface()) return if (sealed) 0 else 1
+        val ranks =
+            listOf(
+                sealed to 2,
+                type.hasModifier(KtTokens.ABSTRACT_KEYWORD) to 3,
+                type.hasModifier(KtTokens.OPEN_KEYWORD) to 4,
+                type.isEnum() to 5,
+                type.isAnnotation() to 6,
+                type.isData() to 7,
+                (type.hasModifier(KtTokens.VALUE_KEYWORD) || type.hasModifier(KtTokens.INLINE_KEYWORD)) to 8,
+            )
+        return ranks.firstOrNull { it.first }?.second ?: 9
+    }
+
+    private fun name(item: ASTNode): String = (item.psi as? KtNamedDeclaration)?.name ?: item.text.substringBefore('\n').take(40)
+
+    /**
+     * The parts of a key for a property: `const`, `lateinit`, then the properties with an initializer and the `init`
+     * blocks in their order, then the others by group and name.
+     */
+    private fun propertyKey(item: ASTNode): List<Comparable<*>> {
+        val property = item.psi as? KtProperty ?: return listOf(2)
+        val name = nameKey(property.name.orEmpty())
+        if (property.hasModifier(KtTokens.CONST_KEYWORD)) return listOf(0) + name
+        if (property.hasModifier(KtTokens.LATEINIT_KEYWORD)) return listOf(1) + name
+        if (property.hasInitializer() || property.hasDelegate()) return listOf(2)
+        val inInterface = (property.containingClass() as? KtClass)?.isInterface() == true
+        val abstract = property.hasModifier(KtTokens.ABSTRACT_KEYWORD) || (inInterface && property.getter == null)
+        val group = if (abstract) 0 else visibilityRank(property) + 1
+        return listOf(3, group) + name
+    }
+
+    /** The parts of a key for a class or an object: its visibility, its kind, then its name. */
+    private fun typeKey(type: KtClassOrObject): List<Comparable<*>> {
+        return listOf(visibilityRank(type), kindRank(type)) + nameKey(type.name.orEmpty())
+    }
 }

@@ -8,6 +8,8 @@ import com.pinterest.ktlint.rule.engine.core.api.RuleId
 import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
 import me.kevinlot.hardening.ktlint.Emit
 import me.kevinlot.hardening.ktlint.HardeningRule
+import me.kevinlot.hardening.ktlint.compareKeys
+import me.kevinlot.hardening.ktlint.nameKey
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -26,8 +28,8 @@ import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtValueArgumentList
 
 /**
- * Checks the rule rules/order.md for named arguments: they are in alphabetical order.
- * Kotlin runs the arguments in the order of the source, so the fix sorts only values that run no code.
+ * Checks the rule rules/order.md for named arguments: they are in alphabetical order, without case.
+ * Kotlin runs the arguments in the order of the source: a call with a value that runs code is not checked.
  */
 class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {
     override fun before(
@@ -40,22 +42,18 @@ class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {
         if (named.size < 2) return
         // A positional argument after a named one: the names keep the positions, so the list stays as it is.
         if (list.arguments.takeLast(named.size) != named) return
-        val sorted = named.sortedBy { name(it) }
+        // A value that runs code keeps its place: Kotlin runs the arguments in the order of the source.
+        if (!named.all { runsNoCode(it.getArgumentExpression()) }) return
+        val sorted = named.sortedWith { a, b -> compareKeys(nameKey(name(a)), nameKey(name(b))) }
         val first = named.indices.firstOrNull { named[it] != sorted[it] } ?: return
         val argument = named[first]
         val offset = argument.getArgumentName()?.textOffset ?: argument.textOffset
-        emit(offset, "The named argument '${name(argument)}' is not in alphabetical order", fixable(list, named))
+        emit(offset, "The named argument '${name(argument)}' is not in alphabetical order", fixable(list))
             .ifAutocorrectAllowed { sort(list, named, sorted) }
     }
 
-    /** No comment between the arguments, and no value that runs code. */
-    private fun fixable(
-        list: KtValueArgumentList,
-        named: List<KtValueArgument>,
-    ): Boolean {
-        if (list.node.getChildren(null).any { it.psi is PsiComment }) return false
-        return named.all { runsNoCode(it.getArgumentExpression()) }
-    }
+    /** No comment between the arguments: it would stay in its place. */
+    private fun fixable(list: KtValueArgumentList): Boolean = list.node.getChildren(null).none { it.psi is PsiComment }
 
     private fun name(argument: KtValueArgument): String = argument.getArgumentName()?.asName?.asString().orEmpty()
 

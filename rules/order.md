@@ -19,45 +19,51 @@ imports, fields, variants, arguments, branches, and items in a file. The
 alphabetical order needs no reason.
 
 The declarations of a file and of a type have an order of kinds. In
-each kind, the items are in alphabetical order, except where the table
-says that they keep their order.
+each kind, the items are in alphabetical order. An item keeps its place
+only when a move can change the behaviour.
 
 ### Kotlin
 
-| Place | File | Class |
-|---|---|---|
-| 1 | Properties and `const`: they keep their order | `companion object` |
-| 2 | `typealias` | Properties and `init` blocks: they keep their order |
-| 3 | Functions | Secondary constructors: they keep their order |
-| 4 | Classes, objects and interfaces | Functions |
-| 5 | Extension functions, by type and then by name | Nested classes, objects and interfaces |
-| 6 | | Extension functions, by type and then by name |
+[Decision 0001](../docs/decisions/0001-kotlin-declaration-order.md) gives the
+full order and its reasons. In short:
 
-The functions are in groups, in this order:
-
-1. `abstract`, and a function of an interface without a body.
-2. Public: also `open`, `override` and `internal`.
-3. `protected`.
-4. `private`.
+- File: properties, type aliases, functions, classes, then the extensions of
+  other types. Each class is followed by its extensions.
+- Class: companion object, constructors, properties, functions, nested
+  classes, then member extensions.
+- Properties: `const`, `lateinit`, the properties with an initializer and
+  the `init` blocks in their order, then the others.
+- Functions and classes: `abstract`, public, `internal`, `protected`, then
+  `private`. The classes also follow their kind.
+- Names: without case. Overloads: by their parameters.
 
 ```kotlin
 const val MAX = 3
-private val cache = mutableMapOf<String, Int>()
+
+private val names = mutableMapOf<String, Int>()
 
 typealias Id = String
 
 fun parse(text: String): Doc = Doc(text)
 
+internal fun load(id: Id) = parse(id)
+
 private fun clean(text: String) = text.trim()
+
+sealed interface Shape
 
 open class Doc(val text: String) {
     companion object {
         fun empty() = Doc("")
     }
 
+    constructor() : this("")
+
+    lateinit var cache: String
+
     val size = text.length
 
-    constructor() : this("")
+    open val title: String get() = text
 
     open fun render() = text
 
@@ -70,7 +76,17 @@ open class Doc(val text: String) {
     private fun trim() = text.trim()
 
     class Page(val number: Int)
+
+    private fun String.wrap() = chunked(80)
 }
+
+val Doc.isEmpty get() = text.isEmpty()
+
+fun Doc.lines() = text.lines()
+
+fun Doc?.orEmpty() = this ?: Doc()
+
+private class Cache
 
 fun Int.pad() = toString().padStart(3)
 

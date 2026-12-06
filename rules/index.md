@@ -18,5 +18,6 @@ When a rule leaves a doubt, ask the user.
 @kotlin-layout.md
 @mise-lock.md
 @no-else.md
+@no-infix.md
 @order.md
 @short-comments.md

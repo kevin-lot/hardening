@@ -5,16 +5,19 @@ import com.pinterest.ktlint.rule.engine.core.api.ifAutocorrectAllowed
 import me.kevinlot.hardening.ktlint.Emit
 import me.kevinlot.hardening.ktlint.HardeningRule
 import me.kevinlot.hardening.ktlint.canReorder
+import me.kevinlot.hardening.ktlint.compareKeys
 import me.kevinlot.hardening.ktlint.isExtension
+import me.kevinlot.hardening.ktlint.nameKey
 import me.kevinlot.hardening.ktlint.reorder
+import me.kevinlot.hardening.ktlint.visibilityRank
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.psiUtil.containingClass
 
-/** The groups of functions, in their order. The public group also has `open`, `override` and `internal`. */
-private val GROUPS = listOf("abstract", "public", "protected", "private")
+/** The groups of functions, in their order. The public group also has `open` and `override`. */
+private val GROUPS = listOf("abstract", "public", "internal", "protected", "private")
 
 /** The order of the groups, for the messages. */
 private val ORDER = GROUPS.joinToString(", ")
@@ -31,7 +34,7 @@ class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {
         if (node.elementType != ElementType.FILE && node.elementType != ElementType.CLASS_BODY) return
         val functions = node.getChildren(null).filter { it.elementType == ElementType.FUN && !isExtension(it) }
         if (functions.size < 2) return
-        val sorted = functions.sortedWith(compareBy({ GROUPS.indexOf(group(it)) }, { name(it) }))
+        val sorted = functions.sortedWith { a, b -> compareKeys(key(a), key(b)) }
         val first = functions.indices.firstOrNull { functions[it] != sorted[it] } ?: return
         val function = functions[first]
         val offset = (function.psi as? KtNamedFunction)?.nameIdentifier?.textOffset ?: function.startOffset
@@ -44,9 +47,13 @@ class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {
         val psi = function.psi as? KtNamedFunction ?: return "public"
         val inInterface = (psi.containingClass() as? KtClass)?.isInterface() == true
         if (psi.hasModifier(KtTokens.ABSTRACT_KEYWORD) || (inInterface && !psi.hasBody())) return "abstract"
-        if (psi.hasModifier(KtTokens.PROTECTED_KEYWORD)) return "protected"
-        if (psi.hasModifier(KtTokens.PRIVATE_KEYWORD)) return "private"
-        return "public"
+        return GROUPS[visibilityRank(psi) + 1]
+    }
+
+    /** The group, the name without case, then the parameters: they order the overloads. */
+    private fun key(function: ASTNode): List<Comparable<*>> {
+        val parameters = (function.psi as? KtNamedFunction)?.valueParameterList?.text.orEmpty()
+        return listOf(GROUPS.indexOf(group(function))) + nameKey(name(function)) + listOf(parameters.lowercase(), parameters)
     }
 
     private fun name(function: ASTNode): String = (function.psi as? KtNamedFunction)?.name.orEmpty()

@@ -14,6 +14,7 @@ language. The strategy is in [docs/strategy.md](docs/strategy.md).
 | [Kotlin layout](rules/kotlin-layout.md) | `dart format` | [Layout rules](tools/kotlin/README.md#layout-rules) |
 | [mise lock](rules/mise-lock.md) | `hardening:check` | `hardening:check` |
 | [No else](rules/no-else.md) | `no_else` | `hardening:no-else` |
+| [No infix](rules/no-infix.md) | | `hardening:no-infix-declaration` |
 | [Order](rules/order.md): named arguments | `sorted_arguments` | `hardening:sorted-arguments` |
 | [Order](rules/order.md): kinds of declarations | `declaration_order` | `hardening:declaration-order` |
 | [Order](rules/order.md): functions, in groups | `sorted_functions` | `hardening:sorted-functions` |

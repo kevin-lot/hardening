@@ -66,11 +66,11 @@ class SortedFunctionsRuleTest {
     }
 
     @Test
-    fun `internal is public, then protected, then private`() {
+    fun `internal comes between public and protected`() {
         val code =
-            "open class C {\n    private fun a() = 1\n\n    protected fun b() = 2\n\n    fun d() = 4\n\n    internal fun c() = 3\n}\n"
+            "open class C {\n    private fun a() = 1\n\n    protected fun b() = 2\n\n    internal fun c() = 3\n\n    fun d() = 4\n}\n"
         val formatted =
-            "open class C {\n    internal fun c() = 3\n\n    fun d() = 4\n\n    protected fun b() = 2\n\n    private fun a() = 1\n}\n"
+            "open class C {\n    fun d() = 4\n\n    internal fun c() = 3\n\n    protected fun b() = 2\n\n    private fun a() = 1\n}\n"
         assertThatRule(code).hasLintViolation(2, 17, message("a")).isFormattedAs(formatted)
     }
 
@@ -80,8 +80,15 @@ class SortedFunctionsRuleTest {
     }
 
     @Test
-    fun `overloads keep their order`() {
-        assertThatRule("fun a(x: Int) {}\n\nfun a(x: String) {}\n\nfun b() {}\n").hasNoLintViolations()
+    fun `names are sorted without case`() {
+        assertThatRule("fun apply() = 1\n\nfun Zoom() = 2\n").hasNoLintViolations()
+    }
+
+    @Test
+    fun `overloads are sorted by their parameters`() {
+        val code = "fun a(path: String) {}\n\nfun a(file: File) {}\n"
+        val formatted = "fun a(file: File) {}\n\nfun a(path: String) {}\n"
+        assertThatRule(code).hasLintViolation(1, 5, message("a")).isFormattedAs(formatted)
     }
 
     @Test
@@ -98,5 +105,7 @@ class SortedFunctionsRuleTest {
         assertThatRule(code).hasLintViolation(2, 9, message("b test")).isFormattedAs(formatted)
     }
 
-    private fun message(name: String): String = "The function '$name' is not in order: abstract, public, protected, private, each by name"
+    private fun message(name: String): String {
+        return "The function '$name' is not in order: abstract, public, internal, protected, private, each by name"
+    }
 }

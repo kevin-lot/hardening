@@ -33,9 +33,9 @@ class WhenEntryRule :
         usesEditorConfigProperties = setOf(MAX_LINE_LENGTH_PROPERTY),
     ) {
     private companion object {
+        const val NO_BLANK_LINE = "No blank line between the branches of a `when`"
         const val TO_ARROW_LINE = "Branch fits on the line of its `->`: move it there"
         const val TO_BLOCK = "Branch does not fit on the line of its `->`: use a block"
-        const val NO_BLANK_LINE = "No blank line between the branches of a `when`"
         const val TO_EXPRESSION = "Block of a single expression that fits on the line of its `->`: drop the braces"
     }
 

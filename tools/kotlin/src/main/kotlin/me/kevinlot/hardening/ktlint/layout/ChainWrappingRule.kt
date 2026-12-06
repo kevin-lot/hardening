@@ -39,10 +39,10 @@ class ChainWrappingRule :
         visitorModifiers = RUN_AFTER,
     ) {
     private companion object {
-        const val WRAP = "Chain does not fit on one line: every `.` starts a line, from the first one after the root"
-        const val JOIN = "Chain fits on one line: join it"
         const val FOLD = "Lambda of a single statement fits on the line of its link: fold it"
         const val FOLD_ROOT = "Lambda of a single statement fits on the line of the root of the chain: fold it"
+        const val JOIN = "Chain fits on one line: join it"
+        const val WRAP = "Chain does not fit on one line: every `.` starts a line, from the first one after the root"
         val RUN_AFTER =
             setOf(
                 "hardening:standard-argument-list-wrapping",
@@ -150,19 +150,6 @@ class ChainWrappingRule :
         listOfNotNull(block.firstChildNode, block.lastChildNode).filter { it.isWhiteSpace20 }.forEach { it.remove() }
     }
 
-    /** In a wrapped chain, a lambda over several lines that would fit on the line of its link is folded there. */
-    private fun foldLambdas(
-        text: String,
-        indent: String,
-        links: List<KtQualifiedExpression>,
-        emit: Emit,
-    ) {
-        links.filter { fitsFolded(text, indent, it, it == links.last()) }.forEach { link ->
-            val literal = foldable(link) ?: return@forEach
-            emit(literal.textOffset, FOLD, true).ifAutocorrectAllowed { fold(literal) }
-        }
-    }
-
     /** The lambda ending [link], over several lines, of a single one-line statement and no comment: its function literal. */
     private fun foldable(link: KtQualifiedExpression): KtFunctionLiteral? = foldableCall(link.selectorExpression as? KtCallExpression)
 
@@ -185,6 +172,19 @@ class ChainWrappingRule :
         val parameters = literal.valueParameterList?.let { it.text + " -> " }.orEmpty()
         val statement = literal.bodyExpression?.statements?.single()?.text
         return text.replace(literal.text, "{ $parameters$statement }")
+    }
+
+    /** In a wrapped chain, a lambda over several lines that would fit on the line of its link is folded there. */
+    private fun foldLambdas(
+        text: String,
+        indent: String,
+        links: List<KtQualifiedExpression>,
+        emit: Emit,
+    ) {
+        links.filter { fitsFolded(text, indent, it, it == links.last()) }.forEach { link ->
+            val literal = foldable(link) ?: return@forEach
+            emit(literal.textOffset, FOLD, true).ifAutocorrectAllowed { fold(literal) }
+        }
     }
 
     /** Every operator on the line where the root ends, and that line within the length. */

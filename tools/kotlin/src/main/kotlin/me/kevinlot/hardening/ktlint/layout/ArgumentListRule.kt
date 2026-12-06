@@ -40,8 +40,8 @@ class ArgumentListRule :
             ),
     ) {
     private companion object {
-        const val WRAP = "Arguments before a lambda over several lines: one per line"
         const val JOIN = "Arguments fit on the line of the call: join them"
+        const val WRAP = "Arguments before a lambda over several lines: one per line"
     }
 
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF

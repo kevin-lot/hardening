@@ -89,6 +89,7 @@ class HardeningRuleSetProviderTest {
                 "hardening:declaration-order",
                 "hardening:expression-body",
                 "hardening:no-else",
+                "hardening:no-infix-declaration",
                 "hardening:short-comments",
                 "hardening:sorted-arguments",
                 "hardening:sorted-functions",

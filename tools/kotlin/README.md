@@ -15,11 +15,12 @@ of these conditions is true:
 
 | Rule | What it checks |
 |---|---|
-| `hardening:declaration-order` | The kinds of declarations of a file and of a class are in order. Classes are sorted by name, extensions by type and then by name. See [rules/order.md](../../rules/order.md). |
+| `hardening:declaration-order` | The declarations of a file and of a class are in the order of [decision 0001](../../docs/decisions/0001-kotlin-declaration-order.md). The fix moves only what cannot change the behaviour. |
 | `hardening:no-else` | An `if` statement has no `else`. An `if` that gives a value keeps its `else`. |
+| `hardening:no-infix-declaration` | No `infix` function is declared. A call of an `infix` function of a library is permitted. |
 | `hardening:short-comments` | A comment has 1 or 2 lines. The rule does not count code blocks. |
-| `hardening:sorted-arguments` | The named arguments are in alphabetical order. The fix moves only the values that run no code. |
-| `hardening:sorted-functions` | The functions of a file and of a class are in groups: `abstract`, public (with `open`, `override` and `internal`), `protected`, `private`. Each group is in alphabetical order. |
+| `hardening:sorted-arguments` | The named arguments are in alphabetical order, without case. A call with a value that runs code is not checked. |
+| `hardening:sorted-functions` | The functions of a file and of a class are in groups: `abstract`, public (with `open` and `override`), `internal`, `protected`, `private`. Each group is in alphabetical order, without case. The parameters order the overloads. |
 
 ## Layout rules
 

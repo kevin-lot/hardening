@@ -7,8 +7,8 @@ class SortedArgumentsRuleTest {
     private val assertThatRule = assertThatRule { SortedArgumentsRule() }
 
     @Test
-    fun `a call that runs code in a value is reported only`() {
-        assertThatRule("val x = f(b = g(), a = 1)\n").hasLintViolationWithoutAutoCorrect(1, 11, message("b"))
+    fun `a call that runs code in a value is not checked`() {
+        assertThatRule("val x = f(b = g(), a = 1)\n").hasNoLintViolations()
     }
 
     @Test
@@ -42,6 +42,11 @@ class SortedArgumentsRuleTest {
         assertThatRule("val x = f(0, c = 3, a = 1, b = 2)\n")
             .hasLintViolation(1, 14, message("c"))
             .isFormattedAs("val x = f(0, a = 1, b = 2, c = 3)\n")
+    }
+
+    @Test
+    fun `names are sorted without case`() {
+        assertThatRule("val x = f(apply = 1, Zoom = 2)\n").hasNoLintViolations()
     }
 
     @Test
