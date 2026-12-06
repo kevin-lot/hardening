@@ -411,7 +411,7 @@ write_dart_options() {
   yq --inplace "
     .plugins.hardening.path = \"${DART_PLUGIN_PATH}\"
     | .plugins.hardening.diagnostics |= (. // {})
-    | .analyzer.exclude = ((.analyzer.exclude // []) + [\"${DART_EXCLUDE}\"] | unique)
+    | .analyzer.exclude = ((.analyzer.exclude // []) + [\"${DART_EXCLUDE}\"] | unique | sort)
   " "${file_path}"
   for rule in ${rules}; do
     yq --inplace "with(.plugins.hardening.diagnostics; select(has(\"${rule}\") | not) | .${rule} = true)" "${file_path}"

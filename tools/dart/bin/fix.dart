@@ -1,30 +1,30 @@
-/// Sorts the named arguments of the Dart files given, or of the files in
-/// the folders given: `dart run hardening:sort_arguments lib test`.
+/// Applies the automatic fixes of Hardening to the Dart files given, or to
+/// the files in the folders given: `dart run hardening:fix lib test`.
 library;
 
 import 'dart:io';
 
-import 'package:hardening/src/cli/sort_file.dart';
+import 'package:hardening/src/cli/fix_file.dart';
 
 void main(List<String> paths) {
   if (paths.isEmpty) {
-    stderr.writeln('Usage: dart run hardening:sort_arguments <path>...');
+    stderr.writeln('Usage: dart run hardening:fix <path>...');
     exitCode = 64;
     return;
   }
   var changed = 0;
   for (final file in paths.expand(_dartFiles)) {
     final source = file.readAsStringSync();
-    final sorted = sortFile(source, path: file.path);
-    if (sorted == source) continue;
-    file.writeAsStringSync(sorted);
+    final fixed = fixFile(source, path: file.path);
+    if (fixed == source) continue;
+    file.writeAsStringSync(fixed);
     changed++;
     stdout.writeln(file.path);
   }
   stdout.writeln('$changed files changed.');
 }
 
-/// The Dart files at [path]. [sortFile] leaves generated files as they are.
+/// The Dart files at [path]. [fixFile] leaves generated files as they are.
 Iterable<File> _dartFiles(String path) {
   if (FileSystemEntity.isFileSync(path)) return [File(path)];
   return Directory(path)

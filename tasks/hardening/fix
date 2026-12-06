@@ -6,10 +6,10 @@ set -euo pipefail
 # shellcheck source=tasks/lib/hardening.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
 
-# dart fix does not apply the fixes of a plugin: the sort tool does it.
+# dart fix does not apply the fixes of a plugin: the fix tool does it.
 fix_dart() {
   dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
-  git ls-files -z -- '*.dart' | xargs -0 dart "${HARDENING_PATH}/tools/dart/bin/sort_arguments.dart"
+  git ls-files -z -- '*.dart' | xargs -0 dart "${HARDENING_PATH}/tools/dart/bin/fix.dart"
 }
 
 # Fixes only the files given: a change formats the files that it touches.
@@ -25,7 +25,7 @@ fix_files() {
   done
   if ((${#dart_files[@]} > 0)); then
     dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
-    dart "${HARDENING_PATH}/tools/dart/bin/sort_arguments.dart" "${dart_files[@]}"
+    dart "${HARDENING_PATH}/tools/dart/bin/fix.dart" "${dart_files[@]}"
   fi
   if ((${#kotlin_files[@]} > 0)); then
     build_ruleset

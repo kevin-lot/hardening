@@ -160,6 +160,19 @@ test_dart_exception_stays() {
   assert_not_contains "${options_path}" "old_rule"
 }
 
+test_dart_exclude_is_sorted() {
+  local options_path project_path
+  project_path="$(new_project dart)"
+  options_path="${project_path}/analysis_options.yaml"
+  printf '%s\n' 'analyzer:' '  exclude:' '    - build/**' '    - web/**' >"${options_path}"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  if [[ "$(yq '.analyzer.exclude | join(" ")' "${options_path}")" != "build/** tools/hardening/** web/**" ]]; then
+    echo "FAIL: the excludes are not in alphabetical order" >&2
+    cat "${options_path}" >&2
+    exit 1
+  fi
+}
+
 test_gradle_checksum_is_needed() {
   local project_path properties_path
   project_path="$(new_project)"
