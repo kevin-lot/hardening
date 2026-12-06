@@ -33,6 +33,18 @@ void main() {
       );
     });
 
+    test('keeps the short fields of one group together', () {
+      expect(
+        _fixed(
+          'class C {\n  C();\n\n  final int _c;\n  final int _a;\n'
+          '  final int b;\n  bool _d = false;\n}\n',
+          inClass: true,
+        ),
+        'class C {\n  C();\n\n  bool _d = false;\n\n'
+        '  final int b;\n  final int _a;\n  final int _c;\n}\n',
+      );
+    });
+
     test('moves the constructors before the fields and the methods', () {
       expect(
         _fixed(

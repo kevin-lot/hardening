@@ -51,7 +51,7 @@ class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {
         val offset = (item.psi as? KtNamedDeclaration)?.nameIdentifier?.textOffset ?: item.startOffset
         val order = if (inFile) FILE_ORDER else CLASS_ORDER
         emit(offset, "The declaration '${name(item)}' is not in its place: $order", canReorder(items))
-            .ifAutocorrectAllowed { reorder(node, items, sorted) }
+            .ifAutocorrectAllowed { reorder(node, items, sorted) { keys.getValue(it).take(2) } }
     }
 
     /** The key of [item] in a class body. */

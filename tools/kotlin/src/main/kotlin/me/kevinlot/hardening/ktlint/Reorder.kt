@@ -41,12 +41,13 @@ fun leadingComments(node: ASTNode): List<ASTNode> {
 
 /**
  * Puts a copy of each of [sorted], with its comment lines, in the place of the item of [items] at its index.
- * Two properties on one line that were neighbours without a blank line stay so. The other declarations get a blank line.
+ * A blank line separates the groups. In a [group], short properties stay together, and former neighbours keep their gap.
  */
 fun reorder(
     parent: ASTNode,
     items: List<ASTNode>,
     sorted: List<ASTNode>,
+    group: (ASTNode) -> Any = { 0 },
 ) {
     val leadings = items.associateWith { leadingComments(it) }
     val close =
@@ -63,8 +64,11 @@ fun reorder(
         val first = comments.firstOrNull() ?: copy
         val whitespace = first.treePrev as? LeafElement ?: continue
         if (whitespace.psi !is PsiWhiteSpace || whitespace.treePrev != copies[index - 1].second) continue
+        val (previous, item) = sorted[index - 1] to sorted[index]
         val short = isShortProperty(copy) && comments.isEmpty() && isShortProperty(copies[index - 1].second)
-        val lines = if (short && setOf(sorted[index - 1], sorted[index]) in close) 1 else 2
+        val neighbours = kotlin.math.abs(items.indexOf(previous) - items.indexOf(item)) == 1
+        val tight = short && group(previous) == group(item) && (!neighbours || setOf(previous, item) in close)
+        val lines = if (tight) 1 else 2
         whitespace.rawReplaceWithText("\n".repeat(lines) + whitespace.text.substringAfterLast('\n'))
     }
 }

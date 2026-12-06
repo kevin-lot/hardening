@@ -21,6 +21,15 @@ const fileOrder =
     'variables, typedefs, functions, types with their extensions, '
     'other extensions';
 
+/// The group of [item] in [container]: the first parts of its key, before
+/// the name. The fixes keep short items of one group together.
+String declarationGroup(AstNode container, Declaration item) {
+  final key = container is CompilationUnit
+      ? _fileKey(item, const {})
+      : _memberKey(item);
+  return key.take(2).join(' ');
+}
+
 /// A token that names [item]: its name, or its first token.
 Token declarationName(Declaration item) => switch (item) {
   ClassDeclaration(:final namePart) => namePart.typeName,

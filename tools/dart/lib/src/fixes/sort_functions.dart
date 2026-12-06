@@ -18,7 +18,12 @@ List<(SourceRange, String)>? sortFunctionsEdits(
   String content,
 ) {
   final functions = functionsOf(container);
-  return reorderEdits(functions, sortedFunctions(functions), content);
+  return reorderEdits(
+    functions,
+    sortedFunctions(functions),
+    content,
+    group: groupOf,
+  );
 }
 
 /// Sorts the functions of the file or of the class that holds the

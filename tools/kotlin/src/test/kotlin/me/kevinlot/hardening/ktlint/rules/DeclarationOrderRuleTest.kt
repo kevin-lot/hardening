@@ -122,6 +122,13 @@ class DeclarationOrderRuleTest {
     }
 
     @Test
+    fun `short properties of one group stay together, with a blank line between groups`() {
+        val code = "class C {\n    lateinit var c: String\n    val x = 1\n    lateinit var a: String\n}\n"
+        val formatted = "class C {\n    lateinit var a: String\n    lateinit var c: String\n\n    val x = 1\n}\n"
+        assertThatRule(code).hasLintViolation(2, 18, message("c", CLASS_ORDER)).isFormattedAs(formatted)
+    }
+
+    @Test
     fun `the companion object moves to the top of its class`() {
         val code =
             "class C {\n    val x = 1\n\n    fun f() = x\n\n    /** Shared. */\n    companion object {\n        const val Y = 2\n    }\n}\n"

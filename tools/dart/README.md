@@ -28,13 +28,11 @@ Install Hardening in the project: see the [README](../../README.md).
 it, restart the analysis server.
 
 `dart fix` does not apply the fixes of a plugin. The editor applies them,
-but only one fix at a time. `mise run hardening:fix` sorts the named
-arguments of all the files.
+but only one fix at a time. `mise run hardening:fix` applies the fixes to
+all the files. It obeys the `ignore` comments.
 
-> [!WARNING]
-> Dart runs the named arguments in the order of the source. The sort can
-> change the behavior of the code. Run the tests of the project after the
-> fix.
+Dart runs the named arguments in the order of the source. Thus the fix
+sorts a call only when no named value runs code.
 
 ## Disable a rule
 
@@ -52,6 +50,15 @@ plugins:
     diagnostics:
       # The generated API of this project needs the else.
       no_else: false
+```
+
+### In one file
+
+Write an `ignore_for_file` comment:
+
+```dart
+// Drift makes the columns in the order of the getters.
+// ignore_for_file: hardening/declaration_order
 ```
 
 ### In one part of the code

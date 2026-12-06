@@ -8,6 +8,8 @@ import 'package:analyzer/source/source_range.dart';
 
 import '../fixes/sort_arguments.dart';
 import '../generated.dart';
+import '../rules/sorted_arguments.dart';
+import 'ignores.dart';
 
 /// [source], the file at [path], with the named arguments of each list
 /// sorted. A generated file stays as it is.
@@ -25,6 +27,17 @@ String sortFile(String source, {required String path}) {
   }
 }
 
+/// Whether an `ignore` comment keeps the named arguments of [list].
+bool _ignored(ArgumentList list, String text) {
+  final named = namedArguments(list);
+  final sorted = sortedArguments(list);
+  for (var i = 0; i < named.length; i++) {
+    if (named[i] == sorted[i]) continue;
+    return isIgnored(text, named[i].name.offset, 'sorted_arguments');
+  }
+  return false;
+}
+
 /// The edits of the lists to sort, without one inside another.
 List<(SourceRange, String)> _outermostEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
@@ -34,6 +47,7 @@ List<(SourceRange, String)> _outermostEdits(String text) {
   var end = -1;
   for (final list in lists.found) {
     if (list.offset < end) continue;
+    if (_ignored(list, text)) continue;
     final edits = sortEdits(list, text);
     if (edits == null || edits.isEmpty) continue;
     chosen.addAll(edits);

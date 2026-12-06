@@ -99,14 +99,32 @@ bool f() => true;
 
 class A {
   A();
+
   void n() {}
 }
 
 class B {
   final int x = 1;
+
   void m() {}
 }
 ''',
+    );
+  });
+
+  test('keeps what an ignore comment turns off', () {
+    const forFile =
+        '// ignore_for_file: hardening/declaration_order\n'
+        'class C {\n  void m() {}\n  final int x = 1;\n}\n';
+    expect(fixFile(forFile, path: 'a.dart'), forFile);
+    const forLine =
+        'void f({int? b, int? a}) {}\n\n'
+        '// The order of the protocol.\n'
+        '// ignore: hardening/sorted_parameters\n'
+        'void g({int? d, int? c}) {}\n';
+    expect(
+      fixFile(forLine, path: 'a.dart'),
+      forLine.replaceFirst('int? b, int? a', 'int? a, int? b'),
     );
   });
 
@@ -123,6 +141,7 @@ class C {
 class C {
   void a() {}
   void b() {}
+
   void _c() {}
 }
 ''',

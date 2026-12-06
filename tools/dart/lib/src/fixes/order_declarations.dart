@@ -18,7 +18,12 @@ List<(SourceRange, String)>? orderDeclarationsEdits(
   String content,
 ) {
   final items = declarationsOf(container);
-  return reorderEdits(items, orderedDeclarations(container), content);
+  return reorderEdits(
+    items,
+    orderedDeclarations(container),
+    content,
+    group: (item) => declarationGroup(container, item),
+  );
 }
 
 /// Orders the declarations of the file or of the class that holds the
