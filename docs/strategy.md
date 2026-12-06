@@ -230,7 +230,16 @@ must not break when they move the submodule.
    `analysis_options.yaml` of `tools/dart` loads the plugin from `.`.
 4. Move the rules that a tool checks from `~/Documents/dev/CLAUDE.md` to
    `rules/`. Done: `~/Documents/dev/CLAUDE.md` imports `rules/index.md`.
-5. Install Hardening on a first project, and measure.
+5. Install Hardening on a first project, and measure. Done on lite-lsp:
+   - `hardening:update` takes less than 1 second. The Kotlin check of 391
+     files takes 11 seconds, with the build of the rule set.
+   - ktlint finds 574 errors: 427 `sorted-functions`, 78
+     `short-comments`, 49 `sorted-arguments`, and 20 of layout.
+   - The repository rules found the missing Gradle checksum and the
+     missing `MISE_LOCKED`.
+   - Four fixes of Hardening came from it: Dart only from the root
+     `pubspec.yaml`, the reason above an `.editorconfig` section, no check
+     of generated files, and the zizmor configuration of the project kept.
 6. Write the first `SECURITY` rules. Done:
    - `gradle-checksum`: the `distributionSha256Sum` of the Gradle wrapper.
      `hardening:fix` writes the official checksum.
