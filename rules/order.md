@@ -4,6 +4,7 @@ level: HARD_STYLE
 languages: [all]
 paths: ["**/*"]
 check:
+  - dart:hardening/declaration_order
   - dart:hardening/sorted_arguments
   - dart:hardening/sorted_functions
   - ktlint:hardening:declaration-order
@@ -17,25 +18,113 @@ Sort alphabetically everything that has an order: lists, keys, files,
 imports, fields, variants, arguments, branches, and items in a file. The
 alphabetical order needs no reason.
 
-The functions of a file and of a type are in groups. Each group is in
-alphabetical order. The groups come in this order:
+The declarations of a file and of a type have an order of kinds. In
+each kind, the items are in alphabetical order, except where the table
+says that they keep their order.
 
-| Order | Kotlin | Dart |
+### Kotlin
+
+| Place | File | Class |
 |---|---|---|
-| 1 | | `static` |
-| 2 | | `static`, with a name that starts with `_` |
-| 3 | `abstract`, and a function of an interface without a body | Method without a body |
-| 4 | `override` | `@override` |
-| 5 | Public | Public |
-| 6 | `internal` | |
-| 7 | `protected` | |
-| 8 | `private` | Name that starts with `_` |
+| 1 | Properties and `const`: they keep their order | `companion object` |
+| 2 | `typealias` | Properties and `init` blocks: they keep their order |
+| 3 | Functions | Secondary constructors: they keep their order |
+| 4 | Classes, objects and interfaces | Functions |
+| 5 | Extension functions, by type and then by name | Nested classes, objects and interfaces |
+| 6 | | Extension functions, by type and then by name |
 
-- In Dart, getters, setters and operators are functions. A getter and its
-  setter have the same name: they stay together.
-- In a Kotlin file, the functions come before the classes and the objects.
-- In a Kotlin class, the companion object is the first declaration. In an
-  enum, it comes after the entries.
+The functions are in groups, in this order:
+
+1. `abstract`, and a function of an interface without a body.
+2. Public: also `open`, `override` and `internal`.
+3. `protected`.
+4. `private`.
+
+```kotlin
+const val MAX = 3
+private val cache = mutableMapOf<String, Int>()
+
+typealias Id = String
+
+fun parse(text: String): Doc = Doc(text)
+
+private fun clean(text: String) = text.trim()
+
+open class Doc(val text: String) {
+    companion object {
+        fun empty() = Doc("")
+    }
+
+    val size = text.length
+
+    constructor() : this("")
+
+    open fun render() = text
+
+    override fun toString() = text
+
+    fun words() = text.split(" ")
+
+    protected fun hook() {}
+
+    private fun trim() = text.trim()
+
+    class Page(val number: Int)
+}
+
+fun Int.pad() = toString().padStart(3)
+
+fun String.slug() = lowercase()
+```
+
+### Dart
+
+| Place | File | Class |
+|---|---|---|
+| 1 | The declarations keep their place; the types are sorted in their places | Constructors and factories: they keep their order |
+| 2 | Extensions, at the end, by name | Fields: they keep their order |
+| 3 | | Methods, getters, setters and operators |
+
+The functions are in groups, in this order:
+
+1. `static`.
+2. `static`, with a name that starts with `_`.
+3. Abstract: a method without a body.
+4. Public: also `@override`.
+5. A name that starts with `_`.
+
+A getter and its setter have the same name: they stay together.
+
+```dart
+const max = 3;
+
+class Doc implements Store {
+  Doc(this.text);
+
+  factory Doc.empty() => Doc('');
+
+  final String text;
+
+  static Doc zero() => Doc('0');
+
+  @override
+  Doc load() => this;
+
+  void render() {}
+
+  int get size => text.length;
+
+  void _trim() {}
+}
+
+abstract class Store {
+  Doc load();
+}
+
+extension Slug on String {
+  String slug() => toLowerCase();
+}
+```
 
 ## Reason
 

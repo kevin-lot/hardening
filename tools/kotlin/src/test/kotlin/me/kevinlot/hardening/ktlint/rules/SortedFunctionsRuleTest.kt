@@ -38,10 +38,17 @@ class SortedFunctionsRuleTest {
     }
 
     @Test
-    fun `abstract and override functions come first`() {
-        val code = "abstract class C {\n    fun a() = 1\n\n    override fun b() = 2\n\n    abstract fun c(): Int\n}\n"
-        val formatted = "abstract class C {\n    abstract fun c(): Int\n\n    override fun b() = 2\n\n    fun a() = 1\n}\n"
-        assertThatRule(code).hasLintViolation(2, 9, message("a")).isFormattedAs(formatted)
+    fun `abstract functions come first, then open, override and public by name`() {
+        val code =
+            "abstract class C {\n    override fun c() = 3\n\n    fun a() = 1\n\n    open fun b() = 2\n\n    abstract fun d(): Int\n}\n"
+        val formatted =
+            "abstract class C {\n    abstract fun d(): Int\n\n    fun a() = 1\n\n    open fun b() = 2\n\n    override fun c() = 3\n}\n"
+        assertThatRule(code).hasLintViolation(2, 18, message("c")).isFormattedAs(formatted)
+    }
+
+    @Test
+    fun `extensions are left to declaration-order`() {
+        assertThatRule("fun String.b() = 1\n\nfun a() = 2\n").hasNoLintViolations()
     }
 
     @Test
@@ -59,11 +66,11 @@ class SortedFunctionsRuleTest {
     }
 
     @Test
-    fun `internal and protected come between public and private`() {
+    fun `internal is public, then protected, then private`() {
         val code =
-            "open class C {\n    private fun a() = 1\n\n    protected fun b() = 2\n\n    internal fun c() = 3\n\n    fun d() = 4\n}\n"
+            "open class C {\n    private fun a() = 1\n\n    protected fun b() = 2\n\n    fun d() = 4\n\n    internal fun c() = 3\n}\n"
         val formatted =
-            "open class C {\n    fun d() = 4\n\n    internal fun c() = 3\n\n    protected fun b() = 2\n\n    private fun a() = 1\n}\n"
+            "open class C {\n    internal fun c() = 3\n\n    fun d() = 4\n\n    protected fun b() = 2\n\n    private fun a() = 1\n}\n"
         assertThatRule(code).hasLintViolation(2, 17, message("a")).isFormattedAs(formatted)
     }
 
@@ -91,7 +98,5 @@ class SortedFunctionsRuleTest {
         assertThatRule(code).hasLintViolation(2, 9, message("b test")).isFormattedAs(formatted)
     }
 
-    private fun message(name: String): String {
-        return "The function '$name' is not in order: abstract, override, public, internal, protected, private, each by name"
-    }
+    private fun message(name: String): String = "The function '$name' is not in order: abstract, public, protected, private, each by name"
 }

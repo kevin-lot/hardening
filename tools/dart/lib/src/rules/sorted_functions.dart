@@ -12,18 +12,11 @@ import 'package:analyzer/error/error.dart';
 import '../generated.dart';
 
 /// The groups of functions, in their order: the static members first, then
-/// the contract of the class, then the others.
-const groups = [
-  'static',
-  'static private',
-  'abstract',
-  'override',
-  'public',
-  'private',
-];
+/// the contract of the class, then the others. `@override` is public.
+const groups = ['static', 'static private', 'abstract', 'public', 'private'];
 
 /// The order of the groups, for the messages.
-const order = 'static, static private, abstract, override, public, private';
+const order = 'static, static private, abstract, public, private';
 
 /// The functions of a file, and the methods of a class: in the order of
 /// [groups], each group by name.
@@ -113,8 +106,6 @@ String groupOf(Declaration function) {
   if (function.isStatic) return private ? 'static private' : 'static';
   final noBody = function.body is EmptyFunctionBody;
   if (noBody && function.externalKeyword == null) return 'abstract';
-  final override = function.metadata.any((a) => a.name.name == 'override');
-  if (override) return 'override';
   return private ? 'private' : 'public';
 }
 

@@ -14,6 +14,7 @@ plugins:
   hardening:
     path: .
     diagnostics:
+      declaration_order: true
       no_else: true
       short_comments: true
       sorted_arguments: true

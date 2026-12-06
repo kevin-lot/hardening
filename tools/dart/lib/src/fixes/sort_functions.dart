@@ -4,12 +4,12 @@ library;
 import 'package:analysis_server_plugin/edit/dart/correction_producer.dart';
 import 'package:analysis_server_plugin/edit/dart/dart_fix_kind_priority.dart';
 import 'package:analyzer/dart/ast/ast.dart';
-import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/source/source_range.dart';
 import 'package:analyzer_plugin/utilities/change_builder/change_builder_core.dart';
 import 'package:analyzer_plugin/utilities/fixes/fixes.dart';
 
 import '../rules/sorted_functions.dart';
+import 'reorder.dart';
 
 /// Sorts the functions of the file or of the class that holds the
 /// diagnostic.
@@ -53,28 +53,5 @@ List<(SourceRange, String)>? sortFunctionsEdits(
   String content,
 ) {
   final functions = functionsOf(container);
-  for (final function in functions) {
-    // The token before the first one of the file ends before the file.
-    final start = _tokenBefore(function).end.clamp(0, function.offset);
-    final gap = content.substring(start, function.offset);
-    if (gap.contains('//') || gap.contains('/*')) return null;
-  }
-  final sorted = sortedFunctions(functions);
-  return [
-    for (var i = 0; i < functions.length; i++)
-      if (functions[i] != sorted[i])
-        (
-          SourceRange(functions[i].offset, functions[i].length),
-          content.substring(sorted[i].offset, sorted[i].end),
-        ),
-  ];
-}
-
-/// The last token before [function], its doc and its annotations: comment
-/// tokens are not in the list of tokens, annotations are.
-Token _tokenBefore(Declaration function) {
-  final first = function.metadata.isEmpty
-      ? function.firstTokenAfterCommentAndMetadata
-      : function.metadata.first.beginToken;
-  return first.previous!;
+  return reorderEdits(functions, sortedFunctions(functions), content);
 }

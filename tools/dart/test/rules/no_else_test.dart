@@ -69,13 +69,6 @@ String? _fixed(String source) {
   return source.replaceRange(edit.$1.offset, edit.$1.end, edit.$2);
 }
 
-class _Ifs extends RecursiveAstVisitor<void> {
-  IfStatement? first;
-
-  @override
-  void visitIfStatement(IfStatement node) => first ??= node;
-}
-
 @reflectiveTest
 class NoElseTest extends AnalysisRuleTest {
   @override
@@ -134,4 +127,11 @@ void f(bool a) {
 }
 ''');
   }
+}
+
+class _Ifs extends RecursiveAstVisitor<void> {
+  IfStatement? first;
+
+  @override
+  void visitIfStatement(IfStatement node) => first ??= node;
 }

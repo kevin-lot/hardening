@@ -15,11 +15,11 @@ of these conditions is true:
 
 | Rule | What it checks |
 |---|---|
-| `hardening:declaration-order` | In a file, the functions come before the classes and the objects. In a class, the companion object is the first declaration. |
+| `hardening:declaration-order` | The kinds of declarations of a file and of a class are in order. Classes are sorted by name, extensions by type and then by name. See [rules/order.md](../../rules/order.md). |
 | `hardening:no-else` | An `if` statement has no `else`. An `if` that gives a value keeps its `else`. |
 | `hardening:short-comments` | A comment has 1 or 2 lines. The rule does not count code blocks. |
 | `hardening:sorted-arguments` | The named arguments are in alphabetical order. The fix moves only the values that run no code. |
-| `hardening:sorted-functions` | The functions of a file and of a class are in groups: `abstract`, `override`, public, `internal`, `protected`, `private`. Each group is in alphabetical order. |
+| `hardening:sorted-functions` | The functions of a file and of a class are in groups: `abstract`, public (with `open`, `override` and `internal`), `protected`, `private`. Each group is in alphabetical order. |
 
 ## Layout rules
 

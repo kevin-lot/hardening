@@ -7,17 +7,19 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/source/source_range.dart';
 
 import '../fixes/drop_else.dart';
+import '../fixes/order_declarations.dart';
 import '../fixes/sort_functions.dart';
 import '../generated.dart';
 import '../rules/sorted_functions.dart';
 import 'sort_file.dart';
 
-/// [source] with the fixes of no_else, sorted_functions and sorted_arguments.
-/// A generated file stays as it is.
+/// [source] with the fixes of no_else, declaration_order, sorted_functions and
+/// sorted_arguments. A generated file stays as it is.
 String fixFile(String source, {required String path}) {
   if (isGenerated(content: source, path: path)) return source;
   final dropped = _applyAll(source, _dropElseEdits);
-  final sorted = _applyAll(dropped, _sortFunctionsEdits);
+  final ordered = _applyAll(dropped, _orderDeclarationsEdits);
+  final sorted = _applyAll(ordered, _sortFunctionsEdits);
   return sortFile(sorted, path: path);
 }
 
@@ -53,6 +55,15 @@ List<(SourceRange, String)> _dropElseEdits(String text) {
     end = statement.end;
   }
   return chosen;
+}
+
+/// The edits that order the declarations of the file and of each type.
+List<(SourceRange, String)> _orderDeclarationsEdits(String text) {
+  final unit = parseString(content: text, throwIfDiagnostics: false).unit;
+  return [
+    for (final container in containers(unit))
+      ...?orderDeclarationsEdits(container, text),
+  ];
 }
 
 /// The edits that sort the functions of the file and of each type.

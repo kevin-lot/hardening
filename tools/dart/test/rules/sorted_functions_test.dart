@@ -71,13 +71,13 @@ class SortedFunctionsTest extends AnalysisRuleTest {
     super.setUp();
   }
 
-  void test_abstract_then_override_then_public() async {
+  void test_abstract_then_public() async {
     await assertNoDiagnostics(r'''
 abstract class C {
   void b();
+  void a() {}
   @override
   String toString() => '';
-  void a() {}
 }
 ''');
   }
@@ -130,6 +130,19 @@ class C {
     );
   }
 
+  void test_override_is_public() async {
+    await assertDiagnostics(
+      r'''
+class C {
+  @override
+  String toString() => '';
+  void a() {}
+}
+''',
+      [lint(31, 8)],
+    );
+  }
+
   void test_private_after_public() async {
     await assertDiagnostics(
       r'''
@@ -137,19 +150,6 @@ void _a() {}
 void b() {}
 ''',
       [lint(5, 2)],
-    );
-  }
-
-  void test_public_after_override() async {
-    await assertDiagnostics(
-      r'''
-class C {
-  void a() {}
-  @override
-  String toString() => '';
-}
-''',
-      [lint(17, 1)],
     );
   }
 

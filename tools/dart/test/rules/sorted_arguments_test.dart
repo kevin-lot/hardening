@@ -43,13 +43,6 @@ String? _fixed(String source) {
   return text;
 }
 
-class _Lists extends RecursiveAstVisitor<void> {
-  ArgumentList? first;
-
-  @override
-  void visitArgumentList(ArgumentList node) => first ??= node;
-}
-
 @reflectiveTest
 class SortedArgumentsTest extends AnalysisRuleTest {
   @override
@@ -112,4 +105,11 @@ void f({int? a, int? b, int? c}) {}
 void g() => f(a: 1, b: 2, c: 3);
 ''');
   }
+}
+
+class _Lists extends RecursiveAstVisitor<void> {
+  ArgumentList? first;
+
+  @override
+  void visitArgumentList(ArgumentList node) => first ??= node;
 }

@@ -14,6 +14,32 @@ import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.psi.KtStringTemplateEntry
 
+/**
+ * ktlint's `standard:argument-list-wrapping` (one argument per line when they do not fit), but inside a string: a call in a
+ * `${'$'}{…}` of a long line is left as written, the line being the string's.
+ */
+class StandardArgumentListWrappingRule : StandardWrapper("hardening:standard-argument-list-wrapping", ArgumentListWrappingRule()) {
+    override fun visits(node: ASTNode): Boolean = PsiTreeUtil.getParentOfType(node.psi, KtStringTemplateEntry::class.java) == null
+}
+
+/** ktlint's `standard:chain-wrapping` (operators at the start or the end of a line), but for `?:`: an elvis jump ends a line with it. */
+class StandardChainWrappingRule : StandardWrapper("hardening:standard-chain-wrapping", ChainWrappingRule()) {
+    override fun keep(message: String): Boolean = !message.contains("\"?:\"")
+}
+
+/** ktlint's `standard:string-template-indent`, which runs only alongside `standard:indent`: after its replacement. */
+class StandardStringTemplateIndentRule :
+    StandardWrapper(
+        "hardening:standard-string-template-indent",
+        StringTemplateIndentRule(),
+        setOf(
+            VisitorModifier.RunAfterRule(
+                RuleId("hardening:standard-indent"),
+                VisitorModifier.RunAfterRule.Mode.ONLY_WHEN_RUN_AFTER_RULE_IS_LOADED_AND_ENABLED,
+            ),
+        ),
+    )
+
 /** A standard rule run under the `hardening` rule set, on the nodes it [visits], its reports passed through [keep]. */
 abstract class StandardWrapper(
     id: String,
@@ -63,29 +89,3 @@ abstract class StandardWrapper(
         }
     }
 }
-
-/**
- * ktlint's `standard:argument-list-wrapping` (one argument per line when they do not fit), but inside a string: a call in a
- * `${'$'}{…}` of a long line is left as written, the line being the string's.
- */
-class StandardArgumentListWrappingRule : StandardWrapper("hardening:standard-argument-list-wrapping", ArgumentListWrappingRule()) {
-    override fun visits(node: ASTNode): Boolean = PsiTreeUtil.getParentOfType(node.psi, KtStringTemplateEntry::class.java) == null
-}
-
-/** ktlint's `standard:chain-wrapping` (operators at the start or the end of a line), but for `?:`: an elvis jump ends a line with it. */
-class StandardChainWrappingRule : StandardWrapper("hardening:standard-chain-wrapping", ChainWrappingRule()) {
-    override fun keep(message: String): Boolean = !message.contains("\"?:\"")
-}
-
-/** ktlint's `standard:string-template-indent`, which runs only alongside `standard:indent`: after its replacement. */
-class StandardStringTemplateIndentRule :
-    StandardWrapper(
-        "hardening:standard-string-template-indent",
-        StringTemplateIndentRule(),
-        setOf(
-            VisitorModifier.RunAfterRule(
-                RuleId("hardening:standard-indent"),
-                VisitorModifier.RunAfterRule.Mode.ONLY_WHEN_RUN_AFTER_RULE_IS_LOADED_AND_ENABLED,
-            ),
-        ),
-    )
