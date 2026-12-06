@@ -27,9 +27,6 @@ class SortFunctions extends ResolvedCorrectionProducer {
       CorrectionApplicability.singleLocation;
 
   @override
-  FixKind get fixKind => _kind;
-
-  @override
   Future<void> compute(ChangeBuilder builder) async {
     final function =
         node.thisOrAncestorOfType<MethodDeclaration>() ??
@@ -44,6 +41,9 @@ class SortFunctions extends ResolvedCorrectionProducer {
       }
     });
   }
+
+  @override
+  FixKind get fixKind => _kind;
 }
 
 /// The edits that sort the functions of [container], with docs and

@@ -32,6 +32,13 @@ class WhenEntryRule :
         id = "hardening:when-entry",
         usesEditorConfigProperties = setOf(MAX_LINE_LENGTH_PROPERTY),
     ) {
+    private companion object {
+        const val TO_ARROW_LINE = "Branch fits on the line of its `->`: move it there"
+        const val TO_BLOCK = "Branch does not fit on the line of its `->`: use a block"
+        const val NO_BLANK_LINE = "No blank line between the branches of a `when`"
+        const val TO_EXPRESSION = "Block of a single expression that fits on the line of its `->`: drop the braces"
+    }
+
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
     // after the children: a `when` inside a branch is settled first
@@ -125,12 +132,5 @@ class WhenEntryRule :
         if (space != null) entry.node.removeChild(space)
         arrow.upsertWhitespaceAfterMe(" ")
         entry.node.replaceChild(expression.node, created.node)
-    }
-
-    private companion object {
-        const val TO_ARROW_LINE = "Branch fits on the line of its `->`: move it there"
-        const val TO_BLOCK = "Branch does not fit on the line of its `->`: use a block"
-        const val NO_BLANK_LINE = "No blank line between the branches of a `when`"
-        const val TO_EXPRESSION = "Block of a single expression that fits on the line of its `->`: drop the braces"
     }
 }

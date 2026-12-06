@@ -13,6 +13,7 @@ import me.kevinlot.hardening.ktlint.layout.StandardChainWrappingRule
 import me.kevinlot.hardening.ktlint.layout.StandardIndentRule
 import me.kevinlot.hardening.ktlint.layout.StandardStringTemplateIndentRule
 import me.kevinlot.hardening.ktlint.layout.WhenEntryRule
+import me.kevinlot.hardening.ktlint.rules.DeclarationOrderRule
 import me.kevinlot.hardening.ktlint.rules.NoElseRule
 import me.kevinlot.hardening.ktlint.rules.ShortCommentsRule
 import me.kevinlot.hardening.ktlint.rules.SortedArgumentsRule
@@ -29,6 +30,7 @@ class HardeningRuleSetProvider : RuleSetProviderV3(RuleSetId("hardening")) {
             RuleProvider { ArgumentListRule() },
             RuleProvider { BinaryExpressionRule() },
             RuleProvider { ChainWrappingRule() },
+            RuleProvider { DeclarationOrderRule() },
             RuleProvider { ExpressionBodyRule() },
             RuleProvider { NoElseRule() },
             RuleProvider { ShortCommentsRule() },

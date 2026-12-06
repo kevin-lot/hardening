@@ -86,6 +86,7 @@ class HardeningRuleSetProviderTest {
                 "hardening:argument-list",
                 "hardening:binary-expression",
                 "hardening:chain-wrapping",
+                "hardening:declaration-order",
                 "hardening:expression-body",
                 "hardening:no-else",
                 "hardening:short-comments",

@@ -26,9 +26,6 @@ class SortArguments extends ResolvedCorrectionProducer {
       CorrectionApplicability.singleLocation;
 
   @override
-  FixKind get fixKind => _kind;
-
-  @override
   Future<void> compute(ChangeBuilder builder) async {
     final list = node.thisOrAncestorOfType<ArgumentList>();
     if (list == null) return;
@@ -40,6 +37,9 @@ class SortArguments extends ResolvedCorrectionProducer {
       }
     });
   }
+
+  @override
+  FixKind get fixKind => _kind;
 }
 
 /// The edits that sort the named arguments of [list], with their comments.

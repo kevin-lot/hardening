@@ -16,6 +16,23 @@ private val DIRECTIVE = Regex("^//\\s*(@formatter:|noinspection )")
 /** The start or the end of a comment on a line: it is not text. */
 private val PREFIX = Regex("^(/\\*+|\\*/|\\*|//)\\s?")
 
+/** The lines of [block] a reader reads: no directive, no code block, no line with only the start or the end. */
+fun countedLines(block: List<PsiComment>): Int {
+    var count = 0
+    var inCode = false
+    for (line in block.flatMap { it.text.lines() }.map { it.trim() }) {
+        val body = line.replaceFirst(PREFIX, "")
+        if (body.startsWith("```")) {
+            inCode = !inCode
+            continue
+        }
+        if (inCode || DIRECTIVE.containsMatchIn(line)) continue
+        if (body.isEmpty() && (line.startsWith("/*") || line.endsWith("*/"))) continue
+        count++
+    }
+    return count
+}
+
 /** Checks the rule rules/short-comments.md of Hardening. Code blocks do not count. */
 class ShortCommentsRule : HardeningRule(id = "hardening:short-comments") {
     override fun before(
@@ -66,21 +83,4 @@ class ShortCommentsRule : HardeningRule(id = "hardening:short-comments") {
         text: String,
         offset: Int,
     ): Int = text.subSequence(0, offset).count { it == '\n' }
-}
-
-/** The lines of [block] a reader reads: no directive, no code block, no line with only the start or the end. */
-fun countedLines(block: List<PsiComment>): Int {
-    var count = 0
-    var inCode = false
-    for (line in block.flatMap { it.text.lines() }.map { it.trim() }) {
-        val body = line.replaceFirst(PREFIX, "")
-        if (body.startsWith("```")) {
-            inCode = !inCode
-            continue
-        }
-        if (inCode || DIRECTIVE.containsMatchIn(line)) continue
-        if (body.isEmpty() && (line.startsWith("/*") || line.endsWith("*/"))) continue
-        count++
-    }
-    return count
 }

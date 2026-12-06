@@ -31,6 +31,20 @@ class BinaryExpressionRule :
         usesEditorConfigProperties = setOf(MAX_LINE_LENGTH_PROPERTY),
         visitorModifiers = RUN_AFTER,
     ) {
+    private companion object {
+        const val JOIN = "Expression fits on one line: join it"
+        const val JUMP = "Elvis over several lines: `?:` alone on its line, between its operands"
+        val RUN_AFTER =
+            setOf("standard:binary-expression-wrapping", "standard:expression-operand-wrapping", "standard:wrapping")
+                .map {
+                    VisitorModifier.RunAfterRule(
+                        RuleId(it),
+                        VisitorModifier.RunAfterRule.Mode.REGARDLESS_WHETHER_RUN_AFTER_RULE_IS_LOADED_OR_DISABLED,
+                    )
+                }
+                .toSet()
+    }
+
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
     // after the children: an expression inside an operand is settled first
@@ -122,19 +136,5 @@ class BinaryExpressionRule :
         val next = rest.trimStart()
         if (!next.startsWith(")")) return line
         return next.substringBefore('\n')
-    }
-
-    private companion object {
-        const val JOIN = "Expression fits on one line: join it"
-        const val JUMP = "Elvis over several lines: `?:` alone on its line, between its operands"
-        val RUN_AFTER =
-            setOf("standard:binary-expression-wrapping", "standard:expression-operand-wrapping", "standard:wrapping")
-                .map {
-                    VisitorModifier.RunAfterRule(
-                        RuleId(it),
-                        VisitorModifier.RunAfterRule.Mode.REGARDLESS_WHETHER_RUN_AFTER_RULE_IS_LOADED_OR_DISABLED,
-                    )
-                }
-                .toSet()
     }
 }

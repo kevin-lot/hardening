@@ -30,6 +30,12 @@ class ExpressionBodyRule :
         id = "hardening:expression-body",
         usesEditorConfigProperties = setOf(MAX_LINE_LENGTH_PROPERTY),
     ) {
+    private companion object {
+        const val MESSAGE = "Expression body does not fit on one line: use a block with a return"
+        const val TO_EQ_LINE = "Expression body fits on the line of its `=`: move it there"
+        const val TO_EXPRESSION = "A block of a single return that fits is an expression body"
+    }
+
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
     // after the children: the body is replaced once ktlint and the other rules are done with it
@@ -159,11 +165,5 @@ class ExpressionBodyRule :
         val created = factory.createFunction("fun hardening() = " + (listOf(lines.first()) + rest).joinToString("\n"))
         val eq = created.equalsToken ?: return
         graft(function, first, start(eq.node))
-    }
-
-    private companion object {
-        const val MESSAGE = "Expression body does not fit on one line: use a block with a return"
-        const val TO_EQ_LINE = "Expression body fits on the line of its `=`: move it there"
-        const val TO_EXPRESSION = "A block of a single return that fits is an expression body"
     }
 }

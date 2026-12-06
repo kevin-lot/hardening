@@ -38,6 +38,28 @@ class ChainWrappingRule :
         usesEditorConfigProperties = setOf(MAX_LINE_LENGTH_PROPERTY),
         visitorModifiers = RUN_AFTER,
     ) {
+    private companion object {
+        const val WRAP = "Chain does not fit on one line: every `.` starts a line, from the first one after the root"
+        const val JOIN = "Chain fits on one line: join it"
+        const val FOLD = "Lambda of a single statement fits on the line of its link: fold it"
+        const val FOLD_ROOT = "Lambda of a single statement fits on the line of the root of the chain: fold it"
+        val RUN_AFTER =
+            setOf(
+                "hardening:standard-argument-list-wrapping",
+                "standard:binary-expression-wrapping",
+                "standard:expression-operand-wrapping",
+                "standard:max-line-length",
+                "standard:wrapping",
+            )
+                .map {
+                    VisitorModifier.RunAfterRule(
+                        RuleId(it),
+                        VisitorModifier.RunAfterRule.Mode.REGARDLESS_WHETHER_RUN_AFTER_RULE_IS_LOADED_OR_DISABLED,
+                    )
+                }
+                .toSet()
+    }
+
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
     // after the children: a chain inside a lambda of this one is settled first
@@ -236,27 +258,5 @@ class ChainWrappingRule :
         val name = (all[end].selectorExpression as? KtCallExpression)?.calleeExpression ?: all[end].selectorExpression
         if (name !is KtNameReferenceExpression || !name.getReferencedName().first().isUpperCase()) return -1
         return end
-    }
-
-    private companion object {
-        const val WRAP = "Chain does not fit on one line: every `.` starts a line, from the first one after the root"
-        const val JOIN = "Chain fits on one line: join it"
-        const val FOLD = "Lambda of a single statement fits on the line of its link: fold it"
-        const val FOLD_ROOT = "Lambda of a single statement fits on the line of the root of the chain: fold it"
-        val RUN_AFTER =
-            setOf(
-                "hardening:standard-argument-list-wrapping",
-                "standard:binary-expression-wrapping",
-                "standard:expression-operand-wrapping",
-                "standard:max-line-length",
-                "standard:wrapping",
-            )
-                .map {
-                    VisitorModifier.RunAfterRule(
-                        RuleId(it),
-                        VisitorModifier.RunAfterRule.Mode.REGARDLESS_WHETHER_RUN_AFTER_RULE_IS_LOADED_OR_DISABLED,
-                    )
-                }
-                .toSet()
     }
 }

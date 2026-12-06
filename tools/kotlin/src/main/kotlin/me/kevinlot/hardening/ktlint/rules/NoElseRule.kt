@@ -23,6 +23,10 @@ import org.jetbrains.kotlin.psi.KtThrowExpression
  * `throw`). An `if` whose value is used keeps its `else`.
  */
 class NoElseRule : HardeningRule(id = "hardening:no-else") {
+    private companion object {
+        const val MESSAGE = "No `else` after an `if` statement: leave early in the `if` branch, then the main path"
+    }
+
     override fun after(
         node: ASTNode,
         emit: Emit,
@@ -68,9 +72,5 @@ class NoElseRule : HardeningRule(id = "hardening:no-else") {
     private fun leaves(branch: KtExpression?): Boolean {
         val last = (branch as? KtBlockExpression)?.statements?.lastOrNull() ?: branch
         return last is KtReturnExpression || last is KtContinueExpression || last is KtBreakExpression || last is KtThrowExpression
-    }
-
-    private companion object {
-        const val MESSAGE = "No `else` after an `if` statement: leave early in the `if` branch, then the main path"
     }
 }

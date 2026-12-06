@@ -29,9 +29,6 @@ class DropElse extends ResolvedCorrectionProducer {
       CorrectionApplicability.singleLocation;
 
   @override
-  FixKind get fixKind => _kind;
-
-  @override
   Future<void> compute(ChangeBuilder builder) async {
     final statement = node.thisOrAncestorOfType<IfStatement>();
     if (statement == null) return;
@@ -41,6 +38,9 @@ class DropElse extends ResolvedCorrectionProducer {
       builder.addSimpleReplacement(edit.$1, edit.$2);
     });
   }
+
+  @override
+  FixKind get fixKind => _kind;
 }
 
 /// The replacement that removes the `else` of [statement]. Null when the

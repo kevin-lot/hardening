@@ -6,6 +6,7 @@ paths: ["**/*"]
 check:
   - dart:hardening/sorted_arguments
   - dart:hardening/sorted_functions
+  - ktlint:hardening:declaration-order
   - ktlint:hardening:sorted-arguments
   - ktlint:hardening:sorted-functions
 ---
@@ -16,9 +17,25 @@ Sort alphabetically everything that has an order: lists, keys, files,
 imports, fields, variants, arguments, branches, and items in a file. The
 alphabetical order needs no reason.
 
-The functions and the members of a type have two groups. The public items
-come first, then the private items: `private`, or a name that starts with
-`_`. Each group is in alphabetical order.
+The functions of a file and of a type are in groups. Each group is in
+alphabetical order. The groups come in this order:
+
+| Order | Kotlin | Dart |
+|---|---|---|
+| 1 | | `static` |
+| 2 | | `static`, with a name that starts with `_` |
+| 3 | `abstract`, and a function of an interface without a body | Method without a body |
+| 4 | `override` | `@override` |
+| 5 | Public | Public |
+| 6 | `internal` | |
+| 7 | `protected` | |
+| 8 | `private` | Name that starts with `_` |
+
+- In Dart, getters, setters and operators are functions. A getter and its
+  setter have the same name: they stay together.
+- In a Kotlin file, the functions come before the classes and the objects.
+- In a Kotlin class, the companion object is the first declaration. In an
+  enum, it comes after the entries.
 
 ## Reason
 

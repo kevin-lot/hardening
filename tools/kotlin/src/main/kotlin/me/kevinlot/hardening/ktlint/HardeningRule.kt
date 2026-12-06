@@ -27,12 +27,6 @@ abstract class HardeningRule(
     // ktlint makes a new rule for each file, so the value is for one file.
     private var generated = false
 
-    /** Visits [node] after its children. */
-    open fun after(
-        node: ASTNode,
-        emit: Emit,
-    ) {}
-
     final override fun afterVisitChildNodes(
         node: ASTNode,
         emit: Emit,
@@ -40,12 +34,6 @@ abstract class HardeningRule(
         if (generated) return
         after(node, emit)
     }
-
-    /** Visits [node] before its children. */
-    open fun before(
-        node: ASTNode,
-        emit: Emit,
-    ) {}
 
     final override fun beforeVisitChildNodes(
         node: ASTNode,
@@ -55,6 +43,18 @@ abstract class HardeningRule(
         if (generated) return
         before(node, emit)
     }
+
+    /** Visits [node] after its children. */
+    open fun after(
+        node: ASTNode,
+        emit: Emit,
+    ) {}
+
+    /** Visits [node] before its children. */
+    open fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {}
 
     private fun isGenerated(file: ASTNode): Boolean {
         val path = (file.psi as? KtFile)?.virtualFilePath.orEmpty()

@@ -26,6 +26,11 @@ class StandardIndentRule :
         usesEditorConfigProperties = IndentationRule().usesEditorConfigProperties,
         visitorModifiers = IndentationRule().visitorModifiers,
     ) {
+    private companion object {
+        const val INDENT = 4
+        val EXPECTED = Regex("""^Unexpected indentation \(\d+\) \(should be (\d+)\)""")
+    }
+
     private val delegate = IndentationRule()
 
     // the lines of jumps ktlint gave an indent for, in this file, by the node after their white space: reindenting replaces
@@ -114,10 +119,5 @@ class StandardIndentRule :
         }
         walk(node)
         return out
-    }
-
-    private companion object {
-        const val INDENT = 4
-        val EXPECTED = Regex("""^Unexpected indentation \(\d+\) \(should be (\d+)\)""")
     }
 }

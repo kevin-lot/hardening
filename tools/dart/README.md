@@ -17,7 +17,7 @@ of these conditions is true:
 | `no_else` | An `if` statement has no `else`. The fix removes the `else` when the `if` branch leaves the function or the loop. |
 | `short_comments` | A comment has 1 or 2 lines. The rule does not count code blocks and `ignore` comments. |
 | `sorted_arguments` | The named arguments are in alphabetical order. `child` and `children` are the last arguments, because Flutter recommends it. |
-| `sorted_functions` | The public functions and methods come first, then the private functions and methods (`_`). Each group is in alphabetical order. The rule does not count getters, setters and operators. |
+| `sorted_functions` | The functions and methods are in groups: `static`, private `static`, abstract, `@override`, public, private (`_`). Each group is in alphabetical order. Getters, setters and operators are functions. |
 
 ## Use it
 

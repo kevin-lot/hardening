@@ -20,6 +20,11 @@ class SortedFunctionsRuleTest {
     }
 
     @Test
+    fun `a function of an interface without a body is abstract`() {
+        assertThatRule("interface I {\n    fun b(): Int\n\n    fun a() = b()\n}\n").hasNoLintViolations()
+    }
+
+    @Test
     fun `a property keeps its place`() {
         val code = "class C {\n    val x = 1\n\n    fun b() {}\n\n    val y = 2\n\n    fun a() {}\n}\n"
         val formatted = "class C {\n    val x = 1\n\n    fun a() {}\n\n    val y = 2\n\n    fun b() {}\n}\n"
@@ -30,6 +35,13 @@ class SortedFunctionsRuleTest {
     fun `a section comment is reported only`() {
         val code = "class C {\n    // ---- Section\n\n    fun b() {}\n\n    fun a() {}\n}\n"
         assertThatRule(code).hasLintViolationWithoutAutoCorrect(4, 9, message("b"))
+    }
+
+    @Test
+    fun `abstract and override functions come first`() {
+        val code = "abstract class C {\n    fun a() = 1\n\n    override fun b() = 2\n\n    abstract fun c(): Int\n}\n"
+        val formatted = "abstract class C {\n    abstract fun c(): Int\n\n    override fun b() = 2\n\n    fun a() = 1\n}\n"
+        assertThatRule(code).hasLintViolation(2, 9, message("a")).isFormattedAs(formatted)
     }
 
     @Test
@@ -44,6 +56,15 @@ class SortedFunctionsRuleTest {
     @Test
     fun `functions of a file are sorted`() {
         assertThatRule("fun b() {}\n\nfun a() {}\n").hasLintViolation(1, 5, message("b")).isFormattedAs("fun a() {}\n\nfun b() {}\n")
+    }
+
+    @Test
+    fun `internal and protected come between public and private`() {
+        val code =
+            "open class C {\n    private fun a() = 1\n\n    protected fun b() = 2\n\n    internal fun c() = 3\n\n    fun d() = 4\n}\n"
+        val formatted =
+            "open class C {\n    fun d() = 4\n\n    internal fun c() = 3\n\n    protected fun b() = 2\n\n    private fun a() = 1\n}\n"
+        assertThatRule(code).hasLintViolation(2, 17, message("a")).isFormattedAs(formatted)
     }
 
     @Test
@@ -70,5 +91,7 @@ class SortedFunctionsRuleTest {
         assertThatRule(code).hasLintViolation(2, 9, message("b test")).isFormattedAs(formatted)
     }
 
-    private fun message(name: String) = "The function '$name' is not in order: public, then private, each by name"
+    private fun message(name: String): String {
+        return "The function '$name' is not in order: abstract, override, public, internal, protected, private, each by name"
+    }
 }

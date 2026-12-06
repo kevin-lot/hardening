@@ -39,6 +39,11 @@ class ArgumentListRule :
                 ),
             ),
     ) {
+    private companion object {
+        const val WRAP = "Arguments before a lambda over several lines: one per line"
+        const val JOIN = "Arguments fit on the line of the call: join them"
+    }
+
     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY_OFF
 
     // after the children: a call inside an argument is settled first
@@ -101,10 +106,5 @@ class ArgumentListRule :
             list.arguments.forEach { it.node.upsertWhitespaceBeforeMe("\n$indent    ") }
             parenthesis.upsertWhitespaceBeforeMe("\n$indent")
         }
-    }
-
-    private companion object {
-        const val WRAP = "Arguments before a lambda over several lines: one per line"
-        const val JOIN = "Arguments fit on the line of the call: join them"
     }
 }

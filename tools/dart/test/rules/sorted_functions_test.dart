@@ -26,7 +26,17 @@ void main() {
           inClass: true,
         ),
         'class C {\n  void a() {}\n\n'
-        '  int get x => 1;\n\n  /// Bee.\n  @deprecated\n  void b() {}\n}\n',
+        '  /// Bee.\n  @deprecated\n  void b() {}\n\n  int get x => 1;\n}\n',
+      );
+    });
+
+    test('puts the static methods first', () {
+      expect(
+        _fixed(
+          'class C {\n  void a() {}\n\n  static void b() {}\n}\n',
+          inClass: true,
+        ),
+        'class C {\n  static void b() {}\n\n  void a() {}\n}\n',
       );
     });
 
@@ -61,6 +71,17 @@ class SortedFunctionsTest extends AnalysisRuleTest {
     super.setUp();
   }
 
+  void test_abstract_then_override_then_public() async {
+    await assertNoDiagnostics(r'''
+abstract class C {
+  void b();
+  @override
+  String toString() => '';
+  void a() {}
+}
+''');
+  }
+
   void test_file_named_g_dart() async {
     final path = '$testPackageLibPath/a.g.dart';
     newFile(path, 'void b() {}\nvoid a() {}\n');
@@ -75,16 +96,26 @@ void a() {}
 ''');
   }
 
-  void test_getters_setters_and_operators_do_not_count() async {
+  void test_getter_and_setter_stay_together() async {
     await assertNoDiagnostics(r'''
+class C {
+  int get x => 1;
+  set x(int value) {}
+  void y() {}
+}
+''');
+  }
+
+  void test_getters_setters_and_operators_are_sorted() async {
+    await assertDiagnostics(
+      r'''
 class C {
   int get z => 1;
   void a() {}
-  bool operator ==(Object other) => false;
-  set y(int value) {}
-  void b() {}
 }
-''');
+''',
+      [lint(20, 1)],
+    );
   }
 
   void test_methods_not_sorted() async {
@@ -109,11 +140,35 @@ void b() {}
     );
   }
 
+  void test_public_after_override() async {
+    await assertDiagnostics(
+      r'''
+class C {
+  void a() {}
+  @override
+  String toString() => '';
+}
+''',
+      [lint(17, 1)],
+    );
+  }
+
   void test_public_then_private() async {
     await assertNoDiagnostics(r'''
 void b() {}
 void c() {}
 void _a() {}
+''');
+  }
+
+  void test_static_private_before_instance() async {
+    await assertNoDiagnostics(r'''
+class C {
+  static void b() {}
+  static void _a() {}
+  void a() {}
+  void _b() {}
+}
 ''');
   }
 
