@@ -185,6 +185,11 @@ fix_gradle_checksum() {
   done
 }
 
+# Whether the language is in the languages of the project.
+has_language() {
+  in_list "$1" "$(languages)"
+}
+
 # Whether a comment gives a reason above the line: the lines above, up to
 # a blank line, hold a comment that is not a suppression. In .editorconfig,
 # the comment is often above the [section] header.
@@ -200,11 +205,6 @@ has_reason() {
       exit 1
     }
   ' "${file_path}"
-}
-
-# Whether the language is in the languages of the project.
-has_language() {
-  in_list "$1" "$(languages)"
 }
 
 in_list() {
