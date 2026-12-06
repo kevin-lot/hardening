@@ -34,40 +34,30 @@ of these conditions is true:
 | `hardening:standard-string-template-indent` | It does the check of the standard rule. It runs only with `hardening:standard-indent`. | `string-template-indent` |
 | `hardening:when-entry` | A branch of a `when` that does not fit on one line is a block. There is no blank line between the branches. | `blank-line-between-when-conditions`, `when-entry-bracing` |
 
-The [`.editorconfig`](../.editorconfig) of Hardening disables each standard
+The [`.editorconfig`](../../.editorconfig) of Hardening disables each standard
 rule that a rule of Hardening replaces.
 
 ## Use it
 
-1. In `mise.toml`, set the version of ktlint that Hardening uses:
-   `ktlint = "1.8.0"`.
-2. Copy the Kotlin part of the `.editorconfig` of Hardening into the
-   `.editorconfig` of the project.
-3. Build the rule set:
-
-   ```bash
-   tool/hardening/kotlin/gradlew --project-dir=tool/hardening/kotlin --quiet jar
-   ```
-
-4. Check the code:
-
-   ```bash
-   ktlint --ruleset=tool/hardening/kotlin/build/libs/hardening-ktlint.jar
-   ```
-
-5. Fix the code:
-
-   ```bash
-   ktlint --format --ruleset=tool/hardening/kotlin/build/libs/hardening-ktlint.jar
-   ```
+Install Hardening in the project: see the [README](../../README.md).
+`mise run hardening:update` writes the Kotlin part of the `.editorconfig`
+of Hardening into the `.editorconfig` of the project.
+`mise run hardening:check` builds the rule set and checks the code.
+`mise run hardening:fix` fixes the code.
 
 ## Disable a rule
 
+Each time, write the reason in a comment on the line above.
+`mise run hardening:check` fails when the reason is missing.
+
 ### In all the project
 
-1. In `.editorconfig`, disable the rule of Hardening:
+1. In `.editorconfig`, after the managed block, disable the rule of
+   Hardening under a new `[*.{kt,kts}]` header:
 
    ```ini
+   [*.{kt,kts}]
+   # The DSL of this project needs one link on each line.
    ktlint_hardening_chain-wrapping = disabled
    ```
 
@@ -79,7 +69,7 @@ rule that a rule of Hardening replaces.
 
 ### In one part of the code
 
-Write a `@Suppress` annotation. Write the reason on the line above it:
+Write a `@Suppress` annotation:
 
 ```kotlin
 // The months in calendar order: the picker shows them so.

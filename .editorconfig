@@ -1,7 +1,8 @@
-# Format of the code of Hardening. The Kotlin part is also the reference for
-# the projects that use the rule set hardening (README.md, "Kotlin").
+# Format of the code of Hardening. hardening:update copies the block between
+# the hardening marks into the projects.
 root = true
 
+# >>> hardening: managed by mise run hardening:update
 # Kotlin: the style of ktlint (ktlint_official, experimental rules, 140 columns),
 # and the rule set hardening. Some hardening rules replace a standard rule.
 [*.{kt,kts}]
@@ -30,9 +31,10 @@ ktlint_standard_string-template-indent = disabled
 # Test names are in backticks: ktlint accepts them only next to a JUnit 4 or kotlin.test import.
 [**/src/test/**.{kt,kts}]
 ktlint_standard_function-naming = disabled
+# <<< hardening
 
 # Format of the shell scripts: shfmt reads these options (mise run check).
-[mise-tasks/*]
+[{mise-tasks/*,tasks/**}]
 binary_next_line = true
 indent_size = 2
 indent_style = space

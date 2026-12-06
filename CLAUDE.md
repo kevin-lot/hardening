@@ -1,13 +1,17 @@
 # Hardening: notes for Claude
 
-Hardening makes the rules of `~/Documents/dev/CLAUDE.md` checkable by tools,
-for every project. That file stays the source of the rules: this repository
-only checks them.
+Hardening makes other projects stricter, for the style and for the
+security. The plan is in `docs/strategy.md`. The rules that a tool checks
+move from `~/Documents/dev/CLAUDE.md` to `rules/`.
 
 ## Layout
 
-- One folder for each language: `dart/` (an analyzer plugin), `kotlin/` (a
-  ktlint rule set), later `rust/`, `shell/`, `github-actions/`.
+- `rules/`: the rules for the other projects, one rule in each file, from
+  `rules/TEMPLATE.md`. `rules/index.md` imports them.
+- `tools/`: one folder for each language: `tools/dart/` (an analyzer
+  plugin), `tools/kotlin/` (a ktlint rule set), later `rust/`, `shell/`.
+- `tasks/`: the mise tasks that the projects include. `mise-tasks/`: the
+  tasks of Hardening itself. Never put a task for the projects there.
 - In each language: the rules of the conventions in `rules/`, with the same
   names. Kotlin adds the layout rules in `layout/`: `dart format` does that
   for Dart.
@@ -15,6 +19,9 @@ only checks them.
   then a comment with one of the marks `GENERATED`, `DO NOT EDIT` or
   `DO NOT MODIFY`.
 - `mise-tasks/check` runs every check, here and in the CI.
+  `mise run test-tasks` tests the tasks of `tasks/` on temporary projects.
+- The tasks of `tasks/` run in bash 3.2 (macOS): no `mapfile`, no
+  `sed -i` without a suffix, no option of GNU only.
 
 ## Rules
 
@@ -34,18 +41,19 @@ only checks them.
 
 - The plugin follows the Dart SDK: `analyzer` moves in lockstep with
   `analysis_server_plugin`. Upgrade them together.
-- Commands: `mise run check`, or in `dart/`: `dart test`, `dart analyze`.
+- Commands: `mise run check`, or in `tools/dart/`: `dart test`, `dart analyze`.
 
 ## Kotlin
 
-- The rule set follows the ktlint of `mise.toml`: change it there and in
-  `kotlin/build.gradle.kts` together, then
+- The rule set follows the ktlint of `mise.toml`: change it there, in
+  `tools/kotlin/build.gradle.kts` and in the `#MISE tools=` headers of
+  `tasks/hardening/` together, then
   `./gradlew dependencies --write-locks`.
 - A fix of sorted-arguments sorts only values that run no code: Kotlin runs
   the arguments in the order of the source.
 - The Kotlin part of `.editorconfig` is the reference for the projects:
   some rules replace a standard rule that it disables.
-- Commands: `mise run check`, or in `kotlin/`: `./gradlew test jar`, then
+- Commands: `mise run check`, or in `tools/kotlin/`: `./gradlew test jar`, then
   `ktlint --format --ruleset=build/libs/hardening-ktlint.jar` on the files
   a change touches.
 

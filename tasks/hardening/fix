@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+#MISE description="Apply the automatic fixes of Hardening"
+#MISE tools={java="temurin-25", ktlint="1.8.0"}
+set -euo pipefail
+
+# shellcheck source=tasks/lib/hardening.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
+
+# dart fix does not apply the fixes of a plugin: the sort tool does it.
+fix_dart() {
+  dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
+  git ls-files -z -- '*.dart' | xargs -0 dart "${HARDENING_PATH}/tools/dart/bin/sort_arguments.dart"
+}
+
+fix_kotlin() {
+  build_ruleset
+  git ls-files -z -- '*.kt' '*.kts' | xargs -0 ktlint --format --relative --ruleset="${RULESET_PATH}"
+}
+
+main() {
+  require_local
+  cd "${PROJECT_PATH}"
+  if has_language dart; then
+    fix_dart
+  fi
+  if has_language kotlin; then
+    fix_kotlin
+  fi
+}
+
+main "$@"

@@ -21,49 +21,40 @@ of these conditions is true:
 
 ## Use it
 
-1. Add these lines to `analysis_options.yaml`:
-
-   ```yaml
-   plugins:
-     hardening:
-       path: tool/hardening/dart
-       diagnostics:
-         no_else: true
-         short_comments: true
-         sorted_arguments: true
-         sorted_functions: true
-   ```
-
-2. Restart the analysis server.
-
-## Sort the named arguments of a project
+Install Hardening in the project: see the [README](../../README.md).
+`mise run hardening:update` sets the plugin in `analysis_options.yaml`. After
+it, restart the analysis server.
 
 `dart fix` does not apply the fixes of a plugin. The editor applies them,
-but only one fix at a time. To sort the named arguments of all the files,
-use the sort tool.
+but only one fix at a time. `mise run hardening:fix` sorts the named
+arguments of all the files.
 
 > [!WARNING]
 > Dart runs the named arguments in the order of the source. The sort can
-> change the behavior of the code.
-
-1. Get the packages of the tool:
-
-   ```bash
-   dart pub get --directory=tool/hardening/dart
-   ```
-
-2. Sort the named arguments in the `lib` and `test` folders:
-
-   ```bash
-   dart tool/hardening/dart/bin/sort_arguments.dart lib test
-   ```
-
-3. Run the tests of the project.
+> change the behavior of the code. Run the tests of the project after the
+> fix.
 
 ## Disable a rule
 
-To keep a different order, write an `ignore` comment. Write the reason on
-the line above it:
+Each time, write the reason in a comment on the line above.
+`mise run hardening:check` fails when the reason is missing.
+
+### In all the project
+
+In `analysis_options.yaml`, set the rule to `false`.
+`mise run hardening:update` keeps this value:
+
+```yaml
+plugins:
+  hardening:
+    diagnostics:
+      # The generated API of this project needs the else.
+      no_else: false
+```
+
+### In one part of the code
+
+Write an `ignore` comment:
 
 ```dart
 // The months in calendar order: the picker shows them so.

@@ -1,0 +1,316 @@
+# Shared code of the hardening tasks. The tasks source this file.
+# It is not executable, so mise does not show it as a task.
+# shellcheck shell=bash
+
+readonly BEGIN_MARK="# >>> hardening: managed by mise run hardening:update"
+readonly END_MARK="# <<< hardening"
+# The real folder of Hardening: the parent of tasks/lib.
+HARDENING_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly HARDENING_PATH
+readonly IMPORT_LINE="@tool/hardening/rules/index.md"
+readonly KOTLIN_PATH="${HARDENING_PATH}/tools/kotlin"
+readonly MANAGED_FILES=".editorconfig analysis_options.yaml CLAUDE.md"
+readonly PROJECT_PATH="${MISE_PROJECT_ROOT:-${PWD}}"
+readonly RULESET_PATH="${KOTLIN_PATH}/build/libs/hardening-ktlint.jar"
+readonly SUBMODULE_PATH="tool/hardening"
+readonly DART_PLUGIN_PATH="${SUBMODULE_PATH}/tools/dart"
+
+# Builds the ktlint rule set. Gradle does nothing when it is up to date.
+build_ruleset() {
+  "${KOTLIN_PATH}/gradlew" --project-dir="${KOTLIN_PATH}" --quiet jar
+}
+
+# Fails when the Dart plugin does not find a known error: its path is wrong,
+# or it does not load. dart analyze then says "No issues found!".
+check_dart_canary() {
+  local canary_path="${PROJECT_PATH}/hardening_canary_$$.dart"
+  local output
+  printf '%s\n' 'void f(bool a) {' '  if (a) {' '    return;' '  } else {' \
+    '    f(a);' '  }' '}' >"${canary_path}"
+  output="$(dart analyze --format=machine "${canary_path}" 2>&1 || true)"
+  rm -f "${canary_path}"
+  if grep --quiet 'NO_ELSE' <<<"${output}"; then
+    return
+  fi
+  fail "The Dart plugin of Hardening does not run. Run mise run hardening:update, then restart the analysis server."
+}
+
+# Fails when the ktlint rule set does not find a known error.
+check_kotlin_canary() {
+  local output
+  output="$(printf '%s\n' 'fun f(a: Boolean) {' '    if (a) {' '        return' \
+    '    } else {' '        f(a)' '    }' '}' \
+    | ktlint --ruleset="${RULESET_PATH}" --stdin 2>&1 || true)"
+  if grep --quiet 'hardening:no-else' <<<"${output}"; then
+    return
+  fi
+  fail "The ktlint rule set of Hardening does not run: ${RULESET_PATH}."
+}
+
+# Fails when a managed file is not as hardening:update writes it.
+check_managed_files() {
+  local expected_path file status=0
+  expected_path="$(mktemp -d)"
+  for file in ${MANAGED_FILES}; do
+    if [[ -f "${PROJECT_PATH}/${file}" ]]; then
+      cp "${PROJECT_PATH}/${file}" "${expected_path}/${file}"
+    fi
+  done
+  write_managed_files "${expected_path}"
+  for file in ${MANAGED_FILES}; do
+    if [[ ! -f "${expected_path}/${file}" ]]; then
+      continue
+    fi
+    if ! diff --new-file --unified "${PROJECT_PATH}/${file}" "${expected_path}/${file}"; then
+      status=1
+    fi
+  done
+  rm -rf "${expected_path}"
+  if ((status == 0)); then
+    return
+  fi
+  fail "A managed file changed. Run mise run hardening:update."
+}
+
+# Fails when a rule of Hardening is off without a reason on the line above.
+check_reasons() {
+  local above file line missing=""
+  while IFS=: read -r file line _; do
+    above=""
+    if ((line > 1)); then
+      above="$(sed -n "$((line - 1))p" "${PROJECT_PATH}/${file}")"
+    fi
+    if is_reason "${above}"; then
+      continue
+    fi
+    missing="${missing}  ${file}:${line}"$'\n'
+  done < <(rules_turned_off)
+  if [[ -z "${missing}" ]]; then
+    return
+  fi
+  fail "A rule of Hardening is off without a reason. Write the reason in a comment on the line above:"$'\n'"${missing}"
+}
+
+# The ids of the rules of the Dart plugin: one file in rules/ for each.
+dart_rules() {
+  local rule_path
+  for rule_path in "${HARDENING_PATH}"/tools/dart/lib/src/rules/*.dart; do
+    basename "${rule_path}" .dart
+  done
+}
+
+# The managed block of .editorconfig, with its marks.
+editorconfig_block() {
+  BEGIN="${BEGIN_MARK}" END="${END_MARK}" awk '
+    $0 == ENVIRON["BEGIN"] { on = 1 }
+    on { print }
+    $0 == ENVIRON["END"] { on = 0 }
+  ' "${HARDENING_PATH}/.editorconfig"
+}
+
+fail() {
+  echo "hardening: $1" >&2
+  exit 1
+}
+
+# Whether the language is in the languages of the project.
+has_language() {
+  in_list "$1" "$(languages)"
+}
+
+in_list() {
+  local item
+  for item in $2; do
+    if [[ "${item}" == "$1" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Whether the line is a comment that gives a reason, and not a suppression.
+is_reason() {
+  if ! [[ "$1" =~ ^[[:space:]]*(//|#) ]]; then
+    return 1
+  fi
+  if [[ "$1" =~ ignore(_for_file)?:|Suppress|ktlint_ ]]; then
+    return 1
+  fi
+  return 0
+}
+
+# The languages of the project. HARDENING_LANGUAGES in the [env] of
+# mise.toml sets them. The file is read, not the environment.
+languages() {
+  local configured found=""
+  configured="$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_LANGUAGES 2>/dev/null || true)"
+  if [[ -n "${configured}" ]]; then
+    echo "${configured}"
+    return
+  fi
+  if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- ':(glob)**/pubspec.yaml')" ]]; then
+    found="dart"
+  fi
+  if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- '*.kt' '*.kts')" ]]; then
+    found="${found} kotlin"
+  fi
+  echo "${found# }"
+}
+
+# Removes the managed block and the blank lines at the end of the file.
+# Removes the file when nothing stays in it.
+remove_block() {
+  local file_path="$1" tmp_path
+  if [[ ! -f "${file_path}" ]]; then
+    return
+  fi
+  tmp_path="$(mktemp)"
+  BEGIN="${BEGIN_MARK}" END="${END_MARK}" awk '
+    $0 == ENVIRON["BEGIN"] { skip = 1; next }
+    skip && $0 == ENVIRON["END"] { skip = 0; next }
+    skip { next }
+    /^$/ { blanks = blanks "\n"; next }
+    { printf "%s%s\n", blanks, $0; blanks = "" }
+  ' "${file_path}" >"${tmp_path}"
+  mv "${tmp_path}" "${file_path}"
+  if [[ ! -s "${file_path}" ]]; then
+    rm -f "${file_path}"
+  fi
+}
+
+# Removes the import of the rules from the first line, and the blank line
+# after it.
+remove_claude_import() {
+  local file_path="$1" tmp_path
+  if [[ ! -f "${file_path}" ]]; then
+    return
+  fi
+  tmp_path="$(mktemp)"
+  IMPORT="${IMPORT_LINE}" awk '
+    NR == 1 && $0 == ENVIRON["IMPORT"] { removed = 1; next }
+    NR == 2 && removed && $0 == "" { next }
+    { print }
+  ' "${file_path}" >"${tmp_path}"
+  mv "${tmp_path}" "${file_path}"
+  if [[ ! -s "${file_path}" ]]; then
+    rm -f "${file_path}"
+  fi
+}
+
+# Removes the plugin and the exclude that write_dart_options adds.
+remove_dart_options() {
+  local file_path="$1"
+  if [[ ! -f "${file_path}" ]]; then
+    return
+  fi
+  yq --inplace '
+    del(.plugins.hardening)
+    | del(.analyzer.exclude[] | select(. == "tool/**"))
+    | del(.plugins | select(length == 0))
+    | del(.analyzer.exclude | select(length == 0))
+    | del(.analyzer | select(length == 0))
+  ' "${file_path}"
+  if [[ "$(yq 'length == 0' "${file_path}")" == "true" ]]; then
+    rm -f "${file_path}"
+  fi
+}
+
+# Stops in the CI: the task changes files, and only a person runs it.
+require_local() {
+  if [[ "${CI:-}" != "true" ]]; then
+    return
+  fi
+  fail "This task runs only on a computer, not in the CI."
+}
+
+# Each line that turns a rule of Hardening off, as file:line:text.
+rules_turned_off() {
+  local dart_options
+  dart_options="($(dart_rules | paste -s -d '|' -)):[[:space:]]*false"
+  git -C "${PROJECT_PATH}" grep --extended-regexp --line-number \
+    -e 'ignore(_for_file)?:.*hardening/' \
+    -e 'Suppress\(.*ktlint:hardening' \
+    -e '^ktlint_hardening' \
+    -- . ':!*.md' || true
+  git -C "${PROJECT_PATH}" grep --extended-regexp --line-number \
+    -e "${dart_options}" -- ':(glob)**/analysis_options.yaml' || true
+}
+
+# Whether the Dart package at the root of the project uses Flutter.
+uses_flutter() {
+  grep --quiet --extended-regexp '^[[:space:]]+sdk:[[:space:]]*flutter' "${PROJECT_PATH}/pubspec.yaml" 2>/dev/null
+}
+
+# Replaces the managed block of the file, or adds it at the end.
+write_block() {
+  local file_path="$1" block="$2" tmp_path
+  if [[ ! -f "${file_path}" ]]; then
+    printf '%s\n' "${block}" >"${file_path}"
+    return
+  fi
+  if ! grep --fixed-strings --line-regexp --quiet -- "${BEGIN_MARK}" "${file_path}"; then
+    printf '\n%s\n' "${block}" >>"${file_path}"
+    return
+  fi
+  tmp_path="$(mktemp)"
+  BEGIN="${BEGIN_MARK}" BLOCK="${block}" END="${END_MARK}" awk '
+    $0 == ENVIRON["BEGIN"] { print ENVIRON["BLOCK"]; skip = 1; next }
+    skip && $0 == ENVIRON["END"] { skip = 0; next }
+    !skip { print }
+  ' "${file_path}" >"${tmp_path}"
+  mv "${tmp_path}" "${file_path}"
+}
+
+# Puts the import of the rules on the first line of CLAUDE.md.
+write_claude_import() {
+  local file_path="$1" tmp_path
+  if [[ ! -f "${file_path}" ]]; then
+    printf '%s\n' "${IMPORT_LINE}" >"${file_path}"
+    return
+  fi
+  if [[ "$(head -n 1 "${file_path}")" == "${IMPORT_LINE}" ]]; then
+    return
+  fi
+  tmp_path="$(mktemp)"
+  {
+    printf '%s\n\n' "${IMPORT_LINE}"
+    cat "${file_path}"
+  } >"${tmp_path}"
+  mv "${tmp_path}" "${file_path}"
+}
+
+# Sets the plugin of Hardening in analysis_options.yaml. YAML keys are
+# unique, so yq changes the keys: a block between marks cannot merge.
+# A rule that is false stays false: it is an exception of the project.
+write_dart_options() {
+  local file_path="$1" rule rules
+  rules="$(dart_rules)"
+  touch "${file_path}"
+  yq --inplace "
+    .plugins.hardening.path = \"${DART_PLUGIN_PATH}\"
+    | .plugins.hardening.diagnostics |= (. // {})
+    | .analyzer.exclude = ((.analyzer.exclude // []) + [\"tool/**\"] | unique)
+  " "${file_path}"
+  for rule in ${rules}; do
+    yq --inplace "with(.plugins.hardening.diagnostics; select(has(\"${rule}\") | not) | .${rule} = true)" "${file_path}"
+  done
+  for rule in $(yq '.plugins.hardening.diagnostics | keys | .[]' "${file_path}"); do
+    if in_list "${rule}" "${rules}"; then
+      continue
+    fi
+    yq --inplace "del(.plugins.hardening.diagnostics.${rule})" "${file_path}"
+  done
+  yq --inplace '.plugins.hardening.diagnostics |= sort_keys(.)' "${file_path}"
+}
+
+# Writes the managed files of the project into the folder.
+write_managed_files() {
+  local target_path="$1"
+  write_claude_import "${target_path}/CLAUDE.md"
+  if has_language dart; then
+    write_dart_options "${target_path}/analysis_options.yaml"
+  fi
+  if has_language kotlin; then
+    write_block "${target_path}/.editorconfig" "$(editorconfig_block)"
+  fi
+}

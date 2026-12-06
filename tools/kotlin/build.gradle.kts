@@ -28,7 +28,7 @@ dependencyLocking { lockAllConfigurations() }
 
 kotlin { jvmToolchain(25) }
 
-// One name for all versions: `ktlint --ruleset=kotlin/build/libs/hardening-ktlint.jar`.
+// One name for all versions: `ktlint --ruleset=tools/kotlin/build/libs/hardening-ktlint.jar`.
 tasks.jar { archiveFileName = "hardening-ktlint.jar" }
 
 tasks.test { useJUnitPlatform() }

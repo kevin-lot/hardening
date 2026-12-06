@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+#MISE description="Test the hardening tasks on temporary projects"
+set -euo pipefail
+
+REPO_PATH="$(pwd)"
+readonly REPO_PATH
+readonly LIB_PATH="${REPO_PATH}/tasks/lib/hardening.sh"
+# The temporary projects of the tests. main sets it, and removes it at the end.
+TESTS_PATH=""
+
+assert_contains() {
+  if grep --fixed-strings --quiet -- "$2" "$1"; then
+    return
+  fi
+  echo "FAIL: $1 does not contain: $2" >&2
+  cat "$1" >&2
+  exit 1
+}
+
+assert_missing() {
+  if [[ ! -e "$1" ]]; then
+    return
+  fi
+  echo "FAIL: $1 exists" >&2
+  exit 1
+}
+
+assert_not_contains() {
+  if ! grep --fixed-strings --quiet -- "$2" "$1"; then
+    return
+  fi
+  echo "FAIL: $1 contains: $2" >&2
+  exit 1
+}
+
+# A git project with one file of each language given, and Hardening as
+# tool/hardening. A link stands in for the submodule.
+new_project() {
+  local project_path language
+  project_path="$(mktemp -d "${TESTS_PATH}/project.XXXXXX")"
+  git -C "${project_path}" init --quiet
+  mkdir -p "${project_path}/tool"
+  ln -s "${REPO_PATH}" "${project_path}/tool/hardening"
+  for language in "$@"; do
+    case "${language}" in
+    dart) printf 'name: p\n' >"${project_path}/pubspec.yaml" ;;
+    kotlin) printf 'val x = 1\n' >"${project_path}/A.kt" ;;
+    esac
+  done
+  git -C "${project_path}" add .
+  echo "${project_path}"
+}
+
+# Runs a function of the library in the project, in a subshell.
+run_in() {
+  local project_path="$1"
+  shift
+  (
+    cd "${project_path}"
+    export MISE_PROJECT_ROOT="${project_path}"
+    # shellcheck source=tasks/lib/hardening.sh
+    source "${LIB_PATH}"
+    "$@"
+  )
+}
+
+test_check_fails_on_a_changed_block() {
+  local project_path
+  project_path="$(new_project kotlin)"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  run_in "${project_path}" check_managed_files >/dev/null
+  sed -i.bak 's/max_line_length = 140/max_line_length = 200/' "${project_path}/.editorconfig"
+  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
+    echo "FAIL: a changed block passes" >&2
+    exit 1
+  fi
+}
+
+test_check_needs_a_reason() {
+  local project_path
+  project_path="$(new_project dart)"
+  printf '%s\n' 'void f() {' '  // ignore: hardening/no_else' '}' >"${project_path}/a.dart"
+  git -C "${project_path}" add a.dart
+  if run_in "${project_path}" check_reasons 2>/dev/null; then
+    echo "FAIL: an ignore without a reason passes" >&2
+    exit 1
+  fi
+  printf '%s\n' 'void f() {' '  // The legacy API needs the else.' '  // ignore: hardening/no_else' '}' >"${project_path}/a.dart"
+  run_in "${project_path}" check_reasons
+}
+
+test_dart_exception_stays() {
+  local project_path options_path
+  project_path="$(new_project dart)"
+  options_path="${project_path}/analysis_options.yaml"
+  printf '%s\n' 'plugins:' '  hardening:' '    diagnostics:' '      # The generated API needs it.' \
+    '      no_else: false' '      old_rule: true' >"${options_path}"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  assert_contains "${options_path}" "no_else: false"
+  assert_contains "${options_path}" "# The generated API needs it."
+  assert_contains "${options_path}" "sorted_arguments: true"
+  assert_contains "${options_path}" "path: tool/hardening/tools/dart"
+  assert_contains "${options_path}" "- tool/**"
+  assert_not_contains "${options_path}" "old_rule"
+}
+
+test_languages_from_mise_toml() {
+  local project_path
+  project_path="$(new_project)"
+  printf '[env]\nHARDENING_LANGUAGES = "kotlin"\n' >"${project_path}/mise.toml"
+  if [[ "$(run_in "${project_path}" languages)" == "kotlin" ]]; then
+    return
+  fi
+  echo "FAIL: mise.toml does not set the languages" >&2
+  exit 1
+}
+
+test_languages_found() {
+  local languages project_path
+  project_path="$(new_project dart kotlin)"
+  languages="$(run_in "${project_path}" languages)"
+  if [[ "${languages}" == "dart kotlin" ]]; then
+    return
+  fi
+  echo "FAIL: languages: ${languages}" >&2
+  exit 1
+}
+
+test_uninstall_keeps_the_exceptions() {
+  local project_path
+  project_path="$(new_project dart kotlin)"
+  printf '%s\n' '# Project' >"${project_path}/CLAUDE.md"
+  printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  printf '%s\n' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled' >>"${project_path}/.editorconfig"
+  run_in "${project_path}" remove_block "${project_path}/.editorconfig"
+  run_in "${project_path}" remove_dart_options "${project_path}/analysis_options.yaml"
+  run_in "${project_path}" remove_claude_import "${project_path}/CLAUDE.md"
+  assert_not_contains "${project_path}/.editorconfig" "# >>> hardening"
+  assert_contains "${project_path}/.editorconfig" "ktlint_hardening_no-else = disabled"
+  assert_missing "${project_path}/analysis_options.yaml"
+  if [[ "$(cat "${project_path}/CLAUDE.md")" != "# Project" ]]; then
+    echo "FAIL: CLAUDE.md is not as before" >&2
+    exit 1
+  fi
+}
+
+test_update_is_stable() {
+  local project_path
+  project_path="$(new_project dart kotlin)"
+  printf '%s\n' '# Project' >"${project_path}/CLAUDE.md"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  assert_contains "${project_path}/.editorconfig" "ktlint_code_style = ktlint_official"
+  if [[ "$(head -n 1 "${project_path}/CLAUDE.md")" != "@tool/hardening/rules/index.md" ]]; then
+    echo "FAIL: the import is not on the first line" >&2
+    exit 1
+  fi
+  run_in "${project_path}" check_managed_files >/dev/null
+}
+
+main() {
+  local test_name
+  TESTS_PATH="$(mktemp -d)"
+  trap 'rm -rf "${TESTS_PATH}"' EXIT
+  for test_name in $(declare -F | awk '{ print $3 }' | grep '^test_'); do
+    echo "${test_name}"
+    "${test_name}"
+  done
+  echo "All the task tests passed."
+}
+
+main "$@"

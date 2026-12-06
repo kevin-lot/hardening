@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-#MISE description="Check the code as the CI does: workflows, shell, then each language"
+#MISE description="Check the code as the CI does: workflows, shell, tasks, then each language"
 set -euo pipefail
 
-DART_PATH="dart"
-KOTLIN_PATH="kotlin"
+DART_PATH="tools/dart"
+KOTLIN_PATH="tools/kotlin"
 
 check_workflows() {
   actionlint
@@ -11,8 +11,12 @@ check_workflows() {
 }
 
 check_shell() {
-  find mise-tasks -type f -exec shellcheck --external-sources {} +
-  find mise-tasks -type f -exec shfmt --diff {} +
+  find mise-tasks tasks -type f -exec shellcheck --external-sources {} +
+  find mise-tasks tasks -type f -exec shfmt --diff {} +
+}
+
+check_tasks() {
+  mise run test-tasks
 }
 
 check_dart() {
@@ -33,6 +37,7 @@ check_kotlin() {
 main() {
   check_workflows
   check_shell
+  check_tasks
   (check_dart)
   (check_kotlin)
 }

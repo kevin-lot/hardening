@@ -1,0 +1,15 @@
+# Rules of Hardening
+
+These rules apply to this project. Hardening gives them, from the submodule
+`tool/hardening`. Each rule has a level:
+
+- `SECURITY`: obey the rule. Only the native configuration of the project
+  can turn it off, with a reason.
+- `HARD_STYLE`: obey the rule. Only the native configuration of the project
+  can turn it off, with a reason.
+- `SOFT_STYLE`: obey the rule, but the `CLAUDE.md` of the project can
+  change it.
+
+When a rule leaves a doubt, ask the user.
+
+<!-- One import for each rule, in alphabetical order. -->
