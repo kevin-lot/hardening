@@ -80,6 +80,11 @@ test_block_goes_before_the_sections() {
     echo "FAIL: the block comes after the section of the project" >&2
     exit 1
   fi
+  if [[ "$(sed -n "$((section_line - 1))p" "${project_path}/.editorconfig")" != "# One object in each file." ]]; then
+    echo "FAIL: the block comes between the section and its comment" >&2
+    cat "${project_path}/.editorconfig" >&2
+    exit 1
+  fi
   run_in "${project_path}" check_managed_files >/dev/null
 }
 

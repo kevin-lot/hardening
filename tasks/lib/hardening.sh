@@ -435,8 +435,8 @@ wrapper_properties() {
 }
 
 # Replaces the managed block, or puts it in its place: before the first
-# section, at the top or at the end. In .editorconfig, the last section
-# wins, so the exceptions of the project must come after the block.
+# section and its comments, at the top or at the end. In .editorconfig, the
+# last section wins, so the exceptions of the project must come after it.
 write_block() {
   local block="$2" file_path="$1" place="$3" tmp_path
   if [[ ! -f "${file_path}" ]]; then
@@ -455,9 +455,13 @@ write_block() {
   fi
   BLOCK="${block}" awk -v place="${place}" '
     NR == 1 && place == "top" { print ENVIRON["BLOCK"]; print ""; done = 1 }
+    !done && place == "section" && /^[[:space:]]*#/ { held = held $0 "\n"; next }
     !done && place == "section" && /^\[/ { print ENVIRON["BLOCK"]; print ""; done = 1 }
-    { print }
-    END { if (!done) { print ""; print ENVIRON["BLOCK"] } }
+    { printf "%s", held; held = ""; print }
+    END {
+      printf "%s", held
+      if (!done) { print ""; print ENVIRON["BLOCK"] }
+    }
   ' "${file_path}" >"${tmp_path}"
   mv "${tmp_path}" "${file_path}"
 }
