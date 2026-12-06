@@ -6,8 +6,8 @@ private const val HEADER_LINES = 10
 /** The folder where Gradle tools (KSP, kapt, protobuf) write code. */
 private const val GENERATED_FOLDER = "/build/generated/"
 
-/** The mark of a generated file, such as `// GENERATED CODE - DO NOT MODIFY`. */
-private val MARK = Regex("//.*GENERATED.*DO NOT (EDIT|MODIFY)")
+/** A mark of a generated file in a comment: `GENERATED`, `DO NOT EDIT` or `DO NOT MODIFY`. One mark is enough. */
+private val MARK = Regex("//.*(GENERATED|DO NOT (EDIT|MODIFY))")
 
 /** Whether the file at [path] is generated: its folder first, then its mark. A tool writes it again. */
 fun isGenerated(

@@ -12,13 +12,15 @@ only checks them.
   names. Kotlin adds the layout rules in `layout/`: `dart format` does that
   for Dart.
 - The rules skip generated files: a name or folder of the language first,
-  then the `GENERATED … DO NOT MODIFY` mark.
+  then a comment with one of the marks `GENERATED`, `DO NOT EDIT` or
+  `DO NOT MODIFY`.
 - `mise-tasks/check` runs every check, here and in the CI.
 
 ## Rules
 
 - Each rule names the rule of `~/Documents/dev/CLAUDE.md` that it checks,
-  in its doc comment and in the README.
+  in its doc comment and in the table of README.md. The README of the
+  language tells what the rule checks.
 - Check only what a tool can decide. Leave the judgement to a review: "tell
   why, not what", ASD-STE100, the reason of a business order.
 - An exception is an ignore comment with the reason, for example

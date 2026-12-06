@@ -4,8 +4,9 @@ library;
 /// How many lines at the top of a file can hold the mark.
 const _headerLines = 10;
 
-/// The mark of a generated file, such as `// GENERATED CODE - DO NOT MODIFY`.
-final _mark = RegExp(r'//.*GENERATED.*DO NOT (EDIT|MODIFY)');
+/// A mark of a generated file in a comment: `GENERATED`, `DO NOT EDIT` or
+/// `DO NOT MODIFY`. One mark is enough.
+final _mark = RegExp(r'//.*(GENERATED|DO NOT (EDIT|MODIFY))');
 
 /// The end of the name of a file that build_runner writes.
 const _suffix = '.g.dart';
