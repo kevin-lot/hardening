@@ -31,4 +31,8 @@ kotlin { jvmToolchain(25) }
 // One name for all versions: `ktlint --ruleset=tools/kotlin/build/libs/hardening-ktlint.jar`.
 tasks.jar { archiveFileName = "hardening-ktlint.jar" }
 
-tasks.test { useJUnitPlatform() }
+// The tests read the .editorconfig of Hardening: a change of it runs them again.
+tasks.test {
+    inputs.file("../../.editorconfig")
+    useJUnitPlatform()
+}

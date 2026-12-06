@@ -114,7 +114,7 @@ class HardeningRuleSetProviderTest {
     }
 
     private fun format(code: String): String {
-        Files.copy(Path.of("../.editorconfig"), dir.resolve(".editorconfig"))
+        Files.copy(Path.of("../../.editorconfig"), dir.resolve(".editorconfig"))
         val file = dir.resolve("src/test/kotlin/T.kt")
         Files.createDirectories(file.parent)
         Files.writeString(file, code)
