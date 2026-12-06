@@ -8,3 +8,13 @@ linter:
     - prefer_final_locals
     - prefer_single_quotes
     - unawaited_futures
+
+# Hardening checks its own code with its own plugin.
+plugins:
+  hardening:
+    path: .
+    diagnostics:
+      no_else: true
+      short_comments: true
+      sorted_arguments: true
+      sorted_functions: true

@@ -226,8 +226,8 @@ must not break when they move the submodule.
 2. Write `hardening:check`, `hardening:fix`, `hardening:update` and
    `hardening:uninstall`, with the detection of the languages and the
    canary.
-3. Check the Dart code of Hardening with its own plugin. Today, one `else`
-   in `short_comments.dart` breaks `no_else`.
+3. Check the Dart code of Hardening with its own plugin. Done: the
+   `analysis_options.yaml` of `tools/dart` loads the plugin from `.`.
 4. Move the rules that a tool checks from `~/Documents/dev/CLAUDE.md` to
    `rules/`.
 5. Install Hardening on a first project, and measure.

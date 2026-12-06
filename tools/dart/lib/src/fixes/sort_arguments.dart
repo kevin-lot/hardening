@@ -42,9 +42,8 @@ class SortArguments extends ResolvedCorrectionProducer {
   }
 }
 
-/// The replacements that sort the named arguments of [list]: each named
-/// argument takes the place of another, with the comments on the lines above
-/// it. Null when a comment is in another place, such as at the end of a line.
+/// The edits that sort the named arguments of [list], with their comments.
+/// Null when a comment is at the end of a line: it would not move.
 List<(SourceRange, String)>? sortEdits(ArgumentList list, String content) {
   final starts = _startsWithComments(list, content);
   if (starts == null) return null;

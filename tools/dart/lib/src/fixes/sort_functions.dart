@@ -46,9 +46,8 @@ class SortFunctions extends ResolvedCorrectionProducer {
   }
 }
 
-/// The replacements that sort the functions of [container]: each function
-/// takes the place of another, with its doc and annotations. Null when a
-/// comment that is not a doc is just before a function: it would stay.
+/// The edits that sort the functions of [container], with docs and
+/// annotations. Null when a plain comment is before a function: it would stay.
 List<(SourceRange, String)>? sortFunctionsEdits(
   AstNode container,
   String content,

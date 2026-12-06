@@ -88,9 +88,10 @@ List<List<Token>> commentBlocks(Token first, LineInfo lineInfo) {
           line(comment.offset) == line(previous.offset) + 1;
       if (joins) {
         blocks.last.add(comment);
-      } else {
-        blocks.add([comment]);
+        comment = comment.next;
+        continue;
       }
+      blocks.add([comment]);
       comment = comment.next;
     }
     if (token.isEof) break;
