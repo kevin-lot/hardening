@@ -229,7 +229,7 @@ must not break when they move the submodule.
 3. Check the Dart code of Hardening with its own plugin. Done: the
    `analysis_options.yaml` of `tools/dart` loads the plugin from `.`.
 4. Move the rules that a tool checks from `~/Documents/dev/CLAUDE.md` to
-   `rules/`.
+   `rules/`. Done: `~/Documents/dev/CLAUDE.md` imports `rules/index.md`.
 5. Install Hardening on a first project, and measure.
 6. Write the first `SECURITY` rules:
    - The `distributionSha256Sum` of the Gradle wrapper.

@@ -1,4 +1,4 @@
-/// Checks the rule "Comments: short, 1 or 2 lines" of ~/Documents/dev/CLAUDE.md.
+/// Checks the rule rules/short-comments.md of Hardening.
 library;
 
 import 'package:analyzer/analysis_rule/analysis_rule.dart';

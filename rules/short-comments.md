@@ -1,0 +1,32 @@
+---
+id: short-comments
+level: HARD_STYLE
+languages: [all]
+paths: ["**/*"]
+check: [dart:hardening/short_comments, ktlint:hardening:short-comments]
+---
+
+# Short comments
+
+A comment has 1 or 2 lines. It tells why, not what the code does. In
+English, a comment follows ASD-STE100: 20 words or fewer in a sentence, one
+idea in each sentence, and few parentheses.
+
+## Reason
+
+The code tells what it does. A comment gives only what the code cannot
+tell: the reason. A long comment becomes false when the code changes.
+
+## Fix
+
+Remove what the code already tells. Keep the reason. Move a long
+explanation to the docs or to the commit message.
+
+## Exceptions
+
+Code blocks in a comment do not count. The tools check only the number of
+lines. A review checks "why, not what" and ASD-STE100.
+
+## When in doubt
+
+Ask the user when the reason needs more than 2 lines.

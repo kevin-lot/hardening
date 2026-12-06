@@ -2,7 +2,7 @@
 
 Hardening makes other projects stricter, for the style and for the
 security. The plan is in `docs/strategy.md`. The rules that a tool checks
-move from `~/Documents/dev/CLAUDE.md` to `rules/`.
+are in `rules/`. `~/Documents/dev/CLAUDE.md` imports `rules/index.md`.
 
 ## Layout
 
@@ -25,8 +25,8 @@ move from `~/Documents/dev/CLAUDE.md` to `rules/`.
 
 ## Rules
 
-- Each rule names the rule of `~/Documents/dev/CLAUDE.md` that it checks,
-  in its doc comment and in the table of README.md. The README of the
+- Each tool rule names the file of `rules/` that it checks, in its doc
+  comment and in the table of README.md. The README of the
   language tells what the rule checks.
 - Check only what a tool can decide. Leave the judgement to a review: "tell
   why, not what", ASD-STE100, the reason of a business order.

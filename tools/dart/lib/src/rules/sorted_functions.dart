@@ -1,4 +1,4 @@
-/// Checks the rule "Order" of ~/Documents/dev/CLAUDE.md for functions.
+/// Checks the rule rules/order.md of Hardening for functions.
 library;
 
 import 'package:analyzer/analysis_rule/analysis_rule.dart';

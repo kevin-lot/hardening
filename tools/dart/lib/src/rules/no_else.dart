@@ -1,5 +1,4 @@
-/// Checks the rule "No `else`: guard clauses and early returns" of
-/// ~/Documents/dev/CLAUDE.md.
+/// Checks the rule rules/no-else.md of Hardening.
 library;
 
 import 'package:analyzer/analysis_rule/analysis_rule.dart';

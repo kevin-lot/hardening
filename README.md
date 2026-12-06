@@ -1,18 +1,18 @@
 # Hardening
 
-Hardening gives tools that check the coding rules of
-`~/Documents/dev/CLAUDE.md`. It has one tool for each language. The
-strategy is in [docs/strategy.md](docs/strategy.md).
+Hardening makes projects stricter. It gives the rules, in
+[rules/](rules/index.md), and the tools that check them, one tool for each
+language. The strategy is in [docs/strategy.md](docs/strategy.md).
 
 ## Rules
 
-| Rule of CLAUDE.md | Dart | Kotlin |
+| Rule | Dart | Kotlin |
 |---|---|---|
-| Comments: 1 or 2 lines | `short_comments` | `hardening:short-comments` |
-| No `else` | `no_else` | `hardening:no-else` |
-| Order: named arguments | `sorted_arguments` | `hardening:sorted-arguments` |
-| Order: functions, public then private | `sorted_functions` | `hardening:sorted-functions` |
-| Kotlin layout | `dart format` | [Layout rules](tools/kotlin/README.md#layout-rules) |
+| [Kotlin layout](rules/kotlin-layout.md) | `dart format` | [Layout rules](tools/kotlin/README.md#layout-rules) |
+| [No else](rules/no-else.md) | `no_else` | `hardening:no-else` |
+| [Order](rules/order.md): named arguments | `sorted_arguments` | `hardening:sorted-arguments` |
+| [Order](rules/order.md): functions, public then private | `sorted_functions` | `hardening:sorted-functions` |
+| [Short comments](rules/short-comments.md) | `short_comments` | `hardening:short-comments` |
 
 Each rule has a fix, but the comment rule has no fix. The rules do not
 check generated files.

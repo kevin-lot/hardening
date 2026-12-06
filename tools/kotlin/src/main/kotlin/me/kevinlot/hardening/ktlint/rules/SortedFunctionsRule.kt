@@ -11,7 +11,7 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
 
 /**
- * Checks the rule "Order" of ~/Documents/dev/CLAUDE.md for the functions of a file and of a class: the public ones,
+ * Checks the rule rules/order.md for the functions of a file and of a class: the public ones,
  * then the private ones, each group by name. The fix moves each function with its doc and annotations.
  */
 class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {

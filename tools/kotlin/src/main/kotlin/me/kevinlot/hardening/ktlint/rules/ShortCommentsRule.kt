@@ -16,7 +16,7 @@ private val DIRECTIVE = Regex("^//\\s*(@formatter:|noinspection )")
 /** The start or the end of a comment on a line: it is not text. */
 private val PREFIX = Regex("^(/\\*+|\\*/|\\*|//)\\s?")
 
-/** Checks the rule "Comments: short, 1 or 2 lines" of ~/Documents/dev/CLAUDE.md. Code blocks do not count. */
+/** Checks the rule rules/short-comments.md of Hardening. Code blocks do not count. */
 class ShortCommentsRule : HardeningRule(id = "hardening:short-comments") {
     override fun before(
         node: ASTNode,

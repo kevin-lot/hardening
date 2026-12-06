@@ -26,7 +26,7 @@ import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtValueArgumentList
 
 /**
- * Checks the rule "Order" of ~/Documents/dev/CLAUDE.md for named arguments: they are in alphabetical order.
+ * Checks the rule rules/order.md for named arguments: they are in alphabetical order.
  * Kotlin runs the arguments in the order of the source, so the fix sorts only values that run no code.
  */
 class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {

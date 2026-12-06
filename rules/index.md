@@ -1,7 +1,6 @@
 # Rules of Hardening
 
-These rules apply to this project. Hardening gives them, from the submodule
-`tool/hardening`. Each rule has a level:
+These rules apply to this project. Each rule has a level:
 
 - `SECURITY`: obey the rule. Only the native configuration of the project
   can turn it off, with a reason.
@@ -13,3 +12,7 @@ These rules apply to this project. Hardening gives them, from the submodule
 When a rule leaves a doubt, ask the user.
 
 <!-- One import for each rule, in alphabetical order. -->
+@kotlin-layout.md
+@no-else.md
+@order.md
+@short-comments.md
