@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Apply the automatic fixes of Hardening"
+#MISE description="Apply the automatic fixes of Hardening, to the files given or to all the project"
 #MISE tools={java="temurin-25", ktlint="1.8.0"}
 set -euo pipefail
 
@@ -12,6 +12,27 @@ fix_dart() {
   git ls-files -z -- '*.dart' | xargs -0 dart "${HARDENING_PATH}/tools/dart/bin/sort_arguments.dart"
 }
 
+# Fixes only the files given: a change formats the files that it touches.
+# ktlint then reports what it cannot fix.
+fix_files() {
+  local file
+  local -a dart_files=() kotlin_files=()
+  for file in "$@"; do
+    case "${file}" in
+    *.dart) dart_files+=("${file}") ;;
+    *.kt | *.kts) kotlin_files+=("${file}") ;;
+    esac
+  done
+  if ((${#dart_files[@]} > 0)); then
+    dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
+    dart "${HARDENING_PATH}/tools/dart/bin/sort_arguments.dart" "${dart_files[@]}"
+  fi
+  if ((${#kotlin_files[@]} > 0)); then
+    build_ruleset
+    ktlint --format --relative --ruleset="${RULESET_PATH}" "${kotlin_files[@]}"
+  fi
+}
+
 fix_kotlin() {
   build_ruleset
   git ls-files -z -- '*.kt' '*.kts' | xargs -0 ktlint --format --relative --ruleset="${RULESET_PATH}"
@@ -20,6 +41,10 @@ fix_kotlin() {
 main() {
   require_local
   cd "${PROJECT_PATH}"
+  if (($# > 0)); then
+    fix_files "$@"
+    return
+  fi
   if ! is_skipped gradle-checksum; then
     fix_gradle_checksum
   fi

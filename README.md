@@ -60,12 +60,17 @@ check generated files.
 |---|---|
 | `hardening:audit` | Reads the GitHub settings of the repository. It runs only on a computer. |
 | `hardening:check` | Checks the code and the managed files. It runs in the CI. |
-| `hardening:fix` | Applies the automatic fixes. |
+| `hardening:fix` | Applies the automatic fixes. With files (`mise run hardening:fix -- <file>`), only to these files. |
 | `hardening:uninstall` | Removes the managed parts. The exceptions of the project stay. |
 | `hardening:update` | Moves Hardening to its last commit, then writes the managed files. |
 
+A project does not pin ktlint itself: `mise run hardening:fix -- <file>`
+formats a file with the ktlint of Hardening.
+
 The managed files are the `.editorconfig` block, the `hardening` plugin of
-`analysis_options.yaml`, and the first line of `CLAUDE.md`. The guides of
+`analysis_options.yaml`, and the first line of `CLAUDE.md`. The block of
+`.editorconfig` comes before the sections of the project: the last section
+wins, so the exceptions of the project come after it. The guides of
 the languages tell how to disable a rule: [Dart](tools/dart/README.md),
 [Kotlin](tools/kotlin/README.md).
 

@@ -64,6 +64,40 @@ run_in() {
   )
 }
 
+test_block_goes_before_the_sections() {
+  local begin_line project_path section_line
+  project_path="$(new_project kotlin)"
+  printf '%s\n' 'root = true' '' '# One object in each file.' '[*Format.kt]' 'ktlint_standard_filename = disabled' \
+    >"${project_path}/.editorconfig"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  if [[ "$(head -n 1 "${project_path}/.editorconfig")" != "root = true" ]]; then
+    echo "FAIL: root = true is not on the first line" >&2
+    exit 1
+  fi
+  begin_line="$(grep --line-number --fixed-strings -- '# >>> hardening' "${project_path}/.editorconfig" | cut -d: -f1)"
+  section_line="$(grep --line-number --fixed-strings -- '[*Format.kt]' "${project_path}/.editorconfig" | cut -d: -f1)"
+  if ((begin_line > section_line)); then
+    echo "FAIL: the block comes after the section of the project" >&2
+    exit 1
+  fi
+  run_in "${project_path}" check_managed_files >/dev/null
+}
+
+test_check_fails_on_a_block_after_a_section() {
+  local project_path
+  project_path="$(new_project kotlin)"
+  printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  printf '%s\n' 'root = true' '' '# One object in each file.' '[*Format.kt]' 'ktlint_standard_filename = disabled' '' \
+    >"${project_path}/.editorconfig.new"
+  tail -n +2 "${project_path}/.editorconfig" >>"${project_path}/.editorconfig.new"
+  mv "${project_path}/.editorconfig.new" "${project_path}/.editorconfig"
+  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
+    echo "FAIL: a block after a section passes" >&2
+    exit 1
+  fi
+}
+
 test_check_fails_on_a_changed_block() {
   local project_path
   project_path="$(new_project kotlin)"

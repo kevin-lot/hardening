@@ -21,6 +21,22 @@ build_ruleset() {
   "${KOTLIN_PATH}/gradlew" --project-dir="${KOTLIN_PATH}" --quiet jar
 }
 
+# Fails when a section of the project comes before the managed block: the
+# block would then replace the exceptions of that section.
+check_block_first() {
+  local file_path="${PROJECT_PATH}/.editorconfig"
+  if ! grep --fixed-strings --line-regexp --quiet -- "${BEGIN_MARK}" "${file_path}" 2>/dev/null; then
+    return
+  fi
+  if BEGIN="${BEGIN_MARK}" awk '
+    $0 == ENVIRON["BEGIN"] { exit 0 }
+    /^\[/ { exit 1 }
+  ' "${file_path}"; then
+    return
+  fi
+  fail "Move the managed block of .editorconfig above the sections of the project."
+}
+
 # Fails when the Dart plugin does not find a known error: its path is wrong,
 # or it does not load. dart analyze then says "No issues found!".
 check_dart_canary() {
@@ -66,6 +82,7 @@ check_kotlin_canary() {
 # Fails when a managed file is not as hardening:update writes it.
 check_managed_files() {
   local expected_path file status=0
+  check_block_first
   expected_path="$(mktemp -d)"
   for file in ${MANAGED_FILES}; do
     if [[ -f "${PROJECT_PATH}/${file}" ]]; then
@@ -340,18 +357,24 @@ wrapper_properties() {
   git -C "${PROJECT_PATH}" ls-files -- ':(glob)**/gradle/wrapper/gradle-wrapper.properties'
 }
 
-# Replaces the managed block of the file, or adds it at the end.
+# Replaces the managed block, or puts it before the first section. The last
+# section wins, so the exceptions of the project must come after the block.
 write_block() {
   local file_path="$1" block="$2" tmp_path
   if [[ ! -f "${file_path}" ]]; then
     printf '%s\n' "${block}" >"${file_path}"
     return
   fi
+  tmp_path="$(mktemp)"
   if ! grep --fixed-strings --line-regexp --quiet -- "${BEGIN_MARK}" "${file_path}"; then
-    printf '\n%s\n' "${block}" >>"${file_path}"
+    BLOCK="${block}" awk '
+      !done && /^\[/ { print ENVIRON["BLOCK"]; print ""; done = 1 }
+      { print }
+      END { if (!done) { print ""; print ENVIRON["BLOCK"] } }
+    ' "${file_path}" >"${tmp_path}"
+    mv "${tmp_path}" "${file_path}"
     return
   fi
-  tmp_path="$(mktemp)"
   BEGIN="${BEGIN_MARK}" BLOCK="${block}" END="${END_MARK}" awk '
     $0 == ENVIRON["BEGIN"] { print ENVIRON["BLOCK"]; skip = 1; next }
     skip && $0 == ENVIRON["END"] { skip = 0; next }

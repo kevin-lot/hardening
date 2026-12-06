@@ -137,7 +137,7 @@ without a reason. It also finds the other ways to turn a rule off:
 |---|---|---|---|
 | `hardening:audit` | Reads the GitHub settings. It changes nothing. | Yes | No |
 | `hardening:check` | Checks the code, the repository and the managed files. | Yes | Yes |
-| `hardening:fix` | Applies the automatic fixes. | Yes | No |
+| `hardening:fix` | Applies the automatic fixes, to all the project or to the files given. | Yes | No |
 | `hardening:uninstall` | Removes the managed blocks and the import line. It keeps the exceptions. | Yes | No |
 | `hardening:update` | Moves the submodule to the last commit, then writes the managed files. | Yes | No |
 
