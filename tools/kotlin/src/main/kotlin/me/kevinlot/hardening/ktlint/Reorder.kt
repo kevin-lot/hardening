@@ -41,7 +41,7 @@ fun leadingComments(node: ASTNode): List<ASTNode> {
 
 /**
  * Puts a copy of each of [sorted], with its comment lines, in the place of the item of [items] at its index.
- * Two properties on one line each keep their blank line or its absence. The other declarations get a blank line.
+ * Two properties on one line that were neighbours without a blank line stay so. The other declarations get a blank line.
  */
 fun reorder(
     parent: ASTNode,
@@ -49,9 +49,8 @@ fun reorder(
     sorted: List<ASTNode>,
 ) {
     val leadings = items.associateWith { leadingComments(it) }
-    val blanks = items.associateWith { item ->
-        item == items.first() || lineBreaksBefore(leadings.getValue(item).firstOrNull() ?: item) > 1
-    }
+    val close =
+        items.zipWithNext().filter { (_, b) -> lineBreaksBefore(leadings.getValue(b).firstOrNull() ?: b) < 2 }.map { it.toList().toSet() }
     val copies = sorted.map { item -> leadings.getValue(item).map { it.clone() as ASTNode } to item.clone() as ASTNode }
     items.forEachIndexed { index, item ->
         leadings.getValue(item).forEach { parent.removeChild(it) }
@@ -64,8 +63,8 @@ fun reorder(
         val first = comments.firstOrNull() ?: copy
         val whitespace = first.treePrev as? LeafElement ?: continue
         if (whitespace.psi !is PsiWhiteSpace || whitespace.treePrev != copies[index - 1].second) continue
-        val group = isShortProperty(copy) && comments.isEmpty() && isShortProperty(copies[index - 1].second)
-        val lines = if (!group || blanks.getValue(sorted[index])) 2 else 1
+        val short = isShortProperty(copy) && comments.isEmpty() && isShortProperty(copies[index - 1].second)
+        val lines = if (short && setOf(sorted[index - 1], sorted[index]) in close) 1 else 2
         whitespace.rawReplaceWithText("\n".repeat(lines) + whitespace.text.substringAfterLast('\n'))
     }
 }
