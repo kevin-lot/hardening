@@ -113,14 +113,14 @@ without a reason. It also finds the other ways to turn a rule off:
 1. Add the submodule:
 
    ```bash
-   git submodule add git@github.com:kevin-lot/hardening.git tool/hardening
+   git submodule add git@github.com:kevin-lot/hardening.git tools/hardening
    ```
 
 2. In the `mise.toml` of the project, include the tasks:
 
    ```toml
    [task_config]
-   includes = ["mise-tasks", "tool/hardening/tasks"]
+   includes = ["mise-tasks", "tools/hardening/tasks"]
    ```
 
    `includes` replaces the default folders of mise: keep `mise-tasks` in
@@ -152,10 +152,11 @@ settings of the administration, such as `sha_pinning_required`.
 `hardening:update` writes these parts. Outside them, the project is free.
 
 - `.editorconfig`: the Kotlin configuration.
-- `analysis_options.yaml`: the key `plugins.hardening`, and `tool/**` in
-  `analyzer.exclude`. YAML keys are unique, so marks cannot merge a block
-  with the keys of the project: yq changes these keys.
-- `CLAUDE.md`: the first line, `@tool/hardening/rules/index.md`.
+- `analysis_options.yaml`: the key `plugins.hardening`, and
+  `tools/hardening/**` in `analyzer.exclude`. YAML keys are unique, so
+  marks cannot merge a block with the keys of the project: yq changes
+  these keys.
+- `CLAUDE.md`: the first line, `@tools/hardening/rules/index.md`.
 
 The project does not check the code of Hardening. Hardening checks its own
 code with its own rules, in its own `mise run check`.

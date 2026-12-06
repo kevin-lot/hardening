@@ -34,13 +34,13 @@ assert_not_contains() {
 }
 
 # A git project with one file of each language given, and Hardening as
-# tool/hardening. A link stands in for the submodule.
+# tools/hardening. A link stands in for the submodule.
 new_project() {
   local project_path language
   project_path="$(mktemp -d "${TESTS_PATH}/project.XXXXXX")"
   git -C "${project_path}" init --quiet
-  mkdir -p "${project_path}/tool"
-  ln -s "${REPO_PATH}" "${project_path}/tool/hardening"
+  mkdir -p "${project_path}/tools"
+  ln -s "${REPO_PATH}" "${project_path}/tools/hardening"
   for language in "$@"; do
     case "${language}" in
     dart) printf 'name: p\n' >"${project_path}/pubspec.yaml" ;;
@@ -121,8 +121,8 @@ test_dart_exception_stays() {
   assert_contains "${options_path}" "no_else: false"
   assert_contains "${options_path}" "# The generated API needs it."
   assert_contains "${options_path}" "sorted_arguments: true"
-  assert_contains "${options_path}" "path: tool/hardening/tools/dart"
-  assert_contains "${options_path}" "- tool/**"
+  assert_contains "${options_path}" "path: tools/hardening/tools/dart"
+  assert_contains "${options_path}" "- tools/hardening/**"
   assert_not_contains "${options_path}" "old_rule"
 }
 
@@ -229,7 +229,7 @@ test_update_is_stable() {
   printf '%s\n' '# Project' >"${project_path}/CLAUDE.md"
   run_in "${project_path}" write_managed_files "${project_path}"
   assert_contains "${project_path}/.editorconfig" "ktlint_code_style = ktlint_official"
-  if [[ "$(head -n 1 "${project_path}/CLAUDE.md")" != "@tool/hardening/rules/index.md" ]]; then
+  if [[ "$(head -n 1 "${project_path}/CLAUDE.md")" != "@tools/hardening/rules/index.md" ]]; then
     echo "FAIL: the import is not on the first line" >&2
     exit 1
   fi

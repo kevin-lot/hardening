@@ -26,7 +26,7 @@ check generated files.
 1. Add Hardening to the project as a git submodule:
 
    ```bash
-   git submodule add git@github.com:kevin-lot/hardening.git tool/hardening
+   git submodule add git@github.com:kevin-lot/hardening.git tools/hardening
    ```
 
 2. In the `mise.toml` of the project, include the tasks of Hardening. Keep
@@ -34,7 +34,7 @@ check generated files.
 
    ```toml
    [task_config]
-   includes = ["mise-tasks", "tool/hardening/tasks"]
+   includes = ["mise-tasks", "tools/hardening/tasks"]
    ```
 
 3. Write the managed files:
@@ -47,7 +47,7 @@ check generated files.
    the submodule, mise does not find the task, so test the folder first:
 
    ```bash
-   if [[ ! -d tool/hardening/tasks ]]; then
+   if [[ ! -d tools/hardening/tasks ]]; then
      echo "Run: git submodule update --init" >&2
      exit 1
    fi

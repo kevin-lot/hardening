@@ -7,12 +7,13 @@ readonly END_MARK="# <<< hardening"
 # The real folder of Hardening: the parent of tasks/lib.
 HARDENING_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly HARDENING_PATH
-readonly IMPORT_LINE="@tool/hardening/rules/index.md"
+readonly IMPORT_LINE="@tools/hardening/rules/index.md"
 readonly KOTLIN_PATH="${HARDENING_PATH}/tools/kotlin"
 readonly MANAGED_FILES=".editorconfig analysis_options.yaml CLAUDE.md"
 readonly PROJECT_PATH="${MISE_PROJECT_ROOT:-${PWD}}"
 readonly RULESET_PATH="${KOTLIN_PATH}/build/libs/hardening-ktlint.jar"
-readonly SUBMODULE_PATH="tool/hardening"
+readonly SUBMODULE_PATH="tools/hardening"
+readonly DART_EXCLUDE="${SUBMODULE_PATH}/**"
 readonly DART_PLUGIN_PATH="${SUBMODULE_PATH}/tools/dart"
 
 # Builds the ktlint rule set. Gradle does nothing when it is up to date.
@@ -294,9 +295,9 @@ remove_dart_options() {
   if [[ ! -f "${file_path}" ]]; then
     return
   fi
-  yq --inplace '
+  exclude="${DART_EXCLUDE}" yq --inplace '
     del(.plugins.hardening)
-    | del(.analyzer.exclude[] | select(. == "tool/**"))
+    | del(.analyzer.exclude[] | select(. == strenv(exclude)))
     | del(.plugins | select(length == 0))
     | del(.analyzer.exclude | select(length == 0))
     | del(.analyzer | select(length == 0))
@@ -387,7 +388,7 @@ write_dart_options() {
   yq --inplace "
     .plugins.hardening.path = \"${DART_PLUGIN_PATH}\"
     | .plugins.hardening.diagnostics |= (. // {})
-    | .analyzer.exclude = ((.analyzer.exclude // []) + [\"tool/**\"] | unique)
+    | .analyzer.exclude = ((.analyzer.exclude // []) + [\"${DART_EXCLUDE}\"] | unique)
   " "${file_path}"
   for rule in ${rules}; do
     yq --inplace "with(.plugins.hardening.diagnostics; select(has(\"${rule}\") | not) | .${rule} = true)" "${file_path}"
