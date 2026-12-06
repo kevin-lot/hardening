@@ -119,6 +119,19 @@ test_gradle_checksum_is_needed() {
   run_in "${project_path}" check_gradle_checksum
 }
 
+test_languages_ignore_a_nested_pubspec() {
+  local project_path
+  project_path="$(new_project kotlin)"
+  mkdir -p "${project_path}/sample"
+  printf 'name: s\n' >"${project_path}/sample/pubspec.yaml"
+  git -C "${project_path}" add sample
+  if [[ "$(run_in "${project_path}" languages)" == "kotlin" ]]; then
+    return
+  fi
+  echo "FAIL: a nested pubspec.yaml makes a Dart project" >&2
+  exit 1
+}
+
 test_languages_from_mise_toml() {
   local project_path
   project_path="$(new_project)"

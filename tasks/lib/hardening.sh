@@ -224,7 +224,8 @@ languages() {
     echo "${configured}"
     return
   fi
-  if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- ':(glob)**/pubspec.yaml')" ]]; then
+  # Only the root: a pubspec.yaml in a subfolder can be a sample or a fixture.
+  if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- pubspec.yaml)" ]]; then
     found="dart"
   fi
   if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- '*.kt' '*.kts')" ]]; then
