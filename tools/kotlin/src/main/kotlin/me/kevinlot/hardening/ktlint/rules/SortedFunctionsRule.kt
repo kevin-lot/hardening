@@ -11,8 +11,8 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
 
 /**
- * Checks the rule rules/order.md for the functions of a file and of a class: the public ones,
- * then the private ones, each group by name. The fix moves each function with its doc and annotations.
+ * Checks the rule rules/order.md for the functions of a file and of a class: public, then private, each group by name.
+ * The fix moves each function with its doc, its annotations and the comment lines just above it.
  */
 class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {
     override fun before(
@@ -30,10 +30,11 @@ class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {
             .ifAutocorrectAllowed { sort(node, functions, sorted) }
     }
 
-    /** No comment just before a function: it would stay in its place. */
+    /** No comment apart from a function, like a section title: the fix would leave it in its place. */
     private fun fixable(functions: List<ASTNode>): Boolean {
         return functions.none { function ->
-            var previous = function.treePrev
+            val first = leading(function).firstOrNull() ?: function
+            var previous = first.treePrev
             while (previous?.psi is PsiWhiteSpace) previous = previous.treePrev
             previous?.psi is PsiComment
         }
@@ -41,15 +42,40 @@ class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {
 
     private fun isPrivate(function: ASTNode): Boolean = (function.psi as? KtNamedFunction)?.hasModifier(KtTokens.PRIVATE_KEYWORD) == true
 
+    /**
+     * The comment lines just above [function], with the whitespace between them: no blank line, and
+     * no code before them on their line.
+     */
+    private fun leading(function: ASTNode): List<ASTNode> {
+        val nodes = mutableListOf<ASTNode>()
+        var whitespace = function.treePrev
+        while (whitespace?.psi is PsiWhiteSpace && whitespace.text.count { it == '\n' } == 1) {
+            val comment = whitespace.treePrev
+            if (comment?.psi !is PsiComment) break
+            val before = comment.treePrev
+            if (before != null && (before.psi !is PsiWhiteSpace || '\n' !in before.text)) break
+            nodes.add(0, whitespace)
+            nodes.add(0, comment)
+            whitespace = before
+        }
+        return nodes
+    }
+
     private fun name(function: ASTNode): String = (function.psi as? KtNamedFunction)?.name.orEmpty()
 
-    /** Puts a copy of each sorted function in the place of the function at its index. */
+    /** Puts a copy of each sorted function, with its comment lines, in the place of the function at its index. */
     private fun sort(
         parent: ASTNode,
         functions: List<ASTNode>,
         sorted: List<ASTNode>,
     ) {
-        val copies = sorted.map { it.clone() as ASTNode }
-        functions.forEachIndexed { index, function -> parent.replaceChild(function, copies[index]) }
+        val leadings = functions.associateWith { leading(it) }
+        val copies = sorted.map { function -> leadings.getValue(function).map { it.clone() as ASTNode } to function.clone() as ASTNode }
+        functions.forEachIndexed { index, function ->
+            leadings.getValue(function).forEach { parent.removeChild(it) }
+            val (comments, copy) = copies[index]
+            comments.forEach { parent.addChild(it, function) }
+            parent.replaceChild(function, copy)
+        }
     }
 }

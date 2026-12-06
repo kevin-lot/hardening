@@ -7,9 +7,16 @@ class SortedFunctionsRuleTest {
     private val assertThatRule = assertThatRule { SortedFunctionsRule() }
 
     @Test
-    fun `a comment before a function is reported only`() {
-        val code = "// Why b.\nfun b() {}\n\nfun a() {}\n"
-        assertThatRule(code).hasLintViolationWithoutAutoCorrect(2, 5, message("b"))
+    fun `a comment at the end of a line is reported only`() {
+        val code = "fun b() {} // Why b.\nfun a() {}\n"
+        assertThatRule(code).hasLintViolationWithoutAutoCorrect(1, 5, message("b"))
+    }
+
+    @Test
+    fun `a comment just above a function moves with it`() {
+        val code = "// Why b.\n// Still b.\nfun b() {}\n\n// Why a.\nfun a() {}\n"
+        val formatted = "// Why a.\nfun a() {}\n\n// Why b.\n// Still b.\nfun b() {}\n"
+        assertThatRule(code).hasLintViolation(3, 5, message("b")).isFormattedAs(formatted)
     }
 
     @Test
@@ -17,6 +24,12 @@ class SortedFunctionsRuleTest {
         val code = "class C {\n    val x = 1\n\n    fun b() {}\n\n    val y = 2\n\n    fun a() {}\n}\n"
         val formatted = "class C {\n    val x = 1\n\n    fun a() {}\n\n    val y = 2\n\n    fun b() {}\n}\n"
         assertThatRule(code).hasLintViolation(4, 9, message("b")).isFormattedAs(formatted)
+    }
+
+    @Test
+    fun `a section comment is reported only`() {
+        val code = "class C {\n    // ---- Section\n\n    fun b() {}\n\n    fun a() {}\n}\n"
+        assertThatRule(code).hasLintViolationWithoutAutoCorrect(4, 9, message("b"))
     }
 
     @Test
