@@ -19,3 +19,4 @@ plugins:
       short_comments: true
       sorted_arguments: true
       sorted_functions: true
+      sorted_parameters: true

@@ -9,12 +9,70 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/error/error.dart';
 
 import '../generated.dart';
+import '../keys.dart';
 
 /// Flutter wants these last (`sort_child_properties_last`): a rule of the
 /// language, in this order.
 const _last = ['child', 'children'];
 
-/// Named arguments in alphabetical order; `child` and `children` last.
+/// Alphabetical order without case, then the names of [_last] in their own
+/// order.
+int compareArgumentNames(String a, String b) {
+  final lastA = _last.indexOf(a);
+  final lastB = _last.indexOf(b);
+  if (lastA == -1 && lastB == -1) return compareKeys(nameKey(a), nameKey(b));
+  if (lastA == -1) return -1;
+  if (lastB == -1) return 1;
+  return lastA.compareTo(lastB);
+}
+
+/// Whether the named arguments of [list] can move: no value runs code. Dart
+/// runs the arguments in the order of the source.
+bool isSortable(ArgumentList list) =>
+    namedArguments(list)
+        .every((argument) => runsNoCode(argument.argumentExpression));
+
+/// The named arguments of [list], in their order in the source.
+List<NamedArgument> namedArguments(ArgumentList list) =>
+    list.arguments.whereType<NamedArgument>().toList();
+
+/// Whether [expression] runs no code: a literal, a name, a function or a
+/// constant.
+bool runsNoCode(Expression expression) {
+  if (expression.inConstantContext) return true;
+  return switch (expression) {
+    FunctionExpression() ||
+    Identifier() ||
+    Literal() ||
+    ThisExpression() => _literalRunsNoCode(expression),
+    InstanceCreationExpression(:final isConst) => isConst,
+    ParenthesizedExpression(:final expression) => runsNoCode(expression),
+    PrefixExpression(:final operator, :final operand) =>
+      operator.lexeme == '-' && operand is Literal,
+    PropertyAccess(:final target?) => runsNoCode(target),
+    _ => false,
+  };
+}
+
+/// The named arguments of [list], in the order of the rule.
+List<NamedArgument> sortedArguments(ArgumentList list) =>
+    namedArguments(list)
+      ..sort((a, b) => compareArgumentNames(a.name.lexeme, b.name.lexeme));
+
+/// Whether the parts of a literal run no code: a string with values inside,
+/// or a list, a set or a map.
+bool _literalRunsNoCode(Expression literal) => switch (literal) {
+  ListLiteral(:final elements) || SetOrMapLiteral(:final elements) =>
+    elements.every((element) => element is Expression && runsNoCode(element)),
+  StringInterpolation(:final elements) => elements.every(
+    (element) =>
+        element is! InterpolationExpression || runsNoCode(element.expression),
+  ),
+  _ => true,
+};
+
+/// Named arguments in alphabetical order; `child` and `children` last. A call
+/// where a named value runs code is not checked.
 class SortedArguments extends AnalysisRule {
   SortedArguments()
     : super(
@@ -54,6 +112,7 @@ class _Visitor extends SimpleAstVisitor<void> {
     final unit = context.currentUnit;
     if (unit == null) return;
     if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (!isSortable(node)) return;
     final named = namedArguments(node);
     final sorted = sortedArguments(node);
     for (var i = 0; i < named.length; i++) {
@@ -64,22 +123,3 @@ class _Visitor extends SimpleAstVisitor<void> {
     }
   }
 }
-
-/// Alphabetical order, then the names of [_last] in their own order.
-int compareArgumentNames(String a, String b) {
-  final lastA = _last.indexOf(a);
-  final lastB = _last.indexOf(b);
-  if (lastA == -1 && lastB == -1) return a.compareTo(b);
-  if (lastA == -1) return -1;
-  if (lastB == -1) return 1;
-  return lastA.compareTo(lastB);
-}
-
-/// The named arguments of [list], in their order in the source.
-List<NamedArgument> namedArguments(ArgumentList list) =>
-    list.arguments.whereType<NamedArgument>().toList();
-
-/// The named arguments of [list], in the order of the rule.
-List<NamedArgument> sortedArguments(ArgumentList list) =>
-    namedArguments(list)
-      ..sort((a, b) => compareArgumentNames(a.name.lexeme, b.name.lexeme));

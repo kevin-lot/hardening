@@ -20,56 +20,6 @@ final _directive = RegExp(
   r'^//\s*(coverage:|dart format|ignore:|ignore_for_file:)',
 );
 
-/// A comment has 1 or 2 lines. Code blocks of doc comments do not count.
-class ShortComments extends AnalysisRule {
-  ShortComments()
-    : super(
-        description: 'A comment has $maxCommentLines lines at most.',
-        name: 'short_comments',
-      );
-
-  static const code = LintCode(
-    'short_comments',
-    'This comment has {0} lines; the most is $maxCommentLines.',
-    correctionMessage: 'Try a shorter comment that tells why.',
-  );
-
-  @override
-  LintCode get diagnosticCode => code;
-
-  @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
-    registry.addCompilationUnit(this, _Visitor(this, context));
-  }
-}
-
-class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
-
-  final RuleContext context;
-  final AnalysisRule rule;
-
-  @override
-  void visitCompilationUnit(CompilationUnit node) {
-    final unit = context.currentUnit;
-    if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
-    for (final block in commentBlocks(node.beginToken, node.lineInfo)) {
-      final lines = countedLines(block, node.lineInfo);
-      if (lines <= maxCommentLines) continue;
-      final first = block.first;
-      rule.reportAtOffset(
-        first.offset,
-        block.last.end - first.offset,
-        arguments: [lines],
-      );
-    }
-  }
-}
-
 /// The comments of the file, in blocks: `//` lines that follow each other,
 /// of the same kind (doc or not). A `/* */` comment is a block of its own.
 List<List<Token>> commentBlocks(Token first, LineInfo lineInfo) {
@@ -125,3 +75,53 @@ int countedLines(List<Token> block, LineInfo lineInfo) {
 bool _isDoc(Token comment) => comment.lexeme.startsWith('///');
 
 bool _isLine(Token comment) => comment.lexeme.startsWith('//');
+
+/// A comment has 1 or 2 lines. Code blocks of doc comments do not count.
+class ShortComments extends AnalysisRule {
+  ShortComments()
+    : super(
+        description: 'A comment has $maxCommentLines lines at most.',
+        name: 'short_comments',
+      );
+
+  static const code = LintCode(
+    'short_comments',
+    'This comment has {0} lines; the most is $maxCommentLines.',
+    correctionMessage: 'Try a shorter comment that tells why.',
+  );
+
+  @override
+  LintCode get diagnosticCode => code;
+
+  @override
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
+    registry.addCompilationUnit(this, _Visitor(this, context));
+  }
+}
+
+class _Visitor extends SimpleAstVisitor<void> {
+  _Visitor(this.rule, this.context);
+
+  final RuleContext context;
+  final AnalysisRule rule;
+
+  @override
+  void visitCompilationUnit(CompilationUnit node) {
+    final unit = context.currentUnit;
+    if (unit == null) return;
+    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    for (final block in commentBlocks(node.beginToken, node.lineInfo)) {
+      final lines = countedLines(block, node.lineInfo);
+      if (lines <= maxCommentLines) continue;
+      final first = block.first;
+      rule.reportAtOffset(
+        first.offset,
+        block.last.end - first.offset,
+        arguments: [lines],
+      );
+    }
+  }
+}

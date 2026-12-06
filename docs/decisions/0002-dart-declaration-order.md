@@ -1,0 +1,178 @@
+# 0002. Dart declarations have one strict order, from the Kotlin order
+
+- Date: 2026-12-06
+- Status: accepted
+- Pull request: none
+
+## Context
+
+[Decision 0001](0001-kotlin-declaration-order.md) gives one strict order for Kotlin.
+Dart had a smaller order: constructors, fields, then methods.
+The fields kept their order, and the file kept the place of each declaration.
+
+Dart is not Kotlin:
+
+- Dart has no companion object. It has `static` members.
+- An initializer of an instance field cannot read `this`.
+- Dart initializes the top-level variables and the `static` fields when the code reads them first.
+- Dart has `typedef`, `mixin`, `extension`, `extension type`, operators, getters and setters.
+- The caller of a function gives the named parameters by their names.
+
+## Decision
+
+The order follows decision 0001, with the changes of this decision.
+An item keeps its place only when a move can change the behaviour.
+
+### Names
+
+| Case | Order |
+|---|---|
+| Two names | Alphabetical order, without case and without the first `_`. The case decides only between two equal names. |
+| Public and private | A name that starts with `_` is private. In each group, the public names come first. |
+
+### File
+
+| Place | Declarations | Order in the place |
+|---|---|---|
+| 1 | Variables | `const`, then the others. Then public before private, then the name. |
+| 2 | `typedef` | Public before private, then the name. |
+| 3 | Functions | Public before private, then the name. `main` also follows its name. |
+| 4 | Types, each one followed by its extensions | See [Types](#types) and [Extensions](#extensions). |
+| 5 | Extensions of the types that the file does not declare | See [Extensions](#extensions). |
+
+A top-level variable gets its value when the code reads it first.
+Thus a move does not change the behaviour.
+
+### Types
+
+The public types come first, then the private types.
+In each group, the kinds come in this order:
+
+1. `sealed class`
+2. `abstract interface class` and `interface class`
+3. `abstract class`, also with `base` or `final`
+4. `base class`
+5. `mixin class`
+6. `mixin`
+7. `enum`
+8. `final class`
+9. `class`
+10. `extension type`
+
+In each kind, the order is the name.
+
+### Class body
+
+The same rules apply to the body of a `class`, a `mixin`, an `enum`, an `extension` and an `extension type`.
+
+| Place | Declarations |
+|---|---|
+| 1 | The values of an `enum`. They keep their order: it gives `index`. |
+| 2 | Constructors and factories. The constructor without a name comes first. Then the others by name. |
+| 3 | Fields. See [Fields](#fields). |
+| 4 | Getters and setters. See [Getters and setters](#getters-and-setters). |
+| 5 | Methods and operators. See [Methods](#methods). |
+
+### Fields
+
+| Place | Fields | Order in the place |
+|---|---|---|
+| 1 | `static const` | Name. |
+| 2 | Other `static` fields | Name. |
+| 3 | `late` fields | Name. |
+| 4 | Fields with an initializer | They keep their order. |
+| 5 | Fields without an initializer | Public before private, then the name. |
+
+A `static` field and a `late` field get their value when the code reads them first.
+An initializer of an instance field can call code that has an effect.
+The tool cannot see the effect, so these fields do not move.
+
+### Getters and setters
+
+A getter in Dart is like a property with a getter in Kotlin.
+Thus the getters come after the fields and before the methods.
+
+1. `static`
+2. `static`, private
+3. Abstract: a getter without a body
+4. Public, with `@override`
+5. `@protected`
+6. Private
+
+In each group, the order is the name.
+A setter comes just after its getter.
+
+### Methods
+
+1. `static`
+2. `static`, private
+3. Abstract: a method without a body
+4. Public, with `@override`
+5. Operators, by their symbol
+6. `@protected`
+7. Private
+
+In each group, the order is the name.
+The methods of a lifecycle (`initState`, `build`, `dispose`) also follow the name.
+
+### Extensions
+
+| Case | Place |
+|---|---|
+| The type is a type of the file, `Doc` or `Doc?` | Just after the type. |
+| Another type, for example `List<Doc>` or `String` | At the end of the file, by the text of the type. |
+
+In each place, the order is the name.
+An extension without a name comes before the others.
+
+### Arguments
+
+The named arguments of a call are in alphabetical order, without case.
+`child` and `children` come last: Flutter asks for it (`sort_child_properties_last`).
+The positional arguments stay in their places.
+The tool sorts a call only when no named value runs code: a literal, a name, a function or a reference.
+When a value runs code, the tool reports nothing, because Dart runs the arguments in the order of the text.
+
+### Parameters
+
+The named parameters of a declaration are in this order:
+
+1. `super.key`
+2. The `required` parameters, by name
+3. The optional parameters, by name
+
+The caller gives the named parameters by their names, so their order does not change the behaviour.
+The positional parameters keep their order.
+
+### Comments
+
+The fix moves a declaration with its doc comment and its annotations.
+A comment apart from a declaration, like a section title, is not permitted.
+The tool reports it and does not apply the fix.
+
+### Exceptions
+
+A different order needs an `ignore` comment with the name of the rule.
+A comment on the line above gives the reason.
+
+```dart
+// The steps run in the order of the list.
+// ignore: hardening/declaration_order
+```
+
+## Other options
+
+| Option | Why we did not choose it |
+|---|---|
+| The `static` members first, like the companion object of Kotlin | Dart puts the constructors first: the lint `sort_constructors_first` asks for it. |
+| Sort all the fields | An initializer can call code that has an effect. The order of the effects can then change. |
+| The getters with the methods | In Kotlin, a getter is a property. Dart follows the same idea. |
+| The operators with the public methods | An operator has no name. Its symbol would come before all the names. |
+| Keep the order of the named parameters | The order does not change the behaviour. A fixed order is easier to read. |
+
+## Consequences
+
+- `hardening/declaration_order` checks the order of the file, of the types, of the class bodies, of the fields and of the getters.
+- `hardening/sorted_functions` checks the groups of the methods and of the functions.
+- `hardening/sorted_arguments` reports nothing when a named value runs code, and sorts without case.
+- A new rule, `hardening/sorted_parameters`, checks the order of the named parameters.

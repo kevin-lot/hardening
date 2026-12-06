@@ -10,23 +10,156 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/error/error.dart';
 
 import '../generated.dart';
+import '../keys.dart';
 import 'sorted_functions.dart';
 
 /// The order of a class body, for the messages.
-const classOrder = 'constructors, fields, methods';
+const classOrder = 'constructors, fields, getters and setters, methods';
 
 /// The order of a file, for the messages.
 const fileOrder =
-    'public types, then private types, by name; extensions at the end';
+    'variables, typedefs, functions, types with their extensions, '
+    'other extensions';
 
-/// In a class: the constructors, the fields, then the methods. In a file: the
-/// types sorted by name, and the extensions at the end, sorted by name.
+/// A token that names [item]: its name, or its first token.
+Token declarationName(Declaration item) => switch (item) {
+  ClassDeclaration(:final namePart) => namePart.typeName,
+  ConstructorDeclaration(:final name?) => name,
+  EnumDeclaration(:final namePart) => namePart.typeName,
+  ExtensionDeclaration(:final name?) => name,
+  ExtensionTypeDeclaration(:final namePart) => namePart.typeName,
+  FieldDeclaration(:final fields) => fields.variables.first.name,
+  FunctionDeclaration(:final name) => name,
+  MethodDeclaration(:final name) => name,
+  MixinDeclaration(:final name) => name,
+  TopLevelVariableDeclaration(:final variables) =>
+    variables.variables.first.name,
+  TypeAlias(:final name) => name,
+  _ => item.firstTokenAfterCommentAndMetadata,
+};
+
+/// The declarations of [container], in their order in the source.
+List<Declaration> declarationsOf(AstNode container) => switch (container) {
+  ClassBody(:final members) || EnumBody(:final members) => [...members],
+  CompilationUnit(:final declarations) => [...declarations],
+  _ => [],
+};
+
+/// The declarations of [container] in the order of decision 0002. The
+/// methods and the functions keep their order: sorted_functions sorts them.
+List<Declaration> orderedDeclarations(AstNode container) {
+  final items = declarationsOf(container);
+  if (container is! CompilationUnit) return stableSort(items, _memberKey);
+  final types = {
+    for (final item in items)
+      if (_isType(item)) _plainName(item): item,
+  };
+  return stableSort(items, (item) => _fileKey(item, types));
+}
+
+/// The parts of a key for [extension]: its type, then its name. An extension
+/// without a name comes first.
+Key _extensionKey(ExtensionDeclaration extension) {
+  final name = extension.name?.lexeme;
+  return [
+    ...nameKey(_typeOf(extension)),
+    if (name == null) 0 else 1,
+    ...nameKey(name ?? ''),
+  ];
+}
+
+/// The parts of a key for [field]: `static const`, `static`, `late`, the
+/// fields with an initializer in their order, then the others by name.
+Key _fieldKey(FieldDeclaration field) {
+  final name = nameKey(field.fields.variables.first.name.lexeme);
+  if (field.isStatic && field.fields.isConst) return [0, ...name];
+  if (field.isStatic) return [1, ...name];
+  if (field.fields.isLate) return [2, ...name];
+  if (field.fields.variables.first.initializer != null) return [3];
+  return [4, ...name];
+}
+
+/// The key of [item] in a file. An extension of a type of the file comes just
+/// after that type.
+Key _fileKey(Declaration item, Map<String, Declaration> types) {
+  final name = _plainName(item);
+  if (item is TopLevelVariableDeclaration) {
+    return [0, if (item.variables.isConst) 0 else 1, ...nameKey(name)];
+  }
+  if (item is FunctionTypeAlias || item is GenericTypeAlias) {
+    return [1, ...nameKey(name)];
+  }
+  if (item is FunctionDeclaration) return [2];
+  if (item is ExtensionDeclaration) {
+    final owner = types[_typeOf(item).replaceFirst(RegExp(r'\?$'), '')];
+    if (owner == null) return [4, ..._extensionKey(item)];
+    return [3, ..._typeKey(owner), 1, ..._extensionKey(item)];
+  }
+  return [3, ..._typeKey(item), 0];
+}
+
+bool _isType(Declaration item) =>
+    item is ClassDeclaration ||
+    item is ClassTypeAlias ||
+    item is EnumDeclaration ||
+    item is ExtensionTypeDeclaration ||
+    item is MixinDeclaration;
+
+/// The kind of [type], in the order of decision 0002.
+int _kindRank(Declaration type) => switch (type) {
+  ClassDeclaration(sealedKeyword: _?) => 0,
+  ClassDeclaration(interfaceKeyword: _?) => 1,
+  ClassDeclaration(abstractKeyword: _?) => 2,
+  ClassDeclaration(baseKeyword: _?) => 3,
+  ClassDeclaration(mixinKeyword: _?) => 4,
+  MixinDeclaration() => 5,
+  EnumDeclaration() => 6,
+  ClassDeclaration(finalKeyword: _?) => 7,
+  ExtensionTypeDeclaration() => 9,
+  _ => 8,
+};
+
+/// The key of [member] in a class body: constructors, fields, getters and
+/// setters, then the methods.
+Key _memberKey(Declaration member) => switch (member) {
+  ConstructorDeclaration(:final name) => [
+    0,
+    if (name == null) 0 else 1,
+    ...nameKey(name?.lexeme ?? ''),
+  ],
+  FieldDeclaration() => [1, ..._fieldKey(member)],
+  MethodDeclaration(isGetter: true) || MethodDeclaration(isSetter: true) => [
+    2,
+    groups.indexOf(groupOf(member)),
+    ...nameKey(member.name.lexeme),
+    if (member.isSetter) 1 else 0,
+  ],
+  _ => [3],
+};
+
+String _plainName(Declaration item) => switch (item) {
+  ExtensionDeclaration(:final name) => name?.lexeme ?? '',
+  _ => declarationName(item).lexeme,
+};
+
+/// The parts of a key for a type: public before private, its kind, then its
+/// name.
+Key _typeKey(Declaration type) {
+  final name = nameKey(_plainName(type));
+  return [name.first, _kindRank(type), ...name.skip(1)];
+}
+
+/// The text of the type that [extension] extends.
+String _typeOf(ExtensionDeclaration extension) =>
+    extension.onClause?.extendedType.toSource() ?? '';
+
+/// The order of the declarations of a file and of a class: decision 0002.
 class DeclarationOrder extends AnalysisRule {
   DeclarationOrder()
     : super(
         description:
-            'Constructors, fields, then methods. Types by name, extensions '
-            'at the end.',
+            'The declarations of a file and of a class are in the order of '
+            'decision 0002.',
         name: 'declaration_order',
       );
 
@@ -71,93 +204,4 @@ class _Visitor extends SimpleAstVisitor<void> {
       }
     }
   }
-}
-
-/// A token that names [item]: its name, or its first token.
-Token declarationName(Declaration item) => switch (item) {
-  ClassDeclaration(:final namePart) => namePart.typeName,
-  ConstructorDeclaration(:final name?) => name,
-  EnumDeclaration(:final namePart) => namePart.typeName,
-  ExtensionDeclaration(:final name?) => name,
-  ExtensionTypeDeclaration(:final namePart) => namePart.typeName,
-  FieldDeclaration(:final fields) => fields.variables.first.name,
-  FunctionDeclaration(:final name) => name,
-  MethodDeclaration(:final name) => name,
-  MixinDeclaration(:final name) => name,
-  TopLevelVariableDeclaration(:final variables) =>
-    variables.variables.first.name,
-  TypeAlias(:final name) => name,
-  _ => item.firstTokenAfterCommentAndMetadata,
-};
-
-/// The declarations of [container], in their order in the source.
-List<Declaration> declarationsOf(AstNode container) => switch (container) {
-  ClassBody(:final members) || EnumBody(:final members) => [...members],
-  CompilationUnit(:final declarations) => [...declarations],
-  _ => [],
-};
-
-/// The declarations of [container] in their order. A class keeps the order
-/// inside each kind: sorted_functions sorts the methods.
-List<Declaration> orderedDeclarations(AstNode container) {
-  final items = declarationsOf(container);
-  if (container is! CompilationUnit) {
-    int rank(Declaration item) => switch (item) {
-      ConstructorDeclaration() => 0,
-      FieldDeclaration() => 1,
-      _ => 2,
-    };
-    return _stableSort(items, (a, b) => rank(a).compareTo(rank(b)));
-  }
-  final others = [
-    for (final item in items)
-      if (item is! ExtensionDeclaration) item,
-  ];
-  final types = _stableSort([
-    for (final item in others)
-      if (_isType(item)) item,
-  ], (a, b) => _name(a).compareTo(_name(b)));
-  var next = 0;
-  final extensions = _stableSort([
-    for (final item in items)
-      if (item is ExtensionDeclaration) item,
-  ], (a, b) => _name(a).compareTo(_name(b)));
-  return [
-    for (final item in others) _isType(item) ? types[next++] : item,
-    ...extensions,
-  ];
-}
-
-bool _isType(Declaration item) =>
-    item is ClassDeclaration ||
-    item is ClassTypeAlias ||
-    item is EnumDeclaration ||
-    item is ExtensionTypeDeclaration ||
-    item is MixinDeclaration;
-
-/// The key that sorts [item]: public names first, then the names with `_`.
-String _name(Declaration item) {
-  final name = _plainName(item);
-  if (!name.startsWith('_')) return '0$name';
-  return '1${name.replaceFirst(RegExp('^_+'), '')}';
-}
-
-String _plainName(Declaration item) => switch (item) {
-  ExtensionDeclaration(:final name, :final onClause) =>
-    name?.lexeme ?? onClause?.extendedType.toSource() ?? '',
-  _ => declarationName(item).lexeme,
-};
-
-/// [items] sorted by [compare]; equal items keep their order.
-List<Declaration> _stableSort(
-  List<Declaration> items,
-  int Function(Declaration, Declaration) compare,
-) {
-  final indices = [for (var i = 0; i < items.length; i++) i]
-    ..sort((a, b) {
-      final order = compare(items[a], items[b]);
-      if (order != 0) return order;
-      return a.compareTo(b);
-    });
-  return [for (final i in indices) items[i]];
 }

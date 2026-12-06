@@ -9,18 +9,20 @@ import 'package:analyzer/source/source_range.dart';
 import '../fixes/drop_else.dart';
 import '../fixes/order_declarations.dart';
 import '../fixes/sort_functions.dart';
+import '../fixes/sort_parameters.dart';
 import '../generated.dart';
 import '../rules/sorted_functions.dart';
 import 'sort_file.dart';
 
-/// [source] with the fixes of no_else, declaration_order, sorted_functions and
-/// sorted_arguments. A generated file stays as it is.
+/// [source] with the fixes of no_else, declaration_order, sorted_functions,
+/// sorted_parameters and sorted_arguments. A generated file stays as it is.
 String fixFile(String source, {required String path}) {
   if (isGenerated(content: source, path: path)) return source;
   final dropped = _applyAll(source, _dropElseEdits);
   final ordered = _applyAll(dropped, _orderDeclarationsEdits);
   final sorted = _applyAll(ordered, _sortFunctionsEdits);
-  return sortFile(sorted, path: path);
+  final parameters = _applyAll(sorted, _sortParametersEdits);
+  return sortFile(parameters, path: path);
 }
 
 /// Applies the edits of [find] until it finds none: an `else` can hold
@@ -57,22 +59,34 @@ List<(SourceRange, String)> _dropElseEdits(String text) {
   return chosen;
 }
 
-/// The edits that order the declarations of the file and of each type.
+/// The edits that order the declarations of the first container out of order.
+/// A move of a type would overlap the edits inside it.
 List<(SourceRange, String)> _orderDeclarationsEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
-  return [
-    for (final container in containers(unit))
-      ...?orderDeclarationsEdits(container, text),
-  ];
+  for (final container in containers(unit)) {
+    final edits = orderDeclarationsEdits(container, text);
+    if (edits != null && edits.isNotEmpty) return edits;
+  }
+  return [];
 }
 
-/// The edits that sort the functions of the file and of each type.
+/// The edits that sort the functions of the first container out of order.
 List<(SourceRange, String)> _sortFunctionsEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
-  return [
-    for (final container in containers(unit))
-      ...?sortFunctionsEdits(container, text),
-  ];
+  for (final container in containers(unit)) {
+    final edits = sortFunctionsEdits(container, text);
+    if (edits != null && edits.isNotEmpty) return edits;
+  }
+  return [];
+}
+
+/// The edits that sort the named parameters of each list. A list of
+/// parameters cannot hold another list of named parameters that moves.
+List<(SourceRange, String)> _sortParametersEdits(String text) {
+  final unit = parseString(content: text, throwIfDiagnostics: false).unit;
+  final lists = _ParameterLists();
+  unit.accept(lists);
+  return [for (final list in lists.found) ...?sortParametersEdits(list, text)];
 }
 
 /// The `if` statements of a file, outer ones before the ones inside them.
@@ -83,5 +97,16 @@ class _IfStatements extends RecursiveAstVisitor<void> {
   void visitIfStatement(IfStatement node) {
     found.add(node);
     super.visitIfStatement(node);
+  }
+}
+
+/// The lists of parameters of a file.
+class _ParameterLists extends RecursiveAstVisitor<void> {
+  final found = <FormalParameterList>[];
+
+  @override
+  void visitFormalParameterList(FormalParameterList node) {
+    found.add(node);
+    super.visitFormalParameterList(node);
   }
 }

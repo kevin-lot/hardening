@@ -11,6 +11,16 @@ import 'package:analyzer_plugin/utilities/fixes/fixes.dart';
 import '../rules/declaration_order.dart';
 import 'reorder.dart';
 
+/// The edits that order the declarations of [container]. Null when a plain
+/// comment is before a declaration: it would stay.
+List<(SourceRange, String)>? orderDeclarationsEdits(
+  AstNode container,
+  String content,
+) {
+  final items = declarationsOf(container);
+  return reorderEdits(items, orderedDeclarations(container), content);
+}
+
 /// Orders the declarations of the file or of the class that holds the
 /// diagnostic.
 class OrderDeclarations extends ResolvedCorrectionProducer {
@@ -27,6 +37,9 @@ class OrderDeclarations extends ResolvedCorrectionProducer {
       CorrectionApplicability.singleLocation;
 
   @override
+  FixKind get fixKind => _kind;
+
+  @override
   Future<void> compute(ChangeBuilder builder) async {
     final declaration = node.thisOrAncestorOfType<Declaration>();
     final container = declaration?.parent;
@@ -39,17 +52,4 @@ class OrderDeclarations extends ResolvedCorrectionProducer {
       }
     });
   }
-
-  @override
-  FixKind get fixKind => _kind;
-}
-
-/// The edits that order the declarations of [container]. Null when a plain
-/// comment is before a declaration: it would stay.
-List<(SourceRange, String)>? orderDeclarationsEdits(
-  AstNode container,
-  String content,
-) {
-  final items = declarationsOf(container);
-  return reorderEdits(items, orderedDeclarations(container), content);
 }

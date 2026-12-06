@@ -22,11 +22,11 @@ void main() {
       expect(
         _fixed(
           'class C {\n  /// Bee.\n  @deprecated\n  void b() {}\n\n'
-          '  int get x => 1;\n\n  void a() {}\n}\n',
+          '  void a() {}\n}\n',
           inClass: true,
         ),
         'class C {\n  void a() {}\n\n'
-        '  /// Bee.\n  @deprecated\n  void b() {}\n\n  int get x => 1;\n}\n',
+        '  /// Bee.\n  @deprecated\n  void b() {}\n}\n',
       );
     });
 
@@ -106,16 +106,23 @@ class C {
 ''');
   }
 
-  void test_getters_setters_and_operators_are_sorted() async {
-    await assertDiagnostics(
-      r'''
+  void test_getters_are_left_to_declaration_order() async {
+    await assertNoDiagnostics(r'''
 class C {
-  int get z => 1;
   void a() {}
+  int get z => 1;
 }
-''',
-      [lint(20, 1)],
-    );
+''');
+  }
+
+  void test_methods_are_sorted_without_case() async {
+    await assertNoDiagnostics(r'''
+class C {
+  void a() {}
+  void B() {}
+  void c() {}
+}
+''');
   }
 
   void test_methods_not_sorted() async {
@@ -127,6 +134,18 @@ class C {
 }
 ''',
       [lint(17, 1)],
+    );
+  }
+
+  void test_operators_after_public_methods() async {
+    await assertDiagnostics(
+      r'''
+class C {
+  bool operator ==(Object other) => true;
+  void a() {}
+}
+''',
+      [lint(26, 2)],
     );
   }
 
@@ -151,6 +170,18 @@ void b() {}
 ''',
       [lint(5, 2)],
     );
+  }
+
+  void test_protected_methods_before_private_methods() async {
+    await assertNoDiagnostics(r'''
+const protected = Object();
+class C {
+  void b() {}
+  @protected
+  void a() {}
+  void _c() {}
+}
+''');
   }
 
   void test_public_then_private() async {

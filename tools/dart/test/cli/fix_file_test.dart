@@ -75,6 +75,41 @@ void f(int x) {
     expect(fixFile(source, path: 'lib/a.g.dart'), source);
   });
 
+  test('orders a file and the classes in it', () {
+    expect(
+      fixFile('''
+bool f() => true;
+
+class B {
+  void m() {}
+  final int x = 1;
+}
+
+const a = 1;
+
+class A {
+  void n() {}
+  A();
+}
+''', path: 'a.dart'),
+      '''
+const a = 1;
+
+bool f() => true;
+
+class A {
+  A();
+  void n() {}
+}
+
+class B {
+  final int x = 1;
+  void m() {}
+}
+''',
+    );
+  });
+
   test('sorts the methods of a class, public then private', () {
     expect(
       fixFile('''

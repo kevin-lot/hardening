@@ -21,8 +21,20 @@ void g() {
 
   test('sorts a list inside an argument of another list', () {
     expect(
-      sortFile('void g() => f(b: f(d: 1, c: 2), a: 3);', path: 'a.dart'),
-      'void g() => f(a: 3, b: f(c: 2, d: 1));',
+      sortFile('void g() => f(b: [f(d: 1, c: 2)], a: 3);', path: 'a.dart'),
+      'void g() => f(b: [f(c: 2, d: 1)], a: 3);',
+    );
+  });
+
+  test('keeps a list where a value runs code', () {
+    const source = 'void g() => f(b: h(), a: 3);';
+    expect(sortFile(source, path: 'a.dart'), source);
+  });
+
+  test('sorts the names without case, and constants', () {
+    expect(
+      sortFile('void g() => f(b: const C(), A: x.y, c: -1);', path: 'a.dart'),
+      'void g() => f(A: x.y, b: const C(), c: -1);',
     );
   });
 

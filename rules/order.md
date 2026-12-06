@@ -7,6 +7,7 @@ check:
   - dart:hardening/declaration_order
   - dart:hardening/sorted_arguments
   - dart:hardening/sorted_functions
+  - dart:hardening/sorted_parameters
   - ktlint:hardening:declaration-order
   - ktlint:hardening:sorted-arguments
   - ktlint:hardening:sorted-functions
@@ -95,47 +96,65 @@ fun String.slug() = lowercase()
 
 ### Dart
 
-| Place | File | Class |
-|---|---|---|
-| 1 | The declarations keep their place; the types are sorted in their places | Constructors and factories: they keep their order |
-| 2 | Extensions, at the end, by name | Fields: they keep their order |
-| 3 | | Methods, getters, setters and operators |
+[Decision 0002](../docs/decisions/0002-dart-declaration-order.md) gives the
+full order and its reasons. In short:
 
-The functions are in groups, in this order:
-
-1. `static`.
-2. `static`, with a name that starts with `_`.
-3. Abstract: a method without a body.
-4. Public: also `@override`.
-5. A name that starts with `_`.
-
-A getter and its setter have the same name: they stay together.
+- File: variables, `typedef`, functions, types, then the extensions of other
+  types. Each type is followed by its extensions.
+- Class: constructors, fields, getters and setters, then methods.
+- Fields: `static const`, `static`, `late`, the fields with an initializer
+  in their order, then the others.
+- Methods: `static`, abstract, public, operators, `@protected`, then
+  private.
+- Named parameters: `super.key`, `required`, then the others.
 
 ```dart
 const max = 3;
 
-class Doc implements Store {
-  Doc(this.text);
+final _names = <String, int>{};
 
-  factory Doc.empty() => Doc('');
+typedef Id = String;
+
+Doc parse(String text) => Doc(text, id: text);
+
+String _clean(String text) => text.trim();
+
+sealed class Shape {}
+
+class Doc {
+  Doc(this.text, {required this.id, this.title});
+
+  factory Doc.empty() => Doc('', id: '');
+
+  static const zero = 0;
+
+  late final words = text.split(' ');
+
+  final String id;
 
   final String text;
 
-  static Doc zero() => Doc('0');
-
-  @override
-  Doc load() => this;
-
-  void render() {}
+  final String? title;
 
   int get size => text.length;
 
-  void _trim() {}
+  static Doc join(Doc a, Doc b) => Doc(a.text + b.text, id: a.id);
+
+  String render() => text;
+
+  @override
+  String toString() => text;
+
+  bool operator <(Doc other) => size < other.size;
+
+  String _trim() => text.trim();
 }
 
-abstract class Store {
-  Doc load();
+extension DocLines on Doc {
+  List<String> get lines => text.split('\n');
 }
+
+class _Cache {}
 
 extension Slug on String {
   String slug() => toLowerCase();

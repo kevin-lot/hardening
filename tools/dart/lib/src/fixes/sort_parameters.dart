@@ -1,0 +1,62 @@
+/// The quick fix of [SortedParameters]: it sorts the named parameters.
+library;
+
+import 'package:analysis_server_plugin/edit/dart/correction_producer.dart';
+import 'package:analysis_server_plugin/edit/dart/dart_fix_kind_priority.dart';
+import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/source/source_range.dart';
+import 'package:analyzer_plugin/utilities/change_builder/change_builder_core.dart';
+import 'package:analyzer_plugin/utilities/fixes/fixes.dart';
+
+import '../rules/sorted_parameters.dart';
+
+/// The edits that sort the named parameters of [list]. Null when the list
+/// has a comment: it would not move.
+List<(SourceRange, String)>? sortParametersEdits(
+  FormalParameterList list,
+  String content,
+) {
+  final text = content.substring(list.offset, list.end);
+  if (text.contains('//') || text.contains('/*')) return null;
+  final named = namedParameters(list);
+  final sorted = sortedParameters(list);
+  return [
+    for (var i = 0; i < named.length; i++)
+      if (named[i] != sorted[i])
+        (
+          SourceRange(named[i].offset, named[i].length),
+          content.substring(sorted[i].offset, sorted[i].end),
+        ),
+  ];
+}
+
+/// Sorts the named parameters of the list that holds the diagnostic.
+class SortParameters extends ResolvedCorrectionProducer {
+  SortParameters({required super.context});
+
+  static const _kind = FixKind(
+    'hardening.fix.sortParameters',
+    DartFixKindPriority.standard,
+    'Sort the named parameters',
+  );
+
+  @override
+  CorrectionApplicability get applicability =>
+      CorrectionApplicability.singleLocation;
+
+  @override
+  FixKind get fixKind => _kind;
+
+  @override
+  Future<void> compute(ChangeBuilder builder) async {
+    final list = node.thisOrAncestorOfType<FormalParameterList>();
+    if (list == null) return;
+    final edits = sortParametersEdits(list, unitResult.content);
+    if (edits == null) return;
+    await builder.addDartFileEdit(file, (builder) {
+      for (final (range, text) in edits) {
+        builder.addSimpleReplacement(range, text);
+      }
+    });
+  }
+}

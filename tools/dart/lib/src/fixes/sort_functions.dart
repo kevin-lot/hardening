@@ -11,6 +11,16 @@ import 'package:analyzer_plugin/utilities/fixes/fixes.dart';
 import '../rules/sorted_functions.dart';
 import 'reorder.dart';
 
+/// The edits that sort the functions of [container], with docs and
+/// annotations. Null when a plain comment is before a function: it would stay.
+List<(SourceRange, String)>? sortFunctionsEdits(
+  AstNode container,
+  String content,
+) {
+  final functions = functionsOf(container);
+  return reorderEdits(functions, sortedFunctions(functions), content);
+}
+
 /// Sorts the functions of the file or of the class that holds the
 /// diagnostic.
 class SortFunctions extends ResolvedCorrectionProducer {
@@ -27,6 +37,9 @@ class SortFunctions extends ResolvedCorrectionProducer {
       CorrectionApplicability.singleLocation;
 
   @override
+  FixKind get fixKind => _kind;
+
+  @override
   Future<void> compute(ChangeBuilder builder) async {
     final function =
         node.thisOrAncestorOfType<MethodDeclaration>() ??
@@ -41,17 +54,4 @@ class SortFunctions extends ResolvedCorrectionProducer {
       }
     });
   }
-
-  @override
-  FixKind get fixKind => _kind;
-}
-
-/// The edits that sort the functions of [container], with docs and
-/// annotations. Null when a plain comment is before a function: it would stay.
-List<(SourceRange, String)>? sortFunctionsEdits(
-  AstNode container,
-  String content,
-) {
-  final functions = functionsOf(container);
-  return reorderEdits(functions, sortedFunctions(functions), content);
 }

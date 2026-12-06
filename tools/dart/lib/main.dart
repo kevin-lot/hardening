@@ -8,11 +8,13 @@ import 'src/fixes/drop_else.dart';
 import 'src/fixes/order_declarations.dart';
 import 'src/fixes/sort_arguments.dart';
 import 'src/fixes/sort_functions.dart';
+import 'src/fixes/sort_parameters.dart';
 import 'src/rules/declaration_order.dart';
 import 'src/rules/no_else.dart';
 import 'src/rules/short_comments.dart';
 import 'src/rules/sorted_arguments.dart';
 import 'src/rules/sorted_functions.dart';
+import 'src/rules/sorted_parameters.dart';
 
 final plugin = HardeningPlugin();
 
@@ -27,10 +29,12 @@ class HardeningPlugin extends Plugin {
       ..registerFixForRule(NoElse.code, DropElse.new)
       ..registerFixForRule(SortedArguments.code, SortArguments.new)
       ..registerFixForRule(SortedFunctions.code, SortFunctions.new)
+      ..registerFixForRule(SortedParameters.code, SortParameters.new)
       ..registerLintRule(DeclarationOrder())
       ..registerLintRule(NoElse())
       ..registerLintRule(ShortComments())
       ..registerLintRule(SortedArguments())
-      ..registerLintRule(SortedFunctions());
+      ..registerLintRule(SortedFunctions())
+      ..registerLintRule(SortedParameters());
   }
 }

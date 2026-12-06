@@ -18,6 +18,7 @@ language. The strategy is in [docs/strategy.md](docs/strategy.md).
 | [Order](rules/order.md): named arguments | `sorted_arguments` | `hardening:sorted-arguments` |
 | [Order](rules/order.md): kinds of declarations | `declaration_order` | `hardening:declaration-order` |
 | [Order](rules/order.md): functions, in groups | `sorted_functions` | `hardening:sorted-functions` |
+| [Order](rules/order.md): named parameters | `sorted_parameters` | |
 | [Short comments](rules/short-comments.md) | `short_comments` | `hardening:short-comments` |
 
 Each rule has a fix, but the comment rule has no fix. The rules do not

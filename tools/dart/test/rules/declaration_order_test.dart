@@ -19,6 +19,20 @@ void main() {
       expect(_fixed('// Why B.\nclass B {}\n\nclass A {}\n'), isNull);
     });
 
+    test('keeps the blank lines of short fields, and adds one for others', () {
+      expect(
+        _fixed(
+          'class C {\n  final int a;\n  final int b;\n\n'
+          '  static const c = 1;\n  static const d = 2;\n  void m() {}\n'
+          '  C(this.a, this.b);\n}\n',
+          inClass: true,
+        ),
+        'class C {\n  C(this.a, this.b);\n\n'
+        '  static const c = 1;\n  static const d = 2;\n\n'
+        '  final int a;\n  final int b;\n\n  void m() {}\n}\n',
+      );
+    });
+
     test('moves the constructors before the fields and the methods', () {
       expect(
         _fixed(
@@ -34,7 +48,7 @@ void main() {
         _fixed(
           'extension on int {}\n\nclass B {}\n\nvoid f() {}\n\nclass A {}\n',
         ),
-        'class A {}\n\nvoid f() {}\n\nclass B {}\n\nextension on int {}\n',
+        'void f() {}\n\nclass A {}\n\nclass B {}\n\nextension on int {}\n',
       );
     });
   });
@@ -67,11 +81,27 @@ class DeclarationOrderTest extends AnalysisRuleTest {
 class C {
   C(this.x);
   factory C.zero() => C(0);
-  final int x;
   static const y = 1;
+  static final z = [1];
+  late final int w = x;
+  final u = <int>[];
+  final t = 2;
+  final int x;
+  int get v => x;
+  set v(int value) {}
   void m() {}
 }
 ''');
+  }
+
+  void test_extension_after_its_type() async {
+    await assertDiagnostics(
+      r'''
+extension E on A {}
+class A {}
+''',
+      [lint(10, 1)],
+    );
   }
 
   void test_extension_before_a_class() async {
@@ -99,10 +129,16 @@ class C {
   void test_file_in_order() async {
     await assertNoDiagnostics(r'''
 const x = 1;
-class A {}
+final y = 2;
+typedef T = int;
 void f() {}
-enum B { b }
+sealed class S {}
 mixin M {}
+enum B { b }
+class A {}
+extension AX on A {}
+extension AY on A? {}
+class _P {}
 extension E on int {}
 extension F on String {}
 ''');
@@ -116,11 +152,36 @@ class A {}
 ''');
   }
 
+  void test_getter_after_a_method() async {
+    await assertDiagnostics(
+      r'''
+class C {
+  void m() {}
+  int get x => 1;
+}
+''',
+      [lint(17, 1)],
+    );
+  }
+
   void test_private_types_after_public_types() async {
     await assertNoDiagnostics(r'''
 class B {}
 class _A {}
 ''');
+  }
+
+  void test_static_const_before_an_instance_field() async {
+    await assertDiagnostics(
+      r'''
+class C {
+  final int x;
+  static const y = 1;
+  C(this.x);
+}
+''',
+      [lint(22, 1)],
+    );
   }
 
   void test_types_not_sorted() async {
