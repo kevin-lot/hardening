@@ -312,7 +312,7 @@ remove_dart_options() {
   if [[ ! -f "${file_path}" ]]; then
     return
   fi
-  exclude="${DART_EXCLUDE}" yq --inplace '
+  exclude="${DART_EXCLUDE}" yq_in_place '
     del(.plugins.hardening)
     | del(.analyzer.exclude[] | select(. == strenv(exclude)))
     | del(.plugins | select(length == 0))
@@ -408,21 +408,21 @@ write_dart_options() {
   local file_path="$1" rule rules
   rules="$(dart_rules)"
   touch "${file_path}"
-  yq --inplace "
+  yq_in_place "
     .plugins.hardening.path = \"${DART_PLUGIN_PATH}\"
     | .plugins.hardening.diagnostics |= (. // {})
     | .analyzer.exclude = ((.analyzer.exclude // []) + [\"${DART_EXCLUDE}\"] | unique | sort)
   " "${file_path}"
   for rule in ${rules}; do
-    yq --inplace "with(.plugins.hardening.diagnostics; select(has(\"${rule}\") | not) | .${rule} = true)" "${file_path}"
+    yq_in_place "with(.plugins.hardening.diagnostics; select(has(\"${rule}\") | not) | .${rule} = true)" "${file_path}"
   done
   for rule in $(yq '.plugins.hardening.diagnostics | keys | .[]' "${file_path}"); do
     if in_list "${rule}" "${rules}"; then
       continue
     fi
-    yq --inplace "del(.plugins.hardening.diagnostics.${rule})" "${file_path}"
+    yq_in_place "del(.plugins.hardening.diagnostics.${rule})" "${file_path}"
   done
-  yq --inplace '.plugins.hardening.diagnostics |= sort_keys(.)' "${file_path}"
+  yq_in_place '.plugins.hardening.diagnostics |= sort_keys(.)' "${file_path}"
 }
 
 # Writes the managed files of the project into the folder.
@@ -449,4 +449,15 @@ write_zizmor_config() {
     # shellcheck disable=SC2016 # $item is a variable of yq, not of the shell.
     yq eval-all '. as $item ireduce ({}; . * $item)' "${project_config_path}" "${hardening_config_path}" >"$1"
   done
+}
+
+# Edits a YAML file with yq. yq removes the blank lines but keeps the
+# comments, so a mark comment stands in for each blank line.
+yq_in_place() {
+  local expression="$1" file_path="$2" tmp_path
+  tmp_path="$(mktemp)"
+  sed 's/^[[:space:]]*$/#hardening-blank/' "${file_path}" >"${tmp_path}"
+  yq --inplace "${expression}" "${tmp_path}"
+  sed 's/^[[:space:]]*#hardening-blank$//' "${tmp_path}" >"${file_path}"
+  rm -f "${tmp_path}"
 }

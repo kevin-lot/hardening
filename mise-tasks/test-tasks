@@ -173,6 +173,21 @@ test_dart_exclude_is_sorted() {
   fi
 }
 
+test_dart_options_keep_blank_lines() {
+  local options_path project_path
+  project_path="$(new_project dart)"
+  options_path="${project_path}/analysis_options.yaml"
+  printf '%s\n' 'include: package:lints/recommended.yaml' '' 'linter:' '  rules:' '    - prefer_final_locals' >"${options_path}"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  if ! grep --quiet --line-regexp -- '' "${options_path}"; then
+    echo "FAIL: the blank lines are gone" >&2
+    cat "${options_path}" >&2
+    exit 1
+  fi
+  assert_not_contains "${options_path}" "hardening-blank"
+  run_in "${project_path}" check_managed_files >/dev/null
+}
+
 test_gradle_checksum_is_needed() {
   local project_path properties_path
   project_path="$(new_project)"
