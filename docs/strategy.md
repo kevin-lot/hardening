@@ -152,6 +152,8 @@ settings of the administration, such as `sha_pinning_required`.
 
 ### Managed files
 
+[Decision 0003](decisions/0003-rules-in-a-skill.md) gives the reasons.
+
 `hardening:update` writes these parts. Each one is a block between the
 marks `>>> hardening` and `<<< hardening`, in a comment of the format.
 Outside the blocks, the project is free.
