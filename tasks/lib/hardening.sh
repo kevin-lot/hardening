@@ -106,15 +106,12 @@ check_mise_lock() {
   fail "The CI does not install with the lock. Set MISE_LOCKED: \"1\" in the env of jdx/mise-action."
 }
 
-# Fails when a rule of Hardening is off without a reason on the line above.
+# Fails when a rule of Hardening is off without a reason. The reason is a
+# comment in the lines just above, with no blank line between them.
 check_reasons() {
-  local above file line missing=""
+  local file line missing=""
   while IFS=: read -r file line _; do
-    above=""
-    if ((line > 1)); then
-      above="$(sed -n "$((line - 1))p" "${PROJECT_PATH}/${file}")"
-    fi
-    if is_reason "${above}"; then
+    if is_generated "${PROJECT_PATH}/${file}" || has_reason "${PROJECT_PATH}/${file}" "${line}"; then
       continue
     fi
     missing="${missing}  ${file}:${line}"$'\n'
@@ -122,7 +119,7 @@ check_reasons() {
   if [[ -z "${missing}" ]]; then
     return
   fi
-  fail "A rule of Hardening is off without a reason. Write the reason in a comment on the line above:"$'\n'"${missing}"
+  fail "A rule of Hardening is off without a reason. Write the reason in a comment just above:"$'\n'"${missing}"
 }
 
 # Runs the checks of the repository. HARDENING_SKIP in mise.toml turns one
@@ -183,6 +180,23 @@ fix_gradle_checksum() {
   done
 }
 
+# Whether a comment gives a reason above the line: the lines above, up to
+# a blank line, hold a comment that is not a suppression. In .editorconfig,
+# the comment is often above the [section] header.
+has_reason() {
+  local file_path="$1" line="$2"
+  awk -v target="${line}" '
+    NR < target { lines[NR] = $0 }
+    END {
+      for (n = target - 1; n >= 1; n--) {
+        if (lines[n] ~ /^[[:space:]]*$/) exit 1
+        if (lines[n] ~ /^[[:space:]]*(\/\/|#)/ && lines[n] !~ /ignore(_for_file)?:|Suppress|ktlint_|zizmor:/) exit 0
+      }
+      exit 1
+    }
+  ' "${file_path}"
+}
+
 # Whether the language is in the languages of the project.
 has_language() {
   in_list "$1" "$(languages)"
@@ -198,15 +212,10 @@ in_list() {
   return 1
 }
 
-# Whether the line is a comment that gives a reason, and not a suppression.
-is_reason() {
-  if ! [[ "$1" =~ ^[[:space:]]*(//|#) ]]; then
-    return 1
-  fi
-  if [[ "$1" =~ ignore(_for_file)?:|Suppress|ktlint_ ]]; then
-    return 1
-  fi
-  return 0
+# Whether a tool wrote the file: a mark in its first 10 lines, as the
+# rules of the tools find it.
+is_generated() {
+  head -n 10 "$1" | grep --extended-regexp --quiet '(//|#).*(GENERATED|DO NOT (EDIT|MODIFY))'
 }
 
 # Whether HARDENING_SKIP, in the [env] of mise.toml, has the rule. The
