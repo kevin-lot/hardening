@@ -306,28 +306,6 @@ test_mise_lock_is_needed() {
   run_in "${project_path}" check_mise_lock
 }
 
-test_old_layout_stops_the_update() {
-  local project_path
-  project_path="$(new_project)"
-  printf '%s\n' '@tools/hardening/rules/index.md' >"${project_path}/CLAUDE.md"
-  if run_in "${project_path}" write_managed_files "${project_path}" 2>/dev/null; then
-    echo "FAIL: an old import passes" >&2
-    exit 1
-  fi
-  printf '%s\n' '# >>> hardening: managed by mise run hardening:update' '# <<< hardening' >"${project_path}/.editorconfig"
-  rm "${project_path}/CLAUDE.md"
-  if run_in "${project_path}" write_managed_files "${project_path}" 2>/dev/null; then
-    echo "FAIL: an old mark passes" >&2
-    exit 1
-  fi
-  rm "${project_path}/.editorconfig"
-  printf '%s\n' 'plugins:' '  hardening:' '    path: x' >"${project_path}/analysis_options.yaml"
-  if run_in "${project_path}" write_managed_files "${project_path}" 2>/dev/null; then
-    echo "FAIL: an old plugin key passes" >&2
-    exit 1
-  fi
-}
-
 test_skill_link() {
   local link_path project_path
   project_path="$(new_project)"

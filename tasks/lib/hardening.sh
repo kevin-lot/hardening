@@ -127,27 +127,6 @@ check_mise_lock() {
   fail "The CI does not install with the lock. Set MISE_LOCKED: \"1\" in the env of jdx/mise-action."
 }
 
-# Fails when a file still has a part of the old layout of Hardening. The
-# user removes it by hand: update would add a second copy.
-check_old_layout() {
-  local file_path found=""
-  for file_path in "$@"; do
-    if [[ ! -f "${file_path}" ]]; then
-      continue
-    fi
-    found="${found}$(awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" -v name="${file_path##*/}" '
-      $0 ~ begin { on = 1 }
-      /^# >>> hardening: managed/ || $0 == "@tools/hardening/rules/index.md" ||
-        (!on && ($0 == "  hardening:" || $0 == "    - tools/hardening/**")) { printf "  %s:%d: %s\n", name, NR, $0 }
-      $0 ~ end { on = 0 }
-    ' "${file_path}")"$'\n'
-  done
-  if [[ -z "${found//$'\n'/}" ]]; then
-    return
-  fi
-  fail "Remove these lines of the old layout by hand, then run mise run hardening:update:"$'\n'"${found}"
-}
-
 # Fails when a rule of Hardening is off without a reason. The reason is a
 # comment in the lines just above, with no blank line between them.
 check_reasons() {
@@ -516,7 +495,6 @@ write_dart_options() {
 # Writes the managed files of the project into the folder.
 write_managed_files() {
   local target_path="$1"
-  check_old_layout "${target_path}/.editorconfig" "${target_path}/analysis_options.yaml" "${target_path}/CLAUDE.md"
   write_block "${target_path}/CLAUDE.md" "$(claude_block)" top
   write_block "${target_path}/.gitignore" "$(gitignore_block)" end
   if has_language dart; then

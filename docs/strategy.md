@@ -175,10 +175,6 @@ submodule. Git ignores the link. In a project, Claude Code gives the path
 of the link as the folder of the skill, so the links in the skill stay in
 the skill folder.
 
-`update` stops on a part of the old layout: the long mark, the import line
-of `CLAUDE.md`, or a `hardening` key outside a block. The user removes it by
-hand.
-
 The project does not check the code of Hardening. Hardening checks its own
 code with its own rules, in its own `mise run check`.
 

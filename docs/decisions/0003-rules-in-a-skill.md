@@ -51,7 +51,6 @@ The comment of the format holds each mark.
 - Outside the blocks, the project is free.
 - Awk writes the blocks. yq does not write a managed file.
 - The exceptions of Dart (`rule: false`) stay in the block, with their reason.
-- `update` stops on a part of the old layout. The user removes it by hand.
 
 ### The rules for the agent
 
@@ -75,5 +74,5 @@ The comment of the format holds each mark.
 - A link in the skill stays in the skill folder.
 - A new managed part is a block with the two marks.
 - A new rule without a tool has `check: []`.
-- A project with the old layout fails at the next `update`. The user removes the old lines by hand, then runs `update` again.
+- A project with the old layout needs a migration by hand before the next `update`.
 - The rules are in the context only when the skill is loaded. `check` and `fix` still find the errors.
