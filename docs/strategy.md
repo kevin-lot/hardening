@@ -54,9 +54,9 @@ short option. Do not use it to sort with exceptions: that needs a plugin.
 ## Which rule comes next
 
 Write a rule only when the error is frequent and a tool can decide it. Leave
-the other errors to a review. On Podkast, `sorted_arguments` found 598
+the other errors to a review. On a Flutter app, `sorted_arguments` found 598
 errors: it was worth the cost.
 
 Next step: Kotlin with ktlint only, and one rule, `sorted_arguments`, on
-`simple_poker_hands_kotlin`. One tool formats and checks, so no two styles
+a small Kotlin project. One tool formats and checks, so no two styles
 conflict. Measure the real cost before more rules.

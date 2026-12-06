@@ -58,30 +58,14 @@ class HardeningRuleSetProviderTest {
         val code = "class T {\n    fun f(): PsiElement? {\n        val found = when {\n            a -> null\n\n            b -> {\n" +
             "                PsiTreeUtil.getParentOfType(this, PyFunction::class.java, true)\n" +
             "                    ?: PsiTreeUtil.findFirstParent(this) {\n                        it.node?.elementType ==\n" +
-            "                            me.kevinlot.lite.python.upstream.PyElementTypes.LAMBDA_EXPRESSION\n" +
+            "                            org.example.language.python.tree.PyElementTypes.LAMBDA_EXPRESSION\n" +
             "                    }\n            }\n\n            else -> null\n        }\n        return found\n    }\n}\n"
         val expected = "class T {\n    fun f(): PsiElement? {\n        val found = when {\n            a -> null\n            b -> {\n" +
             "                PsiTreeUtil.getParentOfType(this, PyFunction::class.java, true)\n                ?:\n" +
             "                PsiTreeUtil.findFirstParent(\n                    this,\n                ) {\n" +
-            "                    it.node?.elementType == me.kevinlot.lite.python.upstream.PyElementTypes.LAMBDA_EXPRESSION\n" +
+            "                    it.node?.elementType == org.example.language.python.tree.PyElementTypes.LAMBDA_EXPRESSION\n" +
             "                }\n            }\n            else -> null\n        }\n        return found\n    }\n}\n"
         assertEquals(expected, format(code))
-    }
-
-    private fun format(code: String): String {
-        Files.copy(Path.of("../.editorconfig"), dir.resolve(".editorconfig"))
-        val file = dir.resolve("src/test/kotlin/T.kt")
-        Files.createDirectories(file.parent)
-        Files.writeString(file, code)
-        val formatted = KtLintRuleEngine(ruleProviders = rules).format(
-            Code.fromFile(file.toFile()),
-        ) {
-            AutocorrectDecision.ALLOW_AUTOCORRECT
-        }
-        Files.writeString(file, formatted)
-        val again = KtLintRuleEngine(ruleProviders = rules).format(Code.fromFile(file.toFile())) { AutocorrectDecision.ALLOW_AUTOCORRECT }
-        assertEquals(formatted, again, "a second run changes nothing")
-        return formatted
     }
 
     /** The root's lambda is folded first; the chain, then on one line, is joined. */
@@ -127,5 +111,21 @@ class HardeningRuleSetProviderTest {
             "            .take($long.length)\n    }\n\n" +
             "    fun g(a: Boolean) {\n        if (a) {\n            return\n        }\n        print(1)\n    }\n}\n"
         assertEquals(expected, format(code))
+    }
+
+    private fun format(code: String): String {
+        Files.copy(Path.of("../.editorconfig"), dir.resolve(".editorconfig"))
+        val file = dir.resolve("src/test/kotlin/T.kt")
+        Files.createDirectories(file.parent)
+        Files.writeString(file, code)
+        val formatted = KtLintRuleEngine(ruleProviders = rules).format(
+            Code.fromFile(file.toFile()),
+        ) {
+            AutocorrectDecision.ALLOW_AUTOCORRECT
+        }
+        Files.writeString(file, formatted)
+        val again = KtLintRuleEngine(ruleProviders = rules).format(Code.fromFile(file.toFile())) { AutocorrectDecision.ALLOW_AUTOCORRECT }
+        assertEquals(formatted, again, "a second run changes nothing")
+        return formatted
     }
 }
