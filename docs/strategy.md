@@ -231,13 +231,17 @@ must not break when they move the submodule.
 4. Move the rules that a tool checks from `~/Documents/dev/CLAUDE.md` to
    `rules/`. Done: `~/Documents/dev/CLAUDE.md` imports `rules/index.md`.
 5. Install Hardening on a first project, and measure.
-6. Write the first `SECURITY` rules:
-   - The `distributionSha256Sum` of the Gradle wrapper.
-   - The actions pinned by SHA: zizmor already checks it.
-   - `mise.lock`, the `lockfile` setting, and `mise install --locked` in
-     the CI. Apply it to Hardening first: it has no `mise.lock` today.
-   - The files that the gh-aw agent must not change.
-7. Write `hardening:audit`. It only reads.
+6. Write the first `SECURITY` rules. Done:
+   - `gradle-checksum`: the `distributionSha256Sum` of the Gradle wrapper.
+     `hardening:fix` writes the official checksum.
+   - `github-actions-security`: zizmor, with each action pinned to a SHA.
+   - `mise-lock`: `mise.lock` in git, and `MISE_LOCKED: "1"` in the CI. A
+     `locked = true` in `mise.toml` would also lock the global tools of each
+     computer: mise reads `locked_scopes` only in the global configuration.
+   - Not done: the files that the gh-aw agent must not change. First find
+     out how gh-aw protects files.
+7. Write `hardening:audit`. It only reads. Done: `sha_pinning_required`,
+   `default_workflow_permissions` and `can_approve_pull_request_reviews`.
 8. Add the scheduled agent.
 
 ## Open points

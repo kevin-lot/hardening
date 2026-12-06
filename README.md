@@ -8,7 +8,11 @@ language. The strategy is in [docs/strategy.md](docs/strategy.md).
 
 | Rule | Dart | Kotlin |
 |---|---|---|
+| [GitHub Actions security](rules/github-actions-security.md) | zizmor | zizmor |
+| [GitHub settings](rules/github-settings.md) | `hardening:audit` | `hardening:audit` |
+| [Gradle checksum](rules/gradle-checksum.md) | | `hardening:check` |
 | [Kotlin layout](rules/kotlin-layout.md) | `dart format` | [Layout rules](tools/kotlin/README.md#layout-rules) |
+| [mise lock](rules/mise-lock.md) | `hardening:check` | `hardening:check` |
 | [No else](rules/no-else.md) | `no_else` | `hardening:no-else` |
 | [Order](rules/order.md): named arguments | `sorted_arguments` | `hardening:sorted-arguments` |
 | [Order](rules/order.md): functions, public then private | `sorted_functions` | `hardening:sorted-functions` |
@@ -54,6 +58,7 @@ check generated files.
 
 | Task | What it does |
 |---|---|
+| `hardening:audit` | Reads the GitHub settings of the repository. It runs only on a computer. |
 | `hardening:check` | Checks the code and the managed files. It runs in the CI. |
 | `hardening:fix` | Applies the automatic fixes. |
 | `hardening:uninstall` | Removes the managed parts. The exceptions of the project stay. |
