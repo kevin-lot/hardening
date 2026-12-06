@@ -27,6 +27,11 @@ class ShortCommentsRuleTest {
     }
 
     @Test
+    fun `comments at the end of three lines of code`() {
+        assertThatRule("val a = 1 // One.\nval b = 2 // Two.\nval c = 3 // Three.\n").hasNoLintViolations()
+    }
+
+    @Test
     fun `line comments of three lines`() {
         assertThatRule("fun f() {\n    // One.\n    // Two.\n    // Three.\n    g()\n}\n")
             .hasLintViolationWithoutAutoCorrect(2, 5, message(3))

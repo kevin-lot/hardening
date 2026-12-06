@@ -31,7 +31,7 @@ class ShortCommentsRule : HardeningRule(id = "hardening:short-comments") {
         }
     }
 
-    /** The comments of the file, in blocks: `//` lines that follow each other. A `/* */` comment is a block of its own. */
+    /** The comments of the file, in blocks: `//` lines that follow each other. Any other comment is a block of its own. */
     private fun blocks(
         file: ASTNode,
         text: String,
@@ -41,8 +41,8 @@ class ShortCommentsRule : HardeningRule(id = "hardening:short-comments") {
             val previous = blocks.lastOrNull()?.last()
             val joins =
                 previous != null &&
-                    isLine(previous) &&
-                    isLine(comment) &&
+                    isLine(previous, text) &&
+                    isLine(comment, text) &&
                     line(text, comment.textOffset) == line(text, previous.textOffset) + 1
             if (joins) {
                 blocks.last().add(comment)
@@ -53,7 +53,14 @@ class ShortCommentsRule : HardeningRule(id = "hardening:short-comments") {
         return blocks
     }
 
-    private fun isLine(comment: PsiComment): Boolean = comment.text.startsWith("//")
+    /** A `//` comment alone on its line. A comment after code explains only that line. */
+    private fun isLine(
+        comment: PsiComment,
+        text: String,
+    ): Boolean {
+        val lineStart = text.lastIndexOf('\n', comment.textOffset - 1) + 1
+        return comment.text.startsWith("//") && text.substring(lineStart, comment.textOffset).isBlank()
+    }
 
     private fun line(
         text: String,
