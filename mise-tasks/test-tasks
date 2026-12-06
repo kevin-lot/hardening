@@ -104,6 +104,21 @@ test_dart_exception_stays() {
   assert_not_contains "${options_path}" "old_rule"
 }
 
+test_gradle_checksum_is_needed() {
+  local project_path properties_path
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/gradle/wrapper"
+  properties_path="${project_path}/gradle/wrapper/gradle-wrapper.properties"
+  printf 'distributionUrl=https\\://example.com/gradle.zip\n' >"${properties_path}"
+  git -C "${project_path}" add gradle
+  if run_in "${project_path}" check_gradle_checksum 2>/dev/null; then
+    echo "FAIL: a wrapper without a checksum passes" >&2
+    exit 1
+  fi
+  printf 'distributionSha256Sum=abc\n' >>"${properties_path}"
+  run_in "${project_path}" check_gradle_checksum
+}
+
 test_languages_from_mise_toml() {
   local project_path
   project_path="$(new_project)"
@@ -124,6 +139,34 @@ test_languages_found() {
   fi
   echo "FAIL: languages: ${languages}" >&2
   exit 1
+}
+
+test_mise_lock_is_needed() {
+  local project_path
+  project_path="$(new_project)"
+  printf '[tools]\n' >"${project_path}/mise.toml"
+  git -C "${project_path}" add mise.toml
+  if run_in "${project_path}" check_mise_lock 2>/dev/null; then
+    echo "FAIL: a mise.toml without a lock passes" >&2
+    exit 1
+  fi
+  touch "${project_path}/mise.lock"
+  git -C "${project_path}" add mise.lock
+  run_in "${project_path}" check_mise_lock
+}
+
+test_skip_needs_a_reason() {
+  local project_path
+  project_path="$(new_project)"
+  printf '[env]\nHARDENING_SKIP = "mise-lock"\n' >"${project_path}/mise.toml"
+  git -C "${project_path}" add mise.toml
+  run_in "${project_path}" is_skipped mise-lock
+  if run_in "${project_path}" check_reasons 2>/dev/null; then
+    echo "FAIL: a skip without a reason passes" >&2
+    exit 1
+  fi
+  printf '[env]\n# This project has no tools to lock.\nHARDENING_SKIP = "mise-lock"\n' >"${project_path}/mise.toml"
+  run_in "${project_path}" check_reasons
 }
 
 test_uninstall_keeps_the_exceptions() {

@@ -12,7 +12,11 @@ These rules apply to this project. Each rule has a level:
 When a rule leaves a doubt, ask the user.
 
 <!-- One import for each rule, in alphabetical order. -->
+@github-actions-security.md
+@github-settings.md
+@gradle-checksum.md
 @kotlin-layout.md
+@mise-lock.md
 @no-else.md
 @order.md
 @short-comments.md

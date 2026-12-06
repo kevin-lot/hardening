@@ -35,6 +35,21 @@ check_dart_canary() {
   fail "The Dart plugin of Hardening does not run. Run mise run hardening:update, then restart the analysis server."
 }
 
+# Fails when a Gradle wrapper has no checksum for its distribution.
+check_gradle_checksum() {
+  local file missing=""
+  for file in $(wrapper_properties); do
+    if grep --quiet '^distributionSha256Sum=' "${PROJECT_PATH}/${file}"; then
+      continue
+    fi
+    missing="${missing}  ${file}"$'\n'
+  done
+  if [[ -z "${missing}" ]]; then
+    return
+  fi
+  fail "A Gradle wrapper has no distributionSha256Sum. Run mise run hardening:fix:"$'\n'"${missing}"
+}
+
 # Fails when the ktlint rule set does not find a known error.
 check_kotlin_canary() {
   local output
@@ -72,6 +87,25 @@ check_managed_files() {
   fail "A managed file changed. Run mise run hardening:update."
 }
 
+# Fails when the tools of mise are not locked: mise.lock in git, and
+# MISE_LOCKED in the CI. A locked setting in mise.toml would also lock the
+# global tools of each computer: mise reads locked_scopes only globally.
+check_mise_lock() {
+  if ! git -C "${PROJECT_PATH}" ls-files --error-unmatch mise.toml >/dev/null 2>&1; then
+    return
+  fi
+  if ! git -C "${PROJECT_PATH}" ls-files --error-unmatch mise.lock >/dev/null 2>&1; then
+    fail "mise.lock is not in git. Run mise lock, then add mise.lock to git."
+  fi
+  if [[ ! -d "${PROJECT_PATH}/.github/workflows" ]]; then
+    return
+  fi
+  if git -C "${PROJECT_PATH}" grep --quiet 'MISE_LOCKED: "1"' -- .github/workflows; then
+    return
+  fi
+  fail "The CI does not install with the lock. Set MISE_LOCKED: \"1\" in the env of jdx/mise-action."
+}
+
 # Fails when a rule of Hardening is off without a reason on the line above.
 check_reasons() {
   local above file line missing=""
@@ -89,6 +123,28 @@ check_reasons() {
     return
   fi
   fail "A rule of Hardening is off without a reason. Write the reason in a comment on the line above:"$'\n'"${missing}"
+}
+
+# Runs the checks of the repository. HARDENING_SKIP in mise.toml turns one
+# off, with a reason.
+check_repository() {
+  if ! is_skipped gradle-checksum; then
+    check_gradle_checksum
+  fi
+  if ! is_skipped github-actions-security; then
+    check_workflows
+  fi
+  if ! is_skipped mise-lock; then
+    check_mise_lock
+  fi
+}
+
+# Runs zizmor on the workflows, with the configuration of Hardening.
+check_workflows() {
+  if [[ ! -d "${PROJECT_PATH}/.github/workflows" ]]; then
+    return
+  fi
+  zizmor --config="${HARDENING_PATH}/tools/repo/zizmor.yml" --offline "${PROJECT_PATH}/.github/workflows"
 }
 
 # The ids of the rules of the Dart plugin: one file in rules/ for each.
@@ -111,6 +167,20 @@ editorconfig_block() {
 fail() {
   echo "hardening: $1" >&2
   exit 1
+}
+
+# Writes the official checksum into each Gradle wrapper that has none.
+fix_gradle_checksum() {
+  local file sum url
+  for file in $(wrapper_properties); do
+    if grep --quiet '^distributionSha256Sum=' "${PROJECT_PATH}/${file}"; then
+      continue
+    fi
+    url="$(sed -n 's/\\//g; s/^distributionUrl=//p' "${PROJECT_PATH}/${file}")"
+    sum="$(curl --fail --location --show-error --silent "${url}.sha256")"
+    echo "distributionSha256Sum=${sum}" >>"${PROJECT_PATH}/${file}"
+    echo "hardening: ${file}: distributionSha256Sum=${sum}"
+  done
 }
 
 # Whether the language is in the languages of the project.
@@ -137,6 +207,12 @@ is_reason() {
     return 1
   fi
   return 0
+}
+
+# Whether HARDENING_SKIP, in the [env] of mise.toml, has the rule. The
+# file is read, not the environment.
+is_skipped() {
+  in_list "$1" "$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true)"
 }
 
 # The languages of the project. HARDENING_LANGUAGES in the [env] of
@@ -231,6 +307,8 @@ rules_turned_off() {
     -e 'ignore(_for_file)?:.*hardening/' \
     -e 'Suppress\(.*ktlint:hardening' \
     -e '^ktlint_hardening' \
+    -e '^HARDENING_SKIP' \
+    -e 'zizmor: ignore' \
     -- . ':!*.md' || true
   git -C "${PROJECT_PATH}" grep --extended-regexp --line-number \
     -e "${dart_options}" -- ':(glob)**/analysis_options.yaml' || true
@@ -313,4 +391,9 @@ write_managed_files() {
   if has_language kotlin; then
     write_block "${target_path}/.editorconfig" "$(editorconfig_block)"
   fi
+}
+
+# The Gradle wrapper properties of the project, one on each line.
+wrapper_properties() {
+  git -C "${PROJECT_PATH}" ls-files -- ':(glob)**/gradle/wrapper/gradle-wrapper.properties'
 }

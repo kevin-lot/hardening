@@ -7,7 +7,16 @@ KOTLIN_PATH="tools/kotlin"
 
 check_workflows() {
   actionlint
-  zizmor --offline .github/workflows
+}
+
+# The repository rules of Hardening apply to Hardening too: zizmor, the
+# Gradle checksum, mise.lock.
+check_repository_rules() {
+  MISE_PROJECT_ROOT="$(pwd)"
+  export MISE_PROJECT_ROOT
+  # shellcheck source=tasks/lib/hardening.sh
+  source tasks/lib/hardening.sh
+  check_repository
 }
 
 check_shell() {
@@ -36,6 +45,7 @@ check_kotlin() {
 
 main() {
   check_workflows
+  (check_repository_rules)
   check_shell
   check_tasks
   (check_dart)

@@ -20,6 +20,9 @@ fix_kotlin() {
 main() {
   require_local
   cd "${PROJECT_PATH}"
+  if ! is_skipped gradle-checksum; then
+    fix_gradle_checksum
+  fi
   if has_language dart; then
     fix_dart
   fi
