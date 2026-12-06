@@ -10,4 +10,4 @@ description: The rules of Hardening for the code of this project, for the style 
 3. When the change is done:
    1. Run `mise run hardening:fix`. In Hardening itself, skip this step.
    2. Run `mise run hardening:check`, or `mise run check` in Hardening itself. Fix each finding.
-   3. Read the diff again for what no tool checks: "why, not what" in the comments, ASD-STE100, and the reason of a business order.
+   3. Read the diff again for what no tool checks: each rule with `check: []`, "why, not what" in the comments, ASD-STE100, and the reason of a business order.

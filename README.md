@@ -8,6 +8,7 @@ language. The strategy is in [docs/strategy.md](docs/strategy.md).
 
 | Rule | Dart | Kotlin |
 |---|---|---|
+| [GitHub Actions CI](skills/hardening/rules/github-actions-ci.md) | The skill `/hardening` | The skill `/hardening` |
 | [GitHub Actions security](skills/hardening/rules/github-actions-security.md) | zizmor | zizmor |
 | [GitHub settings](skills/hardening/rules/github-settings.md) | `hardening:audit` | `hardening:audit` |
 | [Gradle checksum](skills/hardening/rules/gradle-checksum.md) | | `hardening:check` |
