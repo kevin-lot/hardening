@@ -236,6 +236,17 @@ test_update_is_stable() {
   run_in "${project_path}" check_managed_files >/dev/null
 }
 
+test_zizmor_config_keeps_the_project() {
+  local config_path project_path
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/.github"
+  printf '%s\n' 'rules:' '  cache-poisoning:' '    ignore:' '      - ci.yml' >"${project_path}/.github/zizmor.yml"
+  config_path="${project_path}/merged.yml"
+  run_in "${project_path}" write_zizmor_config "${config_path}"
+  assert_contains "${config_path}" "- ci.yml"
+  assert_contains "${config_path}" '"*": hash-pin'
+}
+
 main() {
   local test_name
   TESTS_PATH="$(mktemp -d)"

@@ -136,12 +136,17 @@ check_repository() {
   fi
 }
 
-# Runs zizmor on the workflows, with the configuration of Hardening.
+# Runs zizmor on the workflows, with the configuration of write_zizmor_config.
 check_workflows() {
+  local config_path status=0
   if [[ ! -d "${PROJECT_PATH}/.github/workflows" ]]; then
     return
   fi
-  zizmor --config="${HARDENING_PATH}/tools/repo/zizmor.yml" --offline "${PROJECT_PATH}/.github/workflows"
+  config_path="$(mktemp)"
+  write_zizmor_config "${config_path}"
+  zizmor --config="${config_path}" --offline "${PROJECT_PATH}/.github/workflows" || status=$?
+  rm -f "${config_path}"
+  return "${status}"
 }
 
 # The ids of the rules of the Dart plugin: one file in rules/ for each.
@@ -329,6 +334,11 @@ uses_flutter() {
   grep --quiet --extended-regexp '^[[:space:]]+sdk:[[:space:]]*flutter' "${PROJECT_PATH}/pubspec.yaml" 2>/dev/null
 }
 
+# The Gradle wrapper properties of the project, one on each line.
+wrapper_properties() {
+  git -C "${PROJECT_PATH}" ls-files -- ':(glob)**/gradle/wrapper/gradle-wrapper.properties'
+}
+
 # Replaces the managed block of the file, or adds it at the end.
 write_block() {
   local file_path="$1" block="$2" tmp_path
@@ -403,7 +413,16 @@ write_managed_files() {
   fi
 }
 
-# The Gradle wrapper properties of the project, one on each line.
-wrapper_properties() {
-  git -C "${PROJECT_PATH}" ls-files -- ':(glob)**/gradle/wrapper/gradle-wrapper.properties'
+# Writes the zizmor configuration: the one of the project keeps its
+# exceptions, and the one of Hardening wins on the same keys.
+write_zizmor_config() {
+  local hardening_config_path="${HARDENING_PATH}/tools/repo/zizmor.yml" project_config_path
+  cp "${hardening_config_path}" "$1"
+  for project_config_path in "${PROJECT_PATH}/.github/zizmor.yml" "${PROJECT_PATH}/zizmor.yml"; do
+    if [[ ! -f "${project_config_path}" ]]; then
+      continue
+    fi
+    # shellcheck disable=SC2016 # $item is a variable of yq, not of the shell.
+    yq eval-all '. as $item ireduce ({}; . * $item)' "${project_config_path}" "${hardening_config_path}" >"$1"
+  done
 }
