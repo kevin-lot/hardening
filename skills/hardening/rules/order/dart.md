@@ -1,12 +1,10 @@
-# 0002. Dart declarations have one strict order, from the Kotlin order
+# Dart order: declarations have one strict order, from the Kotlin order
 
 - Date: 2026-12-06
-- Status: accepted
-- Pull request: none
 
 ## Context
 
-[Decision 0001](0001-kotlin-declaration-order.md) gives one strict order for Kotlin.
+[The Kotlin order](kotlin.md) gives one strict order for Kotlin.
 Dart had a smaller order: constructors, fields, then methods.
 The fields kept their order, and the file kept the place of each declaration.
 
@@ -20,7 +18,7 @@ Dart is not Kotlin:
 
 ## Decision
 
-The order follows decision 0001, with the changes of this decision.
+The order follows the Kotlin order, with the changes of this file.
 An item keeps its place only when a move can change the behaviour.
 
 ### Names

@@ -1,16 +1,17 @@
 # Hardening: notes for Claude
 
 Hardening makes other projects stricter, for the style and for the
-security. The plan is in `docs/strategy.md`. The rules are in the skill
+security. The design is in `docs/architecture.md`. The rules are in the skill
 `skills/hardening/`. `~/Documents/dev/CLAUDE.md` imports its `rules/index.md`.
 
 ## Layout
 
 - `skills/hardening/`: the skill that the projects load. `rules/` in it has
   one rule in each file, from `rules/TEMPLATE.md`. `rules/index.md` imports
-  them. `.claude/skills/hardening` is a link to it.
-- A link in the skill stays in the skill folder: in a project, Claude Code
-  gives the path of the link as the folder of the skill.
+  them. `.claude/skills/hardening` is a link to it. `hardening:update` copies
+  the skill into each project.
+- A link in the skill stays in the skill folder: the copy has only this
+  folder.
 - `tools/`: one folder for each language: `tools/dart/` (an analyzer
   plugin), `tools/kotlin/` (a ktlint rule set), later `rust/`, `shell/`.
 - `tasks/`: the mise tasks that the projects include. `mise-tasks/`: the

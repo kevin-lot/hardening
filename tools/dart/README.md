@@ -14,7 +14,7 @@ of these conditions is true:
 
 | Rule | What it checks |
 |---|---|
-| `declaration_order` | The order of [decision 0002](../../docs/decisions/0002-dart-declaration-order.md). In a class: the constructors, the fields, the getters and setters, then the methods. In a file: the variables, `typedef`, functions, types with their extensions, then the other extensions. |
+| `declaration_order` | The order of [the Dart order](../../skills/hardening/rules/order/dart.md). In a class: the constructors, the fields, the getters and setters, then the methods. In a file: the variables, `typedef`, functions, types with their extensions, then the other extensions. |
 | `no_else` | An `if` statement has no `else`. The fix removes the `else` when the `if` branch leaves the function or the loop. |
 | `short_comments` | A comment has 1 or 2 lines. The rule does not count code blocks and `ignore` comments. |
 | `sorted_arguments` | The named arguments are in alphabetical order, without case. `child` and `children` are the last arguments, because Flutter recommends it. A call where a named value runs code is not checked. |

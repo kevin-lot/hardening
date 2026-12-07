@@ -2,7 +2,8 @@
 
 Hardening makes projects stricter. It gives the rules, in
 [skills/hardening/rules/](skills/hardening/rules/index.md), and the tools that check them, one tool for each
-language. The strategy is in [docs/strategy.md](docs/strategy.md).
+language. The design is in [docs/architecture.md](docs/architecture.md),
+and what comes next in [docs/roadmap.md](docs/roadmap.md).
 
 ## Rules
 
@@ -58,7 +59,24 @@ check generated files.
    mise run hardening:check
    ```
 
-5. To use Hardening in the CI, do the steps in [docs/ci.md](docs/ci.md).
+5. In the CI, get the commit of the submodule. Hardening is private: a
+   read-only deploy key of Hardening is a secret of the project.
+
+   ```yaml
+   - uses: actions/checkout@<sha> # v7
+     with:
+       persist-credentials: false
+   - name: Find the commit of Hardening
+     id: hardening
+     run: echo "sha=$(git rev-parse HEAD:tools/hardening)" >> "${GITHUB_OUTPUT}"
+   - uses: actions/checkout@<sha> # v7
+     with:
+       path: tools/hardening
+       persist-credentials: false
+       ref: ${{ steps.hardening.outputs.sha }}
+       repository: kevin-lot/hardening
+       ssh-key: ${{ secrets.<deploy key secret> }}
+   ```
 
 | Task | What it does |
 |---|---|
@@ -72,15 +90,12 @@ A project does not pin ktlint itself: `mise run hardening:fix -- <file>`
 formats a file with the ktlint of Hardening.
 
 The managed parts are blocks between the marks `>>> hardening` and
-`<<< hardening`: in `.editorconfig`, `.gitignore`, `analysis_options.yaml`
-and `CLAUDE.md`. Outside the blocks, the project is free. The block of
-`CLAUDE.md` tells Claude to load the skill `/hardening`. The link
-`.claude/skills/hardening` goes to the skill of the submodule, and git
-ignores it. The block of `.editorconfig` comes before the sections of the
-project: the last section wins, so the exceptions of the project come after
-it. The guides of
-the languages tell how to disable a rule: [Dart](tools/dart/README.md),
-[Kotlin](tools/kotlin/README.md).
+`<<< hardening`, in `.editorconfig`, `.gitignore`, `analysis_options.yaml`
+and `CLAUDE.md`. Outside the blocks, the project is free. `update` also
+copies the skill `/hardening` to `.claude/skills/hardening`, and git ignores
+the copy. [docs/architecture.md](docs/architecture.md#managed-files) gives
+the details. The guides of the languages tell how to disable a rule:
+[Dart](tools/dart/README.md), [Kotlin](tools/kotlin/README.md).
 
 ## Development
 

@@ -55,7 +55,7 @@ List<Declaration> declarationsOf(AstNode container) => switch (container) {
   _ => [],
 };
 
-/// The declarations of [container] in the order of decision 0002. The
+/// The declarations of [container] in the order of rules/order/dart.md. The
 /// methods and the functions keep their order: sorted_functions sorts them.
 List<Declaration> orderedDeclarations(AstNode container) {
   final items = declarationsOf(container);
@@ -115,7 +115,7 @@ bool _isType(Declaration item) =>
     item is ExtensionTypeDeclaration ||
     item is MixinDeclaration;
 
-/// The kind of [type], in the order of decision 0002.
+/// The kind of [type], in the order of rules/order/dart.md.
 int _kindRank(Declaration type) => switch (type) {
   ClassDeclaration(sealedKeyword: _?) => 0,
   ClassDeclaration(interfaceKeyword: _?) => 1,
@@ -163,13 +163,13 @@ Key _typeKey(Declaration type) {
 String _typeOf(ExtensionDeclaration extension) =>
     extension.onClause?.extendedType.toSource() ?? '';
 
-/// The order of the declarations of a file and of a class: decision 0002.
+/// The order of the declarations of a file and of a class: rules/order/dart.md.
 class DeclarationOrder extends AnalysisRule {
   DeclarationOrder()
     : super(
         description:
             'The declarations of a file and of a class are in the order of '
-            'decision 0002.',
+            'rules/order/dart.md of Hardening.',
         name: 'declaration_order',
       );
 

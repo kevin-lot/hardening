@@ -1,12 +1,10 @@
-# 0001. Kotlin declarations have one strict order that never changes the behaviour
+# Kotlin order: declarations have one strict order that never changes the behaviour
 
 - Date: 2026-12-06
-- Status: accepted
-- Pull request: none
 
 ## Context
 
-The rule [order](../../skills/hardening/rules/order.md) sorts everything in alphabetical order.
+The rule [order](../order.md) sorts everything in alphabetical order.
 Before this decision, the Kotlin tools sorted only the functions: public, then private.
 The other declarations had no order.
 

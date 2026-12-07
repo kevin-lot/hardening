@@ -1,4 +1,4 @@
-# 0003. The skill hardening carries the rules, and marks delimit each managed part
+# 0001. The skill hardening carries the rules, and marks delimit each managed part
 
 - Date: 2026-12-07
 - Status: accepted
@@ -26,10 +26,11 @@ Before this decision:
 |---|---|
 | The skill | `skills/hardening/SKILL.md` |
 | The rules | `skills/hardening/rules/` |
-| The link in a project | `.claude/skills/hardening`, to the skill of the submodule |
+| The specification of the order | `skills/hardening/rules/order/kotlin.md` and `dart.md` |
+| The copy in a project | `.claude/skills/hardening`, a copy of the skill of the submodule |
 | The link in Hardening | `.claude/skills/hardening`, to `skills/hardening`, in git |
 
-- `hardening:update` writes the link. Git ignores the link in a project.
+- `hardening:update` writes the copy, and replaces the old copy. Git ignores the copy in a project.
 - The skill has three steps:
   1. Before a change: read the rules.
   2. During the change: write the code with the rules.
@@ -62,12 +63,13 @@ The comment of the format holds each mark.
 | Option | Why we did not choose it |
 |---|---|
 | Keep the import in `CLAUDE.md` | Each session reads all the rules. A rule for the agent makes the import longer. |
-| A copy of the skill in the project | The copy can be older than the submodule. A link cannot. |
-| The copy or the link in git | The submodule is in each project. A link from `update` is enough. |
+| A link to the skill in the project | A copy is a plain folder. It does not need the submodule to work. |
+| The copy in git | The submodule is in each project. A copy from `update` is enough. |
+| The specification of the order in `docs/` | A link from the skill to `docs/` does not work in a project. |
 | A plugin of Claude Code | Its version does not follow the commit of the submodule. |
 | Keep yq for `analysis_options.yaml` | yq writes the full file. A block changes only its lines. |
 | A field `Checked by` in the template | The field `check` already tells it: an empty list means the agent. |
-| A link from the skill to a file outside it | In a project, the folder of the skill is the path of the link. The link does not work. |
+| A link from the skill to a file outside it | The copy has only the skill folder. The link does not work. |
 
 ## Consequences
 

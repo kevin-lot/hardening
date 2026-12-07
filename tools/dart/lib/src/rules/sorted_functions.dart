@@ -12,7 +12,7 @@ import 'package:analyzer/error/error.dart';
 import '../generated.dart';
 import '../keys.dart';
 
-/// The groups of functions, in the order of decision 0002. `@override` is
+/// The groups of functions, in the order of rules/order/dart.md. `@override` is
 /// public.
 const groups = [
   'static',

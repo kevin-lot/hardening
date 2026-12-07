@@ -25,7 +25,7 @@ main() {
   fi
   echo "hardening: languages: $(languages)"
   write_managed_files "${PROJECT_PATH}"
-  write_skill_link
+  write_skill
 }
 
 main "$@"

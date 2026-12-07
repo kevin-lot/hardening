@@ -11,7 +11,7 @@ main() {
   remove_block "${PROJECT_PATH}/.gitignore"
   remove_block "${PROJECT_PATH}/CLAUDE.md"
   remove_dart_options "${PROJECT_PATH}/analysis_options.yaml"
-  remove_skill_link
+  remove_skill
   echo "hardening: removed. Remove the submodule ${SUBMODULE_PATH} and the include in mise.toml."
 }
 

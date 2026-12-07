@@ -11,7 +11,7 @@ readonly KOTLIN_PATH="${HARDENING_PATH}/tools/kotlin"
 readonly MANAGED_FILES=".editorconfig .gitignore analysis_options.yaml CLAUDE.md"
 readonly PROJECT_PATH="${MISE_PROJECT_ROOT:-${PWD}}"
 readonly RULESET_PATH="${KOTLIN_PATH}/build/libs/hardening-ktlint.jar"
-readonly SKILL_LINK_PATH=".claude/skills/hardening"
+readonly SKILL_PATH=".claude/skills/hardening"
 readonly SUBMODULE_PATH="tools/hardening"
 readonly DART_EXCLUDE="${SUBMODULE_PATH}/**"
 readonly DART_PLUGIN_PATH="${SUBMODULE_PATH}/tools/dart"
@@ -250,9 +250,9 @@ fix_gradle_checksum() {
   done
 }
 
-# The block of .gitignore: the link to the skill is not in git.
+# The block of .gitignore: the copy of the skill is not in git.
 gitignore_block() {
-  printf '%s\n' "# ${BEGIN_MARK}" "${SKILL_LINK_PATH}" "# ${END_MARK}"
+  printf '%s\n' "# ${BEGIN_MARK}" "${SKILL_PATH}" "# ${END_MARK}"
 }
 
 # Whether the file has a managed block.
@@ -392,12 +392,9 @@ remove_empty_keys() {
   done
 }
 
-# Removes the link to the skill, and the folders of .claude that stay empty.
-remove_skill_link() {
-  local link_path="${PROJECT_PATH}/${SKILL_LINK_PATH}"
-  if [[ -L "${link_path}" ]]; then
-    rm -f "${link_path}"
-  fi
+# Removes the copy of the skill, and the folders of .claude that stay empty.
+remove_skill() {
+  rm -rf "${PROJECT_PATH:?}/${SKILL_PATH}"
   rmdir "${PROJECT_PATH}/.claude/skills" "${PROJECT_PATH}/.claude" 2>/dev/null || true
 }
 
@@ -509,15 +506,12 @@ write_managed_files() {
   fi
 }
 
-# Links the skill of the submodule into the project: Claude Code loads it,
-# and git ignores it. A folder of the project with the same name stays.
-write_skill_link() {
-  local link_path="${PROJECT_PATH}/${SKILL_LINK_PATH}"
-  if [[ -e "${link_path}" && ! -L "${link_path}" ]]; then
-    fail "${SKILL_LINK_PATH} is not a link of Hardening. Move it, then run mise run hardening:update."
-  fi
+# Copies the skill of the submodule into the project: Claude Code loads it,
+# and git ignores it. The copy replaces the old one, also a link.
+write_skill() {
+  rm -rf "${PROJECT_PATH:?}/${SKILL_PATH}"
   mkdir -p "${PROJECT_PATH}/.claude/skills"
-  ln -sfn "../../${SUBMODULE_PATH}/skills/hardening" "${link_path}"
+  cp -R "${HARDENING_PATH}/skills/hardening" "${PROJECT_PATH}/${SKILL_PATH}"
 }
 
 # Writes the zizmor configuration: the one of the project keeps its
