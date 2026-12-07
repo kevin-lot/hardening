@@ -2,7 +2,7 @@
 
 Hardening makes projects stricter. It gives the rules, in
 [skills/hardening/rules/](skills/hardening/rules/index.md), and the tools that check them, one tool for each
-language. The other docs are listed in [docs/DOCS.md](docs/DOCS.md).
+language. What comes next is in [docs/roadmap.md](docs/roadmap.md).
 
 ## Rules
 
