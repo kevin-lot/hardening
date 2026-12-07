@@ -65,7 +65,7 @@ The comment of the format holds each mark.
 | Keep the import in `CLAUDE.md` | Each session reads all the rules. A rule for the agent makes the import longer. |
 | A link to the skill in the project | A copy is a plain folder. It does not need the submodule to work. |
 | The copy in git | The submodule is in each project. A copy from `update` is enough. |
-| The specification of the order in `docs/` | A link from the skill to `docs/` does not work in a project. |
+| The specification of the order outside the skill | A link from the skill to another folder does not work in a project. |
 | A plugin of Claude Code | Its version does not follow the commit of the submodule. |
 | Keep yq for `analysis_options.yaml` | yq writes the full file. A block changes only its lines. |
 | A field `Checked by` in the template | The field `check` already tells it: an empty list means the agent. |
