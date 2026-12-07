@@ -3,8 +3,8 @@
 Hardening makes other projects stricter, for the style and for the
 security. The rules are in the skill
 `skills/hardening/`. `~/Documents/dev/CLAUDE.md` imports its `rules/index.md`.
-Before you change the managed blocks or the skill, read the decisions in
-`design/decision/`. What comes next is in `design/roadmap.md`.
+The design docs are listed in `design/design.md`. Before you change the
+managed blocks or the skill, read the decisions there.
 
 ## Rules
 
