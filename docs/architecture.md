@@ -32,6 +32,10 @@ mise-tasks/         The tasks of Hardening itself. The projects do not include t
 docs/decisions/     The architecture decisions, one file each.
 ```
 
+The specifications of the rules are in `skills/hardening/rules/`, not in
+`docs/specs/`: the copy of the skill in a project has only this folder. For
+example `rules/order/kotlin.md` and `rules/order/dart.md`.
+
 The projects include `tasks/`, not `mise-tasks/`. When two included folders
 have a task with the same name, mise runs the last one and gives no
 warning. The `check` of Hardening must not replace the `check` of a project.
