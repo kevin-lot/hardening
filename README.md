@@ -4,6 +4,8 @@ Hardening makes projects stricter. It gives the rules, in
 [skills/hardening/rules/](skills/hardening/rules/index.md), and the tools that check them, one tool for each
 language.
 
+The docs are listed in [doc/DOC.md](doc/DOC.md).
+
 ## Rules
 
 | Rule | Dart | Kotlin |
