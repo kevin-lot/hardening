@@ -2,8 +2,7 @@
 
 Hardening makes projects stricter. It gives the rules, in
 [skills/hardening/rules/](skills/hardening/rules/index.md), and the tools that check them, one tool for each
-language. The design is in [docs/architecture.md](docs/architecture.md),
-and what comes next in [docs/roadmap.md](docs/roadmap.md).
+language. The other docs are listed in [docs/DOCS.md](docs/DOCS.md).
 
 ## Rules
 
@@ -93,8 +92,7 @@ The managed parts are blocks between the marks `>>> hardening` and
 `<<< hardening`, in `.editorconfig`, `.gitignore`, `analysis_options.yaml`
 and `CLAUDE.md`. Outside the blocks, the project is free. `update` also
 copies the skill `/hardening` to `.claude/skills/hardening`, and git ignores
-the copy. [docs/architecture.md](docs/architecture.md#managed-files) gives
-the details. The guides of the languages tell how to disable a rule:
+the copy. The guides of the languages tell how to disable a rule:
 [Dart](tools/dart/README.md), [Kotlin](tools/kotlin/README.md).
 
 ## Development
