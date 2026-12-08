@@ -21,6 +21,13 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     // ktlint logs with slf4j and lets its host choose the binding.
     testRuntimeOnly("org.slf4j:slf4j-simple:2.0.16")
+    // The tests only: the jar has none of these.
+    constraints {
+        // ktlint-test 1.8.0 gives assertj-core 3.27.6: GHSA-rqfh-9r24-8c9r is fixed in 3.27.7.
+        testImplementation("org.assertj:assertj-core:3.27.7")
+        // ktlint-test 1.8.0 gives guava 33.4.8-jre: GHSA-xxph-c9ww-hj94 is fixed in 33.7.2.
+        testImplementation("com.google.guava:guava:33.7.2-jre")
+    }
 }
 
 // Each resolved dependency is pinned: `./gradlew dependencies --write-locks` after a version change.
