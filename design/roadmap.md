@@ -9,7 +9,7 @@ uses.
 | Language | Format | Custom rules | State |
 |---|---|---|---|
 | Dart | `dart format` | analyzer plugin | Done. |
-| GitHub Actions | none | actionlint, zizmor | Order of the keys: a `yq` script or ast-grep. |
+| GitHub Actions | none | actionlint, zizmor | `hardening:check` checks the order of the keys with yq, with no fix. |
 | Kotlin | ktlint | ktlint rule set, with autocorrect | Done. Add detekt only for a rule that needs the types. |
 | Rust | rustfmt | clippy configuration: `expect_used`, `unwrap_used` | `order-check` (`tools/rust/`, on `syn`) checks the order and `let … else`, with no fix. `hardening:check` runs it, and checks the clippy lints of rule no-unwrap. |
 | Shell | shfmt | shellcheck | Long options: an ast-grep rule. |

@@ -425,6 +425,42 @@ test_update_is_stable() {
   run_in "${project_path}" check_managed_files >/dev/null
 }
 
+test_workflow_keys_are_sorted() {
+  local expected output project_path
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/.github/workflows"
+  printf '%s\n' 'name: CI' 'on: push' 'jobs:' '  build:' '    runs-on: ubuntu-latest' \
+    '    steps:' '      - env:' '          A: "1"' '        run: make' '  release:' '    needs: build' \
+    '    runs-on: ubuntu-latest' >"${project_path}/.github/workflows/ci.yml"
+  git -C "${project_path}" add .github
+  run_in "${project_path}" check_workflow_order
+  printf '%s\n' 'on: push' 'name: CI' 'jobs:' '  release:' '    needs: build' '    runs-on: ubuntu-latest' \
+    '  build:' '    steps:' '      - run: make' '        env:' '          A: "1"' '    runs-on: ubuntu-latest' \
+    >"${project_path}/.github/workflows/ci.yml"
+  output="$(run_in "${project_path}" check_workflow_order 2>&1 || true)"
+  # The backticks are text of the messages, not commands.
+  # shellcheck disable=SC2016
+  for expected in '`name` comes before `on`' '`env` comes before `run`' '`runs-on` comes before `steps`' \
+    'job `release` goes after `build`, which it needs'; do
+    if [[ "${output}" != *"${expected}"* ]]; then
+      echo "FAIL: check_workflow_order does not report: ${expected}" >&2
+      echo "${output}" >&2
+      exit 1
+    fi
+  done
+}
+
+test_workflow_order_can_be_skipped() {
+  local project_path
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/.github/workflows"
+  printf '%s\n' 'on: push' 'name: CI' 'jobs: {}' >"${project_path}/.github/workflows/ci.yml"
+  printf '%s\n' '[env]' '# A generator writes the workflows.' 'HARDENING_SKIP = "github-actions-order"' \
+    >"${project_path}/mise.toml"
+  git -C "${project_path}" add .github mise.toml
+  run_in "${project_path}" is_skipped github-actions-order
+}
+
 test_zizmor_config_keeps_the_project() {
   local config_path project_path
   project_path="$(new_project)"

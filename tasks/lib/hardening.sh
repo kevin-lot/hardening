@@ -150,6 +150,9 @@ check_repository() {
   if ! is_skipped gradle-checksum; then
     check_gradle_checksum
   fi
+  if ! is_skipped github-actions-order; then
+    check_workflow_order
+  fi
   if ! is_skipped github-actions-security; then
     check_workflows
   fi
@@ -198,6 +201,22 @@ check_rust_order() {
     return
   fi
   cargo run --locked --manifest-path="${RUST_PATH}/Cargo.toml" --quiet -- "${files[@]}"
+}
+
+# Fails when a key of a workflow is out of order: keys sorted without case,
+# jobs last, each job after its needs, then by name (rule github-actions-order).
+check_workflow_order() {
+  local file found=""
+  while IFS= read -r -d '' file; do
+    if is_generated "${PROJECT_PATH}/${file}"; then
+      continue
+    fi
+    found="${found}$(workflow_order_findings "${file}")"
+  done < <(git -C "${PROJECT_PATH}" ls-files -z -- '.github/workflows/*.yml' '.github/workflows/*.yaml')
+  if [[ -z "${found}" ]]; then
+    return
+  fi
+  fail "A key of a workflow is out of order:"$'\n'"${found}"
 }
 
 # Runs zizmor on the workflows, with the configuration of write_zizmor_config.
@@ -481,11 +500,51 @@ uses_flutter() {
   grep --quiet --extended-regexp '^[[:space:]]+sdk:[[:space:]]*flutter' "${PROJECT_PATH}/pubspec.yaml" 2>/dev/null
 }
 
+# The keys out of order in one workflow, one line each: the keys of each map,
+# then the jobs by the depth of their needs. yq gives the keys, awk the order.
+workflow_order_findings() {
+  local file="$1"
+  {
+    # $p is a variable of yq, not of the shell.
+    # shellcheck disable=SC2016
+    yq '.. | select(tag == "!!map") | (path | join("/")) as $p | keys | .[] | ["key", $p, ., line] | @tsv' \
+      "${PROJECT_PATH}/${file}"
+    yq '.jobs // {} | to_entries | .[] | ["job", .key, ((.value.needs // []) | [] + . | join(" ")), (.key | line)] | @tsv' \
+      "${PROJECT_PATH}/${file}"
+  } | awk -F '\t' -v file="${file}" '
+    function report(line, message) { printf "  %s:%s: %s\n", file, line, message }
+    $1 == "key" && $2 == "jobs" { next }
+    $1 == "key" && $2 == "" && jobs_seen { report($4, "`" $3 "` comes after `jobs`: jobs is the last key") }
+    $1 == "key" && $2 == "" && $3 == "jobs" { jobs_seen = 1; next }
+    $1 == "key" {
+      if ($2 in last && last[$2] > tolower($3)) report($4, "`" $3 "` comes before `" shown[$2] "`")
+      last[$2] = tolower($3)
+      shown[$2] = $3
+      next
+    }
+    {
+      level = 0
+      count = split($3, needs, " ")
+      for (n = 1; n <= count; n++) {
+        if (!(needs[n] in levels)) { report($4, "job `" $2 "` goes after `" needs[n] "`, which it needs"); continue }
+        if (levels[needs[n]] + 1 > level) level = levels[needs[n]] + 1
+      }
+      levels[$2] = level
+      if (seen && (previous > level || (previous == level && previous_name > tolower($2)))) {
+        report($4, "job `" $2 "` comes before `" previous_shown "`: jobs go by their needs, then by name")
+      }
+      seen = 1
+      previous = level
+      previous_name = tolower($2)
+      previous_shown = $2
+    }
+  '
+}
+
 # The Gradle wrapper properties of the project, one on each line.
 wrapper_properties() {
   git -C "${PROJECT_PATH}" ls-files -- ':(glob)**/gradle/wrapper/gradle-wrapper.properties'
 }
-
 # Replaces the managed block, or puts it in its place: before the first
 # section and its comments, at the top or at the end. In .editorconfig, the
 # last section wins, so the exceptions of the project must come after it.
