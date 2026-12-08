@@ -33,6 +33,9 @@ main() {
   if has_language kotlin; then
     check_kotlin
   fi
+  if has_language rust; then
+    check_rust_order
+  fi
 }
 
 main "$@"

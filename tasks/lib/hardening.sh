@@ -11,6 +11,7 @@ readonly KOTLIN_PATH="${HARDENING_PATH}/tools/kotlin"
 readonly MANAGED_FILES=".editorconfig .gitignore analysis_options.yaml CLAUDE.md"
 readonly PROJECT_PATH="${MISE_PROJECT_ROOT:-${PWD}}"
 readonly RULESET_PATH="${KOTLIN_PATH}/build/libs/hardening-ktlint.jar"
+readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
 readonly SKILL_PATH=".claude/skills/hardening"
 readonly SUBMODULE_PATH="tools/hardening"
 readonly DART_EXCLUDE="${SUBMODULE_PATH}/**"
@@ -53,6 +54,22 @@ check_dart_canary() {
     return
   fi
   fail "The Dart plugin of Hardening does not run. Run mise run hardening:update, then restart the analysis server."
+}
+
+# Checks the order of the Rust files of git with order-check. It skips the
+# generated files.
+check_rust_order() {
+  local file
+  local -a files=()
+  while IFS= read -r -d '' file; do
+    if ! is_generated "${file}"; then
+      files+=("${file}")
+    fi
+  done < <(git ls-files -z -- '*.rs')
+  if ((${#files[@]} == 0)); then
+    return
+  fi
+  cargo run --locked --manifest-path="${RUST_PATH}/Cargo.toml" --quiet -- "${files[@]}"
 }
 
 # Fails when a Gradle wrapper has no checksum for its distribution.
@@ -319,6 +336,9 @@ languages() {
   fi
   if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- '*.kt' '*.kts')" ]]; then
     found="${found} kotlin"
+  fi
+  if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- Cargo.toml)" ]]; then
+    found="${found} rust"
   fi
   echo "${found# }"
 }

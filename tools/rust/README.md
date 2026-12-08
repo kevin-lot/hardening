@@ -14,6 +14,10 @@ files and reports the code that is out of order. It does not change the code.
 
 ## Use it
 
+In a project with a `Cargo.toml` at the root, `mise run hardening:check`
+runs the tool on the Rust files of git. It skips the generated files. To run
+it alone:
+
 ```bash
 cargo run --locked --quiet -- [FILE…]
 ```

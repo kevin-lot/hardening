@@ -45,6 +45,10 @@ new_project() {
     case "${language}" in
     dart) printf 'name: p\n' >"${project_path}/pubspec.yaml" ;;
     kotlin) printf 'val x = 1\n' >"${project_path}/A.kt" ;;
+    rust)
+      printf '[package]\nname = "p"\n' >"${project_path}/Cargo.toml"
+      printf 'fn a() {}\n' >"${project_path}/lib.rs"
+      ;;
     esac
   done
   git -C "${project_path}" add .
@@ -288,9 +292,9 @@ test_languages_from_mise_toml() {
 
 test_languages_found() {
   local languages project_path
-  project_path="$(new_project dart kotlin)"
+  project_path="$(new_project dart kotlin rust)"
   languages="$(run_in "${project_path}" languages)"
-  if [[ "${languages}" == "dart kotlin" ]]; then
+  if [[ "${languages}" == "dart kotlin rust" ]]; then
     return
   fi
   echo "FAIL: languages: ${languages}" >&2
@@ -309,6 +313,17 @@ test_mise_lock_is_needed() {
   touch "${project_path}/mise.lock"
   git -C "${project_path}" add mise.lock
   run_in "${project_path}" check_mise_lock
+}
+
+test_rust_order_is_checked() {
+  local project_path
+  project_path="$(new_project rust)"
+  run_in "${project_path}" check_rust_order
+  printf 'fn b() {}\nfn a() {}\n' >"${project_path}/lib.rs"
+  if run_in "${project_path}" check_rust_order 2>/dev/null; then
+    echo "FAIL: order-check accepts fn b before fn a" >&2
+    exit 1
+  fi
 }
 
 test_skill_copy() {

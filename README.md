@@ -10,12 +10,12 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
 
 | Rule | Dart | Kotlin | Rust |
 |---|---|---|---|
-| [GitHub Actions CI](skills/hardening/rules/github-actions-ci.md) | The skill `/hardening` | The skill `/hardening` | |
-| [GitHub Actions security](skills/hardening/rules/github-actions-security.md) | zizmor | zizmor | |
-| [GitHub settings](skills/hardening/rules/github-settings.md) | `hardening:audit` | `hardening:audit` | |
+| [GitHub Actions CI](skills/hardening/rules/github-actions-ci.md) | The skill `/hardening` | The skill `/hardening` | The skill `/hardening` |
+| [GitHub Actions security](skills/hardening/rules/github-actions-security.md) | zizmor | zizmor | zizmor |
+| [GitHub settings](skills/hardening/rules/github-settings.md) | `hardening:audit` | `hardening:audit` | `hardening:audit` |
 | [Gradle checksum](skills/hardening/rules/gradle-checksum.md) | | `hardening:check` | |
 | [Kotlin layout](skills/hardening/rules/kotlin-layout.md) | `dart format` | [Layout rules](tools/kotlin/README.md#layout-rules) | |
-| [mise lock](skills/hardening/rules/mise-lock.md) | `hardening:check` | `hardening:check` | |
+| [mise lock](skills/hardening/rules/mise-lock.md) | `hardening:check` | `hardening:check` | `hardening:check` |
 | [No else](skills/hardening/rules/no-else.md) | `no_else` | `hardening:no-else` | |
 | [No infix](skills/hardening/rules/no-infix.md) | | `hardening:no-infix-declaration` | |
 | [Order](skills/hardening/rules/order.md): named arguments | `sorted_arguments` | `hardening:sorted-arguments` | |
