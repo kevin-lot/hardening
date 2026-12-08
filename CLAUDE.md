@@ -9,8 +9,10 @@ managed blocks or the skill, read the decisions there.
 ## Rules
 
 - Each tool rule names the file of `skills/hardening/rules/` that it checks, in its doc
-  comment and in the table of README.md. The README of the
+  comment. That file names the tool rule in its `check` list. The README of the
   language tells what the rule checks.
+- A new rule file goes in `skills/hardening/rules/index.md`. The README of Hardening only
+  links to that index: do not list the rules there.
 - Check only what a tool can decide. Leave the judgement to a review: "tell
   why, not what", ASD-STE100, the reason of a business order.
 - An exception is an ignore comment with the reason, for example

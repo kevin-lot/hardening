@@ -3,7 +3,7 @@ id: gradle-checksum
 level: SECURITY
 languages: [repository]
 paths: ["**/gradle/wrapper/gradle-wrapper.properties"]
-check: [repository:gradle-checksum]
+check: [hardening:check]
 ---
 
 # Gradle checksum

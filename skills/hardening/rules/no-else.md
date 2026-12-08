@@ -3,7 +3,7 @@ id: no-else
 level: HARD_STYLE
 languages: [all]
 paths: ["**/*"]
-check: [dart:hardening/no_else, ktlint:hardening:no-else, rust:order-check]
+check: [dart:hardening/no_else, hardening:check, ktlint:hardening:no-else, rust:order-check]
 ---
 
 # No else

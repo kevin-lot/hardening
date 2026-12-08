@@ -1,34 +1,13 @@
 # Hardening
 
-Hardening makes projects stricter. It gives the rules, in
-[skills/hardening/rules/](skills/hardening/rules/index.md), and the tools that check them, one tool for each
-language.
+Hardening makes projects stricter. It gives the rules and the tools that
+check them, one tool for each language.
+
+The rules are in [skills/hardening/rules/](skills/hardening/rules/), one file
+for each rule. Each rule file gives the tools that check it (`check`), its fix and
+its exceptions. The rules do not check generated files.
 
 The docs are listed in [doc/DOC.md](doc/DOC.md).
-
-## Rules
-
-| Rule | Dart | Kotlin | Rust |
-|---|---|---|---|
-| [GitHub Actions CI](skills/hardening/rules/github-actions-ci.md) | `hardening:check` | `hardening:check` | `hardening:check` |
-| [GitHub Actions order](skills/hardening/rules/github-actions-order.md) | `hardening:check` | `hardening:check` | `hardening:check` |
-| [GitHub Actions security](skills/hardening/rules/github-actions-security.md) | zizmor | zizmor | zizmor |
-| [GitHub settings](skills/hardening/rules/github-settings.md) | `hardening:audit` | `hardening:audit` | `hardening:audit` |
-| [Gradle checksum](skills/hardening/rules/gradle-checksum.md) | | `hardening:check` | |
-| [Kotlin layout](skills/hardening/rules/kotlin-layout.md) | `dart format` | [Layout rules](tools/kotlin/README.md#layout-rules) | |
-| [mise lock](skills/hardening/rules/mise-lock.md) | `hardening:check` | `hardening:check` | `hardening:check` |
-| [No else](skills/hardening/rules/no-else.md) | `no_else` | `hardening:no-else` | [order-check](tools/rust/README.md), `hardening:check` |
-| [No infix](skills/hardening/rules/no-infix.md) | | `hardening:no-infix-declaration` | |
-| [No unwrap](skills/hardening/rules/no-unwrap.md) | | | clippy, `hardening:check` |
-| [Order](skills/hardening/rules/order.md): named arguments | `sorted_arguments` | `hardening:sorted-arguments` | |
-| [Order](skills/hardening/rules/order.md): kinds of declarations | `declaration_order` | `hardening:declaration-order` | [order-check](tools/rust/README.md) |
-| [Order](skills/hardening/rules/order.md): functions, in groups | `sorted_functions` | `hardening:sorted-functions` | |
-| [Order](skills/hardening/rules/order.md): named parameters | `sorted_parameters` | | |
-| [Shell](skills/hardening/rules/shell.md) | `hardening:check` | `hardening:check` | `hardening:check` |
-| [Short comments](skills/hardening/rules/short-comments.md) | `short_comments` | `hardening:short-comments` | |
-
-Each rule has a fix, except the comment rule, the Rust rules and `order-check`. The rules do not
-check generated files.
 
 ## Use it
 

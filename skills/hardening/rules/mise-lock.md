@@ -3,7 +3,7 @@ id: mise-lock
 level: SECURITY
 languages: [repository]
 paths: ["mise.toml", "mise.lock"]
-check: [repository:mise-lock]
+check: [hardening:check]
 ---
 
 # mise lock
