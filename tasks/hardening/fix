@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Apply the automatic fixes of Hardening, to the files given or to all the project"
-#MISE tools={java="temurin-25", ktlint="1.8.0"}
+#MISE tools={java="temurin-25", ktlint="1.8.0", shfmt="3.15.0"}
 set -euo pipefail
 
 # shellcheck source=tasks/lib/hardening.sh
@@ -16,12 +16,15 @@ fix_dart() {
 # ktlint then reports what it cannot fix.
 fix_files() {
   local file
-  local -a dart_files=() kotlin_files=()
+  local -a dart_files=() kotlin_files=() shell_files=()
   for file in "$@"; do
     case "${file}" in
     *.dart) dart_files+=("${file}") ;;
     *.kt | *.kts) kotlin_files+=("${file}") ;;
     esac
+    if is_shell_script "${file}"; then
+      shell_files+=("${file}")
+    fi
   done
   if ((${#dart_files[@]} > 0)); then
     dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
@@ -31,11 +34,25 @@ fix_files() {
     build_ruleset
     ktlint --format --relative --ruleset="${RULESET_PATH}" "${kotlin_files[@]}"
   fi
+  if ((${#shell_files[@]} > 0)) && ! is_skipped shell; then
+    run_shfmt --write "${shell_files[@]}"
+  fi
 }
 
 fix_kotlin() {
   build_ruleset
   git ls-files -z -- '*.kt' '*.kts' | xargs -0 ktlint --format --relative --ruleset="${RULESET_PATH}"
+}
+
+fix_shell() {
+  local file
+  local -a files=()
+  while IFS= read -r -d '' file; do
+    files+=("${file}")
+  done < <(shell_scripts)
+  if ((${#files[@]} > 0)); then
+    run_shfmt --write "${files[@]}"
+  fi
 }
 
 main() {
@@ -53,6 +70,9 @@ main() {
   fi
   if has_language kotlin; then
     fix_kotlin
+  fi
+  if ! is_skipped shell; then
+    fix_shell
   fi
 }
 

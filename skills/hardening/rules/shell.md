@@ -1,0 +1,64 @@
+---
+id: shell
+level: HARD_STYLE
+languages: [repository]
+paths: ["**/*.sh", "**/*.bash"]
+check: [hardening:check, shellcheck, shfmt]
+---
+
+# Shell
+
+The rule applies to the shell scripts, to the steps of the CI and to the
+commands in the docs. A shell script has the extension `.sh` or `.bash`, or
+a shebang of bash or sh.
+
+- Format with shfmt: 2 spaces, an operator at the start of the next line
+  (`--binary-next-line --indent=2`).
+- shellcheck finds no problem.
+- A script with functions has this layout: the constants and the
+  variables, then the functions, then `main`, then `main "$@"` on the last
+  line. `main` is the last function. `main` only lists the steps.
+- Follow the [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html).
+- Use the long form of each option: `--force`, not `-f`. Write combined
+  short options as separate long options: `-fsSL` becomes
+  `--fail --location --show-error --silent`.
+- Write the options in alphabetical order. Positional arguments keep their
+  order: it is the meaning of the command (reason 2 of the rule order).
+- A function reads its arguments and the constants at the top of the
+  script. A global variable that changes needs a comment. Name the
+  variables that a sourced file gives.
+- A variable that holds a path ends in `_path`. Build it from the path of
+  its parent: `docker_config_path="${docker_path}/config.json"`.
+- Replace a dense idiom with a function that has a clear name: `in_list`,
+  not `[[ " $list " == *" $x "* ]]`.
+
+`hardening:check` checks the format, shellcheck and the place of `main`.
+The agent checks the other points.
+
+## Reason
+
+One format and one layout: the reader finds `main` at the end and reads the
+steps first. A long option tells what it does without the manual.
+shellcheck finds the errors of quotes and of word splitting.
+
+## Fix
+
+`mise run hardening:fix` formats the scripts with shfmt. Fix the findings of
+shellcheck and the place of `main` by hand.
+
+## Exceptions
+
+- Keep a short option when the tool has no long form on all the target
+  systems, for example `awk -v`, or `rm -f` and `mkdir -p` for BSD.
+- A file that a tool writes: a mark `GENERATED` in its first 10 lines, or
+  the Gradle wrapper `gradlew`.
+- A shellcheck finding: write `# shellcheck disable=SC<number>` with a
+  reason on the line above.
+- Scripts that are fixtures of the tests: write `shell` in
+  `HARDENING_SKIP`, in the `[env]` of `mise.toml`, with a reason on the line
+  above.
+
+## When in doubt
+
+Ask the user when a short option has a long form on only some target
+systems.

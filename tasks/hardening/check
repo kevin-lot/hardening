@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Check the code and the managed files with the rules of Hardening"
-#MISE tools={java="temurin-25", ktlint="1.8.0", yq="4.54.3", zizmor="1.33.1"}
+#MISE tools={java="temurin-25", ktlint="1.8.0", shellcheck="0.11.0", shfmt="3.15.0", yq="4.54.3", zizmor="1.33.1"}
 set -euo pipefail
 
 # shellcheck source=tasks/lib/hardening.sh

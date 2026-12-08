@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Check the code as the CI does: workflows, shell, tasks, then each language"
+#MISE description="Check the code as the CI does: workflows, repository rules, tasks, then each language"
 set -euo pipefail
 
 DART_PATH="tools/dart"
@@ -11,18 +11,13 @@ check_workflows() {
 }
 
 # The repository rules of Hardening apply to Hardening too: zizmor, the
-# Gradle checksum, mise.lock.
+# Gradle checksum, mise.lock, the shell scripts.
 check_repository_rules() {
   MISE_PROJECT_ROOT="$(pwd)"
   export MISE_PROJECT_ROOT
   # shellcheck source=tasks/lib/hardening.sh
   source tasks/lib/hardening.sh
   check_repository
-}
-
-check_shell() {
-  find mise-tasks tasks -type f -exec shellcheck --external-sources {} +
-  find mise-tasks tasks -type f -exec shfmt --diff {} +
 }
 
 check_tasks() {
@@ -56,7 +51,6 @@ check_rust() {
 main() {
   check_workflows
   (check_repository_rules)
-  check_shell
   check_tasks
   (check_dart)
   (check_kotlin)

@@ -24,6 +24,7 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
 | [Order](skills/hardening/rules/order.md): kinds of declarations | `declaration_order` | `hardening:declaration-order` | [order-check](tools/rust/README.md) |
 | [Order](skills/hardening/rules/order.md): functions, in groups | `sorted_functions` | `hardening:sorted-functions` | |
 | [Order](skills/hardening/rules/order.md): named parameters | `sorted_parameters` | | |
+| [Shell](skills/hardening/rules/shell.md) | `hardening:check` | `hardening:check` | `hardening:check` |
 | [Short comments](skills/hardening/rules/short-comments.md) | `short_comments` | `hardening:short-comments` | |
 
 Each rule has a fix, except the comment rule, the Rust rules and `order-check`. The rules do not

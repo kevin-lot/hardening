@@ -33,7 +33,8 @@ ktlint_standard_string-template-indent = disabled
 ktlint_standard_function-naming = disabled
 # <<< hardening
 
-# Format of the shell scripts: shfmt reads these options (mise run check).
+# Format of the shell scripts, for the editors. hardening:check gives the same
+# options to shfmt (rule shell).
 [{mise-tasks/*,tasks/**}]
 binary_next_line = true
 indent_size = 2

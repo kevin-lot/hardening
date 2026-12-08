@@ -159,6 +159,9 @@ check_repository() {
   if ! is_skipped mise-lock; then
     check_mise_lock
   fi
+  if ! is_skipped shell; then
+    check_shell
+  fi
 }
 
 # Fails when clippy permits a panic outside the tests (rule no-unwrap), or
@@ -205,6 +208,29 @@ check_rust_order() {
 
 # Fails when a key of a workflow is out of order: keys sorted without case,
 # jobs last, each job after its needs, then by name (rule github-actions-order).
+# Runs shellcheck and shfmt, and checks the place of main in the shell scripts (rule shell).
+check_shell() {
+  local file found
+  local -a files=()
+  while IFS= read -r -d '' file; do
+    files+=("${file}")
+  done < <(shell_scripts)
+  if ((${#files[@]} == 0)); then
+    return
+  fi
+  if ! (cd "${PROJECT_PATH}" && shellcheck --external-sources "${files[@]}"); then
+    fail "shellcheck reports a problem in a shell script (rule shell)."
+  fi
+  if ! (cd "${PROJECT_PATH}" && run_shfmt --diff "${files[@]}"); then
+    fail "A shell script is not in the format of shfmt. Run mise run hardening:fix (rule shell)."
+  fi
+  found="$(cd "${PROJECT_PATH}" && shell_layout_findings "${files[@]}")"
+  if [[ -z "${found}" ]]; then
+    return
+  fi
+  fail "main is not at the end of a shell script (rule shell):"$'\n'"${found}"
+}
+
 check_workflow_order() {
   local file found=""
   while IFS= read -r -d '' file; do
@@ -371,6 +397,17 @@ is_generated() {
 
 # Whether HARDENING_SKIP, in the [env] of mise.toml, has the rule. The
 # file is read, not the environment.
+# A shell script: the extension .sh or .bash, or a shebang of bash or sh.
+is_shell_script() {
+  if [[ ! -f "$1" ]]; then
+    return 1
+  fi
+  case "$1" in
+  *.bash | *.sh) return 0 ;;
+  esac
+  head -n 1 "$1" | grep --extended-regexp --quiet '^#!.*[/ ](ba)?sh([[:space:]]|$)'
+}
+
 is_skipped() {
   in_list "$1" "$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true)"
 }
@@ -496,6 +533,47 @@ rules_turned_off() {
 }
 
 # Whether the Dart package at the root of the project uses Flutter.
+# shfmt with the format of the shell scripts (rule shell). With options, shfmt
+# does not read .editorconfig.
+run_shfmt() {
+  shfmt --binary-next-line --indent=2 "$@"
+}
+
+# A script with a main: main is the last function, and main "$@" is the last line.
+shell_layout_findings() {
+  awk '
+    FNR == 1 { if (NR > 1) report(); file = FILENAME; has_main = 0; last_function = ""; last_line = "" }
+    /^(function[[:space:]]+)?[A-Za-z_][A-Za-z0-9_:-]*[[:space:]]*\(\)/ {
+      name = $0
+      sub(/^function[[:space:]]+/, "", name)
+      sub(/[[:space:]]*\(.*/, "", name)
+      last_function = name
+      if (name == "main") has_main = 1
+    }
+    !/^[[:space:]]*(#|$)/ { last_line = $0 }
+    END { if (NR > 0) report() }
+    function report() {
+      if (!has_main) return
+      if (last_function != "main") printf "  %s: `%s` comes after `main`: main is the last function\n", file, last_function
+      if (last_line != "main \"$@\"") printf "  %s: the last line is not `main \"$@\"`\n", file
+    }
+  ' "$@"
+}
+
+# The shell scripts in git, without the generated files and the Gradle
+# wrapper, which Gradle writes. The names end with a NUL.
+shell_scripts() {
+  local file
+  while IFS= read -r -d '' file; do
+    if [[ "${file##*/}" == gradlew ]]; then
+      continue
+    fi
+    if is_shell_script "${PROJECT_PATH}/${file}" && ! is_generated "${PROJECT_PATH}/${file}"; then
+      printf '%s\0' "${file}"
+    fi
+  done < <(git -C "${PROJECT_PATH}" ls-files -z)
+}
+
 uses_flutter() {
   grep --quiet --extended-regexp '^[[:space:]]+sdk:[[:space:]]*flutter' "${PROJECT_PATH}/pubspec.yaml" 2>/dev/null
 }

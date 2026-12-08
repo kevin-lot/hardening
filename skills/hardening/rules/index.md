@@ -23,4 +23,5 @@ When a rule leaves a doubt, ask the user.
 @no-infix.md
 @no-unwrap.md
 @order.md
+@shell.md
 @short-comments.md
