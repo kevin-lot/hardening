@@ -9,7 +9,8 @@ check: [repository:mise-lock]
 # mise lock
 
 A project with a `mise.toml` has a `mise.lock` in git. The CI installs the
-tools with the lock: `MISE_LOCKED: "1"` in the `env` of `jdx/mise-action`.
+tools with the lock: each step of `jdx/mise-action` gets `MISE_LOCKED: "1"`
+from its `env`, the `env` of its job or the `env` of the workflow.
 
 ## Reason
 
@@ -23,8 +24,9 @@ each computer, and they are not in the lock.
 1. Write the lock: `mise lock`. It also locks the tools of the tasks of
    Hardening. Run it again after `mise run hardening:update`.
 2. Add `mise.lock` to git.
-3. In the workflow, set `MISE_LOCKED: "1"` in the `env` of the step of
-   `jdx/mise-action`.
+3. In each workflow that uses `jdx/mise-action`, set `MISE_LOCKED: "1"` in
+   the `env` of the workflow. `hardening:check` reports each step without
+   it.
 
 ## Exceptions
 

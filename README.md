@@ -10,7 +10,7 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
 
 | Rule | Dart | Kotlin | Rust |
 |---|---|---|---|
-| [GitHub Actions CI](skills/hardening/rules/github-actions-ci.md) | The skill `/hardening` | The skill `/hardening` | The skill `/hardening` |
+| [GitHub Actions CI](skills/hardening/rules/github-actions-ci.md) | `hardening:check` | `hardening:check` | `hardening:check` |
 | [GitHub Actions order](skills/hardening/rules/github-actions-order.md) | `hardening:check` | `hardening:check` | `hardening:check` |
 | [GitHub Actions security](skills/hardening/rules/github-actions-security.md) | zizmor | zizmor | zizmor |
 | [GitHub settings](skills/hardening/rules/github-settings.md) | `hardening:audit` | `hardening:audit` | `hardening:audit` |

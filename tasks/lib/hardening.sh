@@ -41,8 +41,16 @@ check_block_first() {
   fail "Move the managed block of .editorconfig above the sections of the project."
 }
 
-# Fails when the Dart plugin does not find a known error: its path is wrong,
-# or it does not load. dart analyze then says "No issues found!".
+# The gate job of ci.yml, and a timeout for each job (rule github-actions-ci).
+check_ci() {
+  local found
+  found="$(ci_findings)"
+  if [[ -z "${found}" ]]; then
+    return
+  fi
+  fail "A workflow does not follow the rule github-actions-ci:"$'\n'"${found}"
+}
+
 check_dart_canary() {
   local canary_path="${PROJECT_PATH}/hardening_canary_$$.dart"
   local output
@@ -113,19 +121,18 @@ check_managed_files() {
 # MISE_LOCKED in the CI. A locked setting in mise.toml would also lock the
 # global tools of each computer: mise reads locked_scopes only globally.
 check_mise_lock() {
+  local found
   if ! git -C "${PROJECT_PATH}" ls-files --error-unmatch mise.toml >/dev/null 2>&1; then
     return
   fi
   if ! git -C "${PROJECT_PATH}" ls-files --error-unmatch mise.lock >/dev/null 2>&1; then
     fail "mise.lock is not in git. Run mise lock, then add mise.lock to git."
   fi
-  if [[ ! -d "${PROJECT_PATH}/.github/workflows" ]]; then
+  found="$(mise_lock_findings)"
+  if [[ -z "${found}" ]]; then
     return
   fi
-  if git -C "${PROJECT_PATH}" grep --quiet 'MISE_LOCKED: "1"' -- .github/workflows; then
-    return
-  fi
-  fail "The CI does not install with the lock. Set MISE_LOCKED: \"1\" in the env of jdx/mise-action."
+  fail "The CI does not install with the lock. Set MISE_LOCKED: \"1\" in the env of the workflow, of the job or of the step:"$'\n'"${found}"
 }
 
 # Fails when a rule of Hardening is off without a reason. The reason is a
@@ -147,14 +154,17 @@ check_reasons() {
 # Runs the checks of the repository. HARDENING_SKIP in mise.toml turns one
 # off, with a reason.
 check_repository() {
-  if ! is_skipped gradle-checksum; then
-    check_gradle_checksum
+  if ! is_skipped github-actions-ci; then
+    check_ci
   fi
   if ! is_skipped github-actions-order; then
     check_workflow_order
   fi
   if ! is_skipped github-actions-security; then
     check_workflows
+  fi
+  if ! is_skipped gradle-checksum; then
+    check_gradle_checksum
   fi
   if ! is_skipped mise-lock; then
     check_mise_lock
@@ -232,13 +242,15 @@ check_shell() {
 }
 
 check_workflow_order() {
-  local file found=""
-  while IFS= read -r -d '' file; do
-    if is_generated "${PROJECT_PATH}/${file}"; then
-      continue
-    fi
-    found="${found}$(workflow_order_findings "${file}")"
-  done < <(git -C "${PROJECT_PATH}" ls-files -z -- '.github/workflows/*.yml' '.github/workflows/*.yaml')
+  local file found
+  found="$(
+    while IFS= read -r -d '' file; do
+      if is_generated "${PROJECT_PATH}/${file}"; then
+        continue
+      fi
+      workflow_order_findings "${file}"
+    done < <(workflow_files)
+  )"
   if [[ -z "${found}" ]]; then
     return
   fi
@@ -258,8 +270,53 @@ check_workflows() {
   return "${status}"
 }
 
-# The block of CLAUDE.md: Claude Code drops HTML comments, so the marks cost
-# no tokens.
+# The jobs with a runner and without timeout-minutes, in all the workflows.
+# A job that calls a workflow has no runner. The faults of the gate job and of
+# the concurrency, in ci.yml (rule github-actions-ci).
+ci_findings() {
+  local file
+  while IFS= read -r -d '' file; do
+    if is_generated "${PROJECT_PATH}/${file}"; then
+      continue
+    fi
+    # The $ names are variables of yq and of awk, and the backticks are text, not commands.
+    # shellcheck disable=SC2016
+    {
+      yq '["concurrency", (.concurrency["cancel-in-progress"] // "" | tostring)] | @tsv' "${PROJECT_PATH}/${file}"
+      yq '.jobs // {} | to_entries | .[] | ["job", .key, (.key | line), (.value.if // ""),
+        ((.value.needs // []) | [] + . | join(" ")), (.value | has("runs-on")), (.value | has("timeout-minutes"))] | @tsv' \
+        "${PROJECT_PATH}/${file}"
+    } | awk -F '\t' -v file="${file}" '
+      function report(line, message) { printf "  %s:%s: %s\n", file, line, message }
+      function check_gate(  i, list) {
+        if (!("check-all-jobs" in needs)) {
+          report(1, "no job `check-all-jobs`: add the gate job")
+          return
+        }
+        if (condition["check-all-jobs"] != "always()") report(at["check-all-jobs"], "job `check-all-jobs` runs with `if: always()`")
+        split(needs["check-all-jobs"], list, " ")
+        for (i in list) needed[list[i]] = 1
+        for (i = 1; i <= count; i++) {
+          if (names[i] != "check-all-jobs" && !(names[i] in needed)) report(at[names[i]], "job `" names[i] "` is not in the needs of `check-all-jobs`")
+        }
+      }
+      $1 == "concurrency" { cancel = $2 }
+      $1 == "job" {
+        names[++count] = $2
+        at[$2] = $3
+        condition[$2] = $4
+        needs[$2] = $5
+        if ($6 == "true" && $7 == "false") report($3, "job `" $2 "` has no `timeout-minutes`")
+      }
+      END {
+        if (file != ".github/workflows/ci.yml") exit
+        check_gate()
+        if (cancel !~ /github\.event_name == .pull_request./) report(1, "set the concurrency of the rule: a new push to a pull request cancels its old run")
+      }
+    '
+  done < <(workflow_files)
+}
+
 claude_block() {
   printf '%s\n' "<!-- ${BEGIN_MARK} -->" \
     "Load the skill \`/hardening\` before you change code, and follow its last step when the change is done." \
@@ -347,7 +404,6 @@ fix_gradle_checksum() {
   done
 }
 
-# The block of .gitignore: the copy of the skill is not in git.
 gitignore_block() {
   printf '%s\n' "# ${BEGIN_MARK}" "${SKILL_PATH}" "# ${END_MARK}"
 }
@@ -434,8 +490,26 @@ languages() {
   echo "${found# }"
 }
 
-# Removes each managed block, the blank lines just after it, and the blank
-# lines at the start and at the end. Removes the file when nothing stays.
+# The steps of jdx/mise-action without MISE_LOCKED "1" in their env, the env
+# of their job or the env of the workflow (rule mise-lock).
+mise_lock_findings() {
+  local file
+  while IFS= read -r -d '' file; do
+    if is_generated "${PROJECT_PATH}/${file}"; then
+      continue
+    fi
+    # The $ names are variables of yq, and the backticks are text, not commands.
+    # shellcheck disable=SC2016
+    FILE="${file}" yq '
+      (.env.MISE_LOCKED // "") as $workflow | .jobs // {} | to_entries | .[] | .key as $job
+      | (.value.env.MISE_LOCKED // $workflow) as $locked | .value.steps // [] | .[]
+      | select((.uses // "") | test("^jdx/mise-action@"))
+      | select(((.env.MISE_LOCKED // $locked) | tostring) != "1")
+      | "  " + strenv(FILE) + ":" + (line | tostring) + ": job `" + $job + "`: jdx/mise-action does not install with the lock"
+    ' "${PROJECT_PATH}/${file}" | grep --invert-match '^$' || true
+  done < <(workflow_files)
+}
+
 remove_block() {
   local file_path="$1" tmp_path
   if [[ ! -f "${file_path}" ]]; then
@@ -580,6 +654,11 @@ uses_flutter() {
 
 # The keys out of order in one workflow, one line each: the keys of each map,
 # then the jobs by the depth of their needs. yq gives the keys, awk the order.
+# The workflows in git. The names end with a NUL.
+workflow_files() {
+  git -C "${PROJECT_PATH}" ls-files -z -- '.github/workflows/*.yml' '.github/workflows/*.yaml'
+}
+
 workflow_order_findings() {
   local file="$1"
   {

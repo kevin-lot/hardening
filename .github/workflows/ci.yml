@@ -1,6 +1,14 @@
 # Keys are in alphabetical order, except: `jobs` is the last top-level key, and a job comes after
 # the jobs in its needs. Steps keep their execution order.
 
+# A new push to a pull request stops its old run. Each run of `main` has its own group: GitHub
+# keeps only one pending run in a group, and a new pending run replaces it.
+concurrency:
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: >-
+    ${{ github.workflow }}-${{
+    github.event_name == 'pull_request' && github.ref || github.run_id }}
+
 name: CI
 
 on:
@@ -12,7 +20,7 @@ permissions:
   contents: read
 
 jobs:
-  # Workflows, shell, then each language: the same checks as on the computer (mise-tasks/check).
+  # Workflows, repository rules, tasks, then each language: the same checks as on the computer (mise-tasks/check).
   check:
     name: Check
     runs-on: ubuntu-latest
@@ -28,3 +36,22 @@ jobs:
       - name: Check
         run: mise run check
     timeout-minutes: 15
+
+  # The only check that a ruleset needs, so a new job needs no change of the ruleset. It always
+  # runs and fails if a job did not pass: a skipped required check counts as a pass.
+  check-all-jobs:
+    if: always()
+    needs: [check]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        name: Every job passed
+        run: |
+          echo "Results: ${RESULTS}"
+          for result in ${RESULTS}; do
+            if [[ "${result}" != success ]]; then
+              exit 1
+            fi
+          done
+    timeout-minutes: 5

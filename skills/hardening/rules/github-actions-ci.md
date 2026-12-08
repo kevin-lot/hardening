@@ -3,7 +3,7 @@ id: github-actions-ci
 level: SOFT_STYLE
 languages: [repository]
 paths: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
-check: []
+check: [hardening:check]
 ---
 
 # GitHub Actions CI
@@ -14,25 +14,27 @@ The checks of a change are in one workflow: `.github/workflows/ci.yml`.
 - `ci.yml` has this `concurrency` block:
 
   ```yaml
-  # A new commit on a pull request cancels the run of the older one. Each push to main runs to
-  # the end.
+  # A new push to a pull request stops its old run. Each run of `main` and of a release has its
+  # own group: GitHub keeps only one pending run in a group, and a new pending run replaces it.
   concurrency:
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    group: ${{ github.workflow }}-${{ github.ref }}
+    group: >-
+      ${{ github.workflow }}-${{
+      github.event_name == 'pull_request' && github.ref || github.run_id }}
   ```
 
-- The last job is `ci-passed`. It needs all the other jobs and runs with `if: always()`.
+- The last job is `check-all-jobs`. It needs all the other jobs and runs with `if: always()`.
   It fails when one of these jobs did not pass:
 
   ```yaml
-  ci-passed:
+  check-all-jobs:
     if: always()
     needs: [audit, check]
     runs-on: ubuntu-latest
     steps:
-      - name: Every job passed
-        env:
+      - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+        name: Every job passed
         run: |
           echo "Results: ${RESULTS}"
           for result in ${RESULTS}; do
@@ -40,9 +42,15 @@ The checks of a change are in one workflow: `.github/workflows/ci.yml`.
               exit 1
             fi
           done
+    timeout-minutes: 5
   ```
 
-- The branch protection asks only for `ci-passed`.
+- Each job with `runs-on` has `timeout-minutes`, in all the workflows. A job that calls a
+  workflow gets the timeouts of the jobs of that workflow.
+- The ruleset of the main branch asks for a pull request and for the check `check-all-jobs`.
+- A release is in its own workflow, `release.yml`. The push of a tag `v*` starts it. Its first
+  job checks the tag. Its next job calls `ci.yml` (`on: workflow_call`) on the tagged commit.
+  The jobs that publish come after it.
 
 A workflow that does not check a change stays apart. For example: the deployment of the pages, a
 release, or an agentic workflow.
@@ -52,23 +60,30 @@ release, or an agentic workflow.
 - One workflow gives one place to read the result of a change.
 - The `concurrency` block stops the runs of the old commits of a pull request. A push to the main
   branch always runs to the end.
-- The branch protection asks for one name. A new job does not change the settings of the
-  repository.
-- A job that GitHub skips does not block a pull request. `ci-passed` sees a skipped job and fails.
+- The ruleset asks for one name. A new job does not change the settings of the repository.
+- A job that GitHub skips does not block a pull request. `check-all-jobs` sees a skipped job and
+  fails.
+- Without a timeout, a blocked job runs for 6 hours.
+- The release runs the full CI on the tagged commit: a new advisory can come out after the CI
+  run of main.
 
 ## Fix
 
-An agent fixes the workflows. No tool has an automatic fix.
+An agent fixes the workflows. No tool has an automatic fix. `hardening:check` reports a missing
+gate job, a job that the gate job does not need, the concurrency and a missing timeout.
 
 1. Move the jobs of the other check workflows into `ci.yml`, then remove these workflows.
 2. Add the `concurrency` block.
-3. Add the job `ci-passed`, with all the other jobs in its `needs`.
-4. Tell the user to set `ci-passed` as the only required check of the branch protection.
+3. Add the job `check-all-jobs`, with all the other jobs in its `needs`.
+4. Add `timeout-minutes` to each job with `runs-on`.
+5. Tell the user to set `check-all-jobs` as the only required check of the ruleset.
 
 ## Exceptions
 
-The `CLAUDE.md` of the project can change the rule. Write the reason there.
+The `CLAUDE.md` of the project can change the rule. Write the reason there. To turn the check
+off, write `github-actions-ci` in `HARDENING_SKIP`, in the `[env]` of `mise.toml`, with a reason
+on the line above.
 
 ## When in doubt
 
-Ask the user before you remove a workflow. Only a person changes the branch protection.
+Ask the user before you remove a workflow. Only a person changes the ruleset.
