@@ -1,7 +1,7 @@
 ---
 # The name of the file, without `.md`. Use lowercase words and hyphens.
 id: rule-id
-# SECURITY, HARD_STYLE or SOFT_STYLE. index.md tells what each level means.
+# SECURITY, HARD_STYLE or SOFT_STYLE. INDEX.md tells what each level means.
 level: HARD_STYLE
 # The languages that the rule applies to. Use `repository` for a rule of
 # the repository, for example a rule of the CI.

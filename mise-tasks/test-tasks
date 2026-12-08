@@ -531,7 +531,7 @@ test_skill_copy() {
     exit 1
   fi
   assert_contains "${skill_path}/SKILL.md" "name: hardening"
-  assert_contains "${skill_path}/rules/index.md" "@no-else.md"
+  assert_contains "${skill_path}/rules/INDEX.md" "@no-else.md"
   run_in "${project_path}" write_managed_files "${project_path}"
   if [[ -n "$(git -C "${project_path}" status --porcelain -- .claude)" ]]; then
     echo "FAIL: git does not ignore the copy" >&2
