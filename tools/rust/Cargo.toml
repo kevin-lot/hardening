@@ -6,6 +6,9 @@ description = "Checks the order of the Rust code (skills/hardening/rules/order.m
 publish = false
 rust-version = "1.100"
 
+# Its own workspace: in a project, the submodule is under the workspace of the project.
+[workspace]
+
 [dependencies]
 # Line numbers in the reports.
 proc-macro2 = { version = "1", features = ["span-locations"] }
