@@ -51,9 +51,4 @@ managed blocks or the skill, read the decisions there.
 
 ## Memory
 
-The memory of this project is in `.memory/`, at the root of the main checkout. Git ignores it.
-
 @.memory/MEMORY.md
-
-- Write each memory about this project in `.memory/`, not in the memory of the session.
-- Do not write a memory about this project in the memory of another project.
