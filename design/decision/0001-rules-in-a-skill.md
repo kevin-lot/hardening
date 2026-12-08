@@ -26,7 +26,7 @@ Before this decision:
 |---|---|
 | The skill | `skills/hardening/SKILL.md` |
 | The rules | `skills/hardening/rules/` |
-| The specification of the order | `skills/hardening/rules/order/kotlin.md` and `dart.md` |
+| The specification of the order | `skills/hardening/rules/order-kotlin.md` and `order-dart.md` |
 | The copy in a project | `.claude/skills/hardening`, a copy of the skill of the submodule |
 | The link in Hardening | `.claude/skills/hardening`, to `skills/hardening`, in git |
 

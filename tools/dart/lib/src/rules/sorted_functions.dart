@@ -1,4 +1,4 @@
-/// Checks the rule skills/hardening/rules/order.md of Hardening for functions.
+/// Checks the rule skills/hardening/rules/order-dart.md of Hardening for functions.
 library;
 
 import 'package:analyzer/analysis_rule/analysis_rule.dart';
@@ -12,7 +12,7 @@ import 'package:analyzer/error/error.dart';
 import '../generated.dart';
 import '../keys.dart';
 
-/// The groups of functions, in the order of rules/order/dart.md. `@override` is
+/// The groups of functions, in the order of rules/order-dart.md. `@override` is
 /// public.
 const groups = [
   'static',

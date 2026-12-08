@@ -23,7 +23,7 @@ private val GROUPS = listOf("abstract", "public", "internal", "protected", "priv
 private val ORDER = GROUPS.joinToString(", ")
 
 /**
- * Checks the rule skills/hardening/rules/order.md for the functions of a file and of a class: in the order of [GROUPS], each group by name.
+ * Checks the rule skills/hardening/rules/order-kotlin.md for the functions of a file and of a class: in the order of [GROUPS], each group by name.
  * The extensions are apart: see [DeclarationOrderRule]. The fix moves each function with its doc and its comment lines.
  */
 class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {

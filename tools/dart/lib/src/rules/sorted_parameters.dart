@@ -1,4 +1,4 @@
-/// Checks the rule skills/hardening/rules/order.md of Hardening for named
+/// Checks the rule skills/hardening/rules/order-dart.md of Hardening for named
 /// parameters.
 library;
 

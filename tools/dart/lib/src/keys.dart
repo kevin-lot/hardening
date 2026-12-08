@@ -1,4 +1,4 @@
-/// The keys that put the declarations in order, as rules/order/dart.md tells.
+/// The keys that put the declarations in order, as rules/order-dart.md tells.
 library;
 
 import 'package:analyzer/dart/ast/ast.dart';

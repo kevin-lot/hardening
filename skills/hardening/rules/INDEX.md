@@ -23,5 +23,8 @@ When a rule leaves a doubt, ask the user.
 @no-infix.md
 @no-unwrap.md
 @order.md
+@order-dart.md
+@order-kotlin.md
+@order-rust.md
 @shell.md
 @short-comments.md
