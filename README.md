@@ -16,15 +16,16 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
 | [Gradle checksum](skills/hardening/rules/gradle-checksum.md) | | `hardening:check` | |
 | [Kotlin layout](skills/hardening/rules/kotlin-layout.md) | `dart format` | [Layout rules](tools/kotlin/README.md#layout-rules) | |
 | [mise lock](skills/hardening/rules/mise-lock.md) | `hardening:check` | `hardening:check` | `hardening:check` |
-| [No else](skills/hardening/rules/no-else.md) | `no_else` | `hardening:no-else` | |
+| [No else](skills/hardening/rules/no-else.md) | `no_else` | `hardening:no-else` | [order-check](tools/rust/README.md), `hardening:check` |
 | [No infix](skills/hardening/rules/no-infix.md) | | `hardening:no-infix-declaration` | |
+| [No unwrap](skills/hardening/rules/no-unwrap.md) | | | clippy, `hardening:check` |
 | [Order](skills/hardening/rules/order.md): named arguments | `sorted_arguments` | `hardening:sorted-arguments` | |
 | [Order](skills/hardening/rules/order.md): kinds of declarations | `declaration_order` | `hardening:declaration-order` | [order-check](tools/rust/README.md) |
 | [Order](skills/hardening/rules/order.md): functions, in groups | `sorted_functions` | `hardening:sorted-functions` | |
 | [Order](skills/hardening/rules/order.md): named parameters | `sorted_parameters` | | |
 | [Short comments](skills/hardening/rules/short-comments.md) | `short_comments` | `hardening:short-comments` | |
 
-Each rule has a fix, except the comment rule and `order-check`. The rules do not
+Each rule has a fix, except the comment rule, the Rust rules and `order-check`. The rules do not
 check generated files.
 
 ## Use it

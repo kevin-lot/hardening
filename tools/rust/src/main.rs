@@ -1,4 +1,5 @@
-//! Checks the order of the Rust code (skills/hardening/rules/order.md). It reports, and never changes the code.
+//! Checks the order of the Rust code (skills/hardening/rules/order.md), and the `let … else` of
+//! rule no-else. It reports, and never changes the code.
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
 
 use std::collections::HashSet;
@@ -167,6 +168,21 @@ impl Visit<'_> for Checker {
             }
         }
         visit::visit_item_trait(self, node);
+    }
+
+    /// Reports a `let … else` (rule no-else): a `match` names each case.
+    fn visit_local(&mut self, node: &syn::Local) {
+        if node
+            .init
+            .as_ref()
+            .is_some_and(|init| init.diverge.is_some())
+        {
+            self.report(
+                line(node.let_token.span),
+                "`let … else`: write a `match` that names each case",
+            );
+        }
+        visit::visit_local(self, node);
     }
 
     fn visit_pat_struct(&mut self, node: &syn::PatStruct) {
@@ -431,7 +447,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     eprintln!(
-        "{} finding(s): see skills/hardening/rules/order.md",
+        "{} finding(s): see skills/hardening/rules/order.md and no-else.md",
         findings.len()
     );
     ExitCode::FAILURE

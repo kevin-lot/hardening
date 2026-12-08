@@ -1,0 +1,41 @@
+---
+id: no-unwrap
+level: HARD_STYLE
+languages: [rust]
+paths: ["Cargo.toml", "clippy.toml", "**/*.rs"]
+check: [clippy:expect_used, clippy:unwrap_used]
+---
+
+# No unwrap
+
+Do not call `unwrap()` or `expect()` outside the tests. Return an error, use
+a value by default, or leave with a `match`. For a lock, use
+`lock().unwrap_or_else(PoisonError::into_inner)`.
+
+## Reason
+
+A panic stops the program. An error that the code returns can go to the
+caller, to a log or to the user.
+
+## Fix
+
+clippy finds each call. `hardening:check` makes sure that clippy is set:
+
+- In `Cargo.toml`, in `[workspace.lints.clippy]` or `[lints.clippy]`:
+  `expect_used = "deny"` and `unwrap_used = "deny"`.
+- In `clippy.toml`: `allow-expect-in-tests = true` and
+  `allow-unwrap-in-tests = true`. A test fails with a panic.
+
+Then change each call that clippy reports. clippy has no automatic fix for
+these lints.
+
+## Exceptions
+
+A test can call `unwrap()` and `expect()`. Code that must stop at once can
+use `#[expect(clippy::unwrap_used)]`, with the reason on the line above. To
+turn the check of the settings off, write `no-unwrap` in `HARDENING_SKIP`, in
+the `[env]` of `mise.toml`, with a reason on the line above.
+
+## When in doubt
+
+Ask the user when a panic is the only safe end of the program.

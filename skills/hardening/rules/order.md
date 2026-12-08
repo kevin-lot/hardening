@@ -173,6 +173,10 @@ extension Slug on String {
 - In each group: the public items first, then the private items.
 - `self` is the first argument. A catch-all arm (`_`) is the last arm.
 - Match arms that can overlap or that have a guard keep their order.
+- An external trait sets the order of the arguments of its methods.
+- A `macro_rules!` comes before its first use.
+- `#[derive(PartialOrd, Ord)]` compares in the order of the variants or
+  fields. Use it only for a business order (reason 3).
 
 ## Reason
 

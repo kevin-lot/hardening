@@ -34,6 +34,7 @@ main() {
     check_kotlin
   fi
   if has_language rust; then
+    check_rust_lints
     check_rust_order
   fi
 }

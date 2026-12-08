@@ -3,13 +3,17 @@ id: no-else
 level: HARD_STYLE
 languages: [all]
 paths: ["**/*"]
-check: [dart:hardening/no_else, ktlint:hardening:no-else]
+check: [dart:hardening/no_else, ktlint:hardening:no-else, rust:order-check]
 ---
 
 # No else
 
 Do not write `else` after an `if` statement. Leave early in the `if`
 branch, then write the main path. Use guard clauses and early returns.
+
+In Rust, do not write `let … else`. Write a `match` that names each case:
+`None => return …`, then `Some(x) => x`. The clippy lint `manual_let_else`
+asks for `let … else`, so the project allows it.
 
 ## Reason
 
@@ -21,6 +25,11 @@ first, and each case ends where it starts.
 Put `return`, `continue` or `break` at the end of the `if` branch. Then move
 the `else` branch after the `if`. In Dart, the fix of the plugin does this
 when the `if` branch already leaves.
+
+In Rust, `order-check` reports each `let … else`, and `hardening:check`
+reports a `manual_let_else` that is not `allow`. Set it in `Cargo.toml`:
+`manual_let_else = "allow"`, in `[workspace.lints.clippy]` or
+`[lints.clippy]`.
 
 ## Exceptions
 

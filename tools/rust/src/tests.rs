@@ -66,6 +66,17 @@ fn groups_come_in_order() {
 }
 
 #[test]
+fn let_else_is_reported() {
+    let source = "fn f(x: Option<u8>) -> u8 {\n    let n = match x {\n        None => return 0,\n        Some(n) => n,\n    };\n    n\n}";
+    assert_eq!(findings(source), Vec::<String>::new());
+    let source = "fn f(x: Option<u8>) -> u8 {\n    let Some(n) = x else {\n        return 0;\n    };\n    n\n}";
+    assert_eq!(
+        findings(source),
+        ["t.rs:2: `let … else`: write a `match` that names each case"]
+    );
+}
+
+#[test]
 fn match_arms_are_sorted() {
     let source = "enum E { A, B }\nfn f(e: E) {\n    match e {\n        E::B => (),\n        E::A => (),\n    }\n}";
     assert_eq!(

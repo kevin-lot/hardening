@@ -20,5 +20,6 @@ When a rule leaves a doubt, ask the user.
 @mise-lock.md
 @no-else.md
 @no-infix.md
+@no-unwrap.md
 @order.md
 @short-comments.md

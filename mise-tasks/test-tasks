@@ -315,6 +315,31 @@ test_mise_lock_is_needed() {
   run_in "${project_path}" check_mise_lock
 }
 
+test_rust_lints_are_needed() {
+  local project_path
+  project_path="$(new_project rust)"
+  if run_in "${project_path}" check_rust_lints 2>/dev/null; then
+    echo "FAIL: a Cargo.toml without expect_used and unwrap_used passes" >&2
+    exit 1
+  fi
+  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' '# A panic stops the program.' 'expect_used = "deny"' \
+    'pedantic = { level = "warn", priority = -1 }' 'unwrap_used = "deny"' >"${project_path}/Cargo.toml"
+  printf '%s\n' '# A test fails with a panic.' 'allow-expect-in-tests = true' 'allow-unwrap-in-tests = true' >"${project_path}/clippy.toml"
+  if run_in "${project_path}" check_rust_lints 2>/dev/null; then
+    echo "FAIL: pedantic without manual_let_else = \"allow\" passes" >&2
+    exit 1
+  fi
+  printf '%s\n' 'manual_let_else = "allow"' >>"${project_path}/Cargo.toml"
+  run_in "${project_path}" check_rust_lints
+}
+
+test_rust_lints_can_be_skipped() {
+  local project_path
+  project_path="$(new_project rust)"
+  printf '%s\n' '[env]' '# This tool stops on the first error.' 'HARDENING_SKIP = "no-unwrap"' >"${project_path}/mise.toml"
+  run_in "${project_path}" check_rust_lints
+}
+
 test_rust_order_is_checked() {
   local project_path
   project_path="$(new_project rust)"
