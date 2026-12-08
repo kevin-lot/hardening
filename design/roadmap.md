@@ -38,6 +38,3 @@ Leave the other errors to the agent, with `check: []`. On a Flutter app,
 
 - The files that the gh-aw agent must not change. First find out how gh-aw
   protects files.
-- A private Hardening needs a deploy key in the CI of each project.
-- A private Hardening breaks the CI of pull requests from forks in a public
-  project.

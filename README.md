@@ -32,7 +32,7 @@ check generated files.
 1. Add Hardening to the project as a git submodule:
 
    ```bash
-   git submodule add git@github.com:kevin-lot/hardening.git tools/hardening
+   git submodule add https://github.com/kevin-lot/hardening.git tools/hardening
    ```
 
 2. In the `mise.toml` of the project, include the tasks of Hardening. Keep
@@ -60,23 +60,14 @@ check generated files.
    mise run hardening:check
    ```
 
-5. In the CI, get the commit of the submodule. Hardening is private: a
-   read-only deploy key of Hardening is a secret of the project.
+5. In the CI, get the submodule with the checkout. Hardening is public: no
+   key is necessary.
 
    ```yaml
    - uses: actions/checkout@<sha> # v7
      with:
        persist-credentials: false
-   - name: Find the commit of Hardening
-     id: hardening
-     run: echo "sha=$(git rev-parse HEAD:tools/hardening)" >> "${GITHUB_OUTPUT}"
-   - uses: actions/checkout@<sha> # v7
-     with:
-       path: tools/hardening
-       persist-credentials: false
-       ref: ${{ steps.hardening.outputs.sha }}
-       repository: kevin-lot/hardening
-       ssh-key: ${{ secrets.<deploy key secret> }}
+       submodules: true
    ```
 
 | Task | What it does |
