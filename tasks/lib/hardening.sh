@@ -599,6 +599,7 @@ rules_turned_off() {
     -e 'ignore(_for_file)?:.*hardening/' \
     -e 'Suppress\(.*ktlint:hardening' \
     -e '^ktlint_hardening' \
+    -e '^HARDENING_SHELL_EXCLUDE' \
     -e '^HARDENING_SKIP' \
     -e 'zizmor: ignore' \
     -- . ':!*.md' || true
@@ -634,10 +635,16 @@ shell_layout_findings() {
   ' "$@"
 }
 
-# The shell scripts in git, without the generated files and the Gradle
-# wrapper, which Gradle writes. The names end with a NUL.
+# The shell scripts in git, without the generated files, the Gradle wrapper,
+# which Gradle writes, and the folders of HARDENING_SHELL_EXCLUDE. The names
+# end with a NUL.
 shell_scripts() {
-  local file
+  local excluded file folder
+  local -a pathspecs=(.)
+  excluded="$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SHELL_EXCLUDE 2>/dev/null || true)"
+  for folder in ${excluded}; do
+    pathspecs+=(":(exclude)${folder}")
+  done
   while IFS= read -r -d '' file; do
     if [[ "${file##*/}" == gradlew ]]; then
       continue
@@ -645,7 +652,7 @@ shell_scripts() {
     if is_shell_script "${PROJECT_PATH}/${file}" && ! is_generated "${PROJECT_PATH}/${file}"; then
       printf '%s\0' "${file}"
     fi
-  done < <(git -C "${PROJECT_PATH}" ls-files -z)
+  done < <(git -C "${PROJECT_PATH}" ls-files -z -- "${pathspecs[@]}")
 }
 
 uses_flutter() {

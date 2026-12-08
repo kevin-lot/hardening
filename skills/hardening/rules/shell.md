@@ -54,9 +54,9 @@ shellcheck and the place of `main` by hand.
   the Gradle wrapper `gradlew`.
 - A shellcheck finding: write `# shellcheck disable=SC<number>` with a
   reason on the line above.
-- Scripts that are fixtures of the tests: write `shell` in
-  `HARDENING_SKIP`, in the `[env]` of `mise.toml`, with a reason on the line
-  above.
+- Scripts that are fixtures of the tests: write their folders in
+  `HARDENING_SHELL_EXCLUDE`, in the `[env]` of `mise.toml`, with a reason on
+  the line above. To turn the rule off, write `shell` in `HARDENING_SKIP`.
 
 ## When in doubt
 

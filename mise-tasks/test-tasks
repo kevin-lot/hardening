@@ -509,6 +509,13 @@ test_shell_scripts_are_found() {
     echo "FAIL: shell_scripts gives: ${found}" >&2
     exit 1
   fi
+  printf '%s\n' '[env]' '# The scripts of tasks/ are fixtures of the tests.' 'HARDENING_SHELL_EXCLUDE = "tasks"' \
+    >"${project_path}/mise.toml"
+  found="$(run_in "${project_path}" shell_scripts | tr '\0' ' ')"
+  if [[ "${found}" != "a.sh " ]]; then
+    echo "FAIL: shell_scripts with an excluded folder gives: ${found}" >&2
+    exit 1
+  fi
 }
 
 test_skill_copy() {
