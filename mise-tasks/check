@@ -4,6 +4,7 @@ set -euo pipefail
 
 DART_PATH="tools/dart"
 KOTLIN_PATH="tools/kotlin"
+RUST_PATH="tools/rust"
 
 check_workflows() {
   actionlint
@@ -43,6 +44,15 @@ check_kotlin() {
   ktlint --relative --ruleset=build/libs/hardening-ktlint.jar 'src/**/*.kt' '*.kts'
 }
 
+check_rust() {
+  cd "${RUST_PATH}"
+  cargo fmt --check
+  cargo clippy --all-targets --locked --quiet -- --deny warnings
+  cargo test --locked --quiet
+  # The tool checks the order of its own code.
+  cargo run --locked --quiet -- src/main.rs src/tests.rs
+}
+
 main() {
   check_workflows
   (check_repository_rules)
@@ -50,6 +60,7 @@ main() {
   check_tasks
   (check_dart)
   (check_kotlin)
+  (check_rust)
 }
 
 main "$@"

@@ -40,6 +40,13 @@ managed blocks or the skill, read the decisions there.
   `ktlint --format --ruleset=build/libs/hardening-ktlint.jar` on the files
   a change touches.
 
+## Rust
+
+- `tools/rust/` is `order-check`, a tool on `syn`. It reports the code that
+  is out of order, and never changes the code.
+- Commands: `mise run check`, or in `tools/rust/`: `cargo test --locked`,
+  `cargo clippy --all-targets --locked`.
+
 ## Memory
 
 The memory of this project is in `.memory/`, at the root of the main checkout. Git ignores it.

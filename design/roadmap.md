@@ -11,7 +11,7 @@ uses.
 | Dart | `dart format` | analyzer plugin | Done. |
 | GitHub Actions | none | actionlint, zizmor | Order of the keys: a `yq` script or ast-grep. |
 | Kotlin | ktlint | ktlint rule set, with autocorrect | Done. Add detekt only for a rule that needs the types. |
-| Rust | rustfmt | clippy configuration: `expect_used`, `unwrap_used` | Order of the items needs dylint or a small `syn` tool. |
+| Rust | rustfmt | clippy configuration: `expect_used`, `unwrap_used` | `order-check` (`tools/rust/`, on `syn`) checks the order, with no fix. The tasks of Hardening do not run it yet. |
 | Shell | shfmt | shellcheck | Long options: an ast-grep rule. |
 
 ast-grep is the cheap layer for all languages. Its rules are YAML, on

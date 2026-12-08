@@ -8,23 +8,23 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
 
 ## Rules
 
-| Rule | Dart | Kotlin |
-|---|---|---|
-| [GitHub Actions CI](skills/hardening/rules/github-actions-ci.md) | The skill `/hardening` | The skill `/hardening` |
-| [GitHub Actions security](skills/hardening/rules/github-actions-security.md) | zizmor | zizmor |
-| [GitHub settings](skills/hardening/rules/github-settings.md) | `hardening:audit` | `hardening:audit` |
-| [Gradle checksum](skills/hardening/rules/gradle-checksum.md) | | `hardening:check` |
-| [Kotlin layout](skills/hardening/rules/kotlin-layout.md) | `dart format` | [Layout rules](tools/kotlin/README.md#layout-rules) |
-| [mise lock](skills/hardening/rules/mise-lock.md) | `hardening:check` | `hardening:check` |
-| [No else](skills/hardening/rules/no-else.md) | `no_else` | `hardening:no-else` |
-| [No infix](skills/hardening/rules/no-infix.md) | | `hardening:no-infix-declaration` |
-| [Order](skills/hardening/rules/order.md): named arguments | `sorted_arguments` | `hardening:sorted-arguments` |
-| [Order](skills/hardening/rules/order.md): kinds of declarations | `declaration_order` | `hardening:declaration-order` |
-| [Order](skills/hardening/rules/order.md): functions, in groups | `sorted_functions` | `hardening:sorted-functions` |
-| [Order](skills/hardening/rules/order.md): named parameters | `sorted_parameters` | |
-| [Short comments](skills/hardening/rules/short-comments.md) | `short_comments` | `hardening:short-comments` |
+| Rule | Dart | Kotlin | Rust |
+|---|---|---|---|
+| [GitHub Actions CI](skills/hardening/rules/github-actions-ci.md) | The skill `/hardening` | The skill `/hardening` | |
+| [GitHub Actions security](skills/hardening/rules/github-actions-security.md) | zizmor | zizmor | |
+| [GitHub settings](skills/hardening/rules/github-settings.md) | `hardening:audit` | `hardening:audit` | |
+| [Gradle checksum](skills/hardening/rules/gradle-checksum.md) | | `hardening:check` | |
+| [Kotlin layout](skills/hardening/rules/kotlin-layout.md) | `dart format` | [Layout rules](tools/kotlin/README.md#layout-rules) | |
+| [mise lock](skills/hardening/rules/mise-lock.md) | `hardening:check` | `hardening:check` | |
+| [No else](skills/hardening/rules/no-else.md) | `no_else` | `hardening:no-else` | |
+| [No infix](skills/hardening/rules/no-infix.md) | | `hardening:no-infix-declaration` | |
+| [Order](skills/hardening/rules/order.md): named arguments | `sorted_arguments` | `hardening:sorted-arguments` | |
+| [Order](skills/hardening/rules/order.md): kinds of declarations | `declaration_order` | `hardening:declaration-order` | [order-check](tools/rust/README.md) |
+| [Order](skills/hardening/rules/order.md): functions, in groups | `sorted_functions` | `hardening:sorted-functions` | |
+| [Order](skills/hardening/rules/order.md): named parameters | `sorted_parameters` | | |
+| [Short comments](skills/hardening/rules/short-comments.md) | `short_comments` | `hardening:short-comments` | |
 
-Each rule has a fix, but the comment rule has no fix. The rules do not
+Each rule has a fix, except the comment rule and `order-check`. The rules do not
 check generated files.
 
 ## Use it

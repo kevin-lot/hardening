@@ -11,6 +11,8 @@ ktlint = "1.8.0"
 shellcheck = "0.11.0"
 # Format of the shell scripts, with the options of .editorconfig (mise run check).
 shfmt = "3.15.0"
+# The toolchain of tools/rust/, with its lint and its format (mise run check).
+rust = { version = "1.100.1", components = "clippy,rustfmt", profile = "minimal" }
 # Changes analysis_options.yaml in the hardening tasks (mise run test-tasks).
 yq = "4.54.3"
 # The security of the GitHub workflows (mise run check).

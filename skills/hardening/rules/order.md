@@ -11,6 +11,7 @@ check:
   - ktlint:hardening:declaration-order
   - ktlint:hardening:sorted-arguments
   - ktlint:hardening:sorted-functions
+  - rust:order-check
 ---
 
 # Order
@@ -160,6 +161,18 @@ extension Slug on String {
   String slug() => toLowerCase();
 }
 ```
+
+### Rust
+
+`order-check` checks the order of the Rust code. Its rules are in
+`tools/rust/README.md` of Hardening. In short:
+
+- File: `mod` and `use`, constants and statics, type aliases, types, then
+  functions. The `tests` module is the last item.
+- Each type is followed by its `impl` blocks: the inherent `impl` first.
+- In each group: the public items first, then the private items.
+- `self` is the first argument. A catch-all arm (`_`) is the last arm.
+- Match arms that can overlap or that have a guard keep their order.
 
 ## Reason
 

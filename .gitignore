@@ -10,3 +10,6 @@ build/
 # Kotlin
 .gradle/
 .kotlin/
+
+# Rust
+target/
