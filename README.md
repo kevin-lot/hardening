@@ -60,15 +60,38 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
 | `hardening:uninstall` | Removes the managed parts. The exceptions of the project stay. |
 | `hardening:update` | Moves Hardening to its last commit, then writes the managed files. |
 
-A project does not pin ktlint itself: `mise run hardening:fix -- <file>`
-formats a file with the ktlint of Hardening.
-
 The managed parts are blocks between the marks `>>> hardening` and
 `<<< hardening`, in `.editorconfig`, `.gitignore`, `analysis_options.yaml`
 and `CLAUDE.md`. Outside the blocks, the project is free. `update` also
 copies the skill `/hardening` to `.claude/skills/hardening`, and git ignores
-the copy. The guides of the languages tell how to disable a rule:
-[Dart](tools/dart/README.md), [Kotlin](tools/kotlin/README.md).
+the copy.
+
+## Tools
+
+| Language | Tool | What it does |
+|---|---|---|
+| Dart | An analyzer plugin, in `tools/dart/` | The editor, `dart analyze` and `flutter analyze` show its warnings. `dart fix` does not apply the fixes of a plugin: `mise run hardening:fix` does. After `hardening:update`, restart the analysis server. |
+| Kotlin | A rule set for ktlint, in `tools/kotlin/` | ktlint formats the code and runs the rules. `hardening:update` writes the Kotlin part of `.editorconfig`: it disables each standard rule that a rule of Hardening replaces. A project does not pin ktlint itself. |
+| Rust | `order-check`, a program on `syn`, in `tools/rust/` | It reports the code out of order and each `let … else`. It does not change the code. To run it alone: `cargo run --locked --quiet -- [FILE…]` in `tools/rust/`. |
+
+The tools do not check generated files: a file with `GENERATED`,
+`DO NOT EDIT` or `DO NOT MODIFY` in a comment of its first 10 lines, a Dart
+file that ends with `.g.dart`, and a Kotlin file in `build/generated/`.
+
+## Disable a rule
+
+Write the reason in a comment on the line above. `mise run hardening:check`
+fails when the reason is missing.
+
+| Where | Dart | Kotlin |
+|---|---|---|
+| All the project | `analysis_options.yaml`: `no_else: false` under `plugins.hardening.diagnostics`. `hardening:update` keeps it. | `.editorconfig`, after the managed block, under a new `[*.{kt,kts}]` header: `ktlint_hardening_<rule> = disabled`. If the rule replaces a standard rule, enable the standard rule. |
+| One file | `// ignore_for_file: hardening/<rule>` | |
+| One part of the code | `// ignore: hardening/<rule>` | `@Suppress("ktlint:hardening:<rule>")` |
+
+A rule of the repository (CI, shell, mise lock) goes off with its id in
+`HARDENING_SKIP`, in the `[env]` of `mise.toml`. `order-check` has no
+exception comment yet.
 
 ## Development
 

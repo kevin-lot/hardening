@@ -9,15 +9,14 @@ check: [rust:order-check]
 # Rust order
 
 The items of a Rust file have one strict order. The general rule is in
-[order.md](order.md). `order-check` checks the order. Its full rules are in
-`tools/rust/README.md` of Hardening.
+[order.md](order.md). `order-check` checks the order.
 
-- File: `mod` and `use`, constants and statics, type aliases, types, then
-  functions. The `tests` module is the last item.
-- Each type is followed by its `impl` blocks: the inherent `impl` first.
-- In each group: the public items first, then the private items.
-- `self` is the first argument. A catch-all arm (`_`) is the last arm.
-- Match arms that can overlap or that have a guard keep their order.
+| Item | Order |
+|---|---|
+| Items of a file | `mod` and `use`, constants and statics, type aliases, types, functions, then the `tests` module. Each type is followed by its `impl` blocks: the inherent `impl` first. In each group, the public items come first. |
+| Fields and variants | The fields of a struct, of a struct literal and of a pattern, and the variants of an enum, are in alphabetical order. A type with `#[derive(PartialOrd)]` or `#[derive(Ord)]` keeps its order: it is a business order. |
+| Match arms | Alphabetical order, the integers by value. Arms that can overlap or that have a guard keep their order. A catch-all arm (`_`) is the last arm. |
+| Arguments | The arguments of a function are in alphabetical order. `self` is the first argument. A leading `_` and `mut` do not count. |
 
 ## Reason
 
