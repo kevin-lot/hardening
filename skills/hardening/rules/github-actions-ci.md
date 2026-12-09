@@ -54,6 +54,10 @@ The checks of a change are in one workflow: `.github/workflows/ci.yml`.
 
 - A workflow of gh aw has a source, the `.md` file. Change the `.md` file, then run
   `gh aw compile <name>`. Never edit the `.lock.yml` file: gh aw writes it.
+- The agent of gh aw runs only the commands of its `bash` list, and refuses
+  each other command without a question. Its prompt tells it to run each
+  command alone, with no `;`, `&&`, `|`, loop or redirection, and to run the
+  parts of a refused command one at a time.
 
 A workflow that does not check a change stays apart. For example: the deployment of the pages, a
 release, or an agentic workflow.
