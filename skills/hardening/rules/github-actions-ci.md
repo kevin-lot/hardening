@@ -52,6 +52,9 @@ The checks of a change are in one workflow: `.github/workflows/ci.yml`.
   job checks the tag. Its next job calls `ci.yml` (`on: workflow_call`) on the tagged commit.
   The jobs that publish come after it.
 
+- A workflow of gh aw has a source, the `.md` file. Change the `.md` file, then run
+  `gh aw compile <name>`. Never edit the `.lock.yml` file: gh aw writes it.
+
 A workflow that does not check a change stays apart. For example: the deployment of the pages, a
 release, or an agentic workflow.
 

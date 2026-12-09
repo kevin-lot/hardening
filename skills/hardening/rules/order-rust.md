@@ -30,6 +30,9 @@ diff shows only real changes.
 move of fields, variants, arms or arguments can change the behaviour. Move
 the items by hand. `mise run hardening:check` runs it.
 
+When you move the arguments of a function, change each call too. The
+compiler does not see two swapped arguments of the same type.
+
 ## Exceptions
 
 A different order needs one of the reasons of [order.md](order.md). These
