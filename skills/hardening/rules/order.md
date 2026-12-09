@@ -11,12 +11,27 @@ check: []
 # Order
 
 Sort alphabetically everything that has an order: lists, keys, files,
-imports, fields, variants, arguments, branches, and items in a file. The
-alphabetical order needs no reason.
+imports, named arguments, and items in a file. The alphabetical order needs no
+reason.
 
 The declarations of a file and of a type have an order of kinds. In
 each kind, the items are in alphabetical order. An item keeps its place
 only when a move can change the behaviour.
+
+Be careful with these items. A move can change the behaviour:
+
+- The cases of a `switch`, a `when` or a `match`. The first case that
+  matches wins. Sort only the cases that cannot overlap and that have no
+  guard: constants, values of an enum, literals. The cases that can overlap
+  (patterns, ranges, types) and the cases with a guard keep their order. The
+  default case (`_`, `else`, `default`) is the last case.
+- The fields of a type and the values of an enum. Their order can give the
+  order of the initializers, the index of a value, the layout in memory or
+  the order of a comparison. The file of the language tells which ones you
+  can sort.
+- The named arguments of a call. The program runs the arguments in the
+  order of the text. Sort them only when no value runs code. The positional
+  arguments keep their order.
 
 Each language has its own order:
 [Dart](order-dart.md), [Kotlin](order-kotlin.md) and [Rust](order-rust.md).
