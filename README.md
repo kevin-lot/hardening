@@ -89,9 +89,9 @@ fails when the reason is missing.
 | One file | `// ignore_for_file: hardening/<rule>` | |
 | One part of the code | `// ignore: hardening/<rule>` | `@Suppress("ktlint:hardening:<rule>")` |
 
-A rule of the repository (CI, shell, mise lock) goes off with its id in
-`HARDENING_SKIP`, in the `[env]` of `mise.toml`. `order-check` has no
-exception comment yet.
+In Rust, write `// order-check: keep` above the type, the `match` or the
+struct literal. A rule of the repository (CI, shell, mise lock) goes off
+with its id in `HARDENING_SKIP`, in the `[env]` of `mise.toml`.
 
 ## Development
 

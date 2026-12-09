@@ -428,7 +428,7 @@ has_reason() {
     END {
       for (n = target - 1; n >= 1; n--) {
         if (lines[n] ~ /^[[:space:]]*$/) exit 1
-        if (lines[n] ~ /^[[:space:]]*(\/\/|#)/ && lines[n] !~ /ignore(_for_file)?:|Suppress|ktlint_|zizmor:|[<>]{3} hardening/) exit 0
+        if (lines[n] ~ /^[[:space:]]*(\/\/|#)/ && lines[n] !~ /ignore(_for_file)?:|Suppress|ktlint_|zizmor:|order-check:|[<>]{3} hardening/) exit 0
       }
       exit 1
     }
@@ -600,6 +600,7 @@ rules_turned_off() {
     -e 'Suppress\(.*ktlint:hardening' \
     -e '^ktlint_hardening' \
     -e '^HARDENING_SHELL_EXCLUDE' \
+    -e '// order-check: keep' \
     -e '^HARDENING_SKIP' \
     -e 'zizmor: ignore' \
     -- . ':!*.md' || true

@@ -17,40 +17,11 @@ type ArmKey = (bool, i128, String);
 struct Checker {
     file: String,
     findings: Vec<String>,
+    /// The lines of the comments `// order-check: keep`.
+    kept: HashSet<usize>,
 }
 
 impl Checker {
-    /// Reports arguments that are not in alphabetical order (`self` stays first, a leading `_`
-    /// does not count).
-    fn check_arguments(&mut self, signature: &syn::Signature) {
-        let names: Vec<_> = signature
-            .inputs
-            .iter()
-            .filter_map(|input| match input {
-                syn::FnArg::Receiver(_) => None,
-                syn::FnArg::Typed(typed) => Some(typed),
-            })
-            .map(|typed| (typed.pat.to_token_stream().to_string(), line(typed.span())))
-            .collect();
-        let key = |name: &str| {
-            name.trim_start_matches("mut ")
-                .trim_start_matches('_')
-                .to_owned()
-        };
-        let pair = match names
-            .windows(2)
-            .find(|pair| key(&pair[0].0) > key(&pair[1].0))
-        {
-            None => return,
-            Some(pair) => pair,
-        };
-        let message = format!(
-            "argument `{}` of `{}` comes before `{}`",
-            pair[1].0, signature.ident, pair[0].0
-        );
-        self.report(pair[1].1, &message);
-    }
-
     /// Reports the first entry of `entries` that is not where the order puts it.
     fn check_entries(&mut self, entries: &[Entry]) {
         let expected = expected_order(entries);
@@ -69,6 +40,19 @@ impl Checker {
         self.report(entries[found].line, &message);
     }
 
+    /// Reports the named fields of `fields` that are not in alphabetical order.
+    fn check_fields(&mut self, fields: &syn::Fields) {
+        if let syn::Fields::Named(named) = fields {
+            let names: Vec<_> = named
+                .named
+                .iter()
+                .filter_map(|f| f.ident.as_ref())
+                .map(|i| (i.to_string(), line(i.span())))
+                .collect();
+            self.check_names(&names, "field");
+        }
+    }
+
     /// Reports names that are not in alphabetical order.
     fn check_names(&mut self, names: &[(String, usize)], what: &str) {
         let pair = match names.windows(2).find(|pair| pair[0].0 > pair[1].0) {
@@ -79,6 +63,12 @@ impl Checker {
         self.report(pair[1].1, &message);
     }
 
+    /// Whether a comment `// order-check: keep` is just above one of the lines from `first` to
+    /// `last`.
+    fn is_kept(&self, first: usize, last: usize) -> bool {
+        (first..=last).any(|at| self.kept.contains(&at.saturating_sub(1)))
+    }
+
     fn report(&mut self, line: usize, message: &str) {
         self.findings
             .push(format!("{}:{line}: {message}", self.file));
@@ -87,7 +77,8 @@ impl Checker {
 
 impl Visit<'_> for Checker {
     fn visit_expr_match(&mut self, node: &syn::ExprMatch) {
-        if let Some(keys) = arm_keys(&node.arms) {
+        let at = line(node.match_token.span);
+        if let Some(keys) = arm_keys(&node.arms).filter(|_| !self.is_kept(at, at)) {
             let pair = match keys.windows(2).find(|pair| pair[0].0 > pair[1].0) {
                 None => {
                     visit::visit_expr_match(self, node);
@@ -101,50 +92,36 @@ impl Visit<'_> for Checker {
         visit::visit_expr_match(self, node);
     }
 
+    /// Rust runs the values of a struct literal in the order of the text: a literal with a value
+    /// that runs code keeps its order.
     fn visit_expr_struct(&mut self, node: &syn::ExprStruct) {
-        let names: Vec<_> = node.fields.iter().filter_map(member_name).collect();
-        self.check_names(&names, "field");
+        let at = line(node.path.span());
+        if !self.is_kept(at, at) && node.fields.iter().all(|f| runs_no_code(&f.expr)) {
+            let names: Vec<_> = node.fields.iter().filter_map(member_name).collect();
+            self.check_names(&names, "field");
+        }
         visit::visit_expr_struct(self, node);
     }
 
-    fn visit_fields_named(&mut self, node: &syn::FieldsNamed) {
-        let names: Vec<_> = node
-            .named
-            .iter()
-            .filter_map(|f| f.ident.as_ref())
-            .map(|i| (i.to_string(), line(i.span())))
-            .collect();
-        self.check_names(&names, "field");
-        visit::visit_fields_named(self, node);
-    }
-
     fn visit_item_enum(&mut self, node: &syn::ItemEnum) {
-        // A derived comparison uses the order of the variants: a business order (reason 3).
-        if !derives_order(&node.attrs) {
-            let names: Vec<_> = node
-                .variants
-                .iter()
-                .map(|v| (v.ident.to_string(), line(v.ident.span())))
-                .collect();
-            self.check_names(&names, "variant");
+        if !keeps_order(&node.attrs) && !self.is_kept(line(node.span()), line(node.ident.span())) {
+            // A value `A = 1` gives the number of a variant: the variants keep their order.
+            if node.variants.iter().all(|v| v.discriminant.is_none()) {
+                let names: Vec<_> = node
+                    .variants
+                    .iter()
+                    .map(|v| (v.ident.to_string(), line(v.ident.span())))
+                    .collect();
+                self.check_names(&names, "variant");
+            }
+            for variant in &node.variants {
+                self.check_fields(&variant.fields);
+            }
         }
         visit::visit_item_enum(self, node);
     }
 
-    fn visit_item_fn(&mut self, node: &syn::ItemFn) {
-        self.check_arguments(&node.sig);
-        visit::visit_item_fn(self, node);
-    }
-
     fn visit_item_impl(&mut self, node: &syn::ItemImpl) {
-        // A trait sets the arguments of its methods; D-Bus reads them by position (reason 2).
-        if node.trait_.is_none() && !has_attribute(&node.attrs, "interface") {
-            for item in &node.items {
-                if let syn::ImplItem::Fn(function) = item {
-                    self.check_arguments(&function.sig);
-                }
-            }
-        }
         let entries: Vec<_> = node.items.iter().filter_map(Entry::of_impl_item).collect();
         self.check_entries(&entries);
         visit::visit_item_impl(self, node);
@@ -158,16 +135,11 @@ impl Visit<'_> for Checker {
         visit::visit_item_mod(self, node);
     }
 
-    fn visit_item_trait(&mut self, node: &syn::ItemTrait) {
-        // A D-Bus proxy reads the arguments by position (reason 2).
-        if !has_attribute(&node.attrs, "proxy") {
-            for item in &node.items {
-                if let syn::TraitItem::Fn(function) = item {
-                    self.check_arguments(&function.sig);
-                }
-            }
+    fn visit_item_struct(&mut self, node: &syn::ItemStruct) {
+        if !keeps_order(&node.attrs) && !self.is_kept(line(node.span()), line(node.ident.span())) {
+            self.check_fields(&node.fields);
         }
-        visit::visit_item_trait(self, node);
+        visit::visit_item_struct(self, node);
     }
 
     /// Reports a `let … else` (rule no-else): a `match` names each case.
@@ -332,6 +304,7 @@ fn check_source(file: &str, source: &str) -> Vec<String> {
     let mut checker = Checker {
         file: file.to_owned(),
         findings: Vec::new(),
+        kept: kept_lines(source),
     };
     let syntax = match syn::parse_file(source) {
         Err(e) => {
@@ -344,17 +317,6 @@ fn check_source(file: &str, source: &str) -> Vec<String> {
     checker.check_entries(&entries);
     checker.visit_file(&syntax);
     checker.findings
-}
-
-/// Whether `attrs` derive `PartialOrd` or `Ord`.
-fn derives_order(attrs: &[syn::Attribute]) -> bool {
-    attrs
-        .iter()
-        .filter(|a| a.path().is_ident("derive"))
-        .any(|a| {
-            let text = a.meta.to_token_stream().to_string();
-            text.contains("Ord")
-        })
 }
 
 /// The positions of `entries` in the order: groups, then public first, then names. Each `impl`
@@ -390,13 +352,6 @@ fn expected_order(entries: &[Entry]) -> Vec<usize> {
     order
 }
 
-/// Whether `attrs` hold `#[name]` or `#[path::name(…)]`.
-fn has_attribute(attrs: &[syn::Attribute], name: &str) -> bool {
-    attrs
-        .iter()
-        .any(|a| a.path().segments.last().is_some_and(|s| s.ident == name))
-}
-
 fn is_catch_all(pat: &syn::Pat) -> bool {
     match pat {
         syn::Pat::Ident(i) => {
@@ -419,6 +374,31 @@ fn is_test_module(module: &syn::ItemMod) -> bool {
         && module.attrs.iter().any(|a| {
             a.path().is_ident("cfg") && a.meta.to_token_stream().to_string().contains("test")
         })
+}
+
+/// Whether the order of the fields or of the variants of a type with `attrs` can change the
+/// behaviour: a `#[repr]` gives the layout in memory, a derived `PartialOrd` or `Ord` compares in
+/// this order (reason 3), and serde reads and writes the fields in this order (reason 2).
+fn keeps_order(attrs: &[syn::Attribute]) -> bool {
+    const ORDERED: [&str; 4] = ["Deserialize", "Ord", "PartialOrd", "Serialize"];
+    attrs.iter().any(|a| {
+        let text = a.meta.to_token_stream().to_string();
+        a.path().is_ident("repr")
+            || (a.path().is_ident("derive")
+                && text
+                    .split(|c: char| !c.is_alphanumeric() && c != '_')
+                    .any(|word| ORDERED.contains(&word)))
+    })
+}
+
+/// The lines of the comments `// order-check: keep`.
+fn kept_lines(source: &str) -> HashSet<usize> {
+    source
+        .lines()
+        .enumerate()
+        .filter(|(_, text)| text.trim_start().starts_with("// order-check: keep"))
+        .map(|(at, _)| at + 1)
+        .collect()
 }
 
 fn line(span: proc_macro2::Span) -> usize {
@@ -493,6 +473,16 @@ fn proptest_entry(item: &syn::ItemMacro, span: proc_macro2::Span) -> Option<Entr
         .find(|pair| pair[0] == "fn")
         .map_or_default(|pair| pair[1].clone());
     Some(Entry::new(Group::Fn, name, false, span))
+}
+
+/// Whether `expr` gives a value without code that runs: a literal, a name, a closure or a
+/// reference to one of them.
+fn runs_no_code(expr: &syn::Expr) -> bool {
+    match expr {
+        syn::Expr::Closure(_) | syn::Expr::Lit(_) | syn::Expr::Path(_) => true,
+        syn::Expr::Reference(r) => runs_no_code(&r.expr),
+        _ => false,
+    }
 }
 
 /// The Rust files under `dir`, sorted.

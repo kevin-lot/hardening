@@ -18,19 +18,10 @@ fn an_impl_comes_right_after_its_type() {
 }
 
 #[test]
-fn arguments_are_sorted() {
-    let source = "struct S;\nimpl S {\n    fn f(&self, _a: u8, mut b: u8) {}\n}";
+fn arguments_keep_their_order() {
+    // Each call gives them by position: a move would need a change of each call.
+    let source = "trait T {\n    fn g(&self, b: u8, a: u8);\n}\nfn f(b: u8, a: u8) {}";
     assert_eq!(findings(source), Vec::<String>::new());
-    let source = "fn f(\n    b: u8,\n    a: u8,\n) {}";
-    assert_eq!(
-        findings(source),
-        ["t.rs:3: argument `a` of `f` comes before `b`"]
-    );
-    let source = "trait T {\n    fn f(&self, b: u8, a: u8);\n}";
-    assert_eq!(
-        findings(source),
-        ["t.rs:2: argument `a` of `f` comes before `b`"]
-    );
 }
 
 #[test]
@@ -45,6 +36,15 @@ fn arms_that_can_overlap_keep_their_order() {
 #[test]
 fn derived_comparisons_keep_the_business_order() {
     let source = "#[derive(PartialEq, PartialOrd)]\nenum Rank { Jack, Queen, King }";
+    assert_eq!(findings(source), Vec::<String>::new());
+    let source =
+        "#[derive(Eq, Ord, PartialEq, PartialOrd)]\nstruct Version { major: u8, minor: u8 }";
+    assert_eq!(findings(source), Vec::<String>::new());
+}
+
+#[test]
+fn explicit_discriminants_keep_the_order_of_variants() {
+    let source = "enum Code { Ok = 0, Error = 1 }";
     assert_eq!(findings(source), Vec::<String>::new());
 }
 
@@ -63,6 +63,32 @@ fn groups_come_in_order() {
         findings(source),
         ["t.rs:1: `d` (line 1) is out of order: `C` (line 2) comes here"]
     );
+}
+
+#[test]
+fn keep_comments_keep_the_order() {
+    let source = "// The guard drops before the data.\n// order-check: keep\nstruct S {\n    guard: u8,\n    data: u8,\n}";
+    assert_eq!(findings(source), Vec::<String>::new());
+    let source = "// The steps of the protocol.\n// order-check: keep\n#[derive(Debug)]\nenum E {\n    B,\n    A,\n}";
+    assert_eq!(findings(source), Vec::<String>::new());
+    let source = "fn f(x: u8) {\n    // order-check: keep\n    match x {\n        2 => (),\n        1 => (),\n        _ => (),\n    }\n}";
+    assert_eq!(findings(source), Vec::<String>::new());
+    // A comment two lines above does not count.
+    let source = "// order-check: keep\n\nstruct S {\n    b: u8,\n    a: u8,\n}";
+    assert_eq!(findings(source), ["t.rs:5: field `a` comes before `b`"]);
+}
+
+#[test]
+fn layout_and_serde_keep_the_order_of_fields() {
+    let source = "#[repr(C)]\nstruct Header { size: u32, kind: u8 }";
+    assert_eq!(findings(source), Vec::<String>::new());
+    let source =
+        "#[derive(serde::Deserialize, serde::Serialize)]\nstruct Row { name: String, id: u8 }";
+    assert_eq!(findings(source), Vec::<String>::new());
+    let source = "#[repr(u8)]\nenum Kind { B, A }";
+    assert_eq!(findings(source), Vec::<String>::new());
+    let source = "#[derive(Debug)]\nstruct S { b: u8, a: u8 }";
+    assert_eq!(findings(source), ["t.rs:2: field `a` comes before `b`"]);
 }
 
 #[test]
@@ -97,17 +123,6 @@ fn names_are_sorted_in_each_part() {
 }
 
 #[test]
-fn positional_arguments_keep_their_order() {
-    // A trait sets them, or D-Bus reads them by position.
-    let source = "struct S;\n\
-                  #[zbus::interface(name = \"x\")]\nimpl S {\n    fn g(&self, b: u8, a: u8) {}\n}\n\
-                  impl T for S {\n    fn f(&self, b: u8, a: u8) {}\n}\n\
-                  impl std::ops::Add<u8> for S {\n    type Output = u8;\n    fn add(self, z: u8) -> u8 { z }\n}\n\
-                  #[proxy(interface = \"x\")]\ntrait Z {\n    fn h(&self, b: u8, a: u8);\n}";
-    assert_eq!(findings(source), Vec::<String>::new());
-}
-
-#[test]
 fn rust_files_are_found_in_sub_folders() {
     let dir = std::env::temp_dir().join(format!("order-check-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("a/b")).unwrap();
@@ -124,6 +139,17 @@ fn struct_fields_and_literals_are_sorted() {
     assert_eq!(findings(source), ["t.rs:3: field `a` comes before `b`"]);
     let source = "struct S { a: u8, b: u8 }\nfn f() -> S {\n    S { b: 1, a: 2 }\n}";
     assert_eq!(findings(source), ["t.rs:3: field `a` comes before `b`"]);
+    let source = "enum E {\n    V {\n        b: u8,\n        a: u8,\n    },\n}";
+    assert_eq!(findings(source), ["t.rs:4: field `a` comes before `b`"]);
+    let source = "fn f(x: S) {\n    let S { b, a } = x;\n}";
+    assert_eq!(findings(source), ["t.rs:2: field `a` comes before `b`"]);
+}
+
+#[test]
+fn struct_literals_with_code_keep_their_order() {
+    // Rust runs the values in the order of the text.
+    let source = "struct S { a: u8, b: u8 }\nfn f() -> S {\n    S { b: g(), a: 2 }\n}";
+    assert_eq!(findings(source), Vec::<String>::new());
 }
 
 #[test]

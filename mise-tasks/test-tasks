@@ -143,6 +143,14 @@ test_check_needs_a_reason() {
   fi
   printf '%s\n' 'void f() {' '  // The legacy API needs the else.' '  // ignore: hardening/no_else' '}' >"${project_path}/a.dart"
   run_in "${project_path}" check_reasons
+  printf '%s\n' '// order-check: keep' 'struct S {}' >"${project_path}/a.rs"
+  git -C "${project_path}" add a.rs
+  if run_in "${project_path}" check_reasons 2>/dev/null; then
+    echo "FAIL: an order-check keep without a reason passes" >&2
+    exit 1
+  fi
+  printf '%s\n' '// The guard drops before the data.' '// order-check: keep' 'struct S {}' >"${project_path}/a.rs"
+  run_in "${project_path}" check_reasons
 }
 
 test_check_skips_a_generated_file() {
