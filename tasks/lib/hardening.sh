@@ -721,7 +721,7 @@ workflow_source() {
   local file="$1"
   local source="${file%.lock.yml}.md"
   if [[ "${file}" == *.lock.yml ]] \
-    && git -C "${PROJECT_PATH}" ls-files --error-unmatch "${source}" >/dev/null 2>&1; then
+    && git -C "${PROJECT_PATH}" ls-files --error-unmatch -- ":(literal)${source}" >/dev/null 2>&1; then
     echo "${source}"
     return
   fi
