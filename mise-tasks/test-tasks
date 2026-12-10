@@ -47,13 +47,18 @@ assert_reports() {
 }
 
 # A git project with one file of each language given, and Hardening as
-# tools/hardening. A link stands in for the submodule.
+# tools/hardening. A link stands in for the submodule. Its mise.toml
+# includes the task folder of each language.
 new_project() {
-  local project_path language
+  local includes='"tools/hardening/tasks"' project_path language
   project_path="$(mktemp -d "${TESTS_PATH}/project.XXXXXX")"
   git -C "${project_path}" init --quiet
   mkdir -p "${project_path}/tools"
   ln -s "${REPO_PATH}" "${project_path}/tools/hardening"
+  for language in "$@"; do
+    includes="${includes}, \"tools/hardening/tasks-${language}\""
+  done
+  printf '[task_config]\nincludes = [%s]\n' "${includes}" >"${project_path}/mise.toml"
   for language in "$@"; do
     case "${language}" in
     dart) printf 'name: p\n' >"${project_path}/pubspec.yaml" ;;
@@ -340,39 +345,74 @@ test_gradle_checksum_is_needed() {
   run_in "${project_path}" check_gradle_checksum
 }
 
-test_languages_ignore_a_nested_pubspec() {
+# The languages come from the task folders that mise.toml includes, not
+# from the files: a Flutter app has Kotlin files that it does not check.
+# A project that stops including Kotlin loses its block of .editorconfig,
+# and keeps its own sections.
+test_language_out_loses_its_block() {
   local project_path
   project_path="$(new_project kotlin)"
-  mkdir -p "${project_path}/sample"
-  printf 'name: s\n' >"${project_path}/sample/pubspec.yaml"
-  git -C "${project_path}" add sample
-  if [[ "$(run_in "${project_path}" languages)" == "kotlin" ]]; then
-    return
+  printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  printf '%s\n' '' '[*.sh]' 'indent_size = 2' >>"${project_path}/.editorconfig"
+  printf '[task_config]\nincludes = ["tools/hardening/tasks"]\n' >"${project_path}/mise.toml"
+  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
+    echo "FAIL: check passes with the block of a language that is out" >&2
+    exit 1
   fi
-  echo "FAIL: a nested pubspec.yaml makes a Dart project" >&2
-  exit 1
+  run_in "${project_path}" write_managed_files "${project_path}"
+  assert_not_contains "${project_path}/.editorconfig" '>>> hardening'
+  assert_contains "${project_path}/.editorconfig" '[*.sh]'
+  run_in "${project_path}" check_managed_files >/dev/null
 }
 
-test_languages_from_mise_toml() {
+# An .editorconfig with only the block goes away with it: check sees it.
+test_language_out_removes_an_empty_file() {
   local project_path
-  project_path="$(new_project)"
-  printf '[env]\nHARDENING_LANGUAGES = "kotlin"\n' >"${project_path}/mise.toml"
-  if [[ "$(run_in "${project_path}" languages)" == "kotlin" ]]; then
-    return
+  project_path="$(new_project kotlin)"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  printf '[task_config]\nincludes = ["tools/hardening/tasks"]\n' >"${project_path}/mise.toml"
+  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
+    echo "FAIL: check passes with an .editorconfig that the update removes" >&2
+    exit 1
   fi
-  echo "FAIL: mise.toml does not set the languages" >&2
-  exit 1
 }
 
-test_languages_found() {
+test_languages_from_includes() {
   local languages project_path
-  project_path="$(new_project dart kotlin rust)"
+  project_path="$(new_project dart rust)"
+  printf 'val x = 1\n' >"${project_path}/A.kt"
+  git -C "${project_path}" add A.kt
   languages="$(run_in "${project_path}" languages)"
-  if [[ "${languages}" == "dart kotlin rust" ]]; then
+  if [[ "${languages}" == "dart rust" ]]; then
     return
   fi
   echo "FAIL: languages: ${languages}" >&2
   exit 1
+}
+
+test_languages_none_without_includes() {
+  local languages project_path
+  project_path="$(new_project)"
+  rm "${project_path}/mise.toml"
+  languages="$(run_in "${project_path}" languages)"
+  if [[ -z "${languages}" ]]; then
+    return
+  fi
+  echo "FAIL: languages without mise.toml: ${languages}" >&2
+  exit 1
+}
+
+# mise installs the tools of each task that a project includes, and mise
+# lock locks them: Java and ktlint stay in the Kotlin folder only.
+test_language_tools_stay_in_their_folder() {
+  local header
+  for header in "${REPO_PATH}"/tasks/hardening/* "${REPO_PATH}"/tasks-dart/hardening/*/* "${REPO_PATH}"/tasks-rust/hardening/*/*; do
+    if grep --quiet --extended-regexp '^#MISE tools=.*(java|ktlint)' "${header}"; then
+      echo "FAIL: ${header} needs Java or ktlint" >&2
+      exit 1
+    fi
+  done
 }
 
 test_mise_lock_is_needed() {

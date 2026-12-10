@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+#MISE description="Apply the fixes of the Dart plugin of Hardening, to the files given or to all the Dart files"
+set -euo pipefail
+
+# shellcheck source=tasks/lib/hardening.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/hardening.sh"
+
+# dart fix does not apply the fixes of a plugin: the fix tool does it.
+main() {
+  local file
+  local -a files=("$@")
+  require_local
+  cd "${PROJECT_PATH}"
+  if (($# == 0)); then
+    while IFS= read -r -d '' file; do
+      files+=("${file}")
+    done < <(git ls-files -z -- '*.dart')
+  fi
+  if ((${#files[@]} == 0)); then
+    return
+  fi
+  dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
+  dart "${HARDENING_PATH}/tools/dart/bin/fix.dart" "${files[@]}"
+}
+
+main "$@"

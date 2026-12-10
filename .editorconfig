@@ -35,7 +35,7 @@ ktlint_standard_function-naming = disabled
 
 # Format of the shell scripts, for the editors. hardening:check gives the same
 # options to shfmt (rule shell).
-[{mise-tasks/*,tasks/**}]
+[{mise-tasks/*,tasks/**,tasks-*/**}]
 binary_next_line = true
 indent_size = 2
 indent_style = space

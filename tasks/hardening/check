@@ -1,42 +1,23 @@
 #!/usr/bin/env bash
-#MISE description="Check the code and the managed files with the rules of Hardening"
-#MISE tools={java="temurin-25", ktlint="1.8.0", shellcheck="0.11.0", shfmt="3.15.0", yq="4.54.3", zizmor="1.33.1"}
+#MISE description="Check the managed files and the repository with the rules of Hardening, then each language that the project includes"
+#MISE tools={shellcheck="0.11.0", shfmt="3.15.0", yq="4.54.3", zizmor="1.33.1"}
 set -euo pipefail
 
 # shellcheck source=tasks/lib/hardening.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
 
-check_dart() {
-  check_dart_canary
-  if uses_flutter; then
-    flutter analyze
-    return
-  fi
-  dart analyze --fatal-infos
-}
-
-check_kotlin() {
-  build_ruleset
-  check_kotlin_canary
-  git ls-files -z -- '*.kt' '*.kts' | xargs -0 ktlint --relative --ruleset="${RULESET_PATH}"
-}
-
+# The check of each language is a task of its own folder (tasks-<language>):
+# mise installs its tools only when it runs.
 main() {
+  local language
   cd "${PROJECT_PATH}"
   echo "hardening: languages: $(languages)"
   check_managed_files
   check_reasons
   check_repository
-  if has_language dart; then
-    check_dart
-  fi
-  if has_language kotlin; then
-    check_kotlin
-  fi
-  if has_language rust; then
-    check_rust_lints
-    check_rust_order
-  fi
+  for language in $(languages); do
+    mise run "hardening:${language}:check"
+  done
 }
 
 main "$@"

@@ -12,7 +12,7 @@ main() {
   remove_block "${PROJECT_PATH}/CLAUDE.md"
   remove_dart_options "${PROJECT_PATH}/analysis_options.yaml"
   remove_skill
-  echo "hardening: removed. Remove the submodule ${SUBMODULE_PATH} and the include in mise.toml."
+  echo "hardening: removed. Remove the submodule ${SUBMODULE_PATH} and its includes in mise.toml."
 }
 
 main "$@"

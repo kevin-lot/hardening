@@ -102,8 +102,9 @@ check_managed_files() {
     fi
   done
   write_managed_files "${expected_path}"
+  # A file that the update removes is a change too.
   for file in ${MANAGED_FILES}; do
-    if [[ ! -f "${expected_path}/${file}" ]]; then
+    if [[ ! -f "${expected_path}/${file}" && ! -f "${PROJECT_PATH}/${file}" ]]; then
       continue
     fi
     if ! diff --new-file --unified "${PROJECT_PATH}/${file}" "${expected_path}/${file}"; then
@@ -468,26 +469,14 @@ is_skipped() {
   in_list "$1" "$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true)"
 }
 
-# The languages of the project. HARDENING_LANGUAGES in the [env] of
-# mise.toml sets them. The file is read, not the environment.
+# The languages of the project: the task folders of Hardening that the
+# mise.toml of the project includes, for example tools/hardening/tasks-dart.
+# The file is read, not the environment.
 languages() {
-  local configured found=""
-  configured="$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_LANGUAGES 2>/dev/null || true)"
-  if [[ -n "${configured}" ]]; then
-    echo "${configured}"
-    return
-  fi
-  # Only the root: a pubspec.yaml in a subfolder can be a sample or a fixture.
-  if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- pubspec.yaml)" ]]; then
-    found="dart"
-  fi
-  if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- '*.kt' '*.kts')" ]]; then
-    found="${found} kotlin"
-  fi
-  if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- Cargo.toml)" ]]; then
-    found="${found} rust"
-  fi
-  echo "${found# }"
+  local includes
+  includes="$(mise config get --file "${PROJECT_PATH}/mise.toml" task_config.includes 2>/dev/null || true)"
+  { grep --extended-regexp --only-matching "${SUBMODULE_PATH}/tasks-[a-z]+" <<<"${includes}" || true; } \
+    | sed "s|^${SUBMODULE_PATH}/tasks-||" | sort --unique | paste --serial --delimiters=' '
 }
 
 # The steps of jdx/mise-action without MISE_LOCKED "1" in their env, the env
@@ -801,6 +790,13 @@ write_managed_files() {
   local target_path="$1"
   write_block "${target_path}/CLAUDE.md" "$(claude_block)" top
   write_block "${target_path}/.gitignore" "$(gitignore_block)" end
+  # A language that the project does not include anymore loses its block.
+  if ! has_language dart && has_block "${target_path}/analysis_options.yaml"; then
+    remove_dart_options "${target_path}/analysis_options.yaml"
+  fi
+  if ! has_language kotlin && has_block "${target_path}/.editorconfig"; then
+    remove_block "${target_path}/.editorconfig"
+  fi
   if has_language dart; then
     write_dart_options "${target_path}/analysis_options.yaml"
   fi

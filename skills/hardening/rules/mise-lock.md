@@ -22,8 +22,9 @@ each computer, and they are not in the lock.
 
 ## Fix
 
-1. Write the lock: `mise lock`. It also locks the tools of the tasks of
-   Hardening. Run it again after `mise run hardening:update`.
+1. Write the lock: `mise lock`. It also locks the tools of the task folders
+   of Hardening that the project includes. Run it again after
+   `mise run hardening:update`.
 2. Add `mise.lock` to git.
 3. In each workflow that uses `jdx/mise-action`, set `MISE_LOCKED: "1"` in
    the `env` of the workflow. `hardening:check` reports each step without

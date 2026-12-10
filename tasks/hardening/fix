@@ -1,19 +1,14 @@
 #!/usr/bin/env bash
-#MISE description="Apply the automatic fixes of Hardening, to the files given or to all the project"
-#MISE tools={java="temurin-25", ktlint="1.8.0", shfmt="3.15.0"}
+#MISE description="Apply the automatic fixes of Hardening, to the files given or to all the project, with each language that the project includes"
+#MISE tools={shfmt="3.15.0"}
 set -euo pipefail
 
 # shellcheck source=tasks/lib/hardening.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
 
-# dart fix does not apply the fixes of a plugin: the fix tool does it.
-fix_dart() {
-  dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
-  git ls-files -z -- '*.dart' | xargs -0 dart "${HARDENING_PATH}/tools/dart/bin/fix.dart"
-}
-
 # Fixes only the files given: a change formats the files that it touches.
-# ktlint then reports what it cannot fix.
+# The files of a language go to the fix task of that language, when the
+# project includes it.
 fix_files() {
   local file
   local -a dart_files=() kotlin_files=() shell_files=()
@@ -26,22 +21,15 @@ fix_files() {
       shell_files+=("${file}")
     fi
   done
-  if ((${#dart_files[@]} > 0)); then
-    dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
-    dart "${HARDENING_PATH}/tools/dart/bin/fix.dart" "${dart_files[@]}"
+  if ((${#dart_files[@]} > 0)) && has_language dart; then
+    mise run hardening:dart:fix -- "${dart_files[@]}"
   fi
-  if ((${#kotlin_files[@]} > 0)); then
-    build_ruleset
-    ktlint --format --relative --ruleset="${RULESET_PATH}" "${kotlin_files[@]}"
+  if ((${#kotlin_files[@]} > 0)) && has_language kotlin; then
+    mise run hardening:kotlin:fix -- "${kotlin_files[@]}"
   fi
   if ((${#shell_files[@]} > 0)) && ! is_skipped shell; then
     run_shfmt --write "${shell_files[@]}"
   fi
-}
-
-fix_kotlin() {
-  build_ruleset
-  git ls-files -z -- '*.kt' '*.kts' | xargs -0 ktlint --format --relative --ruleset="${RULESET_PATH}"
 }
 
 fix_shell() {
@@ -56,6 +44,7 @@ fix_shell() {
 }
 
 main() {
+  local language
   require_local
   cd "${PROJECT_PATH}"
   if (($# > 0)); then
@@ -65,12 +54,12 @@ main() {
   if ! is_skipped gradle-checksum; then
     fix_gradle_checksum
   fi
-  if has_language dart; then
-    fix_dart
-  fi
-  if has_language kotlin; then
-    fix_kotlin
-  fi
+  # Rust has no automatic fix: order-check only reports.
+  for language in $(languages); do
+    if [[ "${language}" != rust ]]; then
+      mise run "hardening:${language}:fix"
+    fi
+  done
   if ! is_skipped shell; then
     fix_shell
   fi

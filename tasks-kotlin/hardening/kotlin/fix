@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+#MISE description="Format the Kotlin code with ktlint and the rule set of Hardening, the files given or all the Kotlin files"
+#MISE tools={java="temurin-25", ktlint="1.8.0"}
+set -euo pipefail
+
+# shellcheck source=tasks/lib/hardening.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/hardening.sh"
+
+# ktlint then reports what it cannot fix.
+main() {
+  local file
+  local -a files=("$@")
+  require_local
+  cd "${PROJECT_PATH}"
+  if (($# == 0)); then
+    while IFS= read -r -d '' file; do
+      files+=("${file}")
+    done < <(git ls-files -z -- '*.kt' '*.kts')
+  fi
+  if ((${#files[@]} == 0)); then
+    return
+  fi
+  build_ruleset
+  ktlint --format --relative --ruleset="${RULESET_PATH}" "${files[@]}"
+}
+
+main "$@"
