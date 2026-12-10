@@ -347,6 +347,37 @@ test_gradle_checksum_is_needed() {
 
 # The languages come from the task folders that mise.toml includes, not
 # from the files: a Flutter app has Kotlin files that it does not check.
+# A project that stops including Kotlin loses its block of .editorconfig,
+# and keeps its own sections.
+test_language_out_loses_its_block() {
+  local project_path
+  project_path="$(new_project kotlin)"
+  printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  printf '%s\n' '' '[*.sh]' 'indent_size = 2' >>"${project_path}/.editorconfig"
+  printf '[task_config]\nincludes = ["tools/hardening/tasks"]\n' >"${project_path}/mise.toml"
+  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
+    echo "FAIL: check passes with the block of a language that is out" >&2
+    exit 1
+  fi
+  run_in "${project_path}" write_managed_files "${project_path}"
+  assert_not_contains "${project_path}/.editorconfig" '>>> hardening'
+  assert_contains "${project_path}/.editorconfig" '[*.sh]'
+  run_in "${project_path}" check_managed_files >/dev/null
+}
+
+# An .editorconfig with only the block goes away with it: check sees it.
+test_language_out_removes_an_empty_file() {
+  local project_path
+  project_path="$(new_project kotlin)"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  printf '[task_config]\nincludes = ["tools/hardening/tasks"]\n' >"${project_path}/mise.toml"
+  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
+    echo "FAIL: check passes with an .editorconfig that the update removes" >&2
+    exit 1
+  fi
+}
+
 test_languages_from_includes() {
   local languages project_path
   project_path="$(new_project dart rust)"

@@ -102,8 +102,9 @@ check_managed_files() {
     fi
   done
   write_managed_files "${expected_path}"
+  # A file that the update removes is a change too.
   for file in ${MANAGED_FILES}; do
-    if [[ ! -f "${expected_path}/${file}" ]]; then
+    if [[ ! -f "${expected_path}/${file}" && ! -f "${PROJECT_PATH}/${file}" ]]; then
       continue
     fi
     if ! diff --new-file --unified "${PROJECT_PATH}/${file}" "${expected_path}/${file}"; then
@@ -789,6 +790,13 @@ write_managed_files() {
   local target_path="$1"
   write_block "${target_path}/CLAUDE.md" "$(claude_block)" top
   write_block "${target_path}/.gitignore" "$(gitignore_block)" end
+  # A language that the project does not include anymore loses its block.
+  if ! has_language dart && has_block "${target_path}/analysis_options.yaml"; then
+    remove_dart_options "${target_path}/analysis_options.yaml"
+  fi
+  if ! has_language kotlin && has_block "${target_path}/.editorconfig"; then
+    remove_block "${target_path}/.editorconfig"
+  fi
   if has_language dart; then
     write_dart_options "${target_path}/analysis_options.yaml"
   fi
