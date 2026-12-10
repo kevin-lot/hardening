@@ -414,8 +414,8 @@ test_mise_locked_on_each_step() {
 
 # A gh aw lock file is generated, but the CI runs it: its steps are checked,
 # and the finding names the source file first. A locked gh aw workflow and
-# another generated file are not reported. The backticks are text of the
-# messages, not commands.
+# another generated file are not reported, also with a source out of git.
+# The backticks are text of the messages, not commands.
 # shellcheck disable=SC2016
 test_mise_locked_in_gh_aw_workflow() {
   local output project_path workflows_path
@@ -431,6 +431,7 @@ test_mise_locked_in_gh_aw_workflow() {
   printf '%s\n' '# DO NOT EDIT.' 'jobs:' '  other:' '    steps:' '      - uses: jdx/mise-action@v1' \
     >"${workflows_path}/other.lock.yml"
   git -C "${project_path}" add .
+  touch "${workflows_path}/other.md"
   output="$(run_in "${project_path}" check_mise_lock 2>&1 || true)"
   assert_reports "${output}" \
     '.github/workflows/agent.md (.github/workflows/agent.lock.yml:5): job `agent`: jdx/mise-action does not install with the lock'
