@@ -492,29 +492,29 @@ languages() {
 
 # The steps of jdx/mise-action without MISE_LOCKED "1" in their env, the env
 # of their job or the env of the workflow (rule mise-lock). A finding in a gh
-# aw lock file names its source, with no line: the lock file is generated.
+# aw lock file names its source first: the lock file is generated.
 mise_lock_findings() {
-  local file rename source
+  local file prefix source suffix
   while IFS= read -r -d '' file; do
     source="$(workflow_source "${file}")"
     if [[ -z "${source}" ]]; then
       continue
     fi
-    # An empty sed script keeps the lines.
-    rename=""
+    prefix=""
+    suffix=""
     if [[ "${source}" != "${file}" ]]; then
-      rename="s|^  ${file}:[0-9]*:|  ${source}:|"
+      prefix="${source} ("
+      suffix=")"
     fi
     # The $ names are variables of yq, and the backticks are text, not commands.
     # shellcheck disable=SC2016
-    FILE="${file}" yq '
+    FILE="${file}" PREFIX="${prefix}" SUFFIX="${suffix}" yq '
       (.env.MISE_LOCKED // "") as $workflow | .jobs // {} | to_entries | .[] | .key as $job
       | (.value.env.MISE_LOCKED // $workflow) as $locked | .value.steps // [] | .[]
       | select((.uses // "") | test("^jdx/mise-action@"))
       | select(((.env.MISE_LOCKED // $locked) | tostring) != "1")
-      | "  " + strenv(FILE) + ":" + (line | tostring) + ": job `" + $job + "`: jdx/mise-action does not install with the lock"
-    ' "${PROJECT_PATH}/${file}" | grep --invert-match '^$' \
-      | sed "${rename}" || true
+      | "  " + strenv(PREFIX) + strenv(FILE) + ":" + (line | tostring) + strenv(SUFFIX) + ": job `" + $job + "`: jdx/mise-action does not install with the lock"
+    ' "${PROJECT_PATH}/${file}" | grep --invert-match '^$' || true
   done < <(workflow_files)
 }
 
@@ -714,7 +714,6 @@ workflow_order_findings() {
   '
 }
 
-# The Gradle wrapper properties of the project, one on each line.
 # The file to change for a workflow file: itself, or the source of a gh aw
 # lock file. Nothing for another generated file.
 workflow_source() {
@@ -729,6 +728,7 @@ workflow_source() {
   fi
 }
 
+# The Gradle wrapper properties of the project, one on each line.
 wrapper_properties() {
   git -C "${PROJECT_PATH}" ls-files -- ':(glob)**/gradle/wrapper/gradle-wrapper.properties'
 }

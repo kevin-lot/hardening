@@ -29,7 +29,7 @@ each computer, and they are not in the lock.
    the `env` of the workflow. `hardening:check` reports each step without
    it.
 4. A gh aw workflow: `hardening:check` reads the compiled `.lock.yml`, and
-   reports the source `.md`. Set `MISE_LOCKED: "1"` in the `env` of the
+   reports the source `.md` first. Set `MISE_LOCKED: "1"` in the `env` of the
    frontmatter, or of the `jdx/mise-action` step in its `steps`. Then
    compile it again: `gh aw compile`.
 
