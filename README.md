@@ -17,13 +17,20 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
    git submodule add https://github.com/kevin-lot/hardening.git tools/hardening
    ```
 
-2. In the `mise.toml` of the project, include the tasks of Hardening. Keep
-   `mise-tasks`: `includes` replaces the default folders of mise.
+2. In the `mise.toml` of the project, include the tasks of Hardening, and
+   the folder of each language that Hardening must check: `tasks-dart`,
+   `tasks-kotlin` or `tasks-rust`. Keep `mise-tasks`: `includes` replaces the
+   default folders of mise.
 
    ```toml
    [task_config]
-   includes = ["mise-tasks", "tools/hardening/tasks"]
+   includes = ["mise-tasks", "tools/hardening/tasks", "tools/hardening/tasks-rust"]
    ```
+
+   The includes give the languages, not the files: a Flutter app includes
+   only `tasks-dart`, and its Android Kotlin stays out. mise installs the
+   tools of a language, such as Java for Kotlin, only when the project
+   includes it.
 
 3. Write the managed files:
 
@@ -55,8 +62,10 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
 | Task | What it does |
 |---|---|
 | `hardening:audit` | Reads the GitHub settings of the repository. It runs only on a computer. |
-| `hardening:check` | Checks the code and the managed files. It runs in the CI. |
-| `hardening:fix` | Applies the automatic fixes. With files (`mise run hardening:fix -- <file>`), only to these files. |
+| `hardening:check` | Checks the managed files and the repository, then runs `hardening:<language>:check` for each included language. It runs in the CI. |
+| `hardening:fix` | Applies the automatic fixes, with `hardening:<language>:fix` for each included language. With files (`mise run hardening:fix -- <file>`), only to these files. |
+| `hardening:<language>:check` | Checks one language: `dart`, `kotlin` or `rust`. |
+| `hardening:<language>:fix` | Fixes one language: `dart` or `kotlin`. Rust has no automatic fix. |
 | `hardening:uninstall` | Removes the managed parts. The exceptions of the project stay. |
 | `hardening:update` | Moves Hardening to its last commit, then writes the managed files. |
 

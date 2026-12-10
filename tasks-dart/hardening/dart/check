@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#MISE description="Check the Dart code with the analyzer plugin of Hardening"
+set -euo pipefail
+
+# shellcheck source=tasks/lib/hardening.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/hardening.sh"
+
+main() {
+  cd "${PROJECT_PATH}"
+  check_dart_canary
+  if uses_flutter; then
+    flutter analyze
+    return
+  fi
+  dart analyze --fatal-infos
+}
+
+main "$@"

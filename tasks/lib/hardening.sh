@@ -468,26 +468,14 @@ is_skipped() {
   in_list "$1" "$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true)"
 }
 
-# The languages of the project. HARDENING_LANGUAGES in the [env] of
-# mise.toml sets them. The file is read, not the environment.
+# The languages of the project: the task folders of Hardening that the
+# mise.toml of the project includes, for example tools/hardening/tasks-dart.
+# The file is read, not the environment.
 languages() {
-  local configured found=""
-  configured="$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_LANGUAGES 2>/dev/null || true)"
-  if [[ -n "${configured}" ]]; then
-    echo "${configured}"
-    return
-  fi
-  # Only the root: a pubspec.yaml in a subfolder can be a sample or a fixture.
-  if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- pubspec.yaml)" ]]; then
-    found="dart"
-  fi
-  if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- '*.kt' '*.kts')" ]]; then
-    found="${found} kotlin"
-  fi
-  if [[ -n "$(git -C "${PROJECT_PATH}" ls-files -- Cargo.toml)" ]]; then
-    found="${found} rust"
-  fi
-  echo "${found# }"
+  local includes
+  includes="$(mise config get --file "${PROJECT_PATH}/mise.toml" task_config.includes 2>/dev/null || true)"
+  { grep --extended-regexp --only-matching "${SUBMODULE_PATH}/tasks-[a-z]+" <<<"${includes}" || true; } \
+    | sed "s|^${SUBMODULE_PATH}/tasks-||" | sort --unique | paste --serial --delimiters=' '
 }
 
 # The steps of jdx/mise-action without MISE_LOCKED "1" in their env, the env

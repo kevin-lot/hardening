@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="Check the Rust code: the clippy lints of Hardening, and the order with order-check"
+#MISE tools={yq="4.54.3"}
+set -euo pipefail
+
+# shellcheck source=tasks/lib/hardening.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/hardening.sh"
+
+main() {
+  cd "${PROJECT_PATH}"
+  check_rust_lints
+  check_rust_order
+}
+
+main "$@"
