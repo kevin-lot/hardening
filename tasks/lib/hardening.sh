@@ -491,12 +491,19 @@ languages() {
 }
 
 # The steps of jdx/mise-action without MISE_LOCKED "1" in their env, the env
-# of their job or the env of the workflow (rule mise-lock).
+# of their job or the env of the workflow (rule mise-lock). A finding in a gh
+# aw lock file names its source, with no line: the lock file is generated.
 mise_lock_findings() {
-  local file
+  local file rename source
   while IFS= read -r -d '' file; do
-    if is_generated "${PROJECT_PATH}/${file}"; then
+    source="$(workflow_source "${file}")"
+    if [[ -z "${source}" ]]; then
       continue
+    fi
+    # An empty sed script keeps the lines.
+    rename=""
+    if [[ "${source}" != "${file}" ]]; then
+      rename="s|^  ${file}:[0-9]*:|  ${source}:|"
     fi
     # The $ names are variables of yq, and the backticks are text, not commands.
     # shellcheck disable=SC2016
@@ -506,7 +513,8 @@ mise_lock_findings() {
       | select((.uses // "") | test("^jdx/mise-action@"))
       | select(((.env.MISE_LOCKED // $locked) | tostring) != "1")
       | "  " + strenv(FILE) + ":" + (line | tostring) + ": job `" + $job + "`: jdx/mise-action does not install with the lock"
-    ' "${PROJECT_PATH}/${file}" | grep --invert-match '^$' || true
+    ' "${PROJECT_PATH}/${file}" | grep --invert-match '^$' \
+      | sed "${rename}" || true
   done < <(workflow_files)
 }
 
@@ -707,6 +715,20 @@ workflow_order_findings() {
 }
 
 # The Gradle wrapper properties of the project, one on each line.
+# The file to change for a workflow file: itself, or the source of a gh aw
+# lock file. Nothing for another generated file.
+workflow_source() {
+  local file="$1"
+  local source="${file%.lock.yml}.md"
+  if [[ "${file}" == *.lock.yml && -f "${PROJECT_PATH}/${source}" ]]; then
+    echo "${source}"
+    return
+  fi
+  if ! is_generated "${PROJECT_PATH}/${file}"; then
+    echo "${file}"
+  fi
+}
+
 wrapper_properties() {
   git -C "${PROJECT_PATH}" ls-files -- ':(glob)**/gradle/wrapper/gradle-wrapper.properties'
 }
