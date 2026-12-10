@@ -409,6 +409,18 @@ gitignore_block() {
   printf '%s\n' "# ${BEGIN_MARK}" "${SKILL_PATH}" "# ${END_MARK}"
 }
 
+# Whether the project has a gh aw workflow: a lock file in git, with its
+# source in git. gh aw opens its pull requests with the token of the workflow.
+has_agentic_workflow() {
+  local file
+  while IFS= read -r -d '' file; do
+    if [[ "$(workflow_source "${file}")" == *.md ]]; then
+      return 0
+    fi
+  done < <(git -C "${PROJECT_PATH}" ls-files -z -- '.github/workflows/*.lock.yml')
+  return 1
+}
+
 # Whether the file has a managed block.
 has_block() {
   grep --extended-regexp --quiet -- "${BEGIN_REGEX}" "$1" 2>/dev/null

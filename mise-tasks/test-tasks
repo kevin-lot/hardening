@@ -86,6 +86,31 @@ run_in() {
   )
 }
 
+test_agentic_workflow_found() {
+  local project_path workflows_path
+  project_path="$(new_project)"
+  workflows_path="${project_path}/.github/workflows"
+  mkdir -p "${workflows_path}"
+  touch "${workflows_path}/agent.md" "${workflows_path}/agent.lock.yml"
+  git -C "${project_path}" add .
+  run_in "${project_path}" has_agentic_workflow
+}
+
+test_agentic_workflow_needs_its_source() {
+  local project_path workflows_path
+  project_path="$(new_project)"
+  workflows_path="${project_path}/.github/workflows"
+  mkdir -p "${workflows_path}"
+  touch "${workflows_path}/other.lock.yml" "${workflows_path}/ci.yml"
+  git -C "${project_path}" add .
+  # A source out of git does not count: the CI does not have it.
+  touch "${workflows_path}/other.md"
+  if run_in "${project_path}" has_agentic_workflow; then
+    echo "FAIL: has_agentic_workflow finds a lock file without its source in git" >&2
+    exit 1
+  fi
+}
+
 test_block_goes_before_the_sections() {
   local begin_line project_path section_line
   project_path="$(new_project kotlin)"

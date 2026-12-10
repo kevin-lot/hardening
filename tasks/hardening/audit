@@ -18,14 +18,18 @@ expect() {
 }
 
 main() {
-  local repo
+  local create_pull_requests=false repo
   # The GITHUB_TOKEN of the CI cannot read the settings of the administration.
   require_local
   cd "${PROJECT_PATH}"
   repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
   expect sha_pinning_required "$(gh api "repos/${repo}/actions/permissions" --jq .sha_pinning_required)" true
   expect default_workflow_permissions "$(gh api "repos/${repo}/actions/permissions/workflow" --jq .default_workflow_permissions)" read
-  expect can_approve_pull_request_reviews "$(gh api "repos/${repo}/actions/permissions/workflow" --jq .can_approve_pull_request_reviews)" false
+  # GitHub has one setting to create and to approve a pull request: gh aw needs it.
+  if has_agentic_workflow; then
+    create_pull_requests=true
+  fi
+  expect can_approve_pull_request_reviews "$(gh api "repos/${repo}/actions/permissions/workflow" --jq .can_approve_pull_request_reviews)" "${create_pull_requests}"
   if [[ -z "${findings}" ]]; then
     echo "hardening: ${repo}: the GitHub settings are hardened."
     return
