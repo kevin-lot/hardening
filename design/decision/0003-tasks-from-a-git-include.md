@@ -58,6 +58,7 @@ Hardening keeps few tasks:
 | `hardening:fix` | It writes the managed blocks, then runs the fix of each included language. |
 | `hardening:<language>:check`, `hardening:<language>:fix` | The check and the fix of one language, in the folder of the language (decision 0002). |
 | `prompt <name>` | It runs Claude with a prompt folder (see "The prompts"). |
+| `hardening:audit-github` | It reads the GitHub settings of the repository, and changes nothing. It runs only on a computer: the token of the CI cannot read these settings. It was `hardening:audit`. |
 
 - `languages()` reads the languages from the `git::` includes.
 - `hardening:check` fails when the includes do not all have the same `ref`.
@@ -68,8 +69,8 @@ Hardening keeps few tasks:
   - An old managed block is a finding of `hardening:check`, and
     `hardening:fix` writes it again.
   - A removal of Hardening is a list of steps in the docs.
-- Open point: `hardening:audit` stays a task, or `hardening:check` runs it
-  out of the CI.
+- The name of a task is a verb and an object, for example `audit-github`:
+  a verb alone does not tell what the task does.
 - Open point: who changes the `ref` for a new commit of Hardening.
 
 ### The workflows
