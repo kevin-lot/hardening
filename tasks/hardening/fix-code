@@ -22,10 +22,10 @@ fix_files() {
     fi
   done
   if ((${#dart_files[@]} > 0)) && has_language dart; then
-    mise run hardening:dart:fix -- "${dart_files[@]}"
+    mise run hardening:dart:fix-code -- "${dart_files[@]}"
   fi
   if ((${#kotlin_files[@]} > 0)) && has_language kotlin; then
-    mise run hardening:kotlin:fix -- "${kotlin_files[@]}"
+    mise run hardening:kotlin:fix-code -- "${kotlin_files[@]}"
   fi
   if ((${#shell_files[@]} > 0)) && ! is_skipped shell; then
     run_shfmt --write "${shell_files[@]}"
@@ -45,8 +45,10 @@ fix_shell() {
 
 main() {
   local language
+  update_clone "$@"
   require_local
   cd "${PROJECT_PATH}"
+  write_managed_files "${PROJECT_PATH}"
   if (($# > 0)); then
     fix_files "$@"
     return
@@ -57,7 +59,7 @@ main() {
   # Rust has no automatic fix: order-check only reports.
   for language in $(languages); do
     if [[ "${language}" != rust ]]; then
-      mise run "hardening:${language}:fix"
+      mise run "hardening:${language}:fix-code"
     fi
   done
   if ! is_skipped shell; then

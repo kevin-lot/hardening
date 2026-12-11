@@ -30,7 +30,7 @@ diff shows only real changes.
 
 `order-check` reports the items out of order. It has no automatic fix: a
 move of fields, variants or arms can change the behaviour. Move the items
-by hand. `mise run hardening:check` runs it.
+by hand. `mise run hardening:check-code` runs it.
 
 ## Exceptions
 
@@ -47,7 +47,7 @@ with one of these attributes:
 
 For another case, for example the order of `drop`, write
 `// order-check: keep` just above the type, the `match` or the struct
-literal. Write the reason on the line above it. `mise run hardening:check`
+literal. Write the reason on the line above it. `mise run hardening:check-code`
 fails when the reason is missing.
 
 ```rust

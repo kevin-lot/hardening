@@ -3,7 +3,7 @@ id: no-else
 level: HARD_STYLE
 languages: [all]
 paths: ["**/*"]
-check: [dart:hardening/no_else, hardening:check, ktlint:hardening:no-else, rust:order-check]
+check: [dart:hardening/no_else, hardening:check-code, ktlint:hardening:no-else, rust:order-check]
 ---
 
 # No else
@@ -26,7 +26,7 @@ Put `return`, `continue` or `break` at the end of the `if` branch. Then move
 the `else` branch after the `if`. In Dart, the fix of the plugin does this
 when the `if` branch already leaves.
 
-In Rust, `order-check` reports each `let … else`, and `hardening:check`
+In Rust, `order-check` reports each `let … else`, and `hardening:check-code`
 reports a `manual_let_else` that is not `allow`. Set it in `Cargo.toml`:
 `manual_let_else = "allow"`, in `[workspace.lints.clippy]` or
 `[lints.clippy]`.

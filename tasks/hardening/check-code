@@ -10,13 +10,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
 # mise installs its tools only when it runs.
 main() {
   local language
+  update_clone "$@"
   cd "${PROJECT_PATH}"
   echo "hardening: languages: $(languages)"
+  check_dart_path_removed
   check_managed_files
   check_reasons
   check_repository
   for language in $(languages); do
-    mise run "hardening:${language}:check"
+    mise run "hardening:${language}:check-code"
   done
 }
 

@@ -3,7 +3,7 @@ id: no-unwrap
 level: HARD_STYLE
 languages: [rust]
 paths: ["Cargo.toml", "clippy.toml", "**/*.rs"]
-check: [clippy:expect_used, clippy:unwrap_used, hardening:check]
+check: [clippy:expect_used, clippy:unwrap_used, hardening:check-code]
 ---
 
 # No unwrap
@@ -19,7 +19,7 @@ caller, to a log or to the user.
 
 ## Fix
 
-clippy finds each call. `hardening:check` makes sure that clippy is set:
+clippy finds each call. `hardening:check-code` makes sure that clippy is set:
 
 - In `Cargo.toml`, in `[workspace.lints.clippy]` or `[lints.clippy]`:
   `expect_used = "deny"` and `unwrap_used = "deny"`.

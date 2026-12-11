@@ -1,7 +1,7 @@
 ---
 # The name of the file, without `.md`. Use lowercase words and hyphens.
 id: rule-id
-# SECURITY, HARD_STYLE or SOFT_STYLE. INDEX.md tells what each level means.
+# SECURITY, HARD_STYLE or SOFT_STYLE. prompts/apply-guidelines/steps.md tells what each level means.
 level: HARD_STYLE
 # The languages that the rule applies to. Use `repository` for a rule of
 # the repository, for example a rule of the CI.
@@ -9,7 +9,7 @@ languages: [dart, kotlin]
 # The files that the rule applies to.
 paths: ["**/*.dart", "**/*.kt"]
 # The tool checks of the rule, as `<tool>:<rule id of the tool>`, or the
-# task that checks it, for example `hardening:check`. Use an empty list when
+# task that checks it, for example `hardening:check-code`. Use an empty list when
 # no tool can check the rule: then an agent checks it.
 check: [dart:hardening/rule_id, ktlint:hardening:rule-id]
 ---

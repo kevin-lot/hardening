@@ -1,5 +1,5 @@
 /// Applies the automatic fixes of Hardening to the Dart files given, or to
-/// the files in the folders given: `dart run hardening:fix lib test`.
+/// the files in the folders given: `dart run hardening:fix-code lib test`.
 library;
 
 import 'dart:io';
@@ -8,7 +8,7 @@ import 'package:hardening/src/cli/fix_file.dart';
 
 void main(List<String> paths) {
   if (paths.isEmpty) {
-    stderr.writeln('Usage: dart run hardening:fix <path>...');
+    stderr.writeln('Usage: dart run hardening:fix-code <path>...');
     exitCode = 64;
     return;
   }

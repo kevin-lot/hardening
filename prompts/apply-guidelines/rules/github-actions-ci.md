@@ -3,7 +3,7 @@ id: github-actions-ci
 level: SOFT_STYLE
 languages: [repository]
 paths: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
-check: [hardening:check]
+check: [hardening:check-code]
 ---
 
 # GitHub Actions CI
@@ -76,7 +76,7 @@ release, or an agentic workflow.
 
 ## Fix
 
-An agent fixes the workflows. No tool has an automatic fix. `hardening:check` reports a missing
+An agent fixes the workflows. No tool has an automatic fix. `hardening:check-code` reports a missing
 gate job, a job that the gate job does not need, the concurrency and a missing timeout.
 
 1. Move the jobs of the other check workflows into `ci.yml`, then remove these workflows.

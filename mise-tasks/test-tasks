@@ -46,17 +46,14 @@ assert_reports() {
   done
 }
 
-# A git project with one file of each language given, and Hardening as
-# tools/hardening. A link stands in for the submodule. Its mise.toml
-# includes the task folder of each language.
+# A git project with one file of each language given. Its mise.toml
+# includes the task folders of this Hardening, as a local Hardening does.
 new_project() {
-  local includes='"tools/hardening/tasks"' project_path language
+  local includes="\"${REPO_PATH}/tasks\"" project_path language
   project_path="$(mktemp -d "${TESTS_PATH}/project.XXXXXX")"
   git -C "${project_path}" init --quiet
-  mkdir -p "${project_path}/tools"
-  ln -s "${REPO_PATH}" "${project_path}/tools/hardening"
   for language in "$@"; do
-    includes="${includes}, \"tools/hardening/tasks-${language}\""
+    includes="${includes}, \"${REPO_PATH}/tasks-${language}\""
   done
   printf '[task_config]\nincludes = [%s]\n' "${includes}" >"${project_path}/mise.toml"
   for language in "$@"; do
@@ -258,28 +255,14 @@ test_ci_timeouts_in_all_workflows() {
   fi
 }
 
-test_claude_block_goes_on_top() {
-  local project_path
-  project_path="$(new_project)"
-  printf '%s\n' '# Project' >"${project_path}/CLAUDE.md"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ "$(head -n 1 "${project_path}/CLAUDE.md")" != "<!-- >>> hardening -->" ]]; then
-    echo "FAIL: the block is not on the first line" >&2
-    cat "${project_path}/CLAUDE.md" >&2
-    exit 1
-  fi
-  assert_contains "${project_path}/CLAUDE.md" "Load the skill \`/hardening\`"
-  assert_contains "${project_path}/CLAUDE.md" "# Project"
-}
-
 test_dart_blocks_go_under_their_keys() {
   local options_path project_path
   project_path="$(new_project dart)"
   options_path="${project_path}/analysis_options.yaml"
   printf '%s\n' 'analyzer:' '  exclude:' '    - build/**' 'plugins:' '  riverpod_lint: ^3.2.0' >"${options_path}"
   run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ "$(yq '.analyzer.exclude | join(" ")' "${options_path}")" != "tools/hardening/** build/**" ]]; then
-    echo "FAIL: the exclude of Hardening is not first in analyzer.exclude" >&2
+  if [[ "$(yq '.analyzer.exclude | join(" ")' "${options_path}")" != "build/**" ]]; then
+    echo "FAIL: analyzer.exclude changed" >&2
     cat "${options_path}" >&2
     exit 1
   fi
@@ -298,14 +281,14 @@ test_dart_blocks_make_their_keys() {
   options_path="${project_path}/analysis_options.yaml"
   printf '%s\n' 'include: package:lints/recommended.yaml' >"${options_path}"
   run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ "$(yq '.analyzer.exclude[0] + " " + .plugins.hardening.path' "${options_path}")" != "tools/hardening/** tools/hardening/tools/dart" ]]; then
+  if [[ "$(yq '.plugins.hardening.diagnostics.no_else' "${options_path}")" != "true" ]]; then
     echo "FAIL: the keys of Hardening are missing" >&2
     cat "${options_path}" >&2
     exit 1
   fi
   run_in "${project_path}" remove_dart_options "${options_path}"
   if [[ "$(cat "${options_path}")" != "include: package:lints/recommended.yaml" ]]; then
-    echo "FAIL: uninstall does not give back the file" >&2
+    echo "FAIL: the removal does not give back the file" >&2
     cat "${options_path}" >&2
     exit 1
   fi
@@ -321,9 +304,22 @@ test_dart_exception_stays() {
   assert_contains "${options_path}" "no_else: false"
   assert_contains "${options_path}" "# The generated API needs it."
   assert_contains "${options_path}" "sorted_arguments: true"
-  assert_contains "${options_path}" "path: tools/hardening/tools/dart"
-  assert_contains "${options_path}" "- tools/hardening/**"
+  assert_not_contains "${options_path}" "path:"
   assert_not_contains "${options_path}" "old_rule"
+  run_in "${project_path}" check_managed_files >/dev/null
+}
+
+test_dart_old_blocks_go_away() {
+  local options_path project_path
+  project_path="$(new_project dart)"
+  options_path="${project_path}/analysis_options.yaml"
+  printf '%s\n' 'analyzer:' '  exclude:' '    # >>> hardening' '    - tools/hardening/**' '    # <<< hardening' \
+    'plugins:' '  # >>> hardening' '  hardening:' '    path: tools/hardening/tools/dart' '    diagnostics:' \
+    '      no_else: true' '  # <<< hardening' >"${options_path}"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  assert_not_contains "${options_path}" "tools/hardening"
+  assert_not_contains "${options_path}" "analyzer:"
+  assert_contains "${options_path}" "no_else: true"
   run_in "${project_path}" check_managed_files >/dev/null
 }
 
@@ -339,6 +335,41 @@ test_dart_options_keep_blank_lines() {
     exit 1
   fi
   assert_not_contains "${options_path}" "hardening-blank"
+  run_in "${project_path}" check_managed_files >/dev/null
+}
+
+test_dart_path_is_removed() {
+  local before options_path project_path
+  project_path="$(new_project dart)"
+  options_path="${project_path}/analysis_options.yaml"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  before="$(cat "${options_path}")"
+  run_in "${project_path}" add_dart_path
+  if [[ "$(yq '.plugins.hardening.path' "${options_path}")" != "${REPO_PATH}/tools/dart" ]]; then
+    echo "FAIL: the path of the plugin is not in the block" >&2
+    cat "${options_path}" >&2
+    exit 1
+  fi
+  if run_in "${project_path}" check_dart_path_removed 2>/dev/null; then
+    echo "FAIL: a path of this computer passes" >&2
+    exit 1
+  fi
+  run_in "${project_path}" remove_dart_path
+  if [[ "$(cat "${options_path}")" != "${before}" ]]; then
+    echo "FAIL: analysis_options.yaml is not as before" >&2
+    cat "${options_path}" >&2
+    exit 1
+  fi
+  run_in "${project_path}" check_dart_path_removed
+}
+
+test_fix_is_stable() {
+  local project_path
+  project_path="$(new_project dart kotlin)"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  assert_contains "${project_path}/.editorconfig" "ktlint_code_style = ktlint_official"
+  run_in "${project_path}" check_managed_files >/dev/null
+  run_in "${project_path}" write_managed_files "${project_path}"
   run_in "${project_path}" check_managed_files >/dev/null
 }
 
@@ -380,7 +411,7 @@ test_language_out_loses_its_block() {
   printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
   run_in "${project_path}" write_managed_files "${project_path}"
   printf '%s\n' '' '[*.sh]' 'indent_size = 2' >>"${project_path}/.editorconfig"
-  printf '[task_config]\nincludes = ["tools/hardening/tasks"]\n' >"${project_path}/mise.toml"
+  printf '[task_config]\nincludes = ["%s/tasks"]\n' "${REPO_PATH}" >"${project_path}/mise.toml"
   if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
     echo "FAIL: check passes with the block of a language that is out" >&2
     exit 1
@@ -396,11 +427,38 @@ test_language_out_removes_an_empty_file() {
   local project_path
   project_path="$(new_project kotlin)"
   run_in "${project_path}" write_managed_files "${project_path}"
-  printf '[task_config]\nincludes = ["tools/hardening/tasks"]\n' >"${project_path}/mise.toml"
+  printf '[task_config]\nincludes = ["%s/tasks"]\n' "${REPO_PATH}" >"${project_path}/mise.toml"
   if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
     echo "FAIL: check passes with an .editorconfig that the update removes" >&2
     exit 1
   fi
+}
+
+# mise installs the tools of each task that a project includes, and mise
+# lock locks them: Java and ktlint stay in the Kotlin folder only.
+test_language_tools_stay_in_their_folder() {
+  local header
+  for header in "${REPO_PATH}"/tasks/hardening/* "${REPO_PATH}"/tasks-dart/hardening/*/* "${REPO_PATH}"/tasks-rust/hardening/*/*; do
+    if grep --quiet --extended-regexp '^#MISE tools=.*(java|ktlint)' "${header}"; then
+      echo "FAIL: ${header} needs Java or ktlint" >&2
+      exit 1
+    fi
+  done
+}
+
+test_languages_from_git_includes() {
+  local languages project_path
+  project_path="$(new_project)"
+  printf '%s\n' '[task_config]' 'includes = [' '  "mise-tasks",' \
+    '  "git::https://github.com/kevin-lot/hardening.git//tasks",' \
+    '  "git::https://github.com/kevin-lot/hardening.git//tasks-dart",' \
+    '  "git::https://github.com/other/hardening.git//tasks-rust",' ']' >"${project_path}/mise.toml"
+  languages="$(run_in "${project_path}" languages)"
+  if [[ "${languages}" == "dart" ]]; then
+    return
+  fi
+  echo "FAIL: languages of the git includes: ${languages}" >&2
+  exit 1
 }
 
 test_languages_from_includes() {
@@ -416,6 +474,21 @@ test_languages_from_includes() {
   exit 1
 }
 
+# The includes of mise.local.toml replace the ones of mise.toml: a local
+# Hardening for a test.
+test_languages_from_mise_local() {
+  local languages project_path
+  project_path="$(new_project)"
+  printf '[task_config]\nincludes = ["git::https://github.com/kevin-lot/hardening.git//tasks-dart"]\n' >"${project_path}/mise.toml"
+  printf '[task_config]\nincludes = ["%s/tasks-kotlin"]\n' "${REPO_PATH}" >"${project_path}/mise.local.toml"
+  languages="$(run_in "${project_path}" languages)"
+  if [[ "${languages}" == "kotlin" ]]; then
+    return
+  fi
+  echo "FAIL: languages with mise.local.toml: ${languages}" >&2
+  exit 1
+}
+
 test_languages_none_without_includes() {
   local languages project_path
   project_path="$(new_project)"
@@ -426,18 +499,6 @@ test_languages_none_without_includes() {
   fi
   echo "FAIL: languages without mise.toml: ${languages}" >&2
   exit 1
-}
-
-# mise installs the tools of each task that a project includes, and mise
-# lock locks them: Java and ktlint stay in the Kotlin folder only.
-test_language_tools_stay_in_their_folder() {
-  local header
-  for header in "${REPO_PATH}"/tasks/hardening/* "${REPO_PATH}"/tasks-dart/hardening/*/* "${REPO_PATH}"/tasks-rust/hardening/*/*; do
-    if grep --quiet --extended-regexp '^#MISE tools=.*(java|ktlint)' "${header}"; then
-      echo "FAIL: ${header} needs Java or ktlint" >&2
-      exit 1
-    fi
-  done
 }
 
 test_mise_lock_is_needed() {
@@ -452,29 +513,6 @@ test_mise_lock_is_needed() {
   touch "${project_path}/mise.lock"
   git -C "${project_path}" add mise.lock
   run_in "${project_path}" check_mise_lock
-}
-
-# The backticks are text of the messages, not commands.
-# shellcheck disable=SC2016
-test_mise_locked_on_each_step() {
-  local output project_path
-  project_path="$(new_project)"
-  mkdir -p "${project_path}/.github/workflows"
-  printf '[tools]\n' >"${project_path}/mise.toml"
-  touch "${project_path}/mise.lock"
-  printf '%s\n' 'env:' '  MISE_LOCKED: "1"' 'jobs:' '  a:' '    steps:' '      - uses: jdx/mise-action@v1' \
-    >"${project_path}/.github/workflows/ci.yml"
-  printf '%s\n' 'jobs:' '  b:' '    env:' '      MISE_LOCKED: "1"' '    steps:' '      - uses: jdx/mise-action@v1' \
-    '  c:' '    steps:' '      - env:' '          MISE_LOCKED: "1"' '        uses: jdx/mise-action@v1' \
-    '  d:' '    steps:' '      - uses: jdx/mise-action@v1' >"${project_path}/.github/workflows/other.yml"
-  git -C "${project_path}" add .
-  output="$(run_in "${project_path}" check_mise_lock 2>&1 || true)"
-  assert_reports "${output}" 'other.yml:14: job `d`: jdx/mise-action does not install with the lock'
-  if [[ "${output}" == *'job `a`'* || "${output}" == *'job `b`'* || "${output}" == *'job `c`'* ]]; then
-    echo "FAIL: check_mise_lock reports a locked step" >&2
-    echo "${output}" >&2
-    exit 1
-  fi
 }
 
 # A gh aw lock file is generated, but the CI runs it: its steps are checked,
@@ -503,6 +541,89 @@ test_mise_locked_in_gh_aw_workflow() {
   if [[ "${output}" == *'job `locked`'* || "${output}" == *'job `other`'* ]]; then
     echo "FAIL: check_mise_lock reports a locked gh aw workflow or another generated file" >&2
     echo "${output}" >&2
+    exit 1
+  fi
+}
+
+# The backticks are text of the messages, not commands.
+# shellcheck disable=SC2016
+test_mise_locked_on_each_step() {
+  local output project_path
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/.github/workflows"
+  printf '[tools]\n' >"${project_path}/mise.toml"
+  touch "${project_path}/mise.lock"
+  printf '%s\n' 'env:' '  MISE_LOCKED: "1"' 'jobs:' '  a:' '    steps:' '      - uses: jdx/mise-action@v1' \
+    >"${project_path}/.github/workflows/ci.yml"
+  printf '%s\n' 'jobs:' '  b:' '    env:' '      MISE_LOCKED: "1"' '    steps:' '      - uses: jdx/mise-action@v1' \
+    '  c:' '    steps:' '      - env:' '          MISE_LOCKED: "1"' '        uses: jdx/mise-action@v1' \
+    '  d:' '    steps:' '      - uses: jdx/mise-action@v1' >"${project_path}/.github/workflows/other.yml"
+  git -C "${project_path}" add .
+  output="$(run_in "${project_path}" check_mise_lock 2>&1 || true)"
+  assert_reports "${output}" 'other.yml:14: job `d`: jdx/mise-action does not install with the lock'
+  if [[ "${output}" == *'job `a`'* || "${output}" == *'job `b`'* || "${output}" == *'job `c`'* ]]; then
+    echo "FAIL: check_mise_lock reports a locked step" >&2
+    echo "${output}" >&2
+    exit 1
+  fi
+}
+
+test_prompt_puts_the_steps_first() {
+  local output_path="${TESTS_PATH}/prompt.md"
+  usage_name=apply-guidelines usage_output="${output_path}" "${REPO_PATH}/tasks/prompt"
+  if [[ "$(head -n 1 "${output_path}")" != "# Hardening" ]]; then
+    echo "FAIL: the prompt does not start with the steps" >&2
+    head -n 3 "${output_path}" >&2
+    exit 1
+  fi
+  assert_contains "${output_path}" "# No else"
+  assert_contains "${output_path}" "# Short comments"
+  if usage_name=missing usage_output="${output_path}" "${REPO_PATH}/tasks/prompt" 2>/dev/null; then
+    echo "FAIL: a prompt with no folder passes" >&2
+    exit 1
+  fi
+}
+
+test_pull_clone_moves_to_the_last_commit() {
+  local clone_path origin_path project_path
+  project_path="$(new_project)"
+  origin_path="${TESTS_PATH}/origin"
+  clone_path="${TESTS_PATH}/clone"
+  git init --quiet --initial-branch=main "${origin_path}"
+  git -C "${origin_path}" -c user.email=test@example.com -c user.name=test commit --allow-empty --message=first --quiet
+  git clone --quiet "${origin_path}" "${clone_path}"
+  if run_in "${project_path}" pull_clone "${clone_path}"; then
+    echo "FAIL: a clone that is up to date moves" >&2
+    exit 1
+  fi
+  git -C "${origin_path}" -c user.email=test@example.com -c user.name=test commit --allow-empty --message=second --quiet
+  run_in "${project_path}" pull_clone "${clone_path}"
+  if [[ "$(git -C "${clone_path}" rev-parse HEAD)" != "$(git -C "${origin_path}" rev-parse HEAD)" ]]; then
+    echo "FAIL: the clone is not at the last commit" >&2
+    exit 1
+  fi
+}
+
+test_removal_keeps_the_exceptions() {
+  local project_path
+  project_path="$(new_project dart kotlin)"
+  printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
+  printf '%s\n' 'build/' >"${project_path}/.gitignore"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  printf '%s\n' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled' >>"${project_path}/.editorconfig"
+  run_in "${project_path}" remove_block "${project_path}/.editorconfig"
+  run_in "${project_path}" remove_block "${project_path}/.gitignore"
+  run_in "${project_path}" remove_dart_options "${project_path}/analysis_options.yaml"
+  assert_not_contains "${project_path}/.editorconfig" "# >>> hardening"
+  assert_contains "${project_path}/.editorconfig" "ktlint_hardening_no-else = disabled"
+  assert_missing "${project_path}/analysis_options.yaml"
+  if [[ "$(cat "${project_path}/.gitignore")" != "build/" ]]; then
+    echo "FAIL: .gitignore is not as before" >&2
+    exit 1
+  fi
+  if [[ "$(cat "${project_path}/.editorconfig")" != "$(printf '%s\n' 'root = true' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled')" ]]; then
+    echo "FAIL: .editorconfig is not as before" >&2
+    cat "${project_path}/.editorconfig" >&2
     exit 1
   fi
 }
@@ -621,29 +742,6 @@ test_shell_scripts_are_found() {
   fi
 }
 
-test_skill_copy() {
-  local project_path skill_path
-  project_path="$(new_project)"
-  skill_path="${project_path}/.claude/skills/hardening"
-  mkdir -p "${project_path}/.claude/skills"
-  ln -s ../../tools/hardening/skills/hardening "${skill_path}"
-  run_in "${project_path}" write_skill
-  run_in "${project_path}" write_skill
-  if [[ -L "${skill_path}" ]]; then
-    echo "FAIL: the skill is a link, not a copy" >&2
-    exit 1
-  fi
-  assert_contains "${skill_path}/SKILL.md" "name: hardening"
-  assert_contains "${skill_path}/rules/INDEX.md" "@no-else.md"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ -n "$(git -C "${project_path}" status --porcelain -- .claude)" ]]; then
-    echo "FAIL: git does not ignore the copy" >&2
-    exit 1
-  fi
-  run_in "${project_path}" remove_skill
-  assert_missing "${project_path}/.claude"
-}
-
 test_skip_needs_a_reason() {
   local project_path
   project_path="$(new_project)"
@@ -656,43 +754,6 @@ test_skip_needs_a_reason() {
   fi
   printf '[env]\n# This project has no tools to lock.\nHARDENING_SKIP = "mise-lock"\n' >"${project_path}/mise.toml"
   run_in "${project_path}" check_reasons
-}
-
-test_uninstall_keeps_the_exceptions() {
-  local project_path
-  project_path="$(new_project dart kotlin)"
-  printf '%s\n' '# Project' >"${project_path}/CLAUDE.md"
-  printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
-  printf '%s\n' 'build/' >"${project_path}/.gitignore"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  printf '%s\n' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled' >>"${project_path}/.editorconfig"
-  run_in "${project_path}" remove_block "${project_path}/.editorconfig"
-  run_in "${project_path}" remove_block "${project_path}/.gitignore"
-  run_in "${project_path}" remove_block "${project_path}/CLAUDE.md"
-  run_in "${project_path}" remove_dart_options "${project_path}/analysis_options.yaml"
-  assert_not_contains "${project_path}/.editorconfig" "# >>> hardening"
-  assert_contains "${project_path}/.editorconfig" "ktlint_hardening_no-else = disabled"
-  assert_missing "${project_path}/analysis_options.yaml"
-  if [[ "$(cat "${project_path}/CLAUDE.md")" != "# Project" || "$(cat "${project_path}/.gitignore")" != "build/" ]]; then
-    echo "FAIL: CLAUDE.md or .gitignore is not as before" >&2
-    exit 1
-  fi
-  if [[ "$(cat "${project_path}/.editorconfig")" != "$(printf '%s\n' 'root = true' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled')" ]]; then
-    echo "FAIL: .editorconfig is not as before" >&2
-    cat "${project_path}/.editorconfig" >&2
-    exit 1
-  fi
-}
-
-test_update_is_stable() {
-  local project_path
-  project_path="$(new_project dart kotlin)"
-  printf '%s\n' '# Project' >"${project_path}/CLAUDE.md"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  assert_contains "${project_path}/.editorconfig" "ktlint_code_style = ktlint_official"
-  run_in "${project_path}" check_managed_files >/dev/null
-  run_in "${project_path}" write_managed_files "${project_path}"
-  run_in "${project_path}" check_managed_files >/dev/null
 }
 
 test_workflow_keys_are_sorted() {
@@ -745,6 +806,8 @@ test_zizmor_config_keeps_the_project() {
 main() {
   local test_name
   TESTS_PATH="$(mktemp -d)"
+  # mise reads the mise.local.toml of a test project only when it trusts it.
+  export MISE_TRUSTED_CONFIG_PATHS="${TESTS_PATH}"
   trap 'rm -rf "${TESTS_PATH}"' EXIT
   for test_name in $(declare -F | awk '{ print $3 }' | grep '^test_'); do
     echo "${test_name}"

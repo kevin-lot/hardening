@@ -7,6 +7,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/hardening.sh"
 
 main() {
+  update_clone "$@"
   cd "${PROJECT_PATH}"
   build_ruleset
   check_kotlin_canary

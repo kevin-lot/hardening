@@ -5,8 +5,14 @@ set -euo pipefail
 # shellcheck source=tasks/lib/hardening.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/hardening.sh"
 
+# The path of the plugin is in the clone of mise: it stays in
+# analysis_options.yaml only while the analyzer runs.
 main() {
+  update_clone "$@"
   cd "${PROJECT_PATH}"
+  check_dart_path_removed
+  add_dart_path
+  trap remove_dart_path EXIT
   check_dart_canary
   if uses_flutter; then
     flutter analyze

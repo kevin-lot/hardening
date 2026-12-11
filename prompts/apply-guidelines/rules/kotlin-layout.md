@@ -42,7 +42,7 @@ changes.
 
 ## Fix
 
-Run `mise run hardening:fix` on the project.
+Run `mise run hardening:fix-code` on the project.
 
 ## Exceptions
 

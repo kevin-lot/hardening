@@ -1,18 +1,19 @@
 # Hardening: notes for Claude
 
 Hardening makes other projects stricter, for the style and for the
-security. The rules are in the skill
-`skills/hardening/`, listed in `rules/INDEX.md`.
+security. The rules are in the prompt folder
+`prompts/apply-guidelines/rules/`, one file for each rule.
 The design docs are listed in `design/DESIGN.md`. Before you change the
-managed blocks or the skill, read the decisions there.
+managed blocks or the prompts, read the decisions there.
 
 ## Rules
 
-- Each tool rule names the file of `skills/hardening/rules/` that it checks, in its doc
+- Each tool rule names the file of `prompts/apply-guidelines/rules/` that it checks, in its doc
   comment. That file names the tool rule in its `check` list, and tells what the
   rule checks.
-- A new rule file goes in `skills/hardening/rules/INDEX.md`. The README of Hardening only
-  links to that index: do not list the rules there.
+- A new rule file goes in `prompts/apply-guidelines/rules/`: `mise run prompt` joins each file
+  of the folder. The README of Hardening only links to that folder: do not list the rules there.
+  The template of a rule file is `design/rule-template.md`.
 - Check only what a tool can decide. Leave the judgement to a review: "tell
   why, not what", ASD-STE100, the reason of a business order.
 - An exception is an ignore comment with the reason, for example

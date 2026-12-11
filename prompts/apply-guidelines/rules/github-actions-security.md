@@ -3,7 +3,7 @@ id: github-actions-security
 level: SECURITY
 languages: [repository]
 paths: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
-check: [hardening:check, zizmor]
+check: [hardening:check-code, zizmor]
 ---
 
 # GitHub Actions security
