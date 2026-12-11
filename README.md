@@ -70,8 +70,10 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
 | `hardening:update` | Moves Hardening to its last commit, then writes the managed files. |
 
 The managed parts are blocks between the marks `>>> hardening` and
-`<<< hardening`, in `.editorconfig`, `.gitignore`, `analysis_options.yaml`
-and `CLAUDE.md`. Outside the blocks, the project is free. `update` also
+`<<< hardening`, in `.editorconfig`, `.gitignore`, `analysis_options.yaml`,
+`CLAUDE.md` and `mise.toml`. Outside the blocks, the project is free. The
+block of `mise.toml` keeps the commit of Hardening in `vars.hardening_ref`:
+`hardening:check` fails when it is not the commit of `tools/hardening`. `update` also
 copies the skill `/hardening` to `.claude/skills/hardening`, and git ignores
 the copy.
 

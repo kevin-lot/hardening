@@ -8,7 +8,7 @@ readonly END_MARK="<<< hardening"
 HARDENING_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly HARDENING_PATH
 readonly KOTLIN_PATH="${HARDENING_PATH}/tools/kotlin"
-readonly MANAGED_FILES=".editorconfig .gitignore analysis_options.yaml CLAUDE.md"
+readonly MANAGED_FILES=".editorconfig .gitignore analysis_options.yaml CLAUDE.md mise.toml"
 readonly PROJECT_PATH="${MISE_PROJECT_ROOT:-${PWD}}"
 readonly RULESET_PATH="${KOTLIN_PATH}/build/libs/hardening-ktlint.jar"
 readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
@@ -409,6 +409,11 @@ gitignore_block() {
   printf '%s\n' "# ${BEGIN_MARK}" "${SKILL_PATH}" "# ${END_MARK}"
 }
 
+# The commit of Hardening that the project uses.
+hardening_ref() {
+  git -C "${HARDENING_PATH}" rev-parse HEAD
+}
+
 # Whether the project has a gh aw workflow: a lock file in git, with its
 # source in git. gh aw opens its pull requests with the token of the workflow.
 has_agentic_workflow() {
@@ -489,6 +494,15 @@ languages() {
   includes="$(mise config get --file "${PROJECT_PATH}/mise.toml" task_config.includes 2>/dev/null || true)"
   { grep --extended-regexp --only-matching "${SUBMODULE_PATH}/tasks-[a-z]+" <<<"${includes}" || true; } \
     | sed "s|^${SUBMODULE_PATH}/tasks-||" | sort --unique | paste --serial --delimiters=' '
+}
+
+# The block of mise.toml: the commit of Hardening, in a variable of mise.
+mise_block() {
+  printf '%s\n' "# ${BEGIN_MARK}" \
+    "# The commit of Hardening that the project uses. hardening:update writes it." \
+    "[vars]" \
+    "hardening_ref = \"$(hardening_ref)\"" \
+    "# ${END_MARK}"
 }
 
 # The steps of jdx/mise-action without MISE_LOCKED "1" in their env, the env
@@ -802,6 +816,7 @@ write_managed_files() {
   local target_path="$1"
   write_block "${target_path}/CLAUDE.md" "$(claude_block)" top
   write_block "${target_path}/.gitignore" "$(gitignore_block)" end
+  write_block "${target_path}/mise.toml" "$(mise_block)" end
   # A language that the project does not include anymore loses its block.
   if ! has_language dart && has_block "${target_path}/analysis_options.yaml"; then
     remove_dart_options "${target_path}/analysis_options.yaml"

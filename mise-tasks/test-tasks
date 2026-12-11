@@ -162,6 +162,17 @@ test_check_fails_on_a_changed_block() {
   fi
 }
 
+test_check_fails_on_an_old_ref() {
+  local project_path
+  project_path="$(new_project)"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  sed -i.bak 's/^hardening_ref = .*/hardening_ref = "0000000"/' "${project_path}/mise.toml"
+  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
+    echo "FAIL: an old commit of Hardening passes" >&2
+    exit 1
+  fi
+}
+
 test_check_needs_a_reason() {
   local project_path
   project_path="$(new_project dart)"
@@ -507,6 +518,19 @@ test_mise_locked_in_gh_aw_workflow() {
   fi
 }
 
+test_ref_is_a_variable_of_mise() {
+  local project_path ref
+  project_path="$(new_project dart)"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  ref="$(mise config get --file "${project_path}/mise.toml" vars.hardening_ref)"
+  if [[ "${ref}" != "$(git -C "${REPO_PATH}" rev-parse HEAD)" ]]; then
+    echo "FAIL: vars.hardening_ref is not the commit of Hardening: ${ref}" >&2
+    exit 1
+  fi
+  assert_contains "${project_path}/mise.toml" "includes = "
+}
+
 test_rust_lints_are_needed() {
   local project_path
   project_path="$(new_project rust)"
@@ -664,17 +688,24 @@ test_uninstall_keeps_the_exceptions() {
   printf '%s\n' '# Project' >"${project_path}/CLAUDE.md"
   printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
   printf '%s\n' 'build/' >"${project_path}/.gitignore"
+  cp "${project_path}/mise.toml" "${project_path}/mise.toml.before"
   run_in "${project_path}" write_managed_files "${project_path}"
   printf '%s\n' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled' >>"${project_path}/.editorconfig"
   run_in "${project_path}" remove_block "${project_path}/.editorconfig"
   run_in "${project_path}" remove_block "${project_path}/.gitignore"
   run_in "${project_path}" remove_block "${project_path}/CLAUDE.md"
+  run_in "${project_path}" remove_block "${project_path}/mise.toml"
   run_in "${project_path}" remove_dart_options "${project_path}/analysis_options.yaml"
   assert_not_contains "${project_path}/.editorconfig" "# >>> hardening"
   assert_contains "${project_path}/.editorconfig" "ktlint_hardening_no-else = disabled"
   assert_missing "${project_path}/analysis_options.yaml"
   if [[ "$(cat "${project_path}/CLAUDE.md")" != "# Project" || "$(cat "${project_path}/.gitignore")" != "build/" ]]; then
     echo "FAIL: CLAUDE.md or .gitignore is not as before" >&2
+    exit 1
+  fi
+  if [[ "$(cat "${project_path}/mise.toml")" != "$(cat "${project_path}/mise.toml.before")" ]]; then
+    echo "FAIL: mise.toml is not as before" >&2
+    diff "${project_path}/mise.toml.before" "${project_path}/mise.toml" >&2
     exit 1
   fi
   if [[ "$(cat "${project_path}/.editorconfig")" != "$(printf '%s\n' 'root = true' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled')" ]]; then
