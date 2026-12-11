@@ -3,7 +3,7 @@
 Hardening makes projects stricter. It gives the rules and the tools that
 check them, one tool for each language.
 
-The rules are in [skills/hardening/rules/](skills/hardening/rules/), one file
+The rules are in [prompts/apply-guidelines/rules/](prompts/apply-guidelines/rules/), one file
 for each rule. Each rule file gives the tools that check it (`check`), its fix and
 its exceptions. The rules do not check generated files.
 
@@ -11,76 +11,73 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
 
 ## Use it
 
-1. Add Hardening to the project as a git submodule:
-
-   ```bash
-   git submodule add https://github.com/kevin-lot/hardening.git tools/hardening
-   ```
-
-2. In the `mise.toml` of the project, include the tasks of Hardening, and
+1. In the `mise.toml` of the project, include the tasks of Hardening, and
    the folder of each language that Hardening must check: `tasks-dart`,
    `tasks-kotlin` or `tasks-rust`. Keep `mise-tasks`: `includes` replaces the
-   default folders of mise.
+   default folders of mise. The `git::` includes are experimental in mise.
 
    ```toml
+   [settings]
+   experimental = true
+
    [task_config]
-   includes = ["mise-tasks", "tools/hardening/tasks", "tools/hardening/tasks-rust"]
+   includes = [
+     "mise-tasks",
+     "git::https://github.com/kevin-lot/hardening.git//tasks",
+     "git::https://github.com/kevin-lot/hardening.git//tasks-rust",
+   ]
    ```
 
-   The includes give the languages, not the files: a Flutter app includes
-   only `tasks-dart`, and its Android Kotlin stays out. mise installs the
-   tools of a language, such as Java for Kotlin, only when the project
-   includes it.
+   mise clones Hardening in its cache. The tasks use the last commit of
+   `main`: each task updates the clone first. The includes give the
+   languages, not the files: a Flutter app includes only `tasks-dart`, and
+   its Android Kotlin stays out.
 
-3. Write the managed files:
+2. Write the managed files:
 
    ```bash
-   mise run hardening:update
+   mise run hardening:fix-code
    ```
 
-4. In the `check` task of the project, run the check of Hardening. Without
-   the submodule, mise does not find the task, so test the folder first:
+3. In the `check` task of the project, run `mise run hardening:check-code`.
+   The CI runs it too. Its checkout needs nothing more: Hardening is public.
+
+4. To change the code with Claude and the rules of Hardening:
 
    ```bash
-   if [[ ! -d tools/hardening/tasks ]]; then
-     echo "Run: git submodule update --init" >&2
-     exit 1
-   fi
-   mise run hardening:check
+   mise run prompt apply-guidelines
    ```
 
-5. In the CI, get the submodule with the checkout. Hardening is public: no
-   key is necessary.
+To test a local Hardening in a project, write its includes in
+`mise.local.toml`. They replace the includes of `mise.toml`, and git ignores
+the file:
 
-   ```yaml
-   - uses: actions/checkout@<sha> # v7
-     with:
-       persist-credentials: false
-       submodules: true
-   ```
+```toml
+[task_config]
+includes = ["mise-tasks", "/path/to/hardening/tasks", "/path/to/hardening/tasks-rust"]
+```
 
 | Task | What it does |
 |---|---|
-| `hardening:audit` | Reads the GitHub settings of the repository. It runs only on a computer. |
-| `hardening:check` | Checks the managed files and the repository, then runs `hardening:<language>:check` for each included language. It runs in the CI. |
-| `hardening:fix` | Applies the automatic fixes, with `hardening:<language>:fix` for each included language. With files (`mise run hardening:fix -- <file>`), only to these files. |
-| `hardening:<language>:check` | Checks one language: `dart`, `kotlin` or `rust`. |
-| `hardening:<language>:fix` | Fixes one language: `dart` or `kotlin`. Rust has no automatic fix. |
-| `hardening:uninstall` | Removes the managed parts. The exceptions of the project stay. |
-| `hardening:update` | Moves Hardening to its last commit, then writes the managed files. |
+| `hardening:audit-github` | Reads the GitHub settings of the repository. It runs only on a computer. |
+| `hardening:check-code` | Checks the managed files and the repository, then runs `hardening:<language>:check-code` for each included language. It runs in the CI. |
+| `hardening:fix-code` | Writes the managed files, then applies the automatic fixes, with `hardening:<language>:fix-code` for each included language. With files (`mise run hardening:fix-code -- <file>`), only to these files. |
+| `hardening:<language>:check-code` | Checks one language: `dart`, `kotlin` or `rust`. |
+| `hardening:<language>:fix-code` | Fixes one language: `dart` or `kotlin`. Rust has no automatic fix. |
+| `prompt <name>` | Runs Claude with the files of `prompts/<name>/` in its system prompt. With a request, Claude does it and stops. With `--output <file>`, it writes the prompt to the file. |
 
 The managed parts are blocks between the marks `>>> hardening` and
-`<<< hardening`, in `.editorconfig`, `.gitignore`, `analysis_options.yaml`
-and `CLAUDE.md`. Outside the blocks, the project is free. `update` also
-copies the skill `/hardening` to `.claude/skills/hardening`, and git ignores
-the copy.
+`<<< hardening`, in `.editorconfig`, `.gitignore` and
+`analysis_options.yaml`. Outside the blocks, the project is free.
+
+To remove Hardening, remove the blocks and the includes of Hardening.
 
 ## Tools
 
 | Language | Tool | What it does |
 |---|---|---|
-| Dart | An analyzer plugin, in `tools/dart/` | The editor, `dart analyze` and `flutter analyze` show its warnings. `dart fix` does not apply the fixes of a plugin: `mise run hardening:fix` does. After `hardening:update`, restart the analysis server. |
-| Kotlin | A rule set for ktlint, in `tools/kotlin/` | ktlint formats the code and runs the rules. `hardening:update` writes the Kotlin part of `.editorconfig`: it disables each standard rule that a rule of Hardening replaces. A project does not pin ktlint itself. |
+| Dart | An analyzer plugin, in `tools/dart/` | `hardening:dart:check-code` adds the path of the plugin in the clone to `analysis_options.yaml` while `dart analyze` or `flutter analyze` runs, then removes it. Thus the editor does not show its warnings. `dart fix` does not apply the fixes of a plugin: `mise run hardening:fix-code` does. |
+| Kotlin | A rule set for ktlint, in `tools/kotlin/` | ktlint formats the code and runs the rules. `hardening:fix-code` writes the Kotlin part of `.editorconfig`: it disables each standard rule that a rule of Hardening replaces. A project does not pin ktlint itself. |
 | Rust | `order-check`, a program on `syn`, in `tools/rust/` | It reports the code out of order and each `let … else`. It does not change the code. To run it alone: `cargo run --locked --quiet -- [FILE…]` in `tools/rust/`. |
 
 The tools do not check generated files: a file with `GENERATED`,
@@ -89,12 +86,12 @@ file that ends with `.g.dart`, and a Kotlin file in `build/generated/`.
 
 ## Disable a rule
 
-Write the reason in a comment on the line above. `mise run hardening:check`
+Write the reason in a comment on the line above. `mise run hardening:check-code`
 fails when the reason is missing.
 
 | Where | Dart | Kotlin |
 |---|---|---|
-| All the project | `analysis_options.yaml`: `no_else: false` under `plugins.hardening.diagnostics`. `hardening:update` keeps it. | `.editorconfig`, after the managed block, under a new `[*.{kt,kts}]` header: `ktlint_hardening_<rule> = disabled`. If the rule replaces a standard rule, enable the standard rule. |
+| All the project | `analysis_options.yaml`: `no_else: false` under `plugins.hardening.diagnostics`. `hardening:fix-code` keeps it. | `.editorconfig`, after the managed block, under a new `[*.{kt,kts}]` header: `ktlint_hardening_<rule> = disabled`. If the rule replaces a standard rule, enable the standard rule. |
 | One file | `// ignore_for_file: hardening/<rule>` | |
 | One part of the code | `// ignore: hardening/<rule>` | `@Suppress("ktlint:hardening:<rule>")` |
 

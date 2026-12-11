@@ -3,7 +3,7 @@ id: mise-lock
 level: SECURITY
 languages: [repository]
 paths: ["mise.toml", "mise.lock"]
-check: [hardening:check]
+check: [hardening:check-code]
 ---
 
 # mise lock
@@ -23,13 +23,13 @@ each computer, and they are not in the lock.
 ## Fix
 
 1. Write the lock: `mise lock`. It also locks the tools of the task folders
-   of Hardening that the project includes. Run it again after
-   `mise run hardening:update`.
+   of Hardening that the project includes. Run it again when the tools of
+   Hardening change.
 2. Add `mise.lock` to git.
 3. In each workflow that uses `jdx/mise-action`, set `MISE_LOCKED: "1"` in
-   the `env` of the workflow. `hardening:check` reports each step without
+   the `env` of the workflow. `hardening:check-code` reports each step without
    it.
-4. A gh aw workflow: `hardening:check` reads the compiled `.lock.yml`, and
+4. A gh aw workflow: `hardening:check-code` reads the compiled `.lock.yml`, and
    reports the source `.md` first. Set `MISE_LOCKED: "1"` in the `env` of the
    frontmatter, or of the `jdx/mise-action` step in its `steps`. Then
    compile it again: `gh aw compile`.

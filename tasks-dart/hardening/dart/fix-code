@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
-#MISE description="Format the Kotlin code with ktlint and the rule set of Hardening, the files given or all the Kotlin files"
-#MISE tools={java="temurin-25", ktlint="1.8.0"}
+#MISE description="Apply the fixes of the Dart plugin of Hardening, to the files given or to all the Dart files"
 set -euo pipefail
 
 # shellcheck source=tasks/lib/hardening.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/hardening.sh"
 
-# ktlint then reports what it cannot fix.
+# dart fix does not apply the fixes of a plugin: the fix tool does it.
 main() {
   local file
   local -a files=("$@")
+  update_clone "$@"
   require_local
   cd "${PROJECT_PATH}"
   if (($# == 0)); then
     while IFS= read -r -d '' file; do
       files+=("${file}")
-    done < <(git ls-files -z -- '*.kt' '*.kts')
+    done < <(git ls-files -z -- '*.dart')
   fi
   if ((${#files[@]} == 0)); then
     return
   fi
-  build_ruleset
-  ktlint --format --relative --ruleset="${RULESET_PATH}" "${files[@]}"
+  dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
+  dart "${HARDENING_PATH}/tools/dart/bin/fix.dart" "${files[@]}"
 }
 
 main "$@"

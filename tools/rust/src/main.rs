@@ -1,4 +1,4 @@
-//! Checks the order of the Rust code (skills/hardening/rules/order-rust.md), and the `let … else` of
+//! Checks the order of the Rust code (prompts/apply-guidelines/rules/order-rust.md), and the `let … else` of
 //! rule no-else. It reports, and never changes the code.
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
 
@@ -427,7 +427,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     eprintln!(
-        "{} finding(s): see skills/hardening/rules/order-rust.md and no-else.md",
+        "{} finding(s): see prompts/apply-guidelines/rules/order-rust.md and no-else.md",
         findings.len()
     );
     ExitCode::FAILURE

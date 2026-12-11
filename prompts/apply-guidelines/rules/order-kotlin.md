@@ -203,7 +203,7 @@ A sort can also change the behaviour of the code:
 
 ## Fix
 
-`mise run hardening:fix -- <file>` moves what cannot change the behaviour.
+`mise run hardening:fix-code -- <file>` moves what cannot change the behaviour.
 
 - `hardening:declaration-order` checks the order of the file, of the
   classes, of the properties and of the extensions.

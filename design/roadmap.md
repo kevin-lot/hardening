@@ -9,10 +9,10 @@ uses.
 | Language | Format | Custom rules | State |
 |---|---|---|---|
 | Dart | `dart format` | analyzer plugin | Done. |
-| GitHub Actions | none | actionlint, zizmor | `hardening:check` checks with yq, with no fix: the order of the keys, the gate job `check-all-jobs`, the concurrency, the timeouts and `MISE_LOCKED`. |
+| GitHub Actions | none | actionlint, zizmor | `hardening:check-code` checks with yq, with no fix: the order of the keys, the gate job `check-all-jobs`, the concurrency, the timeouts and `MISE_LOCKED`. |
 | Kotlin | ktlint | ktlint rule set, with autocorrect | Done. Add detekt only for a rule that needs the types. |
-| Rust | rustfmt | clippy configuration: `expect_used`, `unwrap_used` | `order-check` (`tools/rust/`, on `syn`) checks the order and `let … else`, with no fix. `hardening:check` runs it, and checks the clippy lints of rule no-unwrap. |
-| Shell | shfmt | shellcheck | `hardening:check` runs shellcheck and shfmt, and checks that `main` is the last function. `hardening:fix` runs shfmt. Long options: an ast-grep rule, with the BSD exceptions. |
+| Rust | rustfmt | clippy configuration: `expect_used`, `unwrap_used` | `order-check` (`tools/rust/`, on `syn`) checks the order and `let … else`, with no fix. `hardening:check-code` runs it, and checks the clippy lints of rule no-unwrap. |
+| Shell | shfmt | shellcheck | `hardening:check-code` runs shellcheck and shfmt, and checks that `main` is the last function. `hardening:fix-code` runs shfmt. Long options: an ast-grep rule, with the BSD exceptions. |
 
 ast-grep is the cheap layer for all languages. Its rules are YAML, on
 tree-sitter, with a `fix`. Use it for simple bans, like a short option.
@@ -29,8 +29,8 @@ Leave the other errors to the agent, with `check: []`. On a Flutter app,
 1. Bulk fixes: when a rule has no automatic fix, an agent fixes the output
    of the linter. The same rule then checks the fix.
 2. A scheduled agent, not done:
-   - It runs `hardening:audit`.
-   - It runs the skill `/hardening` on each project and opens a pull request.
+   - It runs `hardening:audit-github`.
+   - It runs `mise run prompt apply-guidelines` on each project and opens a pull request.
    - It reads the repeated review findings and proposes a new rule with its
      tests.
 

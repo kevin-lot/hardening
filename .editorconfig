@@ -1,4 +1,4 @@
-# Format of the code of Hardening. hardening:update copies the block between
+# Format of the code of Hardening. hardening:fix-code copies the block between
 # the hardening marks into the projects.
 root = true
 
@@ -33,7 +33,7 @@ ktlint_standard_string-template-indent = disabled
 ktlint_standard_function-naming = disabled
 # <<< hardening
 
-# Format of the shell scripts, for the editors. hardening:check gives the same
+# Format of the shell scripts, for the editors. hardening:check-code gives the same
 # options to shfmt (rule shell).
 [{mise-tasks/*,tasks/**,tasks-*/**}]
 binary_next_line = true

@@ -223,7 +223,7 @@ Kotlin:
 
 ## Fix
 
-`mise run hardening:fix -- <file>` moves what cannot change the behaviour.
+`mise run hardening:fix-code -- <file>` moves what cannot change the behaviour.
 
 - `hardening/declaration_order` checks the order of the file, of the types,
   of the class bodies, of the fields and of the getters.

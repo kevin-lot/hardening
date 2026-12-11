@@ -8,17 +8,30 @@ readonly END_MARK="<<< hardening"
 HARDENING_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly HARDENING_PATH
 readonly KOTLIN_PATH="${HARDENING_PATH}/tools/kotlin"
-readonly MANAGED_FILES=".editorconfig .gitignore analysis_options.yaml CLAUDE.md"
+readonly HARDENING_URL="https://github.com/kevin-lot/hardening.git"
+readonly MANAGED_FILES=".editorconfig .gitignore analysis_options.yaml"
 readonly PROJECT_PATH="${MISE_PROJECT_ROOT:-${PWD}}"
 readonly RULESET_PATH="${KOTLIN_PATH}/build/libs/hardening-ktlint.jar"
 readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
-readonly SKILL_PATH=".claude/skills/hardening"
-readonly SUBMODULE_PATH="tools/hardening"
-readonly DART_EXCLUDE="${SUBMODULE_PATH}/**"
-readonly DART_PLUGIN_PATH="${SUBMODULE_PATH}/tools/dart"
+# The end of the line of the Dart plugin path: the path of this computer
+# must not go into a commit.
+readonly DART_PATH_MARK="# hardening: path of this computer"
 # A mark line: a comment of the format around the mark, with any indent.
 readonly BEGIN_REGEX="^[[:space:]]*(#|<!--) ${BEGIN_MARK}( -->)?[[:space:]]*\$"
 readonly END_REGEX="^[[:space:]]*(#|<!--) ${END_MARK}( -->)?[[:space:]]*\$"
+
+# Adds the path of the Dart plugin in the clone to the block of
+# analysis_options.yaml, only while a task runs: remove_dart_path removes it.
+add_dart_path() {
+  local file_path="${PROJECT_PATH}/analysis_options.yaml" tmp_path
+  tmp_path="$(mktemp)"
+  PLUGIN_LINE="    path: ${HARDENING_PATH}/tools/dart ${DART_PATH_MARK}" awk '
+    { print }
+    /^  hardening:[[:space:]]*$/ { print ENVIRON["PLUGIN_LINE"] }
+  ' "${file_path}" >"${tmp_path}"
+  cat "${tmp_path}" >"${file_path}"
+  rm -f "${tmp_path}"
+}
 
 # Builds the ktlint rule set. Gradle does nothing when it is up to date.
 build_ruleset() {
@@ -61,7 +74,15 @@ check_dart_canary() {
   if grep --quiet 'NO_ELSE' <<<"${output}"; then
     return
   fi
-  fail "The Dart plugin of Hardening does not run. Run mise run hardening:update, then restart the analysis server."
+  fail "The Dart plugin of Hardening does not run: ${HARDENING_PATH}/tools/dart. Run mise run hardening:fix-code."
+}
+
+# Fails when a Dart task stopped before it removed the path of this computer.
+check_dart_path_removed() {
+  if ! grep --fixed-strings --quiet -- "${DART_PATH_MARK}" "${PROJECT_PATH}/analysis_options.yaml" 2>/dev/null; then
+    return
+  fi
+  fail "analysis_options.yaml has the path of this computer. Remove the line that ends with: ${DART_PATH_MARK}"
 }
 
 # Fails when a Gradle wrapper has no checksum for its distribution.
@@ -76,7 +97,7 @@ check_gradle_checksum() {
   if [[ -z "${missing}" ]]; then
     return
   fi
-  fail "A Gradle wrapper has no distributionSha256Sum. Run mise run hardening:fix:"$'\n'"${missing}"
+  fail "A Gradle wrapper has no distributionSha256Sum. Run mise run hardening:fix-code:"$'\n'"${missing}"
 }
 
 # Fails when the ktlint rule set does not find a known error.
@@ -91,7 +112,7 @@ check_kotlin_canary() {
   fail "The ktlint rule set of Hardening does not run: ${RULESET_PATH}."
 }
 
-# Fails when a managed file is not as hardening:update writes it.
+# Fails when a managed file is not as hardening:fix-code writes it.
 check_managed_files() {
   local expected_path file status=0
   check_block_first
@@ -115,7 +136,7 @@ check_managed_files() {
   if ((status == 0)); then
     return
   fi
-  fail "A managed file changed. Run mise run hardening:update."
+  fail "A managed file changed. Run mise run hardening:fix-code."
 }
 
 # Fails when the tools of mise are not locked: mise.lock in git, and
@@ -233,7 +254,7 @@ check_shell() {
     fail "shellcheck reports a problem in a shell script (rule shell)."
   fi
   if ! (cd "${PROJECT_PATH}" && run_shfmt --diff "${files[@]}"); then
-    fail "A shell script is not in the format of shfmt. Run mise run hardening:fix (rule shell)."
+    fail "A shell script is not in the format of shfmt. Run mise run hardening:fix-code (rule shell)."
   fi
   found="$(cd "${PROJECT_PATH}" && shell_layout_findings "${files[@]}")"
   if [[ -z "${found}" ]]; then
@@ -318,12 +339,6 @@ ci_findings() {
   done < <(workflow_files)
 }
 
-claude_block() {
-  printf '%s\n' "<!-- ${BEGIN_MARK} -->" \
-    "Load the skill \`/hardening\` before you change code, and follow its last step when the change is done." \
-    "<!-- ${END_MARK} -->"
-}
-
 # The level of a clippy lint in the Cargo.toml of the project: its value,
 # or the level of its table, without its comments. Empty when the lint is
 # not set.
@@ -333,16 +348,11 @@ clippy_level() {
     "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
 }
 
-# The block of analysis_options.yaml in analyzer.exclude.
-dart_exclude_block() {
-  printf '%s\n' "    # ${BEGIN_MARK}" "    - ${DART_EXCLUDE}" "    # ${END_MARK}"
-}
-
 # The block of analysis_options.yaml in plugins. A rule that is false stays
 # false with the comments above it: it is an exception of the project.
 dart_plugin_block() {
   local file_path="$1"
-  printf '%s\n' "  # ${BEGIN_MARK}" "  hardening:" "    path: ${DART_PLUGIN_PATH}" "    diagnostics:"
+  printf '%s\n' "  # ${BEGIN_MARK}" "  hardening:" "    diagnostics:"
   RULES="$(dart_rules)" awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
     $0 ~ begin { on = 1; next }
     $0 ~ end { on = 0; next }
@@ -406,7 +416,7 @@ fix_gradle_checksum() {
 }
 
 gitignore_block() {
-  printf '%s\n' "# ${BEGIN_MARK}" "${SKILL_PATH}" "# ${END_MARK}"
+  printf '%s\n' "# ${BEGIN_MARK}" "mise.local.toml" "# ${END_MARK}"
 }
 
 # Whether the project has a gh aw workflow: a lock file in git, with its
@@ -481,14 +491,23 @@ is_skipped() {
   in_list "$1" "$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true)"
 }
 
-# The languages of the project: the task folders of Hardening that the
-# mise.toml of the project includes, for example tools/hardening/tasks-dart.
-# The file is read, not the environment.
+# The languages of the project: the task folders of Hardening that it
+# includes, for example tasks-dart. An include is a git:: URL, with a ref to
+# test a branch, or the path of a local Hardening in mise.local.toml.
 languages() {
-  local includes
-  includes="$(mise config get --file "${PROJECT_PATH}/mise.toml" task_config.includes 2>/dev/null || true)"
-  { grep --extended-regexp --only-matching "${SUBMODULE_PATH}/tasks-[a-z]+" <<<"${includes}" || true; } \
-    | sed "s|^${SUBMODULE_PATH}/tasks-||" | sort --unique | paste --serial --delimiters=' '
+  local include
+  while IFS= read -r include; do
+    include="${include%\"}"
+    include="${include#\"}"
+    if [[ "${include}" =~ ^git::"${HARDENING_URL}"//tasks-([a-z]+)(\?ref=.+)?$ ]]; then
+      echo "${BASH_REMATCH[1]}"
+      continue
+    fi
+    if [[ "$(realpath --canonicalize-missing "${include}")" =~ ^"${HARDENING_PATH}"/tasks-([a-z]+)$ ]]; then
+      echo "${BASH_REMATCH[1]}"
+    fi
+  done < <(cd "${PROJECT_PATH}" && mise config get task_config.includes 2>/dev/null | grep --extended-regexp --only-matching '"[^"]*"') \
+    | sort --unique | paste --serial --delimiters=' '
 }
 
 # The steps of jdx/mise-action without MISE_LOCKED "1" in their env, the env
@@ -517,6 +536,20 @@ mise_lock_findings() {
       | "  " + strenv(PREFIX) + strenv(FILE) + ":" + (line | tostring) + strenv(SUFFIX) + ": job `" + $job + "`: jdx/mise-action does not install with the lock"
     ' "${PROJECT_PATH}/${file}" | grep --invert-match '^$' || true
   done < <(workflow_files)
+}
+
+# Moves a clone to the last commit of its branch. Fails when the clone
+# does not move: it is up to date, or the remote is not available.
+pull_clone() {
+  local clone_path="$1"
+  if ! git -C "${clone_path}" fetch --quiet origin; then
+    echo "hardening: ${clone_path}: the remote is not available. The tasks use the commit $(git -C "${clone_path}" rev-parse --short HEAD)." >&2
+    return 1
+  fi
+  if [[ "$(git -C "${clone_path}" rev-parse HEAD)" == "$(git -C "${clone_path}" rev-parse '@{upstream}')" ]]; then
+    return 1
+  fi
+  git -C "${clone_path}" merge --ff-only --quiet '@{upstream}'
 }
 
 remove_block() {
@@ -555,6 +588,15 @@ remove_dart_options() {
   rm -f "${file_path}"
 }
 
+# Removes the path of this computer that add_dart_path added.
+remove_dart_path() {
+  local file_path="${PROJECT_PATH}/analysis_options.yaml" tmp_path
+  tmp_path="$(mktemp)"
+  grep --fixed-strings --invert-match -- "${DART_PATH_MARK}" "${file_path}" >"${tmp_path}" || true
+  cat "${tmp_path}" >"${file_path}"
+  rm -f "${tmp_path}"
+}
+
 # Removes the keys analyzer, exclude and plugins when they have no value and
 # no child. The exclude key goes first, then its analyzer key.
 remove_empty_keys() {
@@ -584,12 +626,6 @@ remove_empty_keys() {
     ' "${file_path}" >"${tmp_path}"
     mv "${tmp_path}" "${file_path}"
   done
-}
-
-# Removes the copy of the skill, and the folders of .claude that stay empty.
-remove_skill() {
-  rm -rf "${PROJECT_PATH:?}/${SKILL_PATH}"
-  rmdir "${PROJECT_PATH}/.claude/skills" "${PROJECT_PATH}/.claude" 2>/dev/null || true
 }
 
 # Stops in the CI: the task changes files, and only a person runs it.
@@ -663,6 +699,20 @@ shell_scripts() {
       printf '%s\0' "${file}"
     fi
   done < <(git -C "${PROJECT_PATH}" ls-files -z -- "${pathspecs[@]}")
+}
+
+# mise does not update the clone of a git include, so the tasks do it, once
+# for each command. After a pull, the task runs again with the new code.
+update_clone() {
+  if [[ -n "${HARDENING_UPDATED:-}" || "${HARDENING_PATH}" != */remote-git-tasks-cache/* ]]; then
+    return
+  fi
+  export HARDENING_UPDATED=1
+  if ! pull_clone "${HARDENING_PATH}"; then
+    return
+  fi
+  echo "hardening: Hardening moved to $(git -C "${HARDENING_PATH}" rev-parse --short HEAD)." >&2
+  exec "$0" "$@"
 }
 
 uses_flutter() {
@@ -767,31 +817,27 @@ write_block() {
   mv "${tmp_path}" "${file_path}"
 }
 
-# Writes the two blocks of analysis_options.yaml. YAML keys are unique, so
-# each block goes under its key: analyzer.exclude and plugins.
+# Writes the block of analysis_options.yaml under plugins. The block of an
+# old version under analyzer.exclude goes away.
 write_dart_options() {
-  local exclude_block file_path="$1" plugin_block tmp_path
+  local file_path="$1" plugin_block tmp_path
   touch "${file_path}"
   plugin_block="$(dart_plugin_block "${file_path}")"
-  exclude_block="$(dart_exclude_block)"
   remove_block "${file_path}"
   touch "${file_path}"
+  remove_empty_keys "${file_path}"
   tmp_path="$(mktemp)"
-  EXCLUDE="${exclude_block}" PLUGIN="${plugin_block}" awk '
+  PLUGIN="${plugin_block}" awk '
     { lines[NR] = $0 }
-    /^  exclude:[[:space:]]*$/ && in_analyzer { exclude_line = NR }
-    /^[^[:space:]#]/ { in_analyzer = ($0 ~ /^analyzer:[[:space:]]*$/) }
-    /^analyzer:[[:space:]]*$/ { analyzer_line = NR }
+    /[^[:space:]]/ { last = NR }
     /^plugins:[[:space:]]*$/ { plugins_line = NR }
     END {
-      if (!analyzer_line) { print "analyzer:"; print "  exclude:"; print ENVIRON["EXCLUDE"] }
-      for (n = 1; n <= NR; n++) {
+      count = plugins_line ? NR : last
+      for (n = 1; n <= count; n++) {
         print lines[n]
-        if (n == exclude_line) print ENVIRON["EXCLUDE"]
-        if (n == analyzer_line && !exclude_line) { print "  exclude:"; print ENVIRON["EXCLUDE"] }
         if (n == plugins_line) print ENVIRON["PLUGIN"]
       }
-      if (!plugins_line) { if (NR) print ""; print "plugins:"; print ENVIRON["PLUGIN"] }
+      if (!plugins_line) { if (count) print ""; print "plugins:"; print ENVIRON["PLUGIN"] }
     }
   ' "${file_path}" >"${tmp_path}"
   mv "${tmp_path}" "${file_path}"
@@ -800,7 +846,6 @@ write_dart_options() {
 # Writes the managed files of the project into the folder.
 write_managed_files() {
   local target_path="$1"
-  write_block "${target_path}/CLAUDE.md" "$(claude_block)" top
   write_block "${target_path}/.gitignore" "$(gitignore_block)" end
   # A language that the project does not include anymore loses its block.
   if ! has_language dart && has_block "${target_path}/analysis_options.yaml"; then
@@ -815,14 +860,6 @@ write_managed_files() {
   if has_language kotlin; then
     write_block "${target_path}/.editorconfig" "$(editorconfig_block)" section
   fi
-}
-
-# Copies the skill of the submodule into the project: Claude Code loads it,
-# and git ignores it. The copy replaces the old one, also a link.
-write_skill() {
-  rm -rf "${PROJECT_PATH:?}/${SKILL_PATH}"
-  mkdir -p "${PROJECT_PATH}/.claude/skills"
-  cp -R "${HARDENING_PATH}/skills/hardening" "${PROJECT_PATH}/${SKILL_PATH}"
 }
 
 # Writes the zizmor configuration: the one of the project keeps its

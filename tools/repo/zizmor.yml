@@ -1,4 +1,4 @@
-# The zizmor configuration of the hardening:check task. Each action is
+# The zizmor configuration of the hardening:check-code task. Each action is
 # pinned to a full commit SHA, also the actions of GitHub.
 rules:
   unpinned-uses:

@@ -19,6 +19,7 @@ expect() {
 
 main() {
   local create_pull_requests=false repo
+  update_clone "$@"
   # The GITHUB_TOKEN of the CI cannot read the settings of the administration.
   require_local
   cd "${PROJECT_PATH}"
@@ -34,7 +35,7 @@ main() {
     echo "hardening: ${repo}: the GitHub settings are hardened."
     return
   fi
-  fail "${repo}: change these settings in GitHub (skills/hardening/rules/github-settings.md):"$'\n'"${findings}"
+  fail "${repo}: change these settings in GitHub (prompts/apply-guidelines/rules/github-settings.md):"$'\n'"${findings}"
 }
 
 main "$@"

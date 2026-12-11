@@ -3,7 +3,7 @@ id: github-actions-order
 level: HARD_STYLE
 languages: [repository]
 paths: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
-check: [hardening:check]
+check: [hardening:check-code]
 ---
 
 # GitHub Actions order
@@ -25,7 +25,7 @@ The order of the jobs follows the order in which they run.
 
 ## Fix
 
-Move the keys that `hardening:check` reports. A step starts with its first
+Move the keys that `hardening:check-code` reports. A step starts with its first
 key in alphabetical order, for example `- env:`, then `name:`, then `run:`.
 The tool has no automatic fix: a fix would move the comments.
 

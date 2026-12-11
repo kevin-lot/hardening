@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+#MISE description="Run Claude with the files of a prompt folder of Hardening in its system prompt"
+#USAGE arg "<name>" help="The prompt folder, for example apply-guidelines"
+#USAGE arg "[request]" help="The request to Claude. Without it, the session of Claude is interactive."
+#USAGE flag "--model <model>" help="The model of Claude"
+#USAGE flag "--output <file>" help="Write the prompt to the file, and do not run Claude"
+set -euo pipefail
+
+# shellcheck source=tasks/lib/hardening.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/hardening.sh"
+
+readonly PROMPTS_PATH="${HARDENING_PATH}/prompts"
+
+# The files of the folder, then the files of its subfolders, each level in
+# the order of the names: the steps come before the rules.
+prompt_text() {
+  local file prompt_path="$1"
+  while IFS= read -r -d '' file; do
+    cat "${file}"
+    echo
+  done < <(find "${prompt_path}" -type f -name '*.md' -printf '%d %p\0' \
+    | LC_ALL=C sort --key=1,1n --key=2 --zero-terminated \
+    | cut --delimiter=' ' --fields=2- --zero-terminated)
+}
+
+main() {
+  local prompt_path text
+  local -a claude_options=()
+  update_clone "$@"
+  prompt_path="${PROMPTS_PATH}/${usage_name:?}"
+  if [[ ! -d "${prompt_path}" ]]; then
+    fail "No prompt ${usage_name}. The prompts: $(find "${PROMPTS_PATH}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | paste --serial --delimiters=' ')"
+  fi
+  text="$(prompt_text "${prompt_path}")"
+  if [[ -n "${usage_output:-}" ]]; then
+    printf '%s\n' "${text}" >"${usage_output}"
+    return
+  fi
+  if [[ -n "${usage_model:-}" ]]; then
+    claude_options+=(--model "${usage_model}")
+  fi
+  if [[ -n "${usage_request:-}" ]]; then
+    exec claude --append-system-prompt "${text}" "${claude_options[@]}" --print "${usage_request}"
+  fi
+  exec claude --append-system-prompt "${text}" "${claude_options[@]}"
+}
+
+main "$@"
