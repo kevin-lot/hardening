@@ -492,14 +492,14 @@ is_skipped() {
 }
 
 # The languages of the project: the task folders of Hardening that it
-# includes, for example tasks-dart. An include is a git:: URL, or the path of
-# a local Hardening in mise.local.toml.
+# includes, for example tasks-dart. An include is a git:: URL, with a ref to
+# test a branch, or the path of a local Hardening in mise.local.toml.
 languages() {
   local include
   while IFS= read -r include; do
     include="${include%\"}"
     include="${include#\"}"
-    if [[ "${include}" =~ ^git::"${HARDENING_URL}"//tasks-([a-z]+)$ ]]; then
+    if [[ "${include}" =~ ^git::"${HARDENING_URL}"//tasks-([a-z]+)(\?ref=.+)?$ ]]; then
       echo "${BASH_REMATCH[1]}"
       continue
     fi

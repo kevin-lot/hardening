@@ -452,9 +452,10 @@ test_languages_from_git_includes() {
   printf '%s\n' '[task_config]' 'includes = [' '  "mise-tasks",' \
     '  "git::https://github.com/kevin-lot/hardening.git//tasks",' \
     '  "git::https://github.com/kevin-lot/hardening.git//tasks-dart",' \
+    '  "git::https://github.com/kevin-lot/hardening.git//tasks-kotlin?ref=feat/test",' \
     '  "git::https://github.com/other/hardening.git//tasks-rust",' ']' >"${project_path}/mise.toml"
   languages="$(run_in "${project_path}" languages)"
-  if [[ "${languages}" == "dart" ]]; then
+  if [[ "${languages}" == "dart kotlin" ]]; then
     return
   fi
   echo "FAIL: languages of the git includes: ${languages}" >&2
