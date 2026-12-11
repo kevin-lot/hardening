@@ -50,45 +50,58 @@ includes = [
 
 ### The tasks
 
+Hardening keeps few tasks:
+
+| Task | What it does |
+|---|---|
+| `hardening:check` | It checks the managed blocks, the reasons of the exceptions and the rules of the repository, then runs the check of each included language. |
+| `hardening:fix` | It writes the managed blocks, then runs the fix of each included language. |
+| `hardening:<language>:check`, `hardening:<language>:fix` | The check and the fix of one language, in the folder of the language (decision 0002). |
+| `prompt <name>` | It runs Claude with a prompt folder (see "The prompts"). |
+
 - `languages()` reads the languages from the `git::` includes.
-- `hardening:update` writes the last commit of `main` (`git ls-remote`) in
-  the `ref` of each include, then writes the managed files. It does not move
-  a submodule.
 - `hardening:check` fails when the includes do not all have the same `ref`.
-- A new task, `hardening:install`, writes for Dart
-  `.hardening/analysis_options.yaml`, with the absolute path of the plugin in
-  the clone of mise. Git ignores `.hardening/`.
-- `hardening:update` and `hardening:check` run `hardening:install` first.
+- The tasks `hardening:install`, `hardening:update` and `hardening:uninstall`
+  stop:
+  - No file of the computer is necessary: the tasks find all in the clone of
+    mise.
+  - An old managed block is a finding of `hardening:check`, and
+    `hardening:fix` writes it again.
+  - A removal of Hardening is a list of steps in the docs.
+- Open point: `hardening:audit` stays a task, or `hardening:check` runs it
+  out of the CI.
+- Open point: who changes the `ref` for a new commit of Hardening.
 
 ### The workflows
 
 | Who | Steps |
 |---|---|
 | A person, first time | `git clone`, `mise install`, `mise run check` |
-| A person, update of Hardening | `mise run hardening:update`, then a commit of `mise.toml` and of the managed files |
+| A person, new commit of Hardening | a new `ref` in `mise.toml`, `mise run hardening:fix`, then a commit |
 | A person, after a pull | `mise run check`: mise clones the new commit when the `ref` changed |
-| The CI | checkout without submodules, `mise install`, `mise run check` |
 | A person, a change with Claude | `mise run prompt apply-guidelines` |
+| The CI | checkout without submodules, `mise install`, `mise run check` |
 | A gh aw workflow | a step `mise run prompt <name> --output /tmp/gh-aw/agent/<name>.md`, then the agent reads this file |
 
 ### The plugin of Dart
 
 `analysis_options.yaml` gives the plugin with a `path:`. The clone of mise
 has an absolute path, different on each computer, so the file in git cannot
-give it. Thus:
+give it. `dart analyze` has no option for another options file. Thus the Dart
+tasks write the plugin only while they run:
 
-- `hardening:install` writes `.hardening/analysis_options.yaml`, with the
-  block `plugins` of Hardening and the absolute path of `tools/dart` in the
-  clone. Git ignores `.hardening/`.
-- The managed block of `analysis_options.yaml` adds this file to its
-  `include` list. The list keeps the other includes of the project, for
-  example `package:flutter_lints/flutter.yaml`.
-- Before the first `hardening:install`, the file is missing. The analyzer
-  then gives the warning `include_file_not_found`: the editor and
-  `dart analyze` show it.
+1. They write the block `plugins` of Hardening between the marks
+   `>>> hardening` and `<<< hardening` in `analysis_options.yaml`, with the
+   absolute path of `tools/dart` in the clone.
+2. They run the analyzer or the fixes.
+3. They remove the block. A `trap` on `EXIT` removes it also after an
+   interruption.
 
-We tested it with Dart 3.14.2: the plugin in an included file, in a list of
-two includes, gives `no_else`.
+- Before step 1, `hardening:check` fails when the file has the marks: a block
+  from an interruption must not go into a commit.
+- `check_dart_canary` fails when the plugin does not load. Thus a missing
+  plugin is not a silent pass.
+- The editor does not get the plugin. Claude gets the rules in its prompt.
 
 ### The prompts
 
@@ -122,6 +135,10 @@ the rules, and found an `else` with the rule `no-else`, with no file read.
 
 ## Other options
 
+- A file that git ignores, `.hardening/analysis_options.yaml`, with the path
+  of the plugin, in the `include` list of `analysis_options.yaml`: a task must
+  write it before the first analysis. It works (tested with Dart 3.14.2), but
+  it needs a task `hardening:install`.
 - A link `.hardening` to the clone of mise: the same result, but a link does
   not work the same on each system.
 - Publish the plugin of Dart on pub.dev: each change of the plugin needs a
