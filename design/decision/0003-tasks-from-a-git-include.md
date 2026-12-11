@@ -54,23 +54,25 @@ Hardening keeps few tasks:
 
 | Task | What it does |
 |---|---|
-| `hardening:check` | It checks the managed blocks, the reasons of the exceptions and the rules of the repository, then runs the check of each included language. |
-| `hardening:fix` | It writes the managed blocks, then runs the fix of each included language. |
-| `hardening:<language>:check`, `hardening:<language>:fix` | The check and the fix of one language, in the folder of the language (decision 0002). |
+| `hardening:check-code` | It checks the managed blocks, the reasons of the exceptions and the rules of the repository, then runs the check of each included language. |
+| `hardening:fix-code` | It writes the managed blocks, then runs the fix of each included language. |
+| `hardening:<language>:check-code`, `hardening:<language>:fix-code` | The check and the fix of one language, in the folder of the language (decision 0002). |
 | `prompt <name>` | It runs Claude with a prompt folder (see "The prompts"). |
 | `hardening:audit-github` | It reads the GitHub settings of the repository, and changes nothing. It runs only on a computer: the token of the CI cannot read these settings. It was `hardening:audit`. |
 
 - `languages()` reads the languages from the `git::` includes.
-- `hardening:check` fails when the includes do not all have the same `ref`.
+- `hardening:check-code` fails when the includes do not all have the same `ref`.
 - The tasks `hardening:install`, `hardening:update` and `hardening:uninstall`
   stop:
   - No file of the computer is necessary: the tasks find all in the clone of
     mise.
-  - An old managed block is a finding of `hardening:check`, and
-    `hardening:fix` writes it again.
+  - An old managed block is a finding of `hardening:check-code`, and
+    `hardening:fix-code` writes it again.
   - A removal of Hardening is a list of steps in the docs.
 - The name of a task is a verb and an object, for example `audit-github`:
-  a verb alone does not tell what the task does.
+  a verb alone does not tell what the task does. Thus `hardening:check` and
+  `hardening:fix` become `hardening:check-code` and `hardening:fix-code`, and
+  the same for the tasks of each language.
 - Open point: who changes the `ref` for a new commit of Hardening.
 
 ### The workflows
@@ -78,7 +80,7 @@ Hardening keeps few tasks:
 | Who | Steps |
 |---|---|
 | A person, first time | `git clone`, `mise install`, `mise run check` |
-| A person, new commit of Hardening | a new `ref` in `mise.toml`, `mise run hardening:fix`, then a commit |
+| A person, new commit of Hardening | a new `ref` in `mise.toml`, `mise run hardening:fix-code`, then a commit |
 | A person, after a pull | `mise run check`: mise clones the new commit when the `ref` changed |
 | A person, a change with Claude | `mise run prompt apply-guidelines` |
 | The CI | checkout without submodules, `mise install`, `mise run check` |
@@ -98,7 +100,7 @@ tasks write the plugin only while they run:
 3. They remove the block. A `trap` on `EXIT` removes it also after an
    interruption.
 
-- Before step 1, `hardening:check` fails when the file has the marks: a block
+- Before step 1, `hardening:check-code` fails when the file has the marks: a block
   from an interruption must not go into a commit.
 - `check_dart_canary` fails when the plugin does not load. Thus a missing
   plugin is not a silent pass.
