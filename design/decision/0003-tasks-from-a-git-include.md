@@ -24,8 +24,8 @@ Before this decision:
 
 ### The include
 
-A project includes each task folder of Hardening with a `git::` URL. The
-`ref` of the URL is the commit of Hardening that the project uses:
+A project includes each task folder of Hardening with a `git::` URL, with
+no `ref`: the project always uses the last commit of `main`.
 
 ```toml
 [settings]
@@ -34,19 +34,41 @@ experimental = true
 
 [task_config]
 includes = [
-  "git::https://github.com/kevin-lot/hardening.git//tasks?ref=<commit>",
-  "git::https://github.com/kevin-lot/hardening.git//tasks-dart?ref=<commit>",
+  "git::https://github.com/kevin-lot/hardening.git//tasks",
+  "git::https://github.com/kevin-lot/hardening.git//tasks-dart",
 ]
 ```
 
-- mise clones all of Hardening at this commit in its cache
+- mise clones all of Hardening, branch `main`, in its cache
   (`~/.cache/mise/remote-git-tasks-cache/`). The tasks find `tasks/lib`,
   `tools/` and `prompts/` there.
+- mise does not update this clone: after the first clone, it keeps the same
+  commit. Thus each task of Hardening updates the clone first:
+  1. `git fetch` in the clone, then a compare with `origin/main`.
+  2. When the clone is behind, `git pull --ff-only`, then the task runs again
+     with the new code.
+
+  mise has no setting to update a remote include, so the tasks do it.
 - Hardening is public: the clone needs no token.
 - `mise lock` locks the tools in the `#MISE tools=` headers of the included
   tasks. Thus `MISE_LOCKED` stays as before.
 - We tested the include, `mise lock` and `hardening:check` with
-  mise 2026.12.6.
+  mise 2026.12.6. We also tested that mise does not update the clone.
+
+### A local Hardening for a test
+
+To test a change of Hardening in a project, the project gives the path of the
+local checkout in `mise.local.toml`:
+
+```toml
+[task_config]
+includes = ["/path/to/hardening/tasks", "/path/to/hardening/tasks-dart"]
+```
+
+- The `includes` of `mise.local.toml` replace the `includes` of `mise.toml`.
+  mise does not join them. We tested it with mise 2026.12.6.
+- To go back to the `git::` includes, remove the file.
+- The managed block of `.gitignore` has `mise.local.toml`.
 
 ### The tasks
 
@@ -60,8 +82,8 @@ Hardening keeps few tasks:
 | `prompt <name>` | It runs Claude with a prompt folder (see "The prompts"). |
 | `hardening:audit-github` | It reads the GitHub settings of the repository, and changes nothing. It runs only on a computer: the token of the CI cannot read these settings. It was `hardening:audit`. |
 
-- `languages()` reads the languages from the `git::` includes.
-- `hardening:check-code` fails when the includes do not all have the same `ref`.
+- `languages()` reads the languages from the includes: a `git::` URL or a
+  local path.
 - The tasks `hardening:install`, `hardening:update` and `hardening:uninstall`
   stop:
   - No file of the computer is necessary: the tasks find all in the clone of
@@ -73,15 +95,14 @@ Hardening keeps few tasks:
   a verb alone does not tell what the task does. Thus `hardening:check` and
   `hardening:fix` become `hardening:check-code` and `hardening:fix-code`, and
   the same for the tasks of each language.
-- Open point: who changes the `ref` for a new commit of Hardening.
 
 ### The workflows
 
 | Who | Steps |
 |---|---|
 | A person, first time | `git clone`, `mise install`, `mise run check` |
-| A person, new commit of Hardening | a new `ref` in `mise.toml`, `mise run hardening:fix-code`, then a commit |
-| A person, after a pull | `mise run check`: mise clones the new commit when the `ref` changed |
+| A person, new commit of Hardening | nothing: the next task updates the clone. When a managed block changed, `mise run hardening:fix-code`, then a commit |
+| A person, a test of a local Hardening | the includes of the local checkout in `mise.local.toml` |
 | A person, a change with Claude | `mise run prompt apply-guidelines` |
 | The CI | checkout without submodules, `mise install`, `mise run check` |
 | A gh aw workflow | a step `mise run prompt <name> --output /tmp/gh-aw/agent/<name>.md`, then the agent reads this file |
@@ -146,6 +167,8 @@ the rules, and found an `else` with the rule `no-else`, with no file read.
   not work the same on each system.
 - Publish the plugin of Dart on pub.dev: each change of the plugin needs a
   new version.
+- A `ref` with a commit in each include: each new commit of Hardening needs a
+  change in each project, and a project can stay on an old commit.
 - Keep the submodule: a person must run `git submodule update` after each
   pull, and the CI and the gh aw workflow must fetch it.
 - A task of the project that clones Hardening at a commit kept in `[vars]`
@@ -164,11 +187,12 @@ the rules, and found an `else` with the rule `no-else`, with no file read.
 
 - A project has no submodule `tools/hardening`, and its CI checkout needs
   no submodules.
-- The commit of Hardening is in `mise.toml` only. A change of this commit is
-  a change of `mise.toml`.
+- Each project uses the last commit of `main` of Hardening, also in the CI.
+  A bad commit of Hardening makes the check of each project fail: test a
+  change of Hardening on a project with `mise.local.toml` before the merge.
 - The project depends on an experimental feature of mise. A new version of
   mise can change it: test the include before an upgrade of mise.
-- mise makes one clone for each repository and commit. The includes of the
+- mise makes one clone for each repository and `ref`. The includes of the
   languages use the same clone. We tested it with mise 2026.12.6.
 - The block of `CLAUDE.md` and the copy in `.claude/skills/` stop. A session
   of Claude that does not start from `mise run prompt` does not get the
