@@ -52,9 +52,13 @@ includes = [
   the `ref` of each include, then writes the managed files. It does not move
   a submodule.
 - `hardening:check` fails when the includes do not all have the same `ref`.
-- A new task, `hardening:skill`, copies the skill to
-  `.claude/skills/hardening`. `hardening:update` runs it. A gh aw workflow
-  runs it in a step before the agent.
+- A new task, `hardening:install`, writes the files of the computer that git
+  ignores, from the clone of mise:
+  - the skill, in `.claude/skills/hardening`;
+  - for Dart, `.hardening/analysis_options.yaml`, with the absolute path of
+    the plugin in the clone.
+- `hardening:update` and `hardening:check` run `hardening:install` first. A
+  gh aw workflow runs it in a step before the agent.
 
 ### The workflows
 
@@ -64,23 +68,33 @@ includes = [
 | A person, update of Hardening | `mise run hardening:update`, then a commit of `mise.toml` and of the managed files |
 | A person, after a pull | `mise run check`: mise clones the new commit when the `ref` changed |
 | The CI | checkout without submodules, `mise install`, `mise run check` |
-| A gh aw workflow | a step `mise run hardening:skill`, then the agent |
+| A gh aw workflow | a step `mise run hardening:install`, then the agent |
 
-### Open point: the plugin of Dart
+### The plugin of Dart
 
-`analysis_options.yaml` gives the plugin with a `path:`. The cache of mise
-is an absolute path, different on each computer. Thus the file in git cannot
-give it. The options:
+`analysis_options.yaml` gives the plugin with a `path:`. The clone of mise
+has an absolute path, different on each computer, so the file in git cannot
+give it. Thus:
 
-- A task of Hardening writes a link `.hardening` to the cache, and git
-  ignores it. `analysis_options.yaml` gives `.hardening/tools/dart`. The
-  editor finds the plugin only after the first run of a task of Hardening.
-- Publish the plugin on pub.dev, at the version of the commit.
+- `hardening:install` writes `.hardening/analysis_options.yaml`, with the
+  block `plugins` of Hardening and the absolute path of `tools/dart` in the
+  clone. Git ignores `.hardening/`.
+- The managed block of `analysis_options.yaml` adds this file to its
+  `include` list. The list keeps the other includes of the project, for
+  example `package:flutter_lints/flutter.yaml`.
+- Before the first `hardening:install`, the file is missing. The analyzer
+  then gives the warning `include_file_not_found`: the editor and
+  `dart analyze` show it.
 
-This decision stays a draft until this point has an answer.
+We tested it with Dart 3.14.2: the plugin in an included file, in a list of
+two includes, gives `no_else`.
 
 ## Other options
 
+- A link `.hardening` to the clone of mise: the same result, but a link does
+  not work the same on each system.
+- Publish the plugin of Dart on pub.dev: each change of the plugin needs a
+  new version.
 - Keep the submodule: a person must run `git submodule update` after each
   pull, and the CI and the gh aw workflow must fetch it.
 - A task of the project that clones Hardening at a commit kept in `[vars]`
