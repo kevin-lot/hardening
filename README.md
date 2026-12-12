@@ -49,8 +49,8 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
    ```
 
 To test a local Hardening in a project, write its includes in
-`mise.local.toml`. They replace the includes of `mise.toml`, and git ignores
-the file:
+`mise.local.toml`. They replace the includes of `mise.toml`. Do not commit the
+file:
 
 ```toml
 [task_config]
@@ -67,8 +67,7 @@ includes = ["mise-tasks", "/path/to/hardening/tasks", "/path/to/hardening/tasks-
 | `prompt <name>` | Runs Claude with the files of `prompts/<name>/` in its system prompt. With a request, Claude does it and stops. With `--output <file>`, it writes the prompt to the file. |
 
 The managed parts are blocks between the marks `>>> hardening` and
-`<<< hardening`, in `.editorconfig`, `.gitignore` and
-`analysis_options.yaml`. Outside the blocks, the project is free.
+`<<< hardening`, in `.editorconfig` and `analysis_options.yaml`. Outside the blocks, the project is free.
 
 To remove Hardening, remove the blocks and the includes of Hardening.
 

@@ -9,7 +9,7 @@ HARDENING_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly HARDENING_PATH
 readonly KOTLIN_PATH="${HARDENING_PATH}/tools/kotlin"
 readonly HARDENING_URL="https://github.com/kevin-lot/hardening.git"
-readonly MANAGED_FILES=".editorconfig .gitignore analysis_options.yaml"
+readonly MANAGED_FILES=".editorconfig analysis_options.yaml"
 readonly PROJECT_PATH="${MISE_PROJECT_ROOT:-${PWD}}"
 readonly RULESET_PATH="${KOTLIN_PATH}/build/libs/hardening-ktlint.jar"
 readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
@@ -415,10 +415,6 @@ fix_gradle_checksum() {
   done
 }
 
-gitignore_block() {
-  printf '%s\n' "# ${BEGIN_MARK}" "mise.local.toml" "# ${END_MARK}"
-}
-
 # Whether the project has a gh aw workflow: a lock file in git, with its
 # source in git. gh aw opens its pull requests with the token of the workflow.
 has_agentic_workflow() {
@@ -785,11 +781,12 @@ workflow_source() {
 wrapper_properties() {
   git -C "${PROJECT_PATH}" ls-files -- ':(glob)**/gradle/wrapper/gradle-wrapper.properties'
 }
-# Replaces the managed block, or puts it in its place: before the first
-# section and its comments, at the top or at the end. In .editorconfig, the
-# last section wins, so the exceptions of the project must come after it.
+
+# Replaces the managed block of .editorconfig, or puts it before the first
+# section and its comments. The last section wins, so the exceptions of the
+# project must come after it.
 write_block() {
-  local block="$2" file_path="$1" place="$3" tmp_path
+  local block="$2" file_path="$1" tmp_path
   if [[ ! -f "${file_path}" ]]; then
     printf '%s\n' "${block}" >"${file_path}"
     return
@@ -804,10 +801,9 @@ write_block() {
     mv "${tmp_path}" "${file_path}"
     return
   fi
-  BLOCK="${block}" awk -v place="${place}" '
-    NR == 1 && place == "top" { print ENVIRON["BLOCK"]; print ""; done = 1 }
-    !done && place == "section" && /^[[:space:]]*#/ { held = held $0 "\n"; next }
-    !done && place == "section" && /^\[/ { print ENVIRON["BLOCK"]; print ""; done = 1 }
+  BLOCK="${block}" awk '
+    !done && /^[[:space:]]*#/ { held = held $0 "\n"; next }
+    !done && /^\[/ { print ENVIRON["BLOCK"]; print ""; done = 1 }
     { printf "%s", held; held = ""; print }
     END {
       printf "%s", held
@@ -846,7 +842,6 @@ write_dart_options() {
 # Writes the managed files of the project into the folder.
 write_managed_files() {
   local target_path="$1"
-  write_block "${target_path}/.gitignore" "$(gitignore_block)" end
   # A language that the project does not include anymore loses its block.
   if ! has_language dart && has_block "${target_path}/analysis_options.yaml"; then
     remove_dart_options "${target_path}/analysis_options.yaml"
@@ -858,7 +853,7 @@ write_managed_files() {
     write_dart_options "${target_path}/analysis_options.yaml"
   fi
   if has_language kotlin; then
-    write_block "${target_path}/.editorconfig" "$(editorconfig_block)" section
+    write_block "${target_path}/.editorconfig" "$(editorconfig_block)"
   fi
 }
 

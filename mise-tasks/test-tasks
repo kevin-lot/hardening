@@ -373,19 +373,6 @@ test_fix_is_stable() {
   run_in "${project_path}" check_managed_files >/dev/null
 }
 
-test_gitignore_block_goes_at_the_end() {
-  local project_path
-  project_path="$(new_project)"
-  printf '%s\n' 'build/' >"${project_path}/.gitignore"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ "$(head -n 1 "${project_path}/.gitignore")" != "build/" || "$(tail -n 1 "${project_path}/.gitignore")" != "# <<< hardening" ]]; then
-    echo "FAIL: the block is not at the end of .gitignore" >&2
-    cat "${project_path}/.gitignore" >&2
-    exit 1
-  fi
-  run_in "${project_path}" check_managed_files >/dev/null
-}
-
 test_gradle_checksum_is_needed() {
   local project_path properties_path
   project_path="$(new_project)"
@@ -609,19 +596,13 @@ test_removal_keeps_the_exceptions() {
   local project_path
   project_path="$(new_project dart kotlin)"
   printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
-  printf '%s\n' 'build/' >"${project_path}/.gitignore"
   run_in "${project_path}" write_managed_files "${project_path}"
   printf '%s\n' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled' >>"${project_path}/.editorconfig"
   run_in "${project_path}" remove_block "${project_path}/.editorconfig"
-  run_in "${project_path}" remove_block "${project_path}/.gitignore"
   run_in "${project_path}" remove_dart_options "${project_path}/analysis_options.yaml"
   assert_not_contains "${project_path}/.editorconfig" "# >>> hardening"
   assert_contains "${project_path}/.editorconfig" "ktlint_hardening_no-else = disabled"
   assert_missing "${project_path}/analysis_options.yaml"
-  if [[ "$(cat "${project_path}/.gitignore")" != "build/" ]]; then
-    echo "FAIL: .gitignore is not as before" >&2
-    exit 1
-  fi
   if [[ "$(cat "${project_path}/.editorconfig")" != "$(printf '%s\n' 'root = true' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled')" ]]; then
     echo "FAIL: .editorconfig is not as before" >&2
     cat "${project_path}/.editorconfig" >&2

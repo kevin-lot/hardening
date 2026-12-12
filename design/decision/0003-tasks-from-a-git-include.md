@@ -68,7 +68,8 @@ includes = ["/path/to/hardening/tasks", "/path/to/hardening/tasks-dart"]
 - The `includes` of `mise.local.toml` replace the `includes` of `mise.toml`.
   mise does not join them. We tested it with mise 2026.12.6.
 - To go back to the `git::` includes, remove the file.
-- The managed block of `.gitignore` has `mise.local.toml`.
+- Hardening does not write `.gitignore`: the developer chooses the includes,
+  and how git ignores `mise.local.toml`.
 
 ### The tasks
 
