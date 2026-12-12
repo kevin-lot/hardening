@@ -15,20 +15,22 @@ can decide. You find the rest, because you understand the code.
   small enough for a review. The next run does the rest. If the project already follows the rules,
   change nothing.
 
-In the two cases, `mise run hardening:check-code` passes. In Hardening itself, it is
-`mise run check`.
+In the two cases, `mise run check` passes: it runs the tests, and the rules
+that a tool can check. If it already failed before your change, add no new finding.
 
 ## How to work
 
 Read the rules, then look at the project. Start with what protects it the most, and with what no
 tool finds: the rules with `check: []`, and the parts of the other rules that need to understand
-the code. `mise run hardening:fix-code` does the automatic fixes. It does not exist in Hardening itself.
+the code. `mise run hardening:fix-code` does the automatic fixes. Do not use it in Hardening
+itself.
 
 Before you finish, read your diff again like a reviewer. Is each comment short, in English, and does
 it tell why? Does each order that is not alphabetical have a reason?
 
-With no other task, work in a worktree, and finish with a pull request. The user reviews there: tell
-the rules that you applied, and what you left, with the reason.
+With no other task, start from the last commit of `main` on GitHub, and finish with a pull request.
+The user reviews there: tell the rules that you applied, and what you left, with the reason. On the
+computer of the user, work in a worktree, in `../.worktrees/`, and remove it after the merge.
 
 When a rule leaves a doubt, ask the user. If no user can answer, leave the code as it is and tell it
 in the pull request.
