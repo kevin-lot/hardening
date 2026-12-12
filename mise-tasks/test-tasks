@@ -570,6 +570,27 @@ test_mise_locked_on_each_step() {
   fi
 }
 
+# The projects copy the models: a model that breaks a rule breaks each project.
+test_models_follow_the_workflow_rules() {
+  local models_path="${REPO_PATH}/prompts/align-workflows/models" project_path setting workflows_path
+  project_path="$(new_project)"
+  workflows_path="${project_path}/.github/workflows"
+  mkdir -p "${workflows_path}"
+  # The backticks are the marks of the code block, not commands.
+  # shellcheck disable=SC2016
+  sed -n '/^```yaml$/,/^```$/{//!p;}' "${models_path}/ci.md" >"${workflows_path}/ci.yml"
+  git -C "${project_path}" add .github
+  assert_contains "${workflows_path}/ci.yml" "check-all-jobs:"
+  run_in "${project_path}" check_ci
+  run_in "${project_path}" check_workflow_order
+  actionlint "${workflows_path}/ci.yml"
+  zizmor --offline --quiet "${workflows_path}/ci.yml"
+  # gh aw is not in the CI, so nothing compiles the model of the agent here.
+  for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' '  timeout: 1800'; do
+    assert_contains "${models_path}/dependencies-agent.md" "${setting}"
+  done
+}
+
 test_prompt_puts_the_steps_first() {
   local output_path="${TESTS_PATH}/prompt.md"
   usage_name=apply-guidelines usage_output="${output_path}" "${REPO_PATH}/tasks/prompt"
@@ -580,6 +601,12 @@ test_prompt_puts_the_steps_first() {
   fi
   assert_contains "${output_path}" "# No else"
   assert_contains "${output_path}" "# Short comments"
+  usage_name=align-workflows usage_output="${output_path}" "${REPO_PATH}/tasks/prompt"
+  if [[ "$(head -n 1 "${output_path}")" != "# Align the workflows" ]]; then
+    echo "FAIL: the prompt does not start with the steps" >&2
+    exit 1
+  fi
+  assert_contains "${output_path}" "# Model: the dependency agent"
   if usage_name=missing usage_output="${output_path}" "${REPO_PATH}/tasks/prompt" 2>/dev/null; then
     echo "FAIL: a prompt with no folder passes" >&2
     exit 1
