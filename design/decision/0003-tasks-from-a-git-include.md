@@ -130,7 +130,7 @@ tasks write the plugin only while they run:
 
   | Folder | What Claude does |
   |---|---|
-  | `align-design` | It makes the design docs true, with no copy and with one index of links, `design/INDEX.md`, in a worktree, then opens a pull request. |
+  | `align-design-and-doc` | It makes `design/` and `doc/` true, with no copy and with one index of links each, in a worktree, then opens a pull request. |
   | `align-workflows` | It makes the GitHub Actions workflows follow the models of Hardening, in a worktree, then opens a pull request. |
   | `apply-guidelines` | It brings the whole project closer to the rules, then opens a pull request. With another task, it applies the rules only to the code of this task. |
 
