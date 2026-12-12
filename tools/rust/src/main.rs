@@ -3,12 +3,19 @@
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
 
 use std::collections::HashSet;
+use std::io::{self, Write as _};
 use std::path::Path;
 use std::process::ExitCode;
+use std::{env, fs, ptr};
 
+use proc_macro2::Span;
 use quote::ToTokens as _;
 use syn::spanned::Spanned as _;
 use syn::visit::{self, Visit};
+use syn::{Arm, Pat};
+
+/// The exit code when a folder cannot be read: the code of a panic, not the code of a finding.
+const UNREADABLE: u8 = 101;
 
 /// The sort key of a match arm: integers by value, then the other patterns by text.
 type ArmKey = (bool, i128, String);
@@ -22,22 +29,40 @@ struct Checker {
 }
 
 impl Checker {
+    /// Reports the arms of a match that are not in order.
+    fn check_arms(&mut self, arms: &[Arm]) {
+        let keys = match arm_keys(arms) {
+            None => return,
+            Some(keys) => keys,
+        };
+        let [((.., first), _), ((.., second), at)] = match keys
+            .array_windows()
+            .find(|[(first, _), (second, _)]| return first > second)
+        {
+            None => return,
+            Some(pair) => pair,
+        };
+        let message = format!("match arm `{second}` comes before `{first}`");
+        self.report(*at, &message);
+    }
+
     /// Reports the first entry of `entries` that is not where the order puts it.
     fn check_entries(&mut self, entries: &[Entry]) {
-        let expected = expected_order(entries);
-        let (found, wanted) = match (0..entries.len())
-            .map(|at| (at, expected[at]))
-            .find(|(at, wanted)| at != wanted)
+        let order = expected_order(entries);
+        let (found, wanted) = match entries
+            .iter()
+            .zip(order)
+            .find(|&(found, wanted)| return !ptr::eq(found, wanted))
         {
-            Some((found, wanted)) => (found, wanted),
-            _ => return,
+            None => return,
+            Some(pair) => pair,
         };
         let message = format!(
             "{} is out of order: {} comes here",
-            entries[found].label(),
-            entries[wanted].label()
+            found.label(),
+            wanted.label()
         );
-        self.report(entries[found].line, &message);
+        self.report(found.line, &message);
     }
 
     /// Reports the named fields of `fields` that are not in alphabetical order.
@@ -46,8 +71,8 @@ impl Checker {
             let names: Vec<_> = named
                 .named
                 .iter()
-                .filter_map(|f| f.ident.as_ref())
-                .map(|i| (i.to_string(), line(i.span())))
+                .filter_map(|field| return field.ident.as_ref())
+                .map(|ident| return (ident.to_string(), line(ident.span())))
                 .collect();
             self.check_names(&names, "field");
         }
@@ -55,18 +80,21 @@ impl Checker {
 
     /// Reports names that are not in alphabetical order.
     fn check_names(&mut self, names: &[(String, usize)], what: &str) {
-        let pair = match names.windows(2).find(|pair| pair[0].0 > pair[1].0) {
+        let [(first, _), (second, at)] = match names
+            .array_windows()
+            .find(|[(first, _), (second, _)]| return first > second)
+        {
             None => return,
             Some(pair) => pair,
         };
-        let message = format!("{what} `{}` comes before `{}`", pair[1].0, pair[0].0);
-        self.report(pair[1].1, &message);
+        let message = format!("{what} `{second}` comes before `{first}`");
+        self.report(*at, &message);
     }
 
     /// Whether a comment `// order-check: keep` is just above one of the lines from `first` to
     /// `last`.
     fn is_kept(&self, first: usize, last: usize) -> bool {
-        (first..=last).any(|at| self.kept.contains(&at.saturating_sub(1)))
+        return (first..=last).any(|at| return self.kept.contains(&at.saturating_sub(1)));
     }
 
     fn report(&mut self, line: usize, message: &str) {
@@ -76,98 +104,97 @@ impl Checker {
 }
 
 impl Visit<'_> for Checker {
-    fn visit_expr_match(&mut self, node: &syn::ExprMatch) {
-        let at = line(node.match_token.span);
-        if let Some(keys) = arm_keys(&node.arms).filter(|_| !self.is_kept(at, at)) {
-            let pair = match keys.windows(2).find(|pair| pair[0].0 > pair[1].0) {
-                None => {
-                    visit::visit_expr_match(self, node);
-                    return;
-                }
-                Some(pair) => pair,
-            };
-            let message = format!("match arm `{}` comes before `{}`", pair[1].0.2, pair[0].0.2);
-            self.report(pair[1].1, &message);
+    fn visit_expr_match(&mut self, i: &syn::ExprMatch) {
+        let at = line(i.match_token.span);
+        if !self.is_kept(at, at) {
+            self.check_arms(&i.arms);
         }
-        visit::visit_expr_match(self, node);
+        visit::visit_expr_match(self, i);
     }
 
     /// Rust runs the values of a struct literal in the order of the text: a literal with a value
     /// that runs code keeps its order.
-    fn visit_expr_struct(&mut self, node: &syn::ExprStruct) {
-        let at = line(node.path.span());
-        if !self.is_kept(at, at) && node.fields.iter().all(|f| runs_no_code(&f.expr)) {
-            let names: Vec<_> = node.fields.iter().filter_map(member_name).collect();
+    fn visit_expr_struct(&mut self, i: &syn::ExprStruct) {
+        let at = line(i.path.span());
+        if !self.is_kept(at, at)
+            && i.fields
+                .iter()
+                .all(|field| return runs_no_code(&field.expr))
+        {
+            let names: Vec<_> = i
+                .fields
+                .iter()
+                .filter_map(|field| return member_name(&field.member))
+                .collect();
             self.check_names(&names, "field");
         }
-        visit::visit_expr_struct(self, node);
+        visit::visit_expr_struct(self, i);
     }
 
-    fn visit_item_enum(&mut self, node: &syn::ItemEnum) {
-        if !keeps_order(&node.attrs) && !self.is_kept(line(node.span()), line(node.ident.span())) {
+    fn visit_item_enum(&mut self, i: &syn::ItemEnum) {
+        if !keeps_order(&i.attrs) && !self.is_kept(line(i.span()), line(i.ident.span())) {
             // A value `A = 1` gives the number of a variant: the variants keep their order.
-            if node.variants.iter().all(|v| v.discriminant.is_none()) {
-                let names: Vec<_> = node
+            if i.variants
+                .iter()
+                .all(|variant| return variant.discriminant.is_none())
+            {
+                let names: Vec<_> = i
                     .variants
                     .iter()
-                    .map(|v| (v.ident.to_string(), line(v.ident.span())))
+                    .map(|variant| return (variant.ident.to_string(), line(variant.ident.span())))
                     .collect();
                 self.check_names(&names, "variant");
             }
-            for variant in &node.variants {
+            for variant in &i.variants {
                 self.check_fields(&variant.fields);
             }
         }
-        visit::visit_item_enum(self, node);
+        visit::visit_item_enum(self, i);
     }
 
-    fn visit_item_impl(&mut self, node: &syn::ItemImpl) {
-        let entries: Vec<_> = node.items.iter().filter_map(Entry::of_impl_item).collect();
+    fn visit_item_impl(&mut self, i: &syn::ItemImpl) {
+        let entries: Vec<_> = i.items.iter().filter_map(Entry::of_impl_item).collect();
         self.check_entries(&entries);
-        visit::visit_item_impl(self, node);
+        visit::visit_item_impl(self, i);
     }
 
-    fn visit_item_mod(&mut self, node: &syn::ItemMod) {
-        if let Some((_, items)) = &node.content {
+    fn visit_item_mod(&mut self, i: &syn::ItemMod) {
+        if let Some((_, items)) = &i.content {
             let entries: Vec<_> = items.iter().filter_map(Entry::of_item).collect();
             self.check_entries(&entries);
         }
-        visit::visit_item_mod(self, node);
+        visit::visit_item_mod(self, i);
     }
 
-    fn visit_item_struct(&mut self, node: &syn::ItemStruct) {
-        if !keeps_order(&node.attrs) && !self.is_kept(line(node.span()), line(node.ident.span())) {
-            self.check_fields(&node.fields);
+    fn visit_item_struct(&mut self, i: &syn::ItemStruct) {
+        if !keeps_order(&i.attrs) && !self.is_kept(line(i.span()), line(i.ident.span())) {
+            self.check_fields(&i.fields);
         }
-        visit::visit_item_struct(self, node);
+        visit::visit_item_struct(self, i);
     }
 
     /// Reports a `let … else` (rule no-else): a `match` names each case.
-    fn visit_local(&mut self, node: &syn::Local) {
-        if node
-            .init
+    fn visit_local(&mut self, i: &syn::Local) {
+        if i.init
             .as_ref()
-            .is_some_and(|init| init.diverge.is_some())
+            .is_some_and(|init| return init.diverge.is_some())
         {
             self.report(
-                line(node.let_token.span),
+                line(i.let_token.span),
                 "`let … else`: write a `match` that names each case",
             );
         }
-        visit::visit_local(self, node);
+        visit::visit_local(self, i);
     }
 
-    fn visit_pat_struct(&mut self, node: &syn::PatStruct) {
-        let names: Vec<_> = node
+    fn visit_pat_struct(&mut self, i: &syn::PatStruct) {
+        let names: Vec<_> = i
             .fields
             .iter()
-            .filter_map(|f| match &f.member {
-                syn::Member::Named(i) => Some((i.to_string(), line(i.span()))),
-                syn::Member::Unnamed(_) => None,
-            })
+            .filter_map(|field| return member_name(&field.member))
             .collect();
         self.check_names(&names, "field");
-        visit::visit_pat_struct(self, node);
+        visit::visit_pat_struct(self, i);
     }
 }
 
@@ -187,67 +214,80 @@ struct Entry {
 impl Entry {
     fn label(&self) -> String {
         match (&self.impl_of, self.trait_name.as_str()) {
-            (Some(of), "") => format!("`impl {of}` (line {})", self.line),
-            (Some(of), name) => format!("`impl {name} for {of}` (line {})", self.line),
-            (None, _) => format!("`{}` (line {})", self.name, self.line),
+            (Some(of), "") => return format!("`impl {of}` (line {})", self.line),
+            (Some(of), name) => return format!("`impl {name} for {of}` (line {})", self.line),
+            (None, _) => return format!("`{}` (line {})", self.name, self.line),
         }
     }
 
-    fn new(group: Group, name: String, public: bool, span: proc_macro2::Span) -> Self {
-        Self {
+    fn new(group: Group, name: String, public: bool, span: Span) -> Self {
+        return Self {
             group,
             impl_of: None,
             line: line(span),
             name,
             public,
             trait_name: String::new(),
-        }
+        };
     }
 
     fn of_impl_item(item: &syn::ImplItem) -> Option<Self> {
         let (group, ident, vis) = match item {
-            syn::ImplItem::Const(c) => (Group::Const, &c.ident, &c.vis),
-            syn::ImplItem::Fn(f) => (Group::Fn, &f.sig.ident, &f.vis),
-            syn::ImplItem::Type(t) => (Group::Alias, &t.ident, &t.vis),
-            _ => return None,
+            syn::ImplItem::Const(item) => (Group::Const, &item.ident, &item.vis),
+            syn::ImplItem::Fn(item) => (Group::Fn, &item.sig.ident, &item.vis),
+            syn::ImplItem::Type(item) => (Group::Alias, &item.ident, &item.vis),
+            syn::ImplItem::Macro(_) | syn::ImplItem::Verbatim(_) | _ => return None,
         };
-        Some(Self::new(
+        return Some(Self::new(
             group,
             ident.to_string(),
             is_public(vis),
             ident.span(),
-        ))
+        ));
     }
 
     fn of_item(item: &syn::Item) -> Option<Self> {
         let span = item.span();
         let entry = |group, ident: &syn::Ident, vis| {
-            Self::new(group, ident.to_string(), is_public(vis), span)
+            return Self::new(group, ident.to_string(), is_public(vis), span);
         };
-        Some(match item {
-            syn::Item::Const(i) => entry(Group::Const, &i.ident, &i.vis),
-            syn::Item::Enum(i) => entry(Group::Type, &i.ident, &i.vis),
-            syn::Item::ExternCrate(i) => entry(Group::Use, &i.ident, &i.vis),
-            syn::Item::Fn(i) => entry(Group::Fn, &i.sig.ident, &i.vis),
-            syn::Item::Impl(i) => {
-                let mut impl_entry = Self::new(Group::ForeignImpl, String::new(), false, span);
-                impl_entry.impl_of = Some(type_name(&i.self_ty));
-                impl_entry.trait_name = i.trait_.as_ref().map_or_default(|t| path_text(&t.0));
-                impl_entry.name = impl_entry.impl_of.clone().unwrap_or_default();
-                impl_entry
+        return Some(match item {
+            syn::Item::Const(item) => entry(Group::Const, &item.ident, &item.vis),
+            syn::Item::Enum(item) => entry(Group::Type, &item.ident, &item.vis),
+            syn::Item::ExternCrate(item) => entry(Group::Use, &item.ident, &item.vis),
+            syn::Item::Fn(item) => entry(Group::Fn, &item.sig.ident, &item.vis),
+            syn::Item::Impl(item) => {
+                let name = type_name(&item.self_ty);
+                Self {
+                    group: Group::ForeignImpl,
+                    impl_of: Some(name.clone()),
+                    line: line(span),
+                    name,
+                    public: false,
+                    trait_name: item
+                        .trait_
+                        .as_ref()
+                        .map_or_default(|implemented| return path_text(&implemented.0)),
+                }
             }
-            syn::Item::Macro(i) => return proptest_entry(i, span),
-            syn::Item::Mod(i) if is_test_module(i) => entry(Group::Test, &i.ident, &i.vis),
-            syn::Item::Mod(i) => entry(Group::Mod, &i.ident, &i.vis),
-            syn::Item::Static(i) => entry(Group::Const, &i.ident, &i.vis),
-            syn::Item::Struct(i) => entry(Group::Type, &i.ident, &i.vis),
-            syn::Item::Trait(i) => entry(Group::Type, &i.ident, &i.vis),
-            syn::Item::Type(i) => entry(Group::Alias, &i.ident, &i.vis),
-            syn::Item::Union(i) => entry(Group::Type, &i.ident, &i.vis),
+            syn::Item::Macro(item) => return proptest_entry(item, span),
+            syn::Item::Mod(item) if is_test_module(item) => {
+                entry(Group::Test, &item.ident, &item.vis)
+            }
+            syn::Item::Mod(item) => entry(Group::Mod, &item.ident, &item.vis),
+            syn::Item::Static(item) => entry(Group::Const, &item.ident, &item.vis),
+            syn::Item::Struct(item) => entry(Group::Type, &item.ident, &item.vis),
+            syn::Item::Trait(item) => entry(Group::Type, &item.ident, &item.vis),
+            syn::Item::Type(item) => entry(Group::Alias, &item.ident, &item.vis),
+            syn::Item::Union(item) => entry(Group::Type, &item.ident, &item.vis),
             // `use` keeps the order of rustfmt: an empty name.
-            syn::Item::Use(i) => Self::new(Group::Use, String::new(), is_public(&i.vis), span),
-            _ => return None,
-        })
+            syn::Item::Use(item) => {
+                Self::new(Group::Use, String::new(), is_public(&item.vis), span)
+            }
+            syn::Item::ForeignMod(_) | syn::Item::TraitAlias(_) | syn::Item::Verbatim(_) | _ => {
+                return None;
+            }
+        });
     }
 }
 
@@ -267,36 +307,38 @@ enum Group {
 
 fn arm_key(head: &str) -> ArmKey {
     match head.parse::<i128>() {
-        Err(_) => (true, 0, head.trim_matches('"').to_owned()),
-        Ok(number) => (false, number, String::new()),
+        Err(_) => return (true, 0, head.trim_matches('"').to_owned()),
+        Ok(number) => return (false, number, String::new()),
     }
 }
 
 /// The sort keys of the arms of a match, or none when the arms can overlap: a guard, a binding
 /// with `@`, a tuple, a slice, a range or a reference. A last catch-all arm is not sorted.
-fn arm_keys(arms: &[syn::Arm]) -> Option<Vec<(ArmKey, usize)>> {
+fn arm_keys(arms: &[Arm]) -> Option<Vec<(ArmKey, usize)>> {
     let mut arms: Vec<_> = arms.iter().collect();
-    if arms.last().is_some_and(|arm| is_catch_all(&arm.pat)) {
+    if arms.last().is_some_and(|arm| return is_catch_all(&arm.pat)) {
         arms.pop();
     }
-    if arms.len() < 2 || arms.iter().any(|arm| matches!(arm.pat, syn::Pat::Guard(_))) {
+    if arms.len() < 2 || arms.iter().any(|arm| matches!(arm.pat, Pat::Guard(_))) {
         return None;
     }
-    let mut heads = HashSet::new();
+    let mut seen = HashSet::new();
     let mut keys = Vec::new();
     for arm in arms {
-        let cases: Vec<_> = match &arm.pat {
-            syn::Pat::Or(or) => or.cases.iter().collect(),
-            pat => vec![pat],
+        let heads = match pattern_heads(&arm.pat) {
+            None => return None,
+            Some(heads) => heads,
         };
-        for case in &cases {
-            if !heads.insert(pattern_head(case)?) {
-                return None;
-            }
+        let key = match heads.first() {
+            None => return None,
+            Some(head) => arm_key(head),
+        };
+        if !heads.into_iter().all(|head| return seen.insert(head)) {
+            return None;
         }
-        keys.push((arm_key(&pattern_head(cases[0])?), line(arm.pat.span())));
+        keys.push((key, line(arm.pat.span())));
     }
-    Some(keys)
+    return Some(keys);
 }
 
 /// The findings in `source`, read from `file`.
@@ -307,8 +349,8 @@ fn check_source(file: &str, source: &str) -> Vec<String> {
         kept: kept_lines(source),
     };
     let syntax = match syn::parse_file(source) {
-        Err(e) => {
-            checker.report(line(e.span()), &format!("cannot parse: {e}"));
+        Err(error) => {
+            checker.report(line(error.span()), &format!("cannot parse: {error}"));
             return checker.findings;
         }
         Ok(syntax) => syntax,
@@ -316,64 +358,69 @@ fn check_source(file: &str, source: &str) -> Vec<String> {
     let entries: Vec<_> = syntax.items.iter().filter_map(Entry::of_item).collect();
     checker.check_entries(&entries);
     checker.visit_file(&syntax);
-    checker.findings
+    return checker.findings;
 }
 
-/// The positions of `entries` in the order: groups, then public first, then names. Each `impl`
+/// The entries in the order: groups, then public first, then names. Each `impl`
 /// of a type of the same list comes right after it, the inherent one first.
-fn expected_order(entries: &[Entry]) -> Vec<usize> {
+fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
     let types: HashSet<&str> = entries
         .iter()
-        .filter(|e| e.group == Group::Type)
-        .map(|e| e.name.as_str())
+        .filter(|entry| return entry.group == Group::Type)
+        .map(|entry| return entry.name.as_str())
         .collect();
-    let attached = |e: &Entry| e.impl_of.as_deref().is_some_and(|of| types.contains(of));
-    let mut main: Vec<usize> = (0..entries.len())
-        .filter(|&i| !attached(&entries[i]))
-        .collect();
-    main.sort_by(|&a, &b| {
-        let key = |e: &Entry| (e.group, !e.public, e.name.clone(), e.trait_name.clone());
-        key(&entries[a]).cmp(&key(&entries[b]))
+    let (attached, mut main): (Vec<&Entry>, Vec<&Entry>) = entries.iter().partition(|entry| {
+        return entry
+            .impl_of
+            .as_deref()
+            .is_some_and(|of| return types.contains(of));
+    });
+    main.sort_by_cached_key(|entry| {
+        return (
+            entry.group,
+            !entry.public,
+            entry.name.clone(),
+            entry.trait_name.clone(),
+        );
     });
     let mut order = Vec::new();
-    for at in main {
-        order.push(at);
-        if entries[at].group != Group::Type {
+    for entry in main {
+        order.push(entry);
+        if entry.group != Group::Type {
             continue;
         }
-        let mut impls: Vec<usize> = (0..entries.len())
-            .filter(|&i| {
-                attached(&entries[i]) && entries[i].impl_of.as_deref() == Some(&entries[at].name)
-            })
+        let mut impls: Vec<&Entry> = attached
+            .iter()
+            .copied()
+            .filter(|block| return block.impl_of.as_ref() == Some(&entry.name))
             .collect();
-        impls.sort_by(|&a, &b| entries[a].trait_name.cmp(&entries[b].trait_name));
+        impls.sort_by_key(|block| return block.trait_name.as_str());
         order.extend(impls);
     }
-    order
+    return order;
 }
 
-fn is_catch_all(pat: &syn::Pat) -> bool {
-    match pat {
-        syn::Pat::Ident(i) => {
-            i.subpat.is_none()
-                && i.ident
-                    .to_string()
-                    .starts_with(|c: char| c.is_lowercase() || c == '_')
-        }
-        syn::Pat::Wild(_) => true,
-        _ => false,
+fn is_catch_all(pat: &Pat) -> bool {
+    if let Pat::Ident(binding) = pat {
+        return binding.subpat.is_none()
+            && binding
+                .ident
+                .to_string()
+                .starts_with(|letter: char| return letter.is_lowercase() || letter == '_');
     }
+    return matches!(pat, Pat::Wild(_));
 }
 
-fn is_public(vis: &syn::Visibility) -> bool {
-    !matches!(vis, syn::Visibility::Inherited)
+const fn is_public(vis: &syn::Visibility) -> bool {
+    return !matches!(vis, syn::Visibility::Inherited);
 }
 
 fn is_test_module(module: &syn::ItemMod) -> bool {
-    module.ident == "tests"
-        && module.attrs.iter().any(|a| {
-            a.path().is_ident("cfg") && a.meta.to_token_stream().to_string().contains("test")
-        })
+    return module.ident == "tests"
+        && module.attrs.iter().any(|attr| {
+            return attr.path().is_ident("cfg")
+                && attr.meta.to_token_stream().to_string().contains("test");
+        });
 }
 
 /// Whether the order of the fields or of the variants of a type with `attrs` can change the
@@ -381,34 +428,40 @@ fn is_test_module(module: &syn::ItemMod) -> bool {
 /// this order (reason 3), and serde reads and writes the fields in this order (reason 2).
 fn keeps_order(attrs: &[syn::Attribute]) -> bool {
     const ORDERED: [&str; 4] = ["Deserialize", "Ord", "PartialOrd", "Serialize"];
-    attrs.iter().any(|a| {
-        let text = a.meta.to_token_stream().to_string();
-        a.path().is_ident("repr")
-            || (a.path().is_ident("derive")
+    return attrs.iter().any(|attr| {
+        let text = attr.meta.to_token_stream().to_string();
+        return attr.path().is_ident("repr")
+            || (attr.path().is_ident("derive")
                 && text
-                    .split(|c: char| !c.is_alphanumeric() && c != '_')
-                    .any(|word| ORDERED.contains(&word)))
-    })
+                    .split(|letter: char| return !letter.is_alphanumeric() && letter != '_')
+                    .any(|word| return ORDERED.contains(&word)));
+    });
 }
 
 /// The lines of the comments `// order-check: keep`.
 fn kept_lines(source: &str) -> HashSet<usize> {
-    source
+    return source
         .lines()
-        .enumerate()
-        .filter(|(_, text)| text.trim_start().starts_with("// order-check: keep"))
-        .map(|(at, _)| at + 1)
-        .collect()
+        .zip(1_usize..)
+        .filter(|(text, _)| return text.trim_start().starts_with("// order-check: keep"))
+        .map(|(_, at)| return at)
+        .collect();
 }
 
-fn line(span: proc_macro2::Span) -> usize {
-    span.start().line
+fn line(span: Span) -> usize {
+    return span.start().line;
 }
 
 fn main() -> ExitCode {
-    let mut files: Vec<String> = std::env::args().skip(1).collect();
+    let mut files: Vec<String> = env::args().skip(1).collect();
     if files.is_empty() {
-        files = rust_files(Path::new("crates"));
+        files = match rust_files(Path::new("crates")) {
+            Err(error) => {
+                print_error(&error);
+                return ExitCode::from(UNREADABLE);
+            }
+            Ok(found) => found,
+        };
         // An empty list would check nothing: stop instead.
         assert!(
             !files.is_empty(),
@@ -417,47 +470,73 @@ fn main() -> ExitCode {
     }
     let mut findings = Vec::new();
     for file in &files {
-        let source = std::fs::read_to_string(file).unwrap_or_default();
+        let source = fs::read_to_string(file).unwrap_or_default();
         findings.extend(check_source(file, &source));
     }
     for finding in &findings {
-        eprintln!("{finding}");
+        print_error(finding);
     }
     if findings.is_empty() {
         return ExitCode::SUCCESS;
     }
-    eprintln!(
+    print_error(&format!(
         "{} finding(s): see prompts/apply-guidelines/rules/order-rust.md and no-else.md",
         findings.len()
-    );
-    ExitCode::FAILURE
+    ));
+    return ExitCode::FAILURE;
 }
 
-fn member_name(field: &syn::FieldValue) -> Option<(String, usize)> {
-    match &field.member {
-        syn::Member::Named(i) => Some((i.to_string(), line(i.span()))),
-        syn::Member::Unnamed(_) => None,
+fn member_name(member: &syn::Member) -> Option<(String, usize)> {
+    match member {
+        syn::Member::Named(ident) => return Some((ident.to_string(), line(ident.span()))),
+        syn::Member::Unnamed(_) => return None,
     }
 }
 
 fn path_text(path: &syn::Path) -> String {
-    path.to_token_stream().to_string().replace(' ', "")
+    return path.to_token_stream().to_string().replace(' ', "");
 }
 
 /// The head of a simple pattern: its path or its literal.
-fn pattern_head(pat: &syn::Pat) -> Option<String> {
-    match pat {
-        syn::Pat::Ident(i) if i.subpat.is_none() && !is_catch_all(pat) => Some(i.ident.to_string()),
-        syn::Pat::Lit(l) => Some(l.lit.to_token_stream().to_string()),
-        syn::Pat::Path(p) => Some(path_text(&p.path)),
-        syn::Pat::Struct(s) => Some(path_text(&s.path)),
-        syn::Pat::TupleStruct(t) => Some(path_text(&t.path)),
-        _ => None,
+fn pattern_head(pat: &Pat) -> Option<String> {
+    if is_catch_all(pat) {
+        return None;
     }
+    if let Pat::Ident(binding) = pat
+        && binding.subpat.is_none()
+    {
+        return Some(binding.ident.to_string());
+    }
+    if let Pat::Lit(literal) = pat {
+        return Some(literal.lit.to_token_stream().to_string());
+    }
+    if let Pat::Path(constant) = pat {
+        return Some(path_text(&constant.path));
+    }
+    if let Pat::Struct(fields) = pat {
+        return Some(path_text(&fields.path));
+    }
+    if let Pat::TupleStruct(tuple) = pat {
+        return Some(path_text(&tuple.path));
+    }
+    return None;
+}
+
+/// The heads of the cases of an arm, or none when one case is not simple.
+fn pattern_heads(pat: &Pat) -> Option<Vec<String>> {
+    if let Pat::Or(or) = pat {
+        return or.cases.iter().map(pattern_head).collect();
+    }
+    return pattern_head(pat).map(|head| return vec![head]);
+}
+
+fn print_error(message: &str) {
+    // A closed stderr has no reader, and the exit code gives the result.
+    writeln!(io::stderr(), "{message}").unwrap_or_default();
 }
 
 /// A `proptest! { … }` block holds test functions: named after its first one.
-fn proptest_entry(item: &syn::ItemMacro, span: proc_macro2::Span) -> Option<Entry> {
+fn proptest_entry(item: &syn::ItemMacro, span: Span) -> Option<Entry> {
     if !item.mac.path.is_ident("proptest") {
         return None;
     }
@@ -466,53 +545,65 @@ fn proptest_entry(item: &syn::ItemMacro, span: proc_macro2::Span) -> Option<Entr
         .tokens
         .clone()
         .into_iter()
-        .map(|t| t.to_string())
+        .map(|token| return token.to_string())
         .collect();
     let name = tokens
-        .windows(2)
-        .find(|pair| pair[0] == "fn")
-        .map_or_default(|pair| pair[1].clone());
-    Some(Entry::new(Group::Fn, name, false, span))
+        .array_windows()
+        .find(|[keyword, _]| return keyword == "fn")
+        .map_or_default(|[_, name]| return name.clone());
+    return Some(Entry::new(Group::Fn, name, false, span));
 }
 
 /// Whether `expr` gives a value without code that runs: a literal, a name, a closure or a
 /// reference to one of them.
 fn runs_no_code(expr: &syn::Expr) -> bool {
-    match expr {
-        syn::Expr::Closure(_) | syn::Expr::Lit(_) | syn::Expr::Path(_) => true,
-        syn::Expr::Reference(r) => runs_no_code(&r.expr),
-        _ => false,
+    if let syn::Expr::Reference(reference) = expr {
+        return runs_no_code(&reference.expr);
     }
+    return matches!(
+        expr,
+        syn::Expr::Closure(_) | syn::Expr::Lit(_) | syn::Expr::Path(_)
+    );
 }
 
-/// The Rust files under `dir`, sorted.
-fn rust_files(dir: &Path) -> Vec<String> {
-    let entries =
-        std::fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()));
+/// The Rust files under `dir`, sorted, or the message of the folder that cannot be read.
+fn rust_files(dir: &Path) -> Result<Vec<String>, String> {
+    let entries = match fs::read_dir(dir) {
+        Err(error) => return Err(format!("cannot read {}: {error}", dir.display())),
+        Ok(entries) => entries,
+    };
     let mut files = Vec::new();
-    for path in entries.flatten().map(|entry| entry.path()) {
+    for path in entries.flatten().map(|entry| return entry.path()) {
         if path.is_dir() {
-            files.extend(rust_files(&path));
+            match rust_files(&path) {
+                Err(error) => return Err(error),
+                Ok(nested) => files.extend(nested),
+            }
             continue;
         }
-        if path.extension().is_some_and(|e| e == "rs") {
+        if path
+            .extension()
+            .is_some_and(|extension| return extension == "rs")
+        {
             files.push(path.display().to_string());
         }
     }
     files.sort();
-    files
+    return Ok(files);
 }
 
 fn type_name(ty: &syn::Type) -> String {
-    match ty {
-        syn::Type::Path(p) => p
+    if let syn::Type::Path(named) = ty {
+        return named
             .path
             .segments
             .last()
-            .map_or_default(|s| s.ident.to_string()),
-        syn::Type::Reference(r) => type_name(&r.elem),
-        _ => ty.to_token_stream().to_string(),
+            .map_or_default(|segment| return segment.ident.to_string());
     }
+    if let syn::Type::Reference(reference) = ty {
+        return type_name(&reference.elem);
+    }
+    return ty.to_token_stream().to_string();
 }
 
 #[cfg(test)]
