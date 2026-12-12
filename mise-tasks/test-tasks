@@ -614,6 +614,27 @@ test_prompt_puts_the_steps_first() {
   fi
 }
 
+# A false claude writes the option before its last argument, then this argument: the first message.
+test_prompt_starts_claude() {
+  local arguments_path="${TESTS_PATH}/arguments" bin_path="${TESTS_PATH}/bin"
+  mkdir -p "${bin_path}"
+  # The false claude expands its arguments, not this script.
+  # shellcheck disable=SC2016
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "${@: -2}" >"%s"\n' "${arguments_path}" >"${bin_path}/claude"
+  chmod +x "${bin_path}/claude"
+  PATH="${bin_path}:${PATH}" usage_name=align-workflows usage_model=opus "${REPO_PATH}/tasks/prompt"
+  if [[ "$(head -n 1 "${arguments_path}")" != "opus" ]]; then
+    echo "FAIL: the session of Claude is not interactive" >&2
+    exit 1
+  fi
+  assert_contains "${arguments_path}" "Start the steps of your instructions now."
+  PATH="${bin_path}:${PATH}" usage_name=align-workflows usage_request="List the models" "${REPO_PATH}/tasks/prompt"
+  if [[ "$(cat "${arguments_path}")" != $'--print\nList the models' ]]; then
+    echo "FAIL: Claude does not get the request" >&2
+    exit 1
+  fi
+}
+
 test_pull_clone_moves_to_the_last_commit() {
   local clone_path origin_path project_path
   project_path="$(new_project)"

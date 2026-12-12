@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Run Claude with the files of a prompt folder of Hardening in its system prompt"
 #USAGE arg "<name>" help="The prompt folder, for example apply-guidelines"
-#USAGE arg "[request]" help="The request to Claude. Without it, the session of Claude is interactive."
+#USAGE arg "[request]" help="The request to Claude. Without it, Claude starts the steps in an interactive session."
 #USAGE flag "--model <model>" help="The model of Claude"
 #USAGE flag "--save-prompt <file>" help="Write the prompt to the file, and do not run Claude"
 set -euo pipefail
@@ -10,6 +10,8 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/hardening.sh"
 
 readonly PROMPTS_PATH="${HARDENING_PATH}/prompts"
+# The first message of an interactive session: without it, Claude waits for the user.
+readonly START_REQUEST="Start the steps of your instructions now. If you do not know what to change, ask me."
 
 # The files of the folder, then the files of its subfolders, each level in
 # the order of the names: the steps come before the rules.
@@ -42,7 +44,7 @@ main() {
   if [[ -n "${usage_request:-}" ]]; then
     exec claude --append-system-prompt "${text}" "${claude_options[@]}" --print "${usage_request}"
   fi
-  exec claude --append-system-prompt "${text}" "${claude_options[@]}"
+  exec claude --append-system-prompt "${text}" "${claude_options[@]}" "${START_REQUEST}"
 }
 
 main "$@"
