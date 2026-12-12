@@ -142,8 +142,10 @@ tasks write the plugin only while they run:
   folder, then the files of its subfolders, each level in the order of the
   names. Thus `steps.md` comes before `rules/` and `models/`.
 - The text is the first message to Claude, so Claude starts at once.
-- `--model` is required to run Claude: without it, Claude takes the model of
-  the settings of each person, and the result changes from one to the other.
+- `--model` and `--save-prompt` exclude each other, and one of them is
+  required. Without `--model`, Claude takes the model of the settings of each
+  person, and the result changes from one to the other. With `--save-prompt`,
+  Claude does not run: in a gh aw workflow, the workflow gives the model.
 - The task finds `prompts/` from its own path, thus in the clone of mise.
   Claude reads no file to get the rules, so it needs no access to the clone.
 - A name with no folder fails, and the task gives the names of the prompts.

@@ -24,6 +24,10 @@ prompt_text() {
 
 main() {
   local prompt_path text
+  # mise has no option for two flags that exclude each other.
+  if [[ -n "${usage_model:-}" && -n "${usage_save_prompt:-}" ]]; then
+    fail "Give --model or --save-prompt, not both: --save-prompt does not run Claude."
+  fi
   update_clone "$@"
   prompt_path="${PROMPTS_PATH}/${usage_name:?}"
   if [[ ! -d "${prompt_path}" ]]; then

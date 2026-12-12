@@ -635,11 +635,15 @@ test_prompt_starts_claude() {
 }
 
 # mise reads the options of the task: only a run with mise checks them.
-test_prompt_needs_a_model() {
+test_prompt_needs_a_model_or_a_file() {
   local output project_path
   project_path="$(new_project)"
   output="$(mise --cd "${project_path}" run hardening:prompt align-workflows 2>&1 || true)"
   assert_reports "${output}" "Missing required flag: --model"
+  output="$(mise --cd "${project_path}" run hardening:prompt align-workflows --model opus \
+    --save-prompt "${project_path}/prompt.md" 2>&1 || true)"
+  assert_reports "${output}" "Give --model or --save-prompt, not both"
+  assert_missing "${project_path}/prompt.md"
   mise --cd "${project_path}" run hardening:prompt align-workflows --save-prompt "${project_path}/prompt.md"
   assert_contains "${project_path}/prompt.md" "# Align the workflows"
 }
