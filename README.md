@@ -42,7 +42,7 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
 3. In the `check` task of the project, run `mise run hardening:check-code`.
    The CI runs it too. Its checkout needs nothing more: Hardening is public.
 
-4. To change the code with Claude and the rules of Hardening:
+4. To bring the whole project closer to the rules of Hardening with Claude, in a pull request:
 
    ```bash
    mise run hardening:prompt apply-guidelines --model opus

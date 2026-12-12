@@ -131,7 +131,7 @@ tasks write the plugin only while they run:
   | Folder | What Claude does |
   |---|---|
   | `align-workflows` | It makes the GitHub Actions workflows follow the models of Hardening, in a worktree, then opens a pull request. |
-  | `apply-guidelines` | It changes the code, with the rules. |
+  | `apply-guidelines` | It brings the whole project closer to the rules, then opens a pull request. With another task, it applies the rules only to the code of this task. |
 
 - One task, `hardening:prompt`, takes the name of the folder:
   - `mise run hardening:prompt <name> --model <model>`: an interactive session

@@ -12,8 +12,19 @@ Leave the other errors to the agent, with `check: []`.
   exceptions: that needs a plugin.
 - Kotlin: detekt, only for a rule that needs the types.
 
-## A scheduled agent
+## A weekly agent for the rules
 
-- It runs `hardening:audit-github`.
+Each week, an agent brings each project closer to the rules, and opens a pull request that the
+user reviews. An agent is not always right and does not always give the same result. But it
+understands the code, and the distance to the rules becomes smaller each week. The tool rules stay
+the strict part.
+
+- It reads the prompt `apply-guidelines`, in a gh aw workflow of each project. The model of this
+  workflow goes in `prompts/align-workflows/models/`.
 - It reads the repeated review findings and proposes a new rule with its
   tests.
+
+## The GitHub settings
+
+Run `hardening:audit-github` on a schedule. The weekly agent cannot do it: the token of the CI
+cannot read these settings.
