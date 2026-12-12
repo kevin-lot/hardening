@@ -84,7 +84,7 @@ Hardening keeps few tasks:
 | `hardening:check-code` | It checks the managed blocks, the reasons of the exceptions and the rules of the repository, then runs the check of each included language. |
 | `hardening:fix-code` | It writes the managed blocks, then runs the fix of each included language. |
 | `hardening:<language>:check-code`, `hardening:<language>:fix-code` | The check and the fix of one language, in the folder of the language (decision 0002). |
-| `prompt <name>` | It runs Claude with a prompt folder (see "The prompts"). |
+| `hardening:prompt <name>` | It runs Claude with a prompt folder (see "The prompts"). |
 | `hardening:audit-github` | It reads the GitHub settings of the repository, and changes nothing. It runs only on a computer: the token of the CI cannot read these settings. It was `hardening:audit`. |
 
 - `languages()` reads the languages from the includes: a `git::` URL or a
@@ -108,9 +108,9 @@ Hardening keeps few tasks:
 | A person, first time | `git clone`, `mise install`, `mise run check` |
 | A person, new commit of Hardening | nothing: the next task updates the clone. When a managed block changed, `mise run hardening:fix-code`, then a commit |
 | A person, a test of a local Hardening | the includes of the local checkout in `mise.local.toml` |
-| A person, a change with Claude | `mise run prompt apply-guidelines` |
+| A person, a change with Claude | `mise run hardening:prompt apply-guidelines --model <model>` |
 | The CI | checkout without submodules, `mise install`, `mise run check` |
-| A gh aw workflow | a step `mise run prompt <name> --save-prompt /tmp/gh-aw/agent/<name>.md`, then the agent reads this file |
+| A gh aw workflow | a step `mise run hardening:prompt <name> --save-prompt /tmp/gh-aw/agent/<name>.md`, then the agent reads this file |
 
 ### The plugin of Dart
 
@@ -147,17 +147,22 @@ The skill `/hardening` stops. Its files become a prompt folder.
   | `align-workflows` | It makes the GitHub Actions workflows follow the models of Hardening, in a worktree, then opens a pull request. |
   | `apply-guidelines` | It changes the code, with the rules. It is the old `skills/hardening`. |
 
-- One task, `prompt`, takes the name of the folder:
-  - `mise run prompt <name>`: an interactive session of Claude;
-  - `mise run prompt <name> "<request>"`: Claude does the request, and stops
-    (`--print`);
-  - `mise run prompt <name> --save-prompt <file>`: the task writes the
+- One task, `hardening:prompt`, takes the name of the folder:
+  - `mise run hardening:prompt <name> --model <model>`: an interactive session
+    of Claude;
+  - `mise run hardening:prompt <name> --model <model> "<request>"`: Claude does
+    the request, and stops (`--print`);
+  - `mise run hardening:prompt <name> --save-prompt <file>`: the task writes the
     prompt to the file, and does not run Claude. The name `--output` looked
     like the answer of Claude.
 - The task joins all the `*.md` files of the folder: first the files of the
   folder, then the files of its subfolders, each level in the order of the
-  names. Thus `steps.md` comes before `rules/` and `models/`. It gives the text to Claude
-  with `--append-system-prompt`, and the model of `--model`.
+  names. Thus `steps.md` comes before `rules/` and `models/`.
+- The text is the first message to Claude, so Claude starts at once. It is not
+  in the system prompt (`--append-system-prompt`): there, Claude waits for a
+  message of the user.
+- `--model` is required to run Claude: without it, Claude takes the model of
+  the settings of each person, and the result changes from one to the other.
 - The task finds `prompts/` from its own path, thus in the clone of mise.
   Claude reads no file to get the rules, so it needs no access to the clone.
 - A name with no folder fails, and the task gives the names of the prompts.
@@ -204,7 +209,7 @@ the rules, and found an `else` with the rule `no-else`, with no file read.
 - mise makes one clone for each repository and `ref`. The includes of the
   languages use the same clone. We tested it with mise 2026.12.6.
 - The block of `CLAUDE.md` and the copy in `.claude/skills/` stop. A session
-  of Claude that does not start from `mise run prompt` does not get the
+  of Claude that does not start from `mise run hardening:prompt` does not get the
   rules.
 - A new prompt is a new folder in `prompts/`. The task does not change.
 - The migration of each project is a list of steps for the user, not code.

@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
-#MISE description="Run Claude with the files of a prompt folder of Hardening in its system prompt"
+#MISE description="Run Claude with a prompt folder of Hardening"
 #USAGE arg "<name>" help="The prompt folder, for example apply-guidelines"
-#USAGE arg "[request]" help="The request to Claude. Without it, Claude starts the steps in an interactive session."
-#USAGE flag "--model <model>" help="The model of Claude"
+#USAGE arg "[request]" help="The request to Claude, after the prompt. Claude does it and stops. Without it, the session is interactive."
+#USAGE flag "--model <model>" help="The model of Claude, for example opus" required_unless="--save-prompt"
 #USAGE flag "--save-prompt <file>" help="Write the prompt to the file, and do not run Claude"
 set -euo pipefail
 
 # shellcheck source=tasks/lib/hardening.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/hardening.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
 
 readonly PROMPTS_PATH="${HARDENING_PATH}/prompts"
-# The first message of an interactive session: without it, Claude waits for the user.
-readonly START_REQUEST="Start the steps of your instructions now. If you do not know what to change, ask me."
 
 # The files of the folder, then the files of its subfolders, each level in
 # the order of the names: the steps come before the rules.
@@ -27,7 +25,6 @@ prompt_text() {
 
 main() {
   local prompt_path text
-  local -a claude_options=()
   update_clone "$@"
   prompt_path="${PROMPTS_PATH}/${usage_name:?}"
   if [[ ! -d "${prompt_path}" ]]; then
@@ -38,13 +35,11 @@ main() {
     printf '%s\n' "${text}" >"${usage_save_prompt}"
     return
   fi
-  if [[ -n "${usage_model:-}" ]]; then
-    claude_options+=(--model "${usage_model}")
-  fi
   if [[ -n "${usage_request:-}" ]]; then
-    exec claude --append-system-prompt "${text}" "${claude_options[@]}" --print "${usage_request}"
+    exec claude --model "${usage_model:?}" --print "${text}"$'\n\n# Request\n\n'"${usage_request}"
   fi
-  exec claude --append-system-prompt "${text}" "${claude_options[@]}" "${START_REQUEST}"
+  # The prompt is the first message: Claude starts at once, and the user can answer its questions.
+  exec claude --model "${usage_model:?}" "${text}"
 }
 
 main "$@"

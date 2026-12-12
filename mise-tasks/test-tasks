@@ -587,14 +587,14 @@ test_models_follow_the_workflow_rules() {
   zizmor --offline --quiet "${workflows_path}/ci.yml"
   # gh aw is not in the CI, so nothing compiles the model of the agent here.
   for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' '  timeout: 1800' \
-    'mise run prompt apply-guidelines --save-prompt '; do
+    'mise run hardening:prompt apply-guidelines --save-prompt '; do
     assert_contains "${models_path}/dependencies-agent.md" "${setting}"
   done
 }
 
 test_prompt_puts_the_steps_first() {
   local output_path="${TESTS_PATH}/prompt.md"
-  usage_name=apply-guidelines usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/prompt"
+  usage_name=apply-guidelines usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
   if [[ "$(head -n 1 "${output_path}")" != "# Hardening" ]]; then
     echo "FAIL: the prompt does not start with the steps" >&2
     head -n 3 "${output_path}" >&2
@@ -602,35 +602,43 @@ test_prompt_puts_the_steps_first() {
   fi
   assert_contains "${output_path}" "# No else"
   assert_contains "${output_path}" "# Short comments"
-  usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/prompt"
+  usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
   if [[ "$(head -n 1 "${output_path}")" != "# Align the workflows" ]]; then
     echo "FAIL: the prompt does not start with the steps" >&2
     exit 1
   fi
   assert_contains "${output_path}" "# Model: the dependency agent"
-  if usage_name=missing usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/prompt" 2>/dev/null; then
+  if usage_name=missing usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt" 2>/dev/null; then
     echo "FAIL: a prompt with no folder passes" >&2
     exit 1
   fi
 }
 
-# A false claude writes the option before its last argument, then this argument: the first message.
+# A false claude writes its arguments, one after the other.
 test_prompt_starts_claude() {
-  local arguments_path="${TESTS_PATH}/arguments" bin_path="${TESTS_PATH}/bin"
+  local arguments_path="${TESTS_PATH}/arguments" bin_path="${TESTS_PATH}/bin" task_path
+  task_path="${REPO_PATH}/tasks/hardening/prompt"
   mkdir -p "${bin_path}"
   # The false claude expands its arguments, not this script.
   # shellcheck disable=SC2016
-  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "${@: -2}" >"%s"\n' "${arguments_path}" >"${bin_path}/claude"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" >"%s"\n' "${arguments_path}" >"${bin_path}/claude"
   chmod +x "${bin_path}/claude"
-  PATH="${bin_path}:${PATH}" usage_name=align-workflows usage_model=opus "${REPO_PATH}/tasks/prompt"
-  if [[ "$(head -n 1 "${arguments_path}")" != "opus" ]]; then
-    echo "FAIL: the session of Claude is not interactive" >&2
+  PATH="${bin_path}:${PATH}" usage_name=align-workflows usage_model=opus "${task_path}"
+  if [[ "$(head -n 3 "${arguments_path}")" != $'--model\nopus\n# Align the workflows' ]]; then
+    echo "FAIL: the prompt is not the first message of an interactive session" >&2
     exit 1
   fi
-  assert_contains "${arguments_path}" "Start the steps of your instructions now."
-  PATH="${bin_path}:${PATH}" usage_name=align-workflows usage_request="List the models" "${REPO_PATH}/tasks/prompt"
-  if [[ "$(cat "${arguments_path}")" != $'--print\nList the models' ]]; then
-    echo "FAIL: Claude does not get the request" >&2
+  PATH="${bin_path}:${PATH}" usage_name=align-workflows usage_model=opus usage_request="List the models" "${task_path}"
+  if [[ "$(head -n 4 "${arguments_path}")" != $'--model\nopus\n--print\n# Align the workflows' ]]; then
+    echo "FAIL: Claude does not stop after the request" >&2
+    exit 1
+  fi
+  if [[ "$(tail -n 1 "${arguments_path}")" != "List the models" ]]; then
+    echo "FAIL: the request is not at the end of the prompt" >&2
+    exit 1
+  fi
+  if PATH="${bin_path}:${PATH}" usage_name=align-workflows "${task_path}" 2>/dev/null; then
+    echo "FAIL: Claude runs with no model" >&2
     exit 1
   fi
 }

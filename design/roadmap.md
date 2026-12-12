@@ -30,7 +30,7 @@ Leave the other errors to the agent, with `check: []`. On a Flutter app,
    of the linter. The same rule then checks the fix.
 2. A scheduled agent, not done:
    - It runs `hardening:audit-github`.
-   - It runs `mise run prompt apply-guidelines` on each project and opens a pull request.
+   - It runs `mise run hardening:prompt apply-guidelines` on each project and opens a pull request.
    - It reads the repeated review findings and proposes a new rule with its
      tests.
 

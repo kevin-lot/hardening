@@ -45,14 +45,14 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
 4. To change the code with Claude and the rules of Hardening:
 
    ```bash
-   mise run prompt apply-guidelines
+   mise run hardening:prompt apply-guidelines --model opus
    ```
 
 5. To make the GitHub Actions workflows follow the models of
    [prompts/align-workflows/](prompts/align-workflows/):
 
    ```bash
-   mise run prompt align-workflows
+   mise run hardening:prompt align-workflows --model opus
    ```
 
    Claude works in a worktree, shows the differences, then opens a pull request. To change a
@@ -74,7 +74,7 @@ includes = ["mise-tasks", "/path/to/hardening/tasks", "/path/to/hardening/tasks-
 | `hardening:fix-code` | Writes the managed files, then applies the automatic fixes, with `hardening:<language>:fix-code` for each included language. With files (`mise run hardening:fix-code -- <file>`), only to these files. |
 | `hardening:<language>:check-code` | Checks one language: `dart`, `kotlin` or `rust`. |
 | `hardening:<language>:fix-code` | Fixes one language: `dart` or `kotlin`. Rust has no automatic fix. |
-| `prompt <name>` | Runs Claude with the files of `prompts/<name>/` in its system prompt. Claude starts the steps at once, in an interactive session. With a request, Claude does it and stops. With `--save-prompt <file>`, it writes the prompt to the file. |
+| `hardening:prompt <name> --model <model>` | Runs Claude with the files of `prompts/<name>/` as its first message, in an interactive session. With a request after the name, Claude does it and stops. With `--save-prompt <file>`, it writes the prompt to the file: no model is necessary. |
 
 In a Kotlin project, Hardening manages one block of `.editorconfig`, between
 the marks `>>> hardening` and `<<< hardening`. Outside the block, the project
