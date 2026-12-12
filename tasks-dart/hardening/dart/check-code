@@ -5,14 +5,20 @@ set -euo pipefail
 # shellcheck source=tasks/lib/hardening.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/hardening.sh"
 
-# The path of the plugin is in the clone of mise: it stays in
-# analysis_options.yaml only while the analyzer runs.
+# Removes what the check writes in the project, also after an interruption.
+clean_project() {
+  remove_dart_block
+  rm -f "${DART_CANARY_PATH}"
+}
+
+# The plugin is in the clone of mise, at a path of this computer: its block is
+# in analysis_options.yaml only while the analyzer runs.
 main() {
   update_clone "$@"
   cd "${PROJECT_PATH}"
-  check_dart_path_removed
-  add_dart_path
-  trap remove_dart_path EXIT
+  check_dart_block_removed
+  trap clean_project EXIT
+  add_dart_block
   check_dart_canary
   if uses_flutter; then
     flutter analyze

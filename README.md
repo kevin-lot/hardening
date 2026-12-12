@@ -49,8 +49,8 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
    ```
 
 To test a local Hardening in a project, write its includes in
-`mise.local.toml`. They replace the includes of `mise.toml`, and git ignores
-the file:
+`mise.local.toml`. They replace the includes of `mise.toml`. Do not commit the
+file:
 
 ```toml
 [task_config]
@@ -66,17 +66,17 @@ includes = ["mise-tasks", "/path/to/hardening/tasks", "/path/to/hardening/tasks-
 | `hardening:<language>:fix-code` | Fixes one language: `dart` or `kotlin`. Rust has no automatic fix. |
 | `prompt <name>` | Runs Claude with the files of `prompts/<name>/` in its system prompt. With a request, Claude does it and stops. With `--output <file>`, it writes the prompt to the file. |
 
-The managed parts are blocks between the marks `>>> hardening` and
-`<<< hardening`, in `.editorconfig`, `.gitignore` and
-`analysis_options.yaml`. Outside the blocks, the project is free.
+In a Kotlin project, Hardening manages one block of `.editorconfig`, between
+the marks `>>> hardening` and `<<< hardening`. Outside the block, the project
+is free.
 
-To remove Hardening, remove the blocks and the includes of Hardening.
+To remove Hardening, remove this block and the includes of Hardening.
 
 ## Tools
 
 | Language | Tool | What it does |
 |---|---|---|
-| Dart | An analyzer plugin, in `tools/dart/` | `hardening:dart:check-code` adds the path of the plugin in the clone to `analysis_options.yaml` while `dart analyze` or `flutter analyze` runs, then removes it. Thus the editor does not show its warnings. `dart fix` does not apply the fixes of a plugin: `mise run hardening:fix-code` does. |
+| Dart | An analyzer plugin, in `tools/dart/` | `hardening:dart:check-code` adds the plugin to `analysis_options.yaml` while `dart analyze` or `flutter analyze` runs, then removes it. Thus the editor does not show its warnings. `dart fix` does not apply the fixes of a plugin: `mise run hardening:fix-code` does. |
 | Kotlin | A rule set for ktlint, in `tools/kotlin/` | ktlint formats the code and runs the rules. `hardening:fix-code` writes the Kotlin part of `.editorconfig`: it disables each standard rule that a rule of Hardening replaces. A project does not pin ktlint itself. |
 | Rust | `order-check`, a program on `syn`, in `tools/rust/` | It reports the code out of order and each `let … else`. It does not change the code. To run it alone: `cargo run --locked --quiet -- [FILE…]` in `tools/rust/`. |
 
@@ -91,7 +91,7 @@ fails when the reason is missing.
 
 | Where | Dart | Kotlin |
 |---|---|---|
-| All the project | `analysis_options.yaml`: `no_else: false` under `plugins.hardening.diagnostics`. `hardening:fix-code` keeps it. | `.editorconfig`, after the managed block, under a new `[*.{kt,kts}]` header: `ktlint_hardening_<rule> = disabled`. If the rule replaces a standard rule, enable the standard rule. |
+| All the project | Not possible | `.editorconfig`, after the managed block, under a new `[*.{kt,kts}]` header: `ktlint_hardening_<rule> = disabled`. If the rule replaces a standard rule, enable the standard rule. |
 | One file | `// ignore_for_file: hardening/<rule>` | |
 | One part of the code | `// ignore: hardening/<rule>` | `@Suppress("ktlint:hardening:<rule>")` |
 

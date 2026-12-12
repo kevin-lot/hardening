@@ -9,33 +9,59 @@ HARDENING_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly HARDENING_PATH
 readonly KOTLIN_PATH="${HARDENING_PATH}/tools/kotlin"
 readonly HARDENING_URL="https://github.com/kevin-lot/hardening.git"
-readonly MANAGED_FILES=".editorconfig .gitignore analysis_options.yaml"
+readonly MANAGED_FILES=".editorconfig"
 readonly PROJECT_PATH="${MISE_PROJECT_ROOT:-${PWD}}"
 readonly RULESET_PATH="${KOTLIN_PATH}/build/libs/hardening-ktlint.jar"
 readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
-# The end of the line of the Dart plugin path: the path of this computer
-# must not go into a commit.
-readonly DART_PATH_MARK="# hardening: path of this computer"
+# The known error of check_dart_canary: the analyzer needs it in the project.
+readonly DART_CANARY_PATH="${PROJECT_PATH}/hardening_canary_$$.dart"
+readonly DART_OPTIONS_PATH="${PROJECT_PATH}/analysis_options.yaml"
 # A mark line: a comment of the format around the mark, with any indent.
 readonly BEGIN_REGEX="^[[:space:]]*(#|<!--) ${BEGIN_MARK}( -->)?[[:space:]]*\$"
 readonly END_REGEX="^[[:space:]]*(#|<!--) ${END_MARK}( -->)?[[:space:]]*\$"
 
-# Adds the path of the Dart plugin in the clone to the block of
-# analysis_options.yaml, only while a task runs: remove_dart_path removes it.
-add_dart_path() {
-  local file_path="${PROJECT_PATH}/analysis_options.yaml" tmp_path
+# Adds the Dart plugin to analysis_options.yaml, only while a task runs:
+# remove_dart_block removes it. Without a plugins key, the block has this key.
+add_dart_block() {
+  local tmp_path
   tmp_path="$(mktemp)"
-  PLUGIN_LINE="    path: ${HARDENING_PATH}/tools/dart ${DART_PATH_MARK}" awk '
+  touch "${DART_OPTIONS_PATH}"
+  BLOCK="$(dart_block)" awk -v begin="${BEGIN_MARK}" -v end="${END_MARK}" '
     { print }
-    /^  hardening:[[:space:]]*$/ { print ENVIRON["PLUGIN_LINE"] }
-  ' "${file_path}" >"${tmp_path}"
-  cat "${tmp_path}" >"${file_path}"
-  rm -f "${tmp_path}"
+    !done && /^plugins:[[:space:]]*(#.*)?$/ { write_block("  "); done = 1 }
+    END { if (!done) write_block("") }
+    function write_block(indent) {
+      print indent "# " begin
+      if (indent == "") print "plugins:"
+      print ENVIRON["BLOCK"]
+      print indent "# " end
+    }
+  ' "${DART_OPTIONS_PATH}" >"${tmp_path}"
+  replace_content "${DART_OPTIONS_PATH}" "${tmp_path}"
 }
 
 # Builds the ktlint rule set. Gradle does nothing when it is up to date.
 build_ruleset() {
   "${KOTLIN_PATH}/gradlew" --project-dir="${KOTLIN_PATH}" --quiet jar
+}
+
+# Fails when a block of a managed file has no end mark, or no begin mark: the
+# write of the block would remove the lines of the project after it.
+check_block_ends() {
+  local file file_path folder_path="$1"
+  for file in ${MANAGED_FILES}; do
+    file_path="${folder_path}/${file}"
+    if [[ ! -f "${file_path}" ]]; then
+      continue
+    fi
+    if ! awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
+      $0 ~ begin { if (on) bad = 1; on = 1 }
+      $0 ~ end { if (!on) bad = 1; on = 0 }
+      END { exit (bad || on) }
+    ' "${file_path}"; then
+      fail "The marks of the managed block of ${file} are not in pairs. Each \"${BEGIN_MARK}\" needs its \"${END_MARK}\"."
+    fi
+  done
 }
 
 # Fails when a section of the project comes before the managed block: the
@@ -64,25 +90,26 @@ check_ci() {
   fail "A workflow does not follow the rule github-actions-ci:"$'\n'"${found}"
 }
 
+# Fails when analysis_options.yaml has a block of Hardening: a task that
+# stopped left it, or an old version wrote it. It must not go into a commit.
+check_dart_block_removed() {
+  if ! has_block "${DART_OPTIONS_PATH}"; then
+    return
+  fi
+  fail "analysis_options.yaml has a block of Hardening. Remove the lines from \"${BEGIN_MARK}\" to \"${END_MARK}\": a task writes them only while it runs."
+}
+
+# Fails when the Dart plugin does not find a known error.
 check_dart_canary() {
-  local canary_path="${PROJECT_PATH}/hardening_canary_$$.dart"
   local output
   printf '%s\n' 'void f(bool a) {' '  if (a) {' '    return;' '  } else {' \
-    '    f(a);' '  }' '}' >"${canary_path}"
-  output="$(dart analyze --format=machine "${canary_path}" 2>&1 || true)"
-  rm -f "${canary_path}"
+    '    f(a);' '  }' '}' >"${DART_CANARY_PATH}"
+  output="$(dart analyze --format=machine "${DART_CANARY_PATH}" 2>&1 || true)"
+  rm -f "${DART_CANARY_PATH}"
   if grep --quiet 'NO_ELSE' <<<"${output}"; then
     return
   fi
-  fail "The Dart plugin of Hardening does not run: ${HARDENING_PATH}/tools/dart. Run mise run hardening:fix-code."
-}
-
-# Fails when a Dart task stopped before it removed the path of this computer.
-check_dart_path_removed() {
-  if ! grep --fixed-strings --quiet -- "${DART_PATH_MARK}" "${PROJECT_PATH}/analysis_options.yaml" 2>/dev/null; then
-    return
-  fi
-  fail "analysis_options.yaml has the path of this computer. Remove the line that ends with: ${DART_PATH_MARK}"
+  fail "The Dart plugin of Hardening does not run: ${HARDENING_PATH}/tools/dart."
 }
 
 # Fails when a Gradle wrapper has no checksum for its distribution.
@@ -115,6 +142,7 @@ check_kotlin_canary() {
 # Fails when a managed file is not as hardening:fix-code writes it.
 check_managed_files() {
   local expected_path file status=0
+  check_block_ends "${PROJECT_PATH}"
   check_block_first
   expected_path="$(mktemp -d)"
   for file in ${MANAGED_FILES}; do
@@ -348,35 +376,13 @@ clippy_level() {
     "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
 }
 
-# The block of analysis_options.yaml in plugins. A rule that is false stays
-# false with the comments above it: it is an exception of the project.
-dart_plugin_block() {
-  local file_path="$1"
-  printf '%s\n' "  # ${BEGIN_MARK}" "  hardening:" "    diagnostics:"
-  RULES="$(dart_rules)" awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
-    $0 ~ begin { on = 1; next }
-    $0 ~ end { on = 0; next }
-    on && /^[[:space:]]*#/ { comments = comments $0 "\n"; next }
-    on && match($0, /^[[:space:]]+[a-z_]+:[[:space:]]*false[[:space:]]*$/) {
-      rule = $0
-      sub(/^[[:space:]]+/, "", rule)
-      sub(/:.*/, "", rule)
-      kept[rule] = comments
-    }
-    { comments = "" }
-    END {
-      count = split(ENVIRON["RULES"], rules, /[[:space:]]+/)
-      for (n = 1; n <= count; n++) {
-        if (rules[n] == "") continue
-        if (rules[n] in kept) {
-          printf "%s      %s: false\n", kept[rules[n]], rules[n]
-          continue
-        }
-        printf "      %s: true\n", rules[n]
-      }
-    }
-  ' "${file_path}"
-  printf '%s\n' "  # ${END_MARK}"
+# The Dart plugin in the clone, with all its rules on.
+dart_block() {
+  local rule
+  printf '%s\n' "  hardening:" "    path: ${HARDENING_PATH}/tools/dart" "    diagnostics:"
+  for rule in $(dart_rules); do
+    printf '      %s: true\n' "${rule}"
+  done
 }
 
 # The ids of the rules of the Dart plugin: one file in rules/ for each.
@@ -413,10 +419,6 @@ fix_gradle_checksum() {
     echo "distributionSha256Sum=${sum}" >>"${PROJECT_PATH}/${file}"
     echo "hardening: ${file}: distributionSha256Sum=${sum}"
   done
-}
-
-gitignore_block() {
-  printf '%s\n' "# ${BEGIN_MARK}" "mise.local.toml" "# ${END_MARK}"
 }
 
 # Whether the project has a gh aw workflow: a lock file in git, with its
@@ -568,64 +570,34 @@ remove_block() {
     }
     { after = 0; printed = 1; printf "%s%s\n", blanks, $0; blanks = "" }
   ' "${file_path}" >"${tmp_path}"
-  mv "${tmp_path}" "${file_path}"
+  replace_content "${file_path}" "${tmp_path}"
   if [[ ! -s "${file_path}" ]]; then
     rm -f "${file_path}"
   fi
 }
 
-# Removes the blocks of analysis_options.yaml, and the keys that stay empty.
-remove_dart_options() {
-  local file_path="$1"
-  remove_block "${file_path}"
-  if [[ ! -f "${file_path}" ]]; then
-    return
+# Removes the block that add_dart_block added, and the file when it has no
+# other line.
+remove_dart_block() {
+  local tmp_path
+  tmp_path="$(mktemp)"
+  awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
+    $0 ~ begin { skip = 1 }
+    !skip { print }
+    $0 ~ end { skip = 0 }
+  ' "${DART_OPTIONS_PATH}" >"${tmp_path}"
+  replace_content "${DART_OPTIONS_PATH}" "${tmp_path}"
+  if [[ ! -s "${DART_OPTIONS_PATH}" ]]; then
+    rm -f "${DART_OPTIONS_PATH}"
   fi
-  remove_empty_keys "${file_path}"
-  if grep --quiet --invert-match --extended-regexp '^[[:space:]]*$' "${file_path}"; then
-    return
-  fi
-  rm -f "${file_path}"
 }
 
-# Removes the path of this computer that add_dart_path added.
-remove_dart_path() {
-  local file_path="${PROJECT_PATH}/analysis_options.yaml" tmp_path
-  tmp_path="$(mktemp)"
-  grep --fixed-strings --invert-match -- "${DART_PATH_MARK}" "${file_path}" >"${tmp_path}" || true
+# Gives a file the content of a temporary file, and removes this one. The file
+# keeps its mode: mktemp makes a file that only its owner can read.
+replace_content() {
+  local file_path="$1" tmp_path="$2"
   cat "${tmp_path}" >"${file_path}"
   rm -f "${tmp_path}"
-}
-
-# Removes the keys analyzer, exclude and plugins when they have no value and
-# no child. The exclude key goes first, then its analyzer key.
-remove_empty_keys() {
-  local file_path="$1" pass tmp_path
-  for pass in exclude parents; do
-    tmp_path="$(mktemp)"
-    awk -v pass="${pass}" '
-      { lines[NR] = $0 }
-      END {
-        for (n = 1; n <= NR; n++) {
-          if (is_empty_key(n)) continue
-          print lines[n]
-        }
-      }
-      function is_empty_key(n,    indent, next_line, m) {
-        if (pass == "exclude" && lines[n] !~ /^  exclude:[[:space:]]*$/) return 0
-        if (pass == "parents" && lines[n] !~ /^(analyzer|plugins):[[:space:]]*$/) return 0
-        indent = (pass == "exclude") ? 2 : 0
-        for (m = n + 1; m <= NR; m++) {
-          if (lines[m] ~ /^[[:space:]]*$/) continue
-          next_line = lines[m]
-          match(next_line, /^ */)
-          return RLENGTH <= indent
-        }
-        return 1
-      }
-    ' "${file_path}" >"${tmp_path}"
-    mv "${tmp_path}" "${file_path}"
-  done
 }
 
 # Stops in the CI: the task changes files, and only a person runs it.
@@ -638,8 +610,6 @@ require_local() {
 
 # Each line that turns a rule of Hardening off, as file:line:text.
 rules_turned_off() {
-  local dart_options
-  dart_options="($(dart_rules | paste -s -d '|' -)):[[:space:]]*false"
   git -C "${PROJECT_PATH}" grep --extended-regexp --line-number \
     -e 'ignore(_for_file)?:.*hardening/' \
     -e 'Suppress\(.*ktlint:hardening' \
@@ -649,8 +619,6 @@ rules_turned_off() {
     -e '^HARDENING_SKIP' \
     -e 'zizmor: ignore' \
     -- . ':!*.md' || true
-  git -C "${PROJECT_PATH}" grep --extended-regexp --line-number \
-    -e "${dart_options}" -- ':(glob)**/analysis_options.yaml' || true
 }
 
 # Whether the Dart package at the root of the project uses Flutter.
@@ -785,11 +753,12 @@ workflow_source() {
 wrapper_properties() {
   git -C "${PROJECT_PATH}" ls-files -- ':(glob)**/gradle/wrapper/gradle-wrapper.properties'
 }
-# Replaces the managed block, or puts it in its place: before the first
-# section and its comments, at the top or at the end. In .editorconfig, the
-# last section wins, so the exceptions of the project must come after it.
+
+# Replaces the managed block of .editorconfig, or puts it before the first
+# section and its comments. The last section wins, so the exceptions of the
+# project must come after it.
 write_block() {
-  local block="$2" file_path="$1" place="$3" tmp_path
+  local block="$2" file_path="$1" tmp_path
   if [[ ! -f "${file_path}" ]]; then
     printf '%s\n' "${block}" >"${file_path}"
     return
@@ -801,64 +770,31 @@ write_block() {
       skip && $0 ~ end { skip = 0; next }
       !skip { print }
     ' "${file_path}" >"${tmp_path}"
-    mv "${tmp_path}" "${file_path}"
+    replace_content "${file_path}" "${tmp_path}"
     return
   fi
-  BLOCK="${block}" awk -v place="${place}" '
-    NR == 1 && place == "top" { print ENVIRON["BLOCK"]; print ""; done = 1 }
-    !done && place == "section" && /^[[:space:]]*#/ { held = held $0 "\n"; next }
-    !done && place == "section" && /^\[/ { print ENVIRON["BLOCK"]; print ""; done = 1 }
+  BLOCK="${block}" awk '
+    !done && /^[[:space:]]*#/ { held = held $0 "\n"; next }
+    !done && /^\[/ { print ENVIRON["BLOCK"]; print ""; done = 1 }
     { printf "%s", held; held = ""; print }
     END {
       printf "%s", held
       if (!done) { print ""; print ENVIRON["BLOCK"] }
     }
   ' "${file_path}" >"${tmp_path}"
-  mv "${tmp_path}" "${file_path}"
-}
-
-# Writes the block of analysis_options.yaml under plugins. The block of an
-# old version under analyzer.exclude goes away.
-write_dart_options() {
-  local file_path="$1" plugin_block tmp_path
-  touch "${file_path}"
-  plugin_block="$(dart_plugin_block "${file_path}")"
-  remove_block "${file_path}"
-  touch "${file_path}"
-  remove_empty_keys "${file_path}"
-  tmp_path="$(mktemp)"
-  PLUGIN="${plugin_block}" awk '
-    { lines[NR] = $0 }
-    /[^[:space:]]/ { last = NR }
-    /^plugins:[[:space:]]*$/ { plugins_line = NR }
-    END {
-      count = plugins_line ? NR : last
-      for (n = 1; n <= count; n++) {
-        print lines[n]
-        if (n == plugins_line) print ENVIRON["PLUGIN"]
-      }
-      if (!plugins_line) { if (count) print ""; print "plugins:"; print ENVIRON["PLUGIN"] }
-    }
-  ' "${file_path}" >"${tmp_path}"
-  mv "${tmp_path}" "${file_path}"
+  replace_content "${file_path}" "${tmp_path}"
 }
 
 # Writes the managed files of the project into the folder.
 write_managed_files() {
   local target_path="$1"
-  write_block "${target_path}/.gitignore" "$(gitignore_block)" end
+  check_block_ends "${target_path}"
   # A language that the project does not include anymore loses its block.
-  if ! has_language dart && has_block "${target_path}/analysis_options.yaml"; then
-    remove_dart_options "${target_path}/analysis_options.yaml"
-  fi
   if ! has_language kotlin && has_block "${target_path}/.editorconfig"; then
     remove_block "${target_path}/.editorconfig"
   fi
-  if has_language dart; then
-    write_dart_options "${target_path}/analysis_options.yaml"
-  fi
   if has_language kotlin; then
-    write_block "${target_path}/.editorconfig" "$(editorconfig_block)" section
+    write_block "${target_path}/.editorconfig" "$(editorconfig_block)"
   fi
 }
 
