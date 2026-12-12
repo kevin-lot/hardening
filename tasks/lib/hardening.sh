@@ -29,13 +29,31 @@ add_dart_path() {
     { print }
     /^  hardening:[[:space:]]*$/ { print ENVIRON["PLUGIN_LINE"] }
   ' "${file_path}" >"${tmp_path}"
-  cat "${tmp_path}" >"${file_path}"
-  rm -f "${tmp_path}"
+  replace_content "${file_path}" "${tmp_path}"
 }
 
 # Builds the ktlint rule set. Gradle does nothing when it is up to date.
 build_ruleset() {
   "${KOTLIN_PATH}/gradlew" --project-dir="${KOTLIN_PATH}" --quiet jar
+}
+
+# Fails when a block of a managed file has no end mark, or no begin mark: the
+# write of the block would remove the lines of the project after it.
+check_block_ends() {
+  local file file_path folder_path="$1"
+  for file in ${MANAGED_FILES}; do
+    file_path="${folder_path}/${file}"
+    if [[ ! -f "${file_path}" ]]; then
+      continue
+    fi
+    if ! awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
+      $0 ~ begin { if (on) bad = 1; on = 1 }
+      $0 ~ end { if (!on) bad = 1; on = 0 }
+      END { exit (bad || on) }
+    ' "${file_path}"; then
+      fail "The marks of the managed block of ${file} are not in pairs. Each \"${BEGIN_MARK}\" needs its \"${END_MARK}\"."
+    fi
+  done
 }
 
 # Fails when a section of the project comes before the managed block: the
@@ -115,6 +133,7 @@ check_kotlin_canary() {
 # Fails when a managed file is not as hardening:fix-code writes it.
 check_managed_files() {
   local expected_path file status=0
+  check_block_ends "${PROJECT_PATH}"
   check_block_first
   expected_path="$(mktemp -d)"
   for file in ${MANAGED_FILES}; do
@@ -564,7 +583,7 @@ remove_block() {
     }
     { after = 0; printed = 1; printf "%s%s\n", blanks, $0; blanks = "" }
   ' "${file_path}" >"${tmp_path}"
-  mv "${tmp_path}" "${file_path}"
+  replace_content "${file_path}" "${tmp_path}"
   if [[ ! -s "${file_path}" ]]; then
     rm -f "${file_path}"
   fi
@@ -589,8 +608,7 @@ remove_dart_path() {
   local file_path="${PROJECT_PATH}/analysis_options.yaml" tmp_path
   tmp_path="$(mktemp)"
   grep --fixed-strings --invert-match -- "${DART_PATH_MARK}" "${file_path}" >"${tmp_path}" || true
-  cat "${tmp_path}" >"${file_path}"
-  rm -f "${tmp_path}"
+  replace_content "${file_path}" "${tmp_path}"
 }
 
 # Removes the keys analyzer, exclude and plugins when they have no value and
@@ -620,8 +638,16 @@ remove_empty_keys() {
         return 1
       }
     ' "${file_path}" >"${tmp_path}"
-    mv "${tmp_path}" "${file_path}"
+    replace_content "${file_path}" "${tmp_path}"
   done
+}
+
+# Gives a file the content of a temporary file, and removes this one. The file
+# keeps its mode: mktemp makes a file that only its owner can read.
+replace_content() {
+  local file_path="$1" tmp_path="$2"
+  cat "${tmp_path}" >"${file_path}"
+  rm -f "${tmp_path}"
 }
 
 # Stops in the CI: the task changes files, and only a person runs it.
@@ -798,7 +824,7 @@ write_block() {
       skip && $0 ~ end { skip = 0; next }
       !skip { print }
     ' "${file_path}" >"${tmp_path}"
-    mv "${tmp_path}" "${file_path}"
+    replace_content "${file_path}" "${tmp_path}"
     return
   fi
   BLOCK="${block}" awk '
@@ -810,7 +836,7 @@ write_block() {
       if (!done) { print ""; print ENVIRON["BLOCK"] }
     }
   ' "${file_path}" >"${tmp_path}"
-  mv "${tmp_path}" "${file_path}"
+  replace_content "${file_path}" "${tmp_path}"
 }
 
 # Writes the block of analysis_options.yaml under plugins. The block of an
@@ -836,12 +862,13 @@ write_dart_options() {
       if (!plugins_line) { if (count) print ""; print "plugins:"; print ENVIRON["PLUGIN"] }
     }
   ' "${file_path}" >"${tmp_path}"
-  mv "${tmp_path}" "${file_path}"
+  replace_content "${file_path}" "${tmp_path}"
 }
 
 # Writes the managed files of the project into the folder.
 write_managed_files() {
   local target_path="$1"
+  check_block_ends "${target_path}"
   # A language that the project does not include anymore loses its block.
   if ! has_language dart && has_block "${target_path}/analysis_options.yaml"; then
     remove_dart_options "${target_path}/analysis_options.yaml"

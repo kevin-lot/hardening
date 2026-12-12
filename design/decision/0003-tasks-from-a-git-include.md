@@ -69,7 +69,8 @@ includes = ["/path/to/hardening/tasks", "/path/to/hardening/tasks-dart"]
   mise does not join them. We tested it with mise 2026.12.6.
 - To go back to the `git::` includes, remove the file.
 - Hardening does not write `.gitignore`: the developer chooses the includes,
-  and how git ignores `mise.local.toml`.
+  and how git ignores `mise.local.toml`. No task reports an old block of
+  `.gitignore`: remove it by hand.
 
 ### The tasks
 

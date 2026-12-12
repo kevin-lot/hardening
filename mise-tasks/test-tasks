@@ -132,6 +132,32 @@ test_block_goes_before_the_sections() {
   run_in "${project_path}" check_managed_files >/dev/null
 }
 
+test_block_without_its_end_changes_nothing() {
+  local before file project_path
+  project_path="$(new_project dart kotlin)"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  printf '%s\n' '' '[*.md]' 'indent_size = 4' >>"${project_path}/.editorconfig"
+  printf '%s\n' '' 'linter:' '  rules:' '    - avoid_print' >>"${project_path}/analysis_options.yaml"
+  for file in .editorconfig analysis_options.yaml; do
+    cp "${project_path}/${file}" "${project_path}/${file}.good"
+    sed -i.bak '/# <<< hardening/d' "${project_path}/${file}"
+    before="$(cat "${project_path}/${file}")"
+    if run_in "${project_path}" write_managed_files "${project_path}" 2>/dev/null; then
+      echo "FAIL: a block of ${file} without its end mark passes" >&2
+      exit 1
+    fi
+    if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
+      echo "FAIL: check passes with a block of ${file} without its end mark" >&2
+      exit 1
+    fi
+    if [[ "$(cat "${project_path}/${file}")" != "${before}" ]]; then
+      echo "FAIL: ${file} changed" >&2
+      exit 1
+    fi
+    mv "${project_path}/${file}.good" "${project_path}/${file}"
+  done
+}
+
 test_check_fails_on_a_block_after_a_section() {
   local project_path
   project_path="$(new_project kotlin)"
@@ -373,6 +399,19 @@ test_fix_is_stable() {
   run_in "${project_path}" check_managed_files >/dev/null
 }
 
+test_gitignore_stays() {
+  local project_path
+  project_path="$(new_project dart kotlin)"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  assert_missing "${project_path}/.gitignore"
+  printf '%s\n' 'build/' >"${project_path}/.gitignore"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  if [[ "$(cat "${project_path}/.gitignore")" != "build/" ]]; then
+    echo "FAIL: .gitignore changed" >&2
+    exit 1
+  fi
+}
+
 test_gradle_checksum_is_needed() {
   local project_path properties_path
   project_path="$(new_project)"
@@ -487,6 +526,24 @@ test_languages_none_without_includes() {
   fi
   echo "FAIL: languages without mise.toml: ${languages}" >&2
   exit 1
+}
+
+test_managed_files_keep_their_mode() {
+  local file project_path
+  project_path="$(new_project dart kotlin)"
+  for file in .editorconfig analysis_options.yaml; do
+    printf '%s\n' '# A file of the project.' >"${project_path}/${file}"
+    chmod 644 "${project_path}/${file}"
+  done
+  # The second run replaces the blocks that the first one wrote.
+  run_in "${project_path}" write_managed_files "${project_path}"
+  run_in "${project_path}" write_managed_files "${project_path}"
+  for file in .editorconfig analysis_options.yaml; do
+    if [[ -z "$(find "${project_path}/${file}" -perm 644)" ]]; then
+      echo "FAIL: ${file} does not keep its mode" >&2
+      exit 1
+    fi
+  done
 }
 
 test_mise_lock_is_needed() {
