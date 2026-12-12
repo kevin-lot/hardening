@@ -606,11 +606,11 @@ test_prompt_needs_a_model_or_a_file() {
   assert_contains "${project_path}/prompt.md" "# Align the workflows"
 }
 
-test_prompt_puts_the_steps_first() {
+test_prompt_puts_the_goal_first() {
   local output_path="${TESTS_PATH}/prompt.md"
   usage_name=apply-guidelines usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
   if [[ "$(head -n 1 "${output_path}")" != "# Hardening" ]]; then
-    echo "FAIL: the prompt does not start with the steps" >&2
+    echo "FAIL: the prompt does not start with prompt.md" >&2
     head -n 3 "${output_path}" >&2
     exit 1
   fi
@@ -618,7 +618,7 @@ test_prompt_puts_the_steps_first() {
   assert_contains "${output_path}" "# Short comments"
   usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
   if [[ "$(head -n 1 "${output_path}")" != "# Align the workflows" ]]; then
-    echo "FAIL: the prompt does not start with the steps" >&2
+    echo "FAIL: the prompt does not start with prompt.md" >&2
     exit 1
   fi
   assert_contains "${output_path}" "# Model: the dependency agent"

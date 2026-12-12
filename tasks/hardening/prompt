@@ -11,7 +11,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
 readonly PROMPTS_PATH="${HARDENING_PATH}/prompts"
 
 # The files of the folder, then the files of its subfolders, each level in
-# the order of the names: the steps come before the rules.
+# the order of the names: prompt.md comes before the rules.
 prompt_text() {
   local file prompt_path="$1"
   while IFS= read -r -d '' file; do

@@ -9,6 +9,7 @@ managed blocks or the prompts, and the roadmap before you add a tool rule.
   tool rule.
 - Each tool rule has tests: one good and one bad example at least, and one for each exception.
 - A fix changes only the order or the layout, never the behaviour.
+- A prompt gives a goal, a result and limits, not a list of steps: Claude chooses how to work.
 - To change a workflow of all the projects, change its model in `prompts/align-workflows/models/`
   first. Then the user runs `align-workflows` in each project.
 
