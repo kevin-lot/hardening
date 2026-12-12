@@ -13,7 +13,7 @@ main() {
   update_clone "$@"
   cd "${PROJECT_PATH}"
   echo "hardening: languages: $(languages)"
-  check_dart_path_removed
+  check_dart_block_removed
   check_managed_files
   check_reasons
   check_repository

@@ -133,29 +133,25 @@ test_block_goes_before_the_sections() {
 }
 
 test_block_without_its_end_changes_nothing() {
-  local before file project_path
-  project_path="$(new_project dart kotlin)"
+  local before editorconfig_path project_path
+  project_path="$(new_project kotlin)"
+  editorconfig_path="${project_path}/.editorconfig"
   run_in "${project_path}" write_managed_files "${project_path}"
-  printf '%s\n' '' '[*.md]' 'indent_size = 4' >>"${project_path}/.editorconfig"
-  printf '%s\n' '' 'linter:' '  rules:' '    - avoid_print' >>"${project_path}/analysis_options.yaml"
-  for file in .editorconfig analysis_options.yaml; do
-    cp "${project_path}/${file}" "${project_path}/${file}.good"
-    sed -i.bak '/# <<< hardening/d' "${project_path}/${file}"
-    before="$(cat "${project_path}/${file}")"
-    if run_in "${project_path}" write_managed_files "${project_path}" 2>/dev/null; then
-      echo "FAIL: a block of ${file} without its end mark passes" >&2
-      exit 1
-    fi
-    if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
-      echo "FAIL: check passes with a block of ${file} without its end mark" >&2
-      exit 1
-    fi
-    if [[ "$(cat "${project_path}/${file}")" != "${before}" ]]; then
-      echo "FAIL: ${file} changed" >&2
-      exit 1
-    fi
-    mv "${project_path}/${file}.good" "${project_path}/${file}"
-  done
+  printf '%s\n' '' '[*.md]' 'indent_size = 4' >>"${editorconfig_path}"
+  sed -i.bak '/# <<< hardening/d' "${editorconfig_path}"
+  before="$(cat "${editorconfig_path}")"
+  if run_in "${project_path}" write_managed_files "${project_path}" 2>/dev/null; then
+    echo "FAIL: a block without its end mark passes" >&2
+    exit 1
+  fi
+  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
+    echo "FAIL: check passes with a block without its end mark" >&2
+    exit 1
+  fi
+  if [[ "$(cat "${editorconfig_path}")" != "${before}" ]]; then
+    echo "FAIL: .editorconfig changed" >&2
+    exit 1
+  fi
 }
 
 test_check_fails_on_a_block_after_a_section() {
@@ -281,112 +277,76 @@ test_ci_timeouts_in_all_workflows() {
   fi
 }
 
-test_dart_blocks_go_under_their_keys() {
-  local options_path project_path
+# The check writes the block, the analyzer sees it, and the block goes away
+# also when the analyzer fails. A fake dart keeps the file that it sees.
+test_dart_block_is_there_only_while_the_check_runs() {
+  local before options_path project_path seen_path
   project_path="$(new_project dart)"
   options_path="${project_path}/analysis_options.yaml"
-  printf '%s\n' 'analyzer:' '  exclude:' '    - build/**' 'plugins:' '  riverpod_lint: ^3.2.0' >"${options_path}"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ "$(yq '.analyzer.exclude | join(" ")' "${options_path}")" != "build/**" ]]; then
-    echo "FAIL: analyzer.exclude changed" >&2
+  seen_path="${project_path}/seen.yaml"
+  mkdir "${project_path}/bin"
+  printf '%s\n' '#!/usr/bin/env bash' "cp '${options_path}' '${seen_path}'" 'echo NO_ELSE' 'exit 1' >"${project_path}/bin/dart"
+  chmod +x "${project_path}/bin/dart"
+  printf '%s\n' 'plugins:' '  riverpod_lint: ^3.2.0' '' 'linter:' >"${options_path}"
+  chmod 644 "${options_path}"
+  before="$(cat "${options_path}")"
+  if MISE_PROJECT_ROOT="${project_path}" PATH="${project_path}/bin:${PATH}" \
+    "${REPO_PATH}/tasks-dart/hardening/dart/check-code" >/dev/null 2>&1; then
+    echo "FAIL: the check passes when the analyzer fails" >&2
+    exit 1
+  fi
+  assert_contains "${seen_path}" "path: ${REPO_PATH}/tools/dart"
+  if [[ "$(cat "${options_path}")" != "${before}" || -z "$(find "${options_path}" -perm 644)" ]]; then
+    echo "FAIL: analysis_options.yaml is not as before" >&2
     cat "${options_path}" >&2
     exit 1
   fi
-  if [[ "$(yq '.plugins | keys | join(" ")' "${options_path}")" != "hardening riverpod_lint" ]]; then
+}
+
+test_dart_block_left_by_a_stop_fails() {
+  local project_path
+  project_path="$(new_project dart)"
+  run_in "${project_path}" check_dart_block_removed
+  run_in "${project_path}" add_dart_block
+  if run_in "${project_path}" check_dart_block_removed 2>/dev/null; then
+    echo "FAIL: a block in analysis_options.yaml passes" >&2
+    exit 1
+  fi
+  run_in "${project_path}" remove_dart_block
+  assert_missing "${project_path}/analysis_options.yaml"
+}
+
+test_dart_block_makes_its_key() {
+  local before options_path project_path
+  project_path="$(new_project dart)"
+  options_path="${project_path}/analysis_options.yaml"
+  printf '%s\n' 'include: package:lints/recommended.yaml' '' 'linter:' '  rules:' '    - prefer_final_locals' >"${options_path}"
+  before="$(cat "${options_path}")"
+  run_in "${project_path}" add_dart_block
+  if [[ "$(yq '.plugins.hardening.diagnostics.no_else' "${options_path}")" != "true" ]]; then
     echo "FAIL: the plugin of Hardening is not in plugins" >&2
     cat "${options_path}" >&2
     exit 1
   fi
-  assert_contains "${options_path}" "sorted_arguments: true"
-  run_in "${project_path}" check_managed_files >/dev/null
-}
-
-test_dart_blocks_make_their_keys() {
-  local options_path project_path
-  project_path="$(new_project dart)"
-  options_path="${project_path}/analysis_options.yaml"
-  printf '%s\n' 'include: package:lints/recommended.yaml' >"${options_path}"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ "$(yq '.plugins.hardening.diagnostics.no_else' "${options_path}")" != "true" ]]; then
-    echo "FAIL: the keys of Hardening are missing" >&2
-    cat "${options_path}" >&2
-    exit 1
-  fi
-  run_in "${project_path}" remove_dart_options "${options_path}"
-  if [[ "$(cat "${options_path}")" != "include: package:lints/recommended.yaml" ]]; then
-    echo "FAIL: the removal does not give back the file" >&2
-    cat "${options_path}" >&2
-    exit 1
-  fi
-}
-
-test_dart_exception_stays() {
-  local project_path options_path
-  project_path="$(new_project dart)"
-  options_path="${project_path}/analysis_options.yaml"
-  printf '%s\n' 'plugins:' '  # >>> hardening' '  hardening:' '    diagnostics:' '      # The generated API needs it.' \
-    '      no_else: false' '      old_rule: false' '  # <<< hardening' >"${options_path}"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  assert_contains "${options_path}" "no_else: false"
-  assert_contains "${options_path}" "# The generated API needs it."
-  assert_contains "${options_path}" "sorted_arguments: true"
-  assert_not_contains "${options_path}" "path:"
-  assert_not_contains "${options_path}" "old_rule"
-  run_in "${project_path}" check_managed_files >/dev/null
-}
-
-test_dart_old_blocks_go_away() {
-  local options_path project_path
-  project_path="$(new_project dart)"
-  options_path="${project_path}/analysis_options.yaml"
-  printf '%s\n' 'analyzer:' '  exclude:' '    # >>> hardening' '    - tools/hardening/**' '    # <<< hardening' \
-    'plugins:' '  # >>> hardening' '  hardening:' '    path: tools/hardening/tools/dart' '    diagnostics:' \
-    '      no_else: true' '  # <<< hardening' >"${options_path}"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  assert_not_contains "${options_path}" "tools/hardening"
-  assert_not_contains "${options_path}" "analyzer:"
-  assert_contains "${options_path}" "no_else: true"
-  run_in "${project_path}" check_managed_files >/dev/null
-}
-
-test_dart_options_keep_blank_lines() {
-  local options_path project_path
-  project_path="$(new_project dart)"
-  options_path="${project_path}/analysis_options.yaml"
-  printf '%s\n' 'include: package:lints/recommended.yaml' '' 'linter:' '  rules:' '    - prefer_final_locals' >"${options_path}"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if ! grep --quiet --line-regexp -- '' "${options_path}"; then
-    echo "FAIL: the blank lines are gone" >&2
-    cat "${options_path}" >&2
-    exit 1
-  fi
-  assert_not_contains "${options_path}" "hardening-blank"
-  run_in "${project_path}" check_managed_files >/dev/null
-}
-
-test_dart_path_is_removed() {
-  local before options_path project_path
-  project_path="$(new_project dart)"
-  options_path="${project_path}/analysis_options.yaml"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  before="$(cat "${options_path}")"
-  run_in "${project_path}" add_dart_path
-  if [[ "$(yq '.plugins.hardening.path' "${options_path}")" != "${REPO_PATH}/tools/dart" ]]; then
-    echo "FAIL: the path of the plugin is not in the block" >&2
-    cat "${options_path}" >&2
-    exit 1
-  fi
-  if run_in "${project_path}" check_dart_path_removed 2>/dev/null; then
-    echo "FAIL: a path of this computer passes" >&2
-    exit 1
-  fi
-  run_in "${project_path}" remove_dart_path
+  run_in "${project_path}" remove_dart_block
   if [[ "$(cat "${options_path}")" != "${before}" ]]; then
     echo "FAIL: analysis_options.yaml is not as before" >&2
     cat "${options_path}" >&2
     exit 1
   fi
-  run_in "${project_path}" check_dart_path_removed
+}
+
+test_dart_block_stays_with_the_other_plugins() {
+  local options_path project_path
+  project_path="$(new_project dart)"
+  options_path="${project_path}/analysis_options.yaml"
+  printf '%s\n' 'plugins:' '  riverpod_lint: ^3.2.0' >"${options_path}"
+  run_in "${project_path}" add_dart_block
+  if [[ "$(yq '.plugins | keys | join(" ")' "${options_path}")" != "hardening riverpod_lint" ]]; then
+    echo "FAIL: plugins does not have the two plugins" >&2
+    cat "${options_path}" >&2
+    exit 1
+  fi
 }
 
 test_fix_is_stable() {
@@ -529,21 +489,18 @@ test_languages_none_without_includes() {
 }
 
 test_managed_files_keep_their_mode() {
-  local file project_path
-  project_path="$(new_project dart kotlin)"
-  for file in .editorconfig analysis_options.yaml; do
-    printf '%s\n' '# A file of the project.' >"${project_path}/${file}"
-    chmod 644 "${project_path}/${file}"
-  done
-  # The second run replaces the blocks that the first one wrote.
+  local editorconfig_path project_path
+  project_path="$(new_project kotlin)"
+  editorconfig_path="${project_path}/.editorconfig"
+  printf '%s\n' '# A file of the project.' >"${editorconfig_path}"
+  chmod 644 "${editorconfig_path}"
+  # The second run replaces the block that the first one wrote.
   run_in "${project_path}" write_managed_files "${project_path}"
   run_in "${project_path}" write_managed_files "${project_path}"
-  for file in .editorconfig analysis_options.yaml; do
-    if [[ -z "$(find "${project_path}/${file}" -perm 644)" ]]; then
-      echo "FAIL: ${file} does not keep its mode" >&2
-      exit 1
-    fi
-  done
+  if [[ -z "$(find "${editorconfig_path}" -perm 644)" ]]; then
+    echo "FAIL: .editorconfig does not keep its mode" >&2
+    exit 1
+  fi
 }
 
 test_mise_lock_is_needed() {
@@ -656,7 +613,6 @@ test_removal_keeps_the_exceptions() {
   run_in "${project_path}" write_managed_files "${project_path}"
   printf '%s\n' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled' >>"${project_path}/.editorconfig"
   run_in "${project_path}" remove_block "${project_path}/.editorconfig"
-  run_in "${project_path}" remove_dart_options "${project_path}/analysis_options.yaml"
   assert_not_contains "${project_path}/.editorconfig" "# >>> hardening"
   assert_contains "${project_path}/.editorconfig" "ktlint_hardening_no-else = disabled"
   assert_missing "${project_path}/analysis_options.yaml"

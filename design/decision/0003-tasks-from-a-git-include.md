@@ -113,22 +113,24 @@ Hardening keeps few tasks:
 
 `analysis_options.yaml` gives the plugin with a `path:`. The clone of mise
 has an absolute path, different on each computer, so the file in git cannot
-give it. `dart analyze` has no option for another options file. Thus:
+give it. `dart analyze` has no option for another options file. Thus the Dart
+tasks write the plugin only while they run:
 
-- The managed block `plugins.hardening` stays in git, with no `path`. It
-  keeps the exceptions of the project (`no_else: false` and its reason).
-  Without a `path`, the analyzer does not load the plugin, and shows no
-  error. We tested it with Dart 3.14.2.
-- `hardening:dart:check-code` adds the line `path:` with the absolute path of
-  `tools/dart` in the clone, then runs the analyzer, then removes the line.
-  The line ends with the comment `# hardening: path of this computer`. A
-  `trap` on `EXIT` removes it also after an interruption: we tested it with
-  a `SIGINT` to the process group.
-- `hardening:check-code` and `hardening:dart:check-code` fail when the file
-  has this comment: a line from a stop must not go into a commit.
+1. They write the block `plugins` of Hardening between the marks
+   `>>> hardening` and `<<< hardening` in `analysis_options.yaml`, with the
+   absolute path of `tools/dart` in the clone.
+2. They run the analyzer. The fixes do not need the block: their tool has the
+   rules.
+3. They remove the block. A `trap` on `EXIT` removes it also after an
+   interruption.
+
+- Before step 1, `hardening:check-code` fails when the file has the marks: a block
+  from an interruption must not go into a commit.
 - `check_dart_canary` fails when the plugin does not load. Thus a missing
   plugin is not a silent pass.
 - The editor does not get the plugin. Claude gets the rules in its prompt.
+- A project cannot turn off a Dart rule for all its code: no project did it.
+  It writes `// ignore` or `// ignore_for_file` in the code.
 
 ### The prompts
 
