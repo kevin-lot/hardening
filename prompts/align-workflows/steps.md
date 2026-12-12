@@ -22,16 +22,18 @@ own.
    A workflow with no model, like a release, stays as it is. Align only the versions of its actions.
 3. Show the list to the user, and wait for the answer. Ask about each difference that is in no
    clear group. Do not remove a job, a permission or a comment with a reason without a yes.
+   If no user can answer (`claude --print`), stop after the list.
 4. Change the workflows. After a change of the agent, run
    `gh aw compile dependencies-github-agentic-workflow`. Never edit the `.lock.yml` file.
-5. Run `mise run hardening:check-code`, then `mise run check`. Fix each finding.
+5. Run `mise run check`. Fix each finding of this change. Tell the user about the others.
 6. Commit, push the branch and open a pull request. Its text has two lists: what is aligned, and
    what the project keeps, with the reason. Merge only when the user says so.
 7. Tell the user the differences that are better than the model: they go in a pull request of
    Hardening, not of this project.
 8. After the merge, start the agent once, with the yes of the user: a run costs money, and the
    agent works from `main`. Read its log: it waits for the end of each check.
-9. Remove the worktree after the merge: `git worktree remove <path>`.
+9. After the merge, go back to the main folder. Remove the worktree, then its branch:
+   `git worktree remove <path>` and `git branch -D ci/align-workflows`.
 
 If there is no difference to align, say so and open no pull request.
 

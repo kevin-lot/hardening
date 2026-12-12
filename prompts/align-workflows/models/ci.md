@@ -112,4 +112,5 @@ jobs:
 
 - The system packages that the build needs, the containers, and `timeout-minutes` of `check`.
 - The other jobs, for example the packages. Each one is in the `needs` of `check-all-jobs`.
-- The trigger `workflow_call`, when a release workflow calls the CI.
+- The trigger `workflow_call`, when a release workflow calls the CI. The comment of `concurrency`
+  then names the release too.

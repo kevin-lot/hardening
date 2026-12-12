@@ -145,7 +145,8 @@ Never change the files under .github/ or mise-tasks/.
 ## The same in each project
 
 - The name of the file, and the branch `deps/github-agentic-workflow`.
-- `checkout`, `engine`, `env`, `on`, `permissions` and `tools.timeout`.
+- `checkout`, `engine`, `env` (but see `MISE_USE_VERSIONS_HOST` below), `on`, `permissions` and
+  `tools.timeout`.
 - `safe-outputs`: the policy `blocked`, the branch, and the prefix of the title.
 - The step that writes the coding rules in a file, and the text that tells the agent to read it.
 - The rules of the text: each command alone, one commit for each update, undo an update that does
