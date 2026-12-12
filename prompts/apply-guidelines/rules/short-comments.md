@@ -26,8 +26,8 @@ explanation to the docs or to the commit message.
 ## Exceptions
 
 Code blocks in a comment and the `ignore` comments of Dart do not count. The
-tools check only the number of lines. A review checks "why, not what" and
-ASD-STE100.
+tools check only the number of lines. A review checks "why, not what",
+English and ASD-STE100.
 
 ## When in doubt
 

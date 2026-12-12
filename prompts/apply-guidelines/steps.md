@@ -7,7 +7,7 @@ The rules of Hardening come after these steps. They apply to this project.
 3. When the change is done:
    1. Run `mise run hardening:fix-code`. In Hardening itself, skip this step.
    2. Run `mise run hardening:check-code`, or `mise run check` in Hardening itself. Fix each finding.
-   3. Read the diff again for what no tool checks: each rule with `check: []`, "why, not what" in the comments, ASD-STE100, and the reason of a business order.
+   3. Read the diff again for what no tool checks: each rule with `check: []`, "why, not what" and English in the comments, ASD-STE100, and the reason of a business order.
 
 ## Levels of the rules
 
