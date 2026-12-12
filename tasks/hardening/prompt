@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-#MISE description="Run Claude with a prompt folder of Hardening"
+#MISE description="Run Claude with a prompt of Hardening, or save this prompt in a file"
 #USAGE arg "<name>" help="The prompt folder, for example apply-guidelines"
-#USAGE arg "[request]" help="The request to Claude, after the prompt. Claude does it and stops. Without it, the session is interactive."
 #USAGE flag "--model <model>" help="The model of Claude, for example opus" required_unless="--save-prompt"
 #USAGE flag "--save-prompt <file>" help="Write the prompt to the file, and do not run Claude"
 set -euo pipefail
@@ -34,9 +33,6 @@ main() {
   if [[ -n "${usage_save_prompt:-}" ]]; then
     printf '%s\n' "${text}" >"${usage_save_prompt}"
     return
-  fi
-  if [[ -n "${usage_request:-}" ]]; then
-    exec claude --model "${usage_model:?}" --print "${text}"$'\n\n# Request\n\n'"${usage_request}"
   fi
   # The prompt is the first message: Claude starts at once, and the user can answer its questions.
   exec claude --model "${usage_model:?}" "${text}"

@@ -628,15 +628,6 @@ test_prompt_starts_claude() {
     echo "FAIL: the prompt is not the first message of an interactive session" >&2
     exit 1
   fi
-  PATH="${bin_path}:${PATH}" usage_name=align-workflows usage_model=opus usage_request="List the models" "${task_path}"
-  if [[ "$(head -n 4 "${arguments_path}")" != $'--model\nopus\n--print\n# Align the workflows' ]]; then
-    echo "FAIL: Claude does not stop after the request" >&2
-    exit 1
-  fi
-  if [[ "$(tail -n 1 "${arguments_path}")" != "List the models" ]]; then
-    echo "FAIL: the request is not at the end of the prompt" >&2
-    exit 1
-  fi
   if PATH="${bin_path}:${PATH}" usage_name=align-workflows "${task_path}" 2>/dev/null; then
     echo "FAIL: Claude runs with no model" >&2
     exit 1

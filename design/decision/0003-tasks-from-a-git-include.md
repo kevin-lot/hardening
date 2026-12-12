@@ -135,9 +135,7 @@ tasks write the plugin only while they run:
 
 - One task, `hardening:prompt`, takes the name of the folder:
   - `mise run hardening:prompt <name> --model <model>`: an interactive session
-    of Claude;
-  - `mise run hardening:prompt <name> --model <model> "<request>"`: Claude does
-    the request, and stops (`--print`);
+    of Claude, that starts with the prompt;
   - `mise run hardening:prompt <name> --save-prompt <file>`: the task writes the
     prompt to the file, and does not run Claude.
 - The task joins all the `*.md` files of the folder: first the files of the
