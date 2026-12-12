@@ -38,6 +38,10 @@ main() {
     printf '%s\n' "${text}" >"${usage_save_prompt}"
     return
   fi
+  # Without a terminal, Claude does not ask to trust the folder, and the user cannot answer.
+  if [[ ! -t 0 || ! -t 1 ]]; then
+    fail "Run Claude in a terminal. In a script or in the CI, use --save-prompt."
+  fi
   # The prompt is the first message: Claude starts at once, and the user can answer its questions.
   exec claude --model "${usage_model:?}" "${text}"
 }

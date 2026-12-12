@@ -2,6 +2,9 @@
 
 How Hardening is built, why, and what comes next. Each file of `design/` is in this list.
 
+Each language has a small plugin, in the linter that its ecosystem already uses. One program that
+reads all the languages costs too much.
+
 | File | Subject |
 |---|---|
 | [decision/0001-rules-in-a-skill.md](decision/0001-rules-in-a-skill.md) | The skill carries the rules, and marks delimit each managed part. |

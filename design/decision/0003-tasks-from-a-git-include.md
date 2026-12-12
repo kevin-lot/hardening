@@ -142,6 +142,8 @@ tasks write the plugin only while they run:
   folder, then the files of its subfolders, each level in the order of the
   names. Thus `steps.md` comes before `rules/` and `models/`.
 - The text is the first message to Claude, so Claude starts at once.
+- The session is always interactive: outside a terminal, the task fails. There,
+  Claude does not ask to trust the folder, and the user cannot answer.
 - `--model` and `--save-prompt` exclude each other, and one of them is
   required. Without `--model`, Claude takes the model of the settings of each
   person, and the result changes from one to the other. With `--save-prompt`,
