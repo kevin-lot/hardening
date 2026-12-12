@@ -8,9 +8,10 @@ check: [dart:hardening/short_comments, ktlint:hardening:short-comments]
 
 # Short comments
 
-A comment has 1 or 2 lines. It tells why, not what the code does. In
-English, a comment follows ASD-STE100: 20 words or fewer in a sentence, one
-idea in each sentence, and few parentheses.
+This rule applies to the comments in the code. Write them in English.
+A comment has 1 or 2 lines. It tells why, not what the code does. It
+follows ASD-STE100: 20 words or fewer in a sentence, one idea in each
+sentence, and few parentheses.
 
 ## Reason
 

@@ -19,9 +19,3 @@ Each rule has a level:
   can turn it off, with a reason.
 - `SOFT_STYLE`: obey the rule, but the `CLAUDE.md` of the project can
   change it.
-
-## Answers to the user
-
-Answer in the language of the user. Keep a technical word in English when it is clearer.
-Follow plain language (ISO 24495-1): the main point first, short and direct, natural sentences, no filler.
-ASD-STE100 applies to the docs and the comments, not to the chat.
