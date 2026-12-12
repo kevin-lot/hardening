@@ -48,6 +48,16 @@ The docs are listed in [doc/DOC.md](doc/DOC.md).
    mise run prompt apply-guidelines
    ```
 
+5. To make the GitHub Actions workflows follow the models of
+   [prompts/align-workflows/](prompts/align-workflows/):
+
+   ```bash
+   mise run prompt align-workflows
+   ```
+
+   Claude works in a worktree, shows the differences, then opens a pull request. To change a
+   workflow in all the projects, change its model, then run the prompt in each project.
+
 To test a local Hardening in a project, write its includes in
 `mise.local.toml`. They replace the includes of `mise.toml`. Do not commit the
 file:

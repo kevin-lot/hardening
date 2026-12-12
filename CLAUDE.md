@@ -14,6 +14,8 @@ managed blocks or the prompts, read the decisions there.
 - A new rule file goes in `prompts/apply-guidelines/rules/`: `mise run prompt` joins each file
   of the folder. The README of Hardening only links to that folder: do not list the rules there.
   The template of a rule file is `design/rule-template.md`.
+- The models of the workflows are in `prompts/align-workflows/models/`. Change a workflow of all the
+  projects there first, then run `mise run prompt align-workflows` in each project.
 - Check only what a tool can decide. Leave the judgement to a review: "tell
   why, not what", ASD-STE100, the reason of a business order.
 - An exception is an ignore comment with the reason, for example
