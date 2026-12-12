@@ -158,7 +158,9 @@ Never change the files under .github/ or mise-tasks/.
   those of its build tool.
 - The steps that update the dependencies. A project with two lock files updates the two.
 - The system packages, the mounts of the sandbox, `max-turns` and `timeout-minutes`.
-- `timeout-minutes` is longer than `tools.timeout`: more than one check runs in it.
+- `timeout-minutes` is about 10 times the length of `mise run check` in the CI, and 60 at least. The
+  agent runs one check for each update, and the pull request comes at the end: a job that stops
+  before loses all its updates.
 - `api.github.com`, `MISE_USE_VERSIONS_HOST` and the `mise` commands, when another agent or a
   person updates the tools of `mise.toml`.
 

@@ -17,14 +17,16 @@ own.
    - **To align**: the project is behind the model, or different with no reason.
    - **To keep**: the project needs it. Its comment, the `CLAUDE.md` or a decision in `design/`
      gives the reason.
-   - **Better than the model**: the other projects need it too.
+   - **Better than the model**: the other projects need it too, or its version is newer.
+
+   A workflow with no model, like a release, stays as it is. Align only the versions of its actions.
 3. Show the list to the user, and wait for the answer. Ask about each difference that is in no
    clear group. Do not remove a job, a permission or a comment with a reason without a yes.
 4. Change the workflows. After a change of the agent, run
    `gh aw compile dependencies-github-agentic-workflow`. Never edit the `.lock.yml` file.
 5. Run `mise run hardening:check-code`, then `mise run check`. Fix each finding.
 6. Commit, push the branch and open a pull request. Its text has two lists: what is aligned, and
-   what the project keeps, with the reason.
+   what the project keeps, with the reason. Merge only when the user says so.
 7. Tell the user the differences that are better than the model: they go in a pull request of
    Hardening, not of this project.
 8. After the merge, start the agent once, with the yes of the user: a run costs money, and the

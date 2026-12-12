@@ -97,7 +97,8 @@ jobs:
 - `audit` runs `mise run audit`, and installs only the tools that this task needs.
 - `check` runs `mise run check`, the same command as on a computer. The checks are in the task,
   not in the workflow.
-- The SHA of each action.
+- The version of each action, with its SHA. Keep the newer one: if the project is ahead, the model
+  is behind.
 
 ## Different in each project
 
