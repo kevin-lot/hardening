@@ -606,21 +606,21 @@ test_prompt_needs_a_model_or_a_file() {
   assert_contains "${project_path}/prompt.md" "# Align the workflows"
 }
 
-test_prompt_puts_the_steps_first() {
-  local output_path="${TESTS_PATH}/prompt.md"
+test_prompt_puts_the_goal_first() {
+  local name output_path="${TESTS_PATH}/prompt.md" prompt_path
+  for prompt_path in "${REPO_PATH}"/prompts/*/; do
+    name="$(basename "${prompt_path}")"
+    usage_name="${name}" usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
+    if [[ "$(head -n 1 "${output_path}")" != "$(head -n 1 "${prompt_path}/prompt.md")" ]]; then
+      echo "FAIL: the prompt ${name} does not start with prompt.md" >&2
+      exit 1
+    fi
+    assert_contains "${output_path}" "## Goal"
+  done
   usage_name=apply-guidelines usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
-  if [[ "$(head -n 1 "${output_path}")" != "# Hardening" ]]; then
-    echo "FAIL: the prompt does not start with the steps" >&2
-    head -n 3 "${output_path}" >&2
-    exit 1
-  fi
   assert_contains "${output_path}" "# No else"
   assert_contains "${output_path}" "# Short comments"
   usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
-  if [[ "$(head -n 1 "${output_path}")" != "# Align the workflows" ]]; then
-    echo "FAIL: the prompt does not start with the steps" >&2
-    exit 1
-  fi
   assert_contains "${output_path}" "# Model: the dependency agent"
   if usage_name=missing usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt" 2>/dev/null; then
     echo "FAIL: a prompt with no folder passes" >&2

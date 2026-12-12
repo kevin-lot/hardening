@@ -43,6 +43,8 @@ its block in `.editorconfig`.
 ```bash
 # Bring the project closer to the rules, in a pull request.
 mise run hardening:prompt apply-guidelines --model opus
+# Make design/INDEX.md the index of the design docs, with only links.
+mise run hardening:prompt align-design --model opus
 # Make the GitHub Actions workflows follow the models of Hardening.
 mise run hardening:prompt align-workflows --model opus
 ```

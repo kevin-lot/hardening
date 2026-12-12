@@ -130,9 +130,13 @@ tasks write the plugin only while they run:
 
   | Folder | What Claude does |
   |---|---|
+  | `align-design` | It makes `design/INDEX.md` the index of the design docs, with only links, in a worktree, then opens a pull request. |
   | `align-workflows` | It makes the GitHub Actions workflows follow the models of Hardening, in a worktree, then opens a pull request. |
   | `apply-guidelines` | It brings the whole project closer to the rules, then opens a pull request. With another task, it applies the rules only to the code of this task. |
 
+- `prompt.md` gives the goal, the result and the limits. It does not give a
+  list of steps or commands: the projects are different, and Claude looks at
+  the project, then chooses how to work. The user reviews the pull request.
 - One task, `hardening:prompt`, takes the name of the folder:
   - `mise run hardening:prompt <name> --model <model>`: an interactive session
     of Claude, that starts with the prompt;
@@ -140,7 +144,7 @@ tasks write the plugin only while they run:
     prompt to the file, and does not run Claude.
 - The task joins all the `*.md` files of the folder: first the files of the
   folder, then the files of its subfolders, each level in the order of the
-  names. Thus `steps.md` comes before `rules/` and `models/`.
+  names. Thus `prompt.md` comes before `rules/` and `models/`.
 - The text is the first message to Claude, so Claude starts at once.
 - The session is always interactive: outside a terminal, the task fails. There,
   Claude does not ask to trust the folder, and the user cannot answer.
