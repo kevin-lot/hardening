@@ -1,11 +1,23 @@
 use std::{env, fs, process};
 
-use super::{check_source, rust_files};
+use super::{check_file, check_source, rust_files};
 
 #[test]
 fn a_catch_all_arm_stays_last() {
     let source = "fn f(x: u8) { match x { 2 => (), 10 => (), _ => () } }";
     assert_eq!(findings(source), Vec::<String>::new());
+}
+
+#[test]
+fn a_file_that_cannot_be_read_is_reported() {
+    let file = env::temp_dir().join(format!("order-check-none-{}.rs", process::id()));
+    let name = file.display().to_string();
+    let found = check_file(&name);
+    assert_eq!(found.len(), 1);
+    assert!(
+        found[0].starts_with(&format!("{name}: cannot read: ")),
+        "{found:?}"
+    );
 }
 
 #[test]
@@ -68,6 +80,18 @@ fn groups_come_in_order() {
 }
 
 #[test]
+fn integer_arms_are_sorted_by_value() {
+    let sorted =
+        "fn f(x: u16) { match x { 2_u16 => (), 10_u16 => (), 0x10 => (), 1_000 => (), _ => () } }";
+    assert_eq!(findings(sorted), Vec::<String>::new());
+    let unsorted = "fn f(x: u8) { match x { 10_u8 => (), 2_u8 => (), _ => () } }";
+    assert_eq!(
+        findings(unsorted),
+        ["t.rs:1: match arm `2_u8` comes before `10_u8`"]
+    );
+}
+
+#[test]
 fn keep_comments_keep_the_order() {
     let fields = "// The guard drops before the data.\n// order-check: keep\nstruct S {\n    guard: u8,\n    data: u8,\n}";
     assert_eq!(findings(fields), Vec::<String>::new());
@@ -87,6 +111,14 @@ fn layout_and_serde_keep_the_order_of_fields() {
     let serde =
         "#[derive(serde::Deserialize, serde::Serialize)]\nstruct Row { name: String, id: u8 }";
     assert_eq!(findings(serde), Vec::<String>::new());
+    let conditional =
+        "#[cfg_attr(feature = \"serde\", derive(Serialize))]\nstruct Row { name: String, id: u8 }";
+    assert_eq!(findings(conditional), Vec::<String>::new());
+    let other_condition = "#[cfg_attr(test, derive(Debug))]\nstruct S { b: u8, a: u8 }";
+    assert_eq!(
+        findings(other_condition),
+        ["t.rs:2: field `a` comes before `b`"]
+    );
     let discriminants = "#[repr(u8)]\nenum Kind { B, A }";
     assert_eq!(findings(discriminants), Vec::<String>::new());
     let unsorted = "#[derive(Debug)]\nstruct S { b: u8, a: u8 }";

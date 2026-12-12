@@ -291,8 +291,8 @@ impl Entry {
     }
 }
 
-/// The groups of items in a file, in the order of `~/Documents/dev/CLAUDE.md` (Rust: "Order of
-/// the items in a file"). Business order (reason 3): the checker compares the groups in this order.
+/// The groups of items in a file, in the order of rule order-rust. Business order (reason 3): the
+/// checker compares the groups in this order.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum Group {
     Mod,
@@ -306,9 +306,12 @@ enum Group {
 }
 
 fn arm_key(head: &str) -> ArmKey {
-    match head.parse::<i128>() {
+    // The value of `10_u8`, `1_000` and `0x10` too.
+    let number =
+        syn::parse_str::<syn::LitInt>(head).and_then(|literal| return literal.base10_parse());
+    match number {
         Err(_) => return (true, 0, head.trim_matches('"').to_owned()),
-        Ok(number) => return (false, number, String::new()),
+        Ok(number) => return (false, number, head.to_owned()),
     }
 }
 
@@ -339,6 +342,14 @@ fn arm_keys(arms: &[Arm]) -> Option<Vec<(ArmKey, usize)>> {
         keys.push((key, line(arm.pat.span())));
     }
     return Some(keys);
+}
+
+/// The findings in `file`. A file that cannot be read is a finding: the tool did not check it.
+fn check_file(file: &str) -> Vec<String> {
+    match fs::read_to_string(file) {
+        Err(error) => return vec![format!("{file}: cannot read: {error}")],
+        Ok(source) => return check_source(file, &source),
+    }
 }
 
 /// The findings in `source`, read from `file`.
@@ -425,16 +436,19 @@ fn is_test_module(module: &syn::ItemMod) -> bool {
 
 /// Whether the order of the fields or of the variants of a type with `attrs` can change the
 /// behaviour: a `#[repr]` gives the layout in memory, a derived `PartialOrd` or `Ord` compares in
-/// this order (reason 3), and serde reads and writes the fields in this order (reason 2).
+/// this order (reason 3), and serde reads and writes the fields in this order (reason 2). A
+/// `cfg_attr` can give each of them.
 fn keeps_order(attrs: &[syn::Attribute]) -> bool {
-    const ORDERED: [&str; 4] = ["Deserialize", "Ord", "PartialOrd", "Serialize"];
+    const KINDS: [&str; 3] = ["cfg_attr", "derive", "repr"];
+    const ORDERED: [&str; 5] = ["Deserialize", "Ord", "PartialOrd", "Serialize", "repr"];
     return attrs.iter().any(|attr| {
-        let text = attr.meta.to_token_stream().to_string();
-        return attr.path().is_ident("repr")
-            || (attr.path().is_ident("derive")
-                && text
-                    .split(|letter: char| return !letter.is_alphanumeric() && letter != '_')
-                    .any(|word| return ORDERED.contains(&word)));
+        return KINDS.iter().any(|kind| return attr.path().is_ident(kind))
+            && attr
+                .meta
+                .to_token_stream()
+                .to_string()
+                .split(|letter: char| return !letter.is_alphanumeric() && letter != '_')
+                .any(|word| return ORDERED.contains(&word));
     });
 }
 
@@ -470,8 +484,7 @@ fn main() -> ExitCode {
     }
     let mut findings = Vec::new();
     for file in &files {
-        let source = fs::read_to_string(file).unwrap_or_default();
-        findings.extend(check_source(file, &source));
+        findings.extend(check_file(file));
     }
     for finding in &findings {
         print_error(finding);

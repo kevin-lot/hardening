@@ -45,6 +45,8 @@ with one of these attributes:
 - `#[derive(Serialize)]` or `#[derive(Deserialize)]`: a binary format reads
   the fields by position (reason 2 of [order.md](order.md)).
 
+A `#[cfg_attr(…)]` that gives one of them counts too.
+
 For another case, for example the order of `drop`, write
 `// order-check: keep` just above the type, the `match` or the struct
 literal. Write the reason on the line above it. `mise run hardening:check-code`

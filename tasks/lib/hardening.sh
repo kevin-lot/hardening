@@ -251,12 +251,13 @@ check_rust_lints() {
 }
 
 # Checks the order of the Rust files of git with order-check, and the
-# let … else of rule no-else. It skips the generated files.
+# let … else of rule no-else. It skips the generated files, and the files of
+# git that are not on the disk.
 check_rust_order() {
   local file
   local -a files=()
   while IFS= read -r -d '' file; do
-    if ! is_generated "${file}"; then
+    if [[ -f "${file}" ]] && ! is_generated "${file}"; then
       files+=("${file}")
     fi
   done < <(git ls-files -z -- '*.rs')
