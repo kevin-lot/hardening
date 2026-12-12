@@ -224,8 +224,9 @@ check_repository() {
   fi
 }
 
-# Fails when clippy permits a panic outside the tests (rule no-unwrap), or
-# asks for let … else (rule no-else). The lints of Cargo.toml do the check.
+# Fails when clippy permits a panic outside the tests (rule no-unwrap), asks
+# for let … else (rule no-else) or for if let (rule no-if-let). The lints of
+# Cargo.toml do the check.
 check_rust_lints() {
   local key level lint
   if ! is_skipped no-unwrap; then
@@ -248,11 +249,15 @@ check_rust_lints() {
   if in_list "${level}" "deny forbid warn"; then
     fail "Cargo.toml: set manual_let_else = \"allow\". It asks for let … else (rule no-else)."
   fi
+  # single_match is on by default, and asks for if let.
+  if [[ "$(clippy_level single_match)" != allow ]]; then
+    fail "Cargo.toml: set single_match = \"allow\". It asks for if let (rule no-if-let)."
+  fi
 }
 
-# Checks the order of the Rust files of git with order-check, and the
-# let … else of rule no-else. It skips the generated files, and the files of
-# git that are not on the disk.
+# Checks the order of the Rust files of git with order-check, the let … else
+# of rule no-else and the if let of rule no-if-let. It skips the generated
+# files, and the files of git that are not on the disk.
 check_rust_order() {
   local file
   local -a files=()

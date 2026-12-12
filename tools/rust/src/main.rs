@@ -1,5 +1,5 @@
-//! Checks the order of the Rust code (prompts/apply-guidelines/rules/order-rust.md), and the `let … else` of
-//! rule no-else. It reports, and never changes the code.
+//! Checks the order of the Rust code (prompts/apply-guidelines/rules/order-rust.md), the `let … else` of
+//! rule no-else and the `if let` of rule no-if-let. It reports, and never changes the code.
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
 
 use std::collections::HashSet;
@@ -24,6 +24,8 @@ type ArmKey = (bool, i128, String);
 struct Checker {
     file: String,
     findings: Vec<String>,
+    /// Whether the visit is in the condition of a `while`: rule no-if-let accepts a `while let`.
+    in_while: bool,
     /// The lines of the comments `// order-check: keep`.
     kept: HashSet<usize>,
 }
@@ -67,15 +69,12 @@ impl Checker {
 
     /// Reports the named fields of `fields` that are not in alphabetical order.
     fn check_fields(&mut self, fields: &syn::Fields) {
-        if let syn::Fields::Named(named) = fields {
-            let names: Vec<_> = named
-                .named
-                .iter()
-                .filter_map(|field| return field.ident.as_ref())
-                .map(|ident| return (ident.to_string(), line(ident.span())))
-                .collect();
-            self.check_names(&names, "field");
-        }
+        let names: Vec<_> = fields
+            .iter()
+            .filter_map(|field| return field.ident.as_ref())
+            .map(|ident| return (ident.to_string(), line(ident.span())))
+            .collect();
+        self.check_names(&names, "field");
     }
 
     /// Reports names that are not in alphabetical order.
@@ -104,6 +103,17 @@ impl Checker {
 }
 
 impl Visit<'_> for Checker {
+    /// Reports an `if let` (rule no-if-let): a `match` names each case.
+    fn visit_expr_let(&mut self, i: &syn::ExprLet) {
+        if !self.in_while {
+            self.report(
+                line(i.let_token.span),
+                "`if let`: write a `match` that names each case",
+            );
+        }
+        visit::visit_expr_let(self, i);
+    }
+
     fn visit_expr_match(&mut self, i: &syn::ExprMatch) {
         let at = line(i.match_token.span);
         if !self.is_kept(at, at) {
@@ -129,6 +139,14 @@ impl Visit<'_> for Checker {
             self.check_names(&names, "field");
         }
         visit::visit_expr_struct(self, i);
+    }
+
+    fn visit_expr_while(&mut self, i: &syn::ExprWhile) {
+        let outer = self.in_while;
+        self.in_while = true;
+        self.visit_expr(&i.cond);
+        self.in_while = outer;
+        self.visit_block(&i.body);
     }
 
     fn visit_item_enum(&mut self, i: &syn::ItemEnum) {
@@ -159,9 +177,12 @@ impl Visit<'_> for Checker {
     }
 
     fn visit_item_mod(&mut self, i: &syn::ItemMod) {
-        if let Some((_, items)) = &i.content {
-            let entries: Vec<_> = items.iter().filter_map(Entry::of_item).collect();
-            self.check_entries(&entries);
+        match &i.content {
+            None => {}
+            Some((_, items)) => {
+                let entries: Vec<_> = items.iter().filter_map(Entry::of_item).collect();
+                self.check_entries(&entries);
+            }
         }
         visit::visit_item_mod(self, i);
     }
@@ -357,6 +378,7 @@ fn check_source(file: &str, source: &str) -> Vec<String> {
     let mut checker = Checker {
         file: file.to_owned(),
         findings: Vec::new(),
+        in_while: false,
         kept: kept_lines(source),
     };
     let syntax = match syn::parse_file(source) {
@@ -412,14 +434,12 @@ fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
 }
 
 fn is_catch_all(pat: &Pat) -> bool {
-    if let Pat::Ident(binding) = pat {
-        return binding.subpat.is_none()
+    return matches!(pat, Pat::Wild(_))
+        || matches!(pat, Pat::Ident(binding) if binding.subpat.is_none()
             && binding
                 .ident
                 .to_string()
-                .starts_with(|letter: char| return letter.is_lowercase() || letter == '_');
-    }
-    return matches!(pat, Pat::Wild(_));
+                .starts_with(|letter: char| return letter.is_lowercase() || letter == '_'));
 }
 
 const fn is_public(vis: &syn::Visibility) -> bool {
@@ -493,7 +513,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     print_error(&format!(
-        "{} finding(s): see prompts/apply-guidelines/rules/order-rust.md and no-else.md",
+        "{} finding(s): see prompts/apply-guidelines/rules/order-rust.md, no-else.md and no-if-let.md",
         findings.len()
     ));
     return ExitCode::FAILURE;
@@ -515,32 +535,53 @@ fn pattern_head(pat: &Pat) -> Option<String> {
     if is_catch_all(pat) {
         return None;
     }
-    if let Pat::Ident(binding) = pat
-        && binding.subpat.is_none()
-    {
-        return Some(binding.ident.to_string());
+    match pat {
+        Pat::Ident(binding) if binding.subpat.is_none() => return Some(binding.ident.to_string()),
+        Pat::Lit(literal) => return Some(literal.lit.to_token_stream().to_string()),
+        Pat::Path(constant) => return Some(path_text(&constant.path)),
+        Pat::Struct(fields) => return Some(path_text(&fields.path)),
+        Pat::TupleStruct(tuple) => return Some(path_text(&tuple.path)),
+        Pat::Const(_)
+        | Pat::Guard(_)
+        | Pat::Ident(_)
+        | Pat::Macro(_)
+        | Pat::Or(_)
+        | Pat::Paren(_)
+        | Pat::Range(_)
+        | Pat::Reference(_)
+        | Pat::Rest(_)
+        | Pat::Slice(_)
+        | Pat::Tuple(_)
+        | Pat::Type(_)
+        | Pat::Verbatim(_)
+        | Pat::Wild(_)
+        | _ => return None,
     }
-    if let Pat::Lit(literal) = pat {
-        return Some(literal.lit.to_token_stream().to_string());
-    }
-    if let Pat::Path(constant) = pat {
-        return Some(path_text(&constant.path));
-    }
-    if let Pat::Struct(fields) = pat {
-        return Some(path_text(&fields.path));
-    }
-    if let Pat::TupleStruct(tuple) = pat {
-        return Some(path_text(&tuple.path));
-    }
-    return None;
 }
 
 /// The heads of the cases of an arm, or none when one case is not simple.
 fn pattern_heads(pat: &Pat) -> Option<Vec<String>> {
-    if let Pat::Or(or) = pat {
-        return or.cases.iter().map(pattern_head).collect();
+    match pat {
+        Pat::Or(or) => return or.cases.iter().map(pattern_head).collect(),
+        Pat::Const(_)
+        | Pat::Guard(_)
+        | Pat::Ident(_)
+        | Pat::Lit(_)
+        | Pat::Macro(_)
+        | Pat::Paren(_)
+        | Pat::Path(_)
+        | Pat::Range(_)
+        | Pat::Reference(_)
+        | Pat::Rest(_)
+        | Pat::Slice(_)
+        | Pat::Struct(_)
+        | Pat::Tuple(_)
+        | Pat::TupleStruct(_)
+        | Pat::Type(_)
+        | Pat::Verbatim(_)
+        | Pat::Wild(_)
+        | _ => return pattern_head(pat).map(|head| return vec![head]),
     }
-    return pattern_head(pat).map(|head| return vec![head]);
 }
 
 fn print_error(message: &str) {
@@ -570,13 +611,10 @@ fn proptest_entry(item: &syn::ItemMacro, span: Span) -> Option<Entry> {
 /// Whether `expr` gives a value without code that runs: a literal, a name, a closure or a
 /// reference to one of them.
 fn runs_no_code(expr: &syn::Expr) -> bool {
-    if let syn::Expr::Reference(reference) = expr {
-        return runs_no_code(&reference.expr);
-    }
     return matches!(
         expr,
         syn::Expr::Closure(_) | syn::Expr::Lit(_) | syn::Expr::Path(_)
-    );
+    ) || matches!(expr, syn::Expr::Reference(reference) if runs_no_code(&reference.expr));
 }
 
 /// The Rust files under `dir`, sorted, or the message of the folder that cannot be read.
@@ -606,17 +644,30 @@ fn rust_files(dir: &Path) -> Result<Vec<String>, String> {
 }
 
 fn type_name(ty: &syn::Type) -> String {
-    if let syn::Type::Path(named) = ty {
-        return named
-            .path
-            .segments
-            .last()
-            .map_or_default(|segment| return segment.ident.to_string());
+    match ty {
+        syn::Type::Path(named) => {
+            return named
+                .path
+                .segments
+                .last()
+                .map_or_default(|segment| return segment.ident.to_string());
+        }
+        syn::Type::Reference(reference) => return type_name(&reference.elem),
+        syn::Type::Array(_)
+        | syn::Type::FnPtr(_)
+        | syn::Type::Group(_)
+        | syn::Type::ImplTrait(_)
+        | syn::Type::Infer(_)
+        | syn::Type::Macro(_)
+        | syn::Type::Never(_)
+        | syn::Type::Paren(_)
+        | syn::Type::Ptr(_)
+        | syn::Type::Slice(_)
+        | syn::Type::TraitObject(_)
+        | syn::Type::Tuple(_)
+        | syn::Type::Verbatim(_)
+        | _ => return ty.to_token_stream().to_string(),
     }
-    if let syn::Type::Reference(reference) = ty {
-        return type_name(&reference.elem);
-    }
-    return ty.to_token_stream().to_string();
 }
 
 #[cfg(test)]

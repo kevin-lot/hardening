@@ -80,6 +80,19 @@ fn groups_come_in_order() {
 }
 
 #[test]
+fn if_let_is_reported() {
+    let message = "`if let`: write a `match` that names each case";
+    let with_match = "fn f(x: Option<u8>) {\n    match x {\n        None => {}\n        Some(n) => g(n),\n    }\n}";
+    assert_eq!(findings(with_match), Vec::<String>::new());
+    let with_if = "fn f(x: Option<u8>) {\n    if let Some(n) = x {\n        g(n);\n    }\n}";
+    assert_eq!(findings(with_if), [format!("t.rs:2: {message}")]);
+    let chain = "fn f(x: Option<u8>) {\n    if a\n        && let Some(n) = x\n    {\n        g(n);\n    }\n}";
+    assert_eq!(findings(chain), [format!("t.rs:3: {message}")]);
+    let guard = "fn f(x: Option<u8>) {\n    match y {\n        _ if let Some(n) = x => g(n),\n        _ => {}\n    }\n}";
+    assert_eq!(findings(guard), [format!("t.rs:3: {message}")]);
+}
+
+#[test]
 fn integer_arms_are_sorted_by_value() {
     let sorted =
         "fn f(x: u16) { match x { 2_u16 => (), 10_u16 => (), 0x10 => (), 1_000 => (), _ => () } }";
@@ -190,6 +203,15 @@ fn struct_literals_with_code_keep_their_order() {
 }
 
 #[test]
+fn the_body_of_a_while_let_is_checked() {
+    let source = "fn f() {\n    while let Some(n) = next() {\n        if let Some(m) = n {\n            g(m);\n        }\n    }\n}";
+    assert_eq!(
+        findings(source),
+        ["t.rs:3: `if let`: write a `match` that names each case"]
+    );
+}
+
+#[test]
 fn unparsable_files_are_reported() {
     assert_eq!(
         findings("fn ("),
@@ -201,4 +223,10 @@ fn unparsable_files_are_reported() {
 fn variants_are_sorted() {
     let source = "enum E {\n    B,\n    A,\n}";
     assert_eq!(findings(source), ["t.rs:3: variant `A` comes before `B`"]);
+}
+
+#[test]
+fn while_let_is_accepted() {
+    let source = "fn f() {\n    while a && let Some(n) = next() {\n        g(n);\n    }\n}";
+    assert_eq!(findings(source), Vec::<String>::new());
 }
