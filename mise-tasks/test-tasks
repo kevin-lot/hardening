@@ -581,6 +581,7 @@ test_models_follow_the_workflow_rules() {
   sed -n '/^```yaml$/,/^```$/{//!p;}' "${models_path}/ci.md" >"${workflows_path}/ci.yml"
   git -C "${project_path}" add .github
   assert_contains "${workflows_path}/ci.yml" "check-all-jobs:"
+  assert_contains "${workflows_path}/ci.yml" "MISE_TASK_RUN_AUTO_INSTALL: false"
   run_in "${project_path}" check_ci
   run_in "${project_path}" check_workflow_order
   actionlint "${workflows_path}/ci.yml"
