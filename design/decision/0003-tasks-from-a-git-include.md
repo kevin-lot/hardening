@@ -4,10 +4,13 @@
 
 ## Context
 
-Before this decision:
+No project has Hardening as a submodule now. This section tells what was true
+before this decision, until 2026-12-12:
 
-- Each project had Hardening as a git submodule in `tools/hardening`, and
-  included its task folders in `[task_config] includes` of `mise.toml`.
+- Four projects (lite-lsp, lokal-drive, podkast and zed-lite-lsp) had
+  Hardening as a git submodule in `tools/hardening`, and included its task
+  folders in `[task_config] includes` of `mise.toml`. gitree never had the
+  submodule: it started with the `git::` include.
 - After a `git pull`, a person had to run `git submodule update` too. If not,
   the old Hardening stayed, and nothing told the person.
 - The CI needed `submodules: true` in its checkout.
@@ -107,7 +110,7 @@ Hardening keeps few tasks:
 | A person, a test of a local Hardening | the includes of the local checkout in `mise.local.toml` |
 | A person, a change with Claude | `mise run prompt apply-guidelines` |
 | The CI | checkout without submodules, `mise install`, `mise run check` |
-| A gh aw workflow | a step `mise run prompt <name> --output /tmp/gh-aw/agent/<name>.md`, then the agent reads this file |
+| A gh aw workflow | a step `mise run prompt <name> --save-prompt /tmp/gh-aw/agent/<name>.md`, then the agent reads this file |
 
 ### The plugin of Dart
 
@@ -137,30 +140,30 @@ tasks write the plugin only while they run:
 The skill `/hardening` stops. Its files become a prompt folder.
 
 - A prompt is a folder `prompts/<name>/`. Its name is a verb and an object:
-  what Claude does. For example:
+  what Claude does:
 
   | Folder | What Claude does |
   |---|---|
+  | `align-workflows` | It makes the GitHub Actions workflows follow the models of Hardening, in a worktree, then opens a pull request. |
   | `apply-guidelines` | It changes the code, with the rules. It is the old `skills/hardening`. |
-  | `check-guidelines` | It reads the code, and tells each finding. It changes nothing. |
-  | `update-dependencies` | It updates the packages of the project. |
 
 - One task, `prompt`, takes the name of the folder:
   - `mise run prompt <name>`: an interactive session of Claude;
   - `mise run prompt <name> "<request>"`: Claude does the request, and stops
     (`--print`);
-  - `mise run prompt <name> --output <file>`: the task writes the prompt to
-    the file, and does not run Claude.
+  - `mise run prompt <name> --save-prompt <file>`: the task writes the
+    prompt to the file, and does not run Claude. The name `--output` looked
+    like the answer of Claude.
 - The task joins all the `*.md` files of the folder: first the files of the
   folder, then the files of its subfolders, each level in the order of the
-  names. Thus `steps.md` comes before `rules/`. It gives the text to Claude
+  names. Thus `steps.md` comes before `rules/` and `models/`. It gives the text to Claude
   with `--append-system-prompt`, and the model of `--model`.
 - The task finds `prompts/` from its own path, thus in the clone of mise.
   Claude reads no file to get the rules, so it needs no access to the clone.
 - A name with no folder fails, and the task gives the names of the prompts.
 
-We tested a first version with mise 2026.12.6: the argument, `--output`,
-`--print` and the interactive session. In `--print`, Claude gave the titles of
+We tested a first version with mise 2026.12.6: the argument, the
+option that writes the file, `--print` and the interactive session. In `--print`, Claude gave the titles of
 the rules, and found an `else` with the rule `no-else`, with no file read.
 
 ## Other options
