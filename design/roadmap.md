@@ -7,6 +7,9 @@ Only what is not started. Remove an item when its work starts.
 Write a tool rule only when the error is frequent and a tool can decide it.
 Leave the other errors to the agent, with `check: []`.
 
+Write the rule in the linter that the language already uses. One program that
+reads all the languages costs too much.
+
 - Shell: an ast-grep rule for the long options, with the BSD exceptions.
   ast-grep is for simple bans, with a `fix`. Do not use it to sort with
   exceptions: that needs a plugin.

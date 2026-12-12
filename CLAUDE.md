@@ -3,7 +3,7 @@
 Hardening makes other projects stricter, for the style and for the
 security. The rules are in the prompt folder
 `prompts/apply-guidelines/rules/`, one file for each rule.
-The design docs are listed in `design/DESIGN.md`. Before you change the
+The design docs are listed in `design/INDEX.md`. Before you change the
 managed blocks or the prompts, read the decisions there.
 
 ## Rules
