@@ -2,16 +2,21 @@
 
 ## Goal
 
-A developer or an agent finds each design doc of this project from one place, and each piece of
-information lives in one file only. The design docs of all the projects look the same.
+A developer or an agent who changes this project finds what to know in its design docs, quickly, and
+can trust it. The design docs of all the projects look the same.
 
 ## Result
 
 - `design/INDEX.md` is the only index of the design docs. It is a list of links and nothing else:
   a description in an index is a copy, and a copy becomes wrong.
-- Each piece of information is in one design doc only. Another doc that needs it has a link.
+- Each detail has one home, the doc of its subject: a number, a format, a list. Another doc that
+  needs it has a link.
+- Each doc is clear when a person reads it alone. The rules to follow today are written in the doc
+  that describes their subject, for example the architecture. A decision tells why: a rule that is
+  in the two is not a copy, and a link to the decision does not replace the rule.
 - Each design doc agrees with the code of today. A decision and a replaced feature tell the past,
-  and stay as they are. The roadmap tells only what is not done.
+  and stay as they are. The roadmap tells only what is not done. The same error in
+  another doc of the project, for example in `doc/`, is corrected too.
 - No information is lost. What only an index told is now in the doc of its subject.
 - Each link of the project to a design doc works, and `mise run check` passes.
 
