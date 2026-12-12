@@ -74,7 +74,7 @@ includes = ["mise-tasks", "/path/to/hardening/tasks", "/path/to/hardening/tasks-
 | `hardening:fix-code` | Writes the managed files, then applies the automatic fixes, with `hardening:<language>:fix-code` for each included language. With files (`mise run hardening:fix-code -- <file>`), only to these files. |
 | `hardening:<language>:check-code` | Checks one language: `dart`, `kotlin` or `rust`. |
 | `hardening:<language>:fix-code` | Fixes one language: `dart` or `kotlin`. Rust has no automatic fix. |
-| `prompt <name>` | Runs Claude with the files of `prompts/<name>/` in its system prompt. With a request, Claude does it and stops. With `--output <file>`, it writes the prompt to the file. |
+| `prompt <name>` | Runs Claude with the files of `prompts/<name>/` in its system prompt. With a request, Claude does it and stops. With `--save-prompt <file>`, it writes the prompt to the file. |
 
 In a Kotlin project, Hardening manages one block of `.editorconfig`, between
 the marks `>>> hardening` and `<<< hardening`. Outside the block, the project

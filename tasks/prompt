@@ -3,7 +3,7 @@
 #USAGE arg "<name>" help="The prompt folder, for example apply-guidelines"
 #USAGE arg "[request]" help="The request to Claude. Without it, the session of Claude is interactive."
 #USAGE flag "--model <model>" help="The model of Claude"
-#USAGE flag "--output <file>" help="Write the prompt to the file, and do not run Claude"
+#USAGE flag "--save-prompt <file>" help="Write the prompt to the file, and do not run Claude"
 set -euo pipefail
 
 # shellcheck source=tasks/lib/hardening.sh
@@ -32,8 +32,8 @@ main() {
     fail "No prompt ${usage_name}. The prompts: $(find "${PROMPTS_PATH}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | paste --serial --delimiters=' ')"
   fi
   text="$(prompt_text "${prompt_path}")"
-  if [[ -n "${usage_output:-}" ]]; then
-    printf '%s\n' "${text}" >"${usage_output}"
+  if [[ -n "${usage_save_prompt:-}" ]]; then
+    printf '%s\n' "${text}" >"${usage_save_prompt}"
     return
   fi
   if [[ -n "${usage_model:-}" ]]; then

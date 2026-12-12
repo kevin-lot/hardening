@@ -586,14 +586,15 @@ test_models_follow_the_workflow_rules() {
   actionlint "${workflows_path}/ci.yml"
   zizmor --offline --quiet "${workflows_path}/ci.yml"
   # gh aw is not in the CI, so nothing compiles the model of the agent here.
-  for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' '  timeout: 1800'; do
+  for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' '  timeout: 1800' \
+    'mise run prompt apply-guidelines --save-prompt '; do
     assert_contains "${models_path}/dependencies-agent.md" "${setting}"
   done
 }
 
 test_prompt_puts_the_steps_first() {
   local output_path="${TESTS_PATH}/prompt.md"
-  usage_name=apply-guidelines usage_output="${output_path}" "${REPO_PATH}/tasks/prompt"
+  usage_name=apply-guidelines usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/prompt"
   if [[ "$(head -n 1 "${output_path}")" != "# Hardening" ]]; then
     echo "FAIL: the prompt does not start with the steps" >&2
     head -n 3 "${output_path}" >&2
@@ -601,13 +602,13 @@ test_prompt_puts_the_steps_first() {
   fi
   assert_contains "${output_path}" "# No else"
   assert_contains "${output_path}" "# Short comments"
-  usage_name=align-workflows usage_output="${output_path}" "${REPO_PATH}/tasks/prompt"
+  usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/prompt"
   if [[ "$(head -n 1 "${output_path}")" != "# Align the workflows" ]]; then
     echo "FAIL: the prompt does not start with the steps" >&2
     exit 1
   fi
   assert_contains "${output_path}" "# Model: the dependency agent"
-  if usage_name=missing usage_output="${output_path}" "${REPO_PATH}/tasks/prompt" 2>/dev/null; then
+  if usage_name=missing usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/prompt" 2>/dev/null; then
     echo "FAIL: a prompt with no folder passes" >&2
     exit 1
   fi
