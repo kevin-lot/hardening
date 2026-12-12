@@ -73,7 +73,7 @@ steps:
   - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
   # The coding rules, in a file that the agent reads.
   - name: Coding rules
-    run: mise run prompt apply-guidelines --save-prompt /tmp/gh-aw/agent/apply-guidelines.md
+    run: mise run hardening:prompt apply-guidelines --save-prompt /tmp/gh-aw/agent/apply-guidelines.md
 timeout-minutes: 60
 tools:
   # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.

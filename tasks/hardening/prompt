@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-#MISE description="Run Claude with the files of a prompt folder of Hardening in its system prompt"
+#MISE description="Run Claude with a prompt of Hardening, or save this prompt in a file"
 #USAGE arg "<name>" help="The prompt folder, for example apply-guidelines"
-#USAGE arg "[request]" help="The request to Claude. Without it, the session of Claude is interactive."
-#USAGE flag "--model <model>" help="The model of Claude"
+#USAGE flag "--model <model>" help="The model of Claude, for example opus" required_unless="--save-prompt"
 #USAGE flag "--save-prompt <file>" help="Write the prompt to the file, and do not run Claude"
 set -euo pipefail
 
 # shellcheck source=tasks/lib/hardening.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib/hardening.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
 
 readonly PROMPTS_PATH="${HARDENING_PATH}/prompts"
 
@@ -25,7 +24,10 @@ prompt_text() {
 
 main() {
   local prompt_path text
-  local -a claude_options=()
+  # mise has no option for two flags that exclude each other.
+  if [[ -n "${usage_model:-}" && -n "${usage_save_prompt:-}" ]]; then
+    fail "Give --model or --save-prompt, not both: --save-prompt does not run Claude."
+  fi
   update_clone "$@"
   prompt_path="${PROMPTS_PATH}/${usage_name:?}"
   if [[ ! -d "${prompt_path}" ]]; then
@@ -36,13 +38,12 @@ main() {
     printf '%s\n' "${text}" >"${usage_save_prompt}"
     return
   fi
-  if [[ -n "${usage_model:-}" ]]; then
-    claude_options+=(--model "${usage_model}")
+  # Without a terminal, Claude does not ask to trust the folder, and the user cannot answer.
+  if [[ ! -t 0 || ! -t 1 ]]; then
+    fail "Run Claude in a terminal. In a script or in the CI, use --save-prompt."
   fi
-  if [[ -n "${usage_request:-}" ]]; then
-    exec claude --append-system-prompt "${text}" "${claude_options[@]}" --print "${usage_request}"
-  fi
-  exec claude --append-system-prompt "${text}" "${claude_options[@]}"
+  # The prompt is the first message: Claude starts at once, and the user can answer its questions.
+  exec claude --model "${usage_model:?}" "${text}"
 }
 
 main "$@"

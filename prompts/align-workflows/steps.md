@@ -22,7 +22,6 @@ own.
    A workflow with no model, like a release, stays as it is. Align only the versions of its actions.
 3. Show the list to the user, and wait for the answer. Ask about each difference that is in no
    clear group. Do not remove a job, a permission or a comment with a reason without a yes.
-   If no user can answer (`claude --print`), stop after the list.
 4. Change the workflows. After a change of the agent, run
    `gh aw compile dependencies-github-agentic-workflow`. Never edit the `.lock.yml` file.
 5. Run `mise run check`. Fix each finding of this change. Tell the user about the others.
