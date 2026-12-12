@@ -4,24 +4,16 @@
 
 ## Context
 
-No project has Hardening as a submodule now. This section tells what was true
-before this decision, until 2026-12-12:
+A project uses the tasks and the rules of Hardening in four places: the
+computer of a person, the CI, a gh aw workflow and a session of Claude.
 
-- Four projects (lite-lsp, lokal-drive, podkast and zed-lite-lsp) had
-  Hardening as a git submodule in `tools/hardening`, and included its task
-  folders in `[task_config] includes` of `mise.toml`. gitree never had the
-  submodule: it started with the `git::` include.
-- After a `git pull`, a person had to run `git submodule update` too. If not,
-  the old Hardening stayed, and nothing told the person.
-- The CI needed `submodules: true` in its checkout.
-- In a gh aw workflow, the agent fetched the submodule after its merge of
-  `main`, and the firewall had to let it.
-- If the folder was missing, mise and the Dart analyzer did not show an
-  error. The check passed with no rule. We tested it with mise 2026.12.6 and
-  Dart 3.14.2.
-- `hardening:update` copied the skill `/hardening` to `.claude/skills/`, and
-  the block of `CLAUDE.md` told Claude to load it. The skill was missing in
-  the CI and in gh aw, because git ignores the copy.
+- Each place needs the last Hardening. A person must not have to think of an
+  update.
+- A missing Hardening must not pass without a word. When a folder of
+  `includes` is missing, mise and the Dart analyzer show no error. We tested
+  it with mise 2026.12.6 and Dart 3.14.2.
+- Claude needs the rules, also in the CI and in gh aw, where the sandbox
+  stops the access to other folders.
 
 ## Decision
 
@@ -54,8 +46,8 @@ includes = [
   mise has no setting to update a remote include, so the tasks do it.
 - Hardening is public: the clone needs no token.
 - `mise lock` locks the tools in the `#MISE tools=` headers of the included
-  tasks. Thus `MISE_LOCKED` stays as before.
-- We tested the include, `mise lock` and `hardening:check` with
+  tasks, for `MISE_LOCKED`.
+- We tested the include, `mise lock` and `hardening:check-code` with
   mise 2026.12.6. We also tested that mise does not update the clone.
 
 ### A local Hardening for a test
@@ -72,8 +64,7 @@ includes = ["/path/to/hardening/tasks", "/path/to/hardening/tasks-dart"]
   mise does not join them. We tested it with mise 2026.12.6.
 - To go back to the `git::` includes, remove the file.
 - Hardening does not write `.gitignore`: the developer chooses the includes,
-  and how git ignores `mise.local.toml`. No task reports an old block of
-  `.gitignore`: remove it by hand.
+  and how git ignores `mise.local.toml`.
 
 ### The tasks
 
@@ -85,21 +76,18 @@ Hardening keeps few tasks:
 | `hardening:fix-code` | It writes the managed blocks, then runs the fix of each included language. |
 | `hardening:<language>:check-code`, `hardening:<language>:fix-code` | The check and the fix of one language, in the folder of the language (decision 0002). |
 | `hardening:prompt <name>` | It runs Claude with a prompt folder (see "The prompts"). |
-| `hardening:audit-github` | It reads the GitHub settings of the repository, and changes nothing. It runs only on a computer: the token of the CI cannot read these settings. It was `hardening:audit`. |
+| `hardening:audit-github` | It reads the GitHub settings of the repository, and changes nothing. It runs only on a computer: the token of the CI cannot read these settings. |
 
 - `languages()` reads the languages from the includes: a `git::` URL or a
   local path.
-- The tasks `hardening:install`, `hardening:update` and `hardening:uninstall`
-  stop:
+- No task installs, updates or removes Hardening:
   - No file of the computer is necessary: the tasks find all in the clone of
     mise.
-  - An old managed block is a finding of `hardening:check-code`, and
-    `hardening:fix-code` writes it again.
+  - A managed block that is not up to date is a finding of
+    `hardening:check-code`, and `hardening:fix-code` writes it again.
   - A removal of Hardening is a list of steps in the docs.
 - The name of a task is a verb and an object, for example `audit-github`:
-  a verb alone does not tell what the task does. Thus `hardening:check` and
-  `hardening:fix` become `hardening:check-code` and `hardening:fix-code`, and
-  the same for the tasks of each language.
+  a verb alone does not tell what the task does.
 
 ### The workflows
 
@@ -109,7 +97,7 @@ Hardening keeps few tasks:
 | A person, new commit of Hardening | nothing: the next task updates the clone. When a managed block changed, `mise run hardening:fix-code`, then a commit |
 | A person, a test of a local Hardening | the includes of the local checkout in `mise.local.toml` |
 | A person, a change with Claude | `mise run hardening:prompt apply-guidelines --model <model>` |
-| The CI | checkout without submodules, `mise install`, `mise run check` |
+| The CI | checkout, `mise install`, `mise run check` |
 | A gh aw workflow | a step `mise run hardening:prompt <name> --save-prompt /tmp/gh-aw/agent/<name>.md`, then the agent reads this file |
 
 ### The plugin of Dart
@@ -137,15 +125,13 @@ tasks write the plugin only while they run:
 
 ### The prompts
 
-The skill `/hardening` stops. Its files become a prompt folder.
-
 - A prompt is a folder `prompts/<name>/`. Its name is a verb and an object:
   what Claude does:
 
   | Folder | What Claude does |
   |---|---|
   | `align-workflows` | It makes the GitHub Actions workflows follow the models of Hardening, in a worktree, then opens a pull request. |
-  | `apply-guidelines` | It changes the code, with the rules. It is the old `skills/hardening`. |
+  | `apply-guidelines` | It changes the code, with the rules. |
 
 - One task, `hardening:prompt`, takes the name of the folder:
   - `mise run hardening:prompt <name> --model <model>`: an interactive session
@@ -153,23 +139,16 @@ The skill `/hardening` stops. Its files become a prompt folder.
   - `mise run hardening:prompt <name> --model <model> "<request>"`: Claude does
     the request, and stops (`--print`);
   - `mise run hardening:prompt <name> --save-prompt <file>`: the task writes the
-    prompt to the file, and does not run Claude. The name `--output` looked
-    like the answer of Claude.
+    prompt to the file, and does not run Claude.
 - The task joins all the `*.md` files of the folder: first the files of the
   folder, then the files of its subfolders, each level in the order of the
   names. Thus `steps.md` comes before `rules/` and `models/`.
-- The text is the first message to Claude, so Claude starts at once. It is not
-  in the system prompt (`--append-system-prompt`): there, Claude waits for a
-  message of the user.
+- The text is the first message to Claude, so Claude starts at once.
 - `--model` is required to run Claude: without it, Claude takes the model of
   the settings of each person, and the result changes from one to the other.
 - The task finds `prompts/` from its own path, thus in the clone of mise.
   Claude reads no file to get the rules, so it needs no access to the clone.
 - A name with no folder fails, and the task gives the names of the prompts.
-
-We tested a first version with mise 2026.12.6: the argument, the
-option that writes the file, `--print` and the interactive session. In `--print`, Claude gave the titles of
-the rules, and found an `else` with the rule `no-else`, with no file read.
 
 ## Other options
 
@@ -183,24 +162,25 @@ the rules, and found an `else` with the rule `no-else`, with no file read.
   new version.
 - A `ref` with a commit in each include: each new commit of Hardening needs a
   change in each project, and a project can stay on an old commit.
-- Keep the submodule: a person must run `git submodule update` after each
+- A git submodule: a person must run `git submodule update` after each
   pull, and the CI and the gh aw workflow must fetch it.
 - A task of the project that clones Hardening at a commit kept in `[vars]`
   of `mise.toml`: mise loads the tasks when it starts, so the tasks of
   Hardening come only at the next command. The `git::` include does the same
   work with no code.
-- Keep the skill, and copy it to `.claude/skills/` in the CI and in gh aw:
+- A skill, with a copy to `.claude/skills/` in the CI and in gh aw:
   each place needs a copy step, and a person must load the skill.
 - A plugin of Claude Code, from the clone with `--plugin-dir`: the version
   follows the commit, but a session that does not start from mise has no
   plugin, and gh aw starts its own Claude.
 - Tell Claude to read the files of the rules: Claude needs access to the
   clone, out of the project.
+- The prompt in the system prompt of Claude (`--append-system-prompt`): it
+  stays complete in a long session, but Claude waits for a message of the
+  user before it starts.
 
 ## Consequences
 
-- A project has no submodule `tools/hardening`, and its CI checkout needs
-  no submodules.
 - Each project uses the last commit of `main` of Hardening, also in the CI.
   A bad commit of Hardening makes the check of each project fail: test a
   change of Hardening on a project with `mise.local.toml` before the merge.
@@ -208,8 +188,8 @@ the rules, and found an `else` with the rule `no-else`, with no file read.
   mise can change it: test the include before an upgrade of mise.
 - mise makes one clone for each repository and `ref`. The includes of the
   languages use the same clone. We tested it with mise 2026.12.6.
-- The block of `CLAUDE.md` and the copy in `.claude/skills/` stop. A session
-  of Claude that does not start from `mise run hardening:prompt` does not get the
-  rules.
+- A session of Claude that does not start from `mise run hardening:prompt`
+  does not get the rules.
+- In a long session, Claude can summarize the prompt and lose a part of the
+  rules. Start a new session for each task.
 - A new prompt is a new folder in `prompts/`. The task does not change.
-- The migration of each project is a list of steps for the user, not code.

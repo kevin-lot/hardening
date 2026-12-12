@@ -643,6 +643,16 @@ test_prompt_starts_claude() {
   fi
 }
 
+# mise reads the options of the task: only a run with mise checks them.
+test_prompt_needs_a_model() {
+  local output project_path
+  project_path="$(new_project)"
+  output="$(mise --cd "${project_path}" run hardening:prompt align-workflows 2>&1 || true)"
+  assert_reports "${output}" "Missing required flag: --model"
+  mise --cd "${project_path}" run hardening:prompt align-workflows --save-prompt "${project_path}/prompt.md"
+  assert_contains "${project_path}/prompt.md" "# Align the workflows"
+}
+
 test_pull_clone_moves_to_the_last_commit() {
   local clone_path origin_path project_path
   project_path="$(new_project)"
