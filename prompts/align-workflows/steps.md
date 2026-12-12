@@ -35,7 +35,8 @@ own.
 9. After the merge, go back to the main folder. Remove the worktree, then its branch:
    `git worktree remove <path>` and `git branch -D ci/align-workflows`.
 
-If there is no difference to align, say so and open no pull request.
+If there is no difference to align, say so and open no pull request. When you stop with no change,
+remove the worktree and its branch, as in step 9.
 
 ## Limits
 
