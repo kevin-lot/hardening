@@ -43,7 +43,10 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: osv-scanner
-      - name: Audit
+      - env:
+          # Without it, `mise run` installs all the other tools of mise.toml.
+          MISE_TASK_RUN_AUTO_INSTALL: false
+        name: Audit
         run: mise run audit
     timeout-minutes: 10
 
@@ -94,7 +97,8 @@ jobs:
   `contents: read`.
 - The jobs `audit`, `check` and `check-all-jobs`, with these names. The ruleset of `main` needs
   `check-all-jobs`.
-- `audit` runs `mise run audit`, and installs only the tools that this task needs.
+- `audit` runs `mise run audit`, and installs only the tools that this task needs, with
+  `install_args` and `MISE_TASK_RUN_AUTO_INSTALL`.
 - `check` runs `mise run check`, the same command as on a computer. The checks are in the task,
   not in the workflow.
 - The version of each action, with its SHA. Keep the newer one: if the project is ahead, the model
