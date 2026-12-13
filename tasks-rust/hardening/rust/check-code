@@ -5,6 +5,8 @@ set -euo pipefail
 
 # shellcheck source=tasks/lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/common.sh"
+# shellcheck source=tasks/lib/rust.sh
+source "${HARDENING_PATH}/tasks/lib/rust.sh"
 
 main() {
   update_clone "$@"

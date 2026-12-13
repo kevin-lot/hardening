@@ -4,7 +4,7 @@ set -euo pipefail
 
 REPO_PATH="$(pwd)"
 readonly REPO_PATH
-readonly LIB_PATH="${REPO_PATH}/tasks/lib/common.sh"
+readonly LIB_PATH="${REPO_PATH}/tasks/lib"
 # The temporary projects of the tests. main sets it, and removes it at the end.
 TESTS_PATH=""
 
@@ -99,15 +99,14 @@ run_audit() {
   MISE_PROJECT_ROOT="$1" PATH="$1/bin:${PATH}" "${REPO_PATH}/tasks/hardening/audit"
 }
 
-# Runs a function of the library in the project, in a subshell.
+# Runs a function of the libraries in the project, in a subshell.
 run_in() {
   local project_path="$1"
   shift
   (
     cd "${project_path}"
     export MISE_PROJECT_ROOT="${project_path}"
-    # shellcheck source=tasks/lib/common.sh
-    source "${LIB_PATH}"
+    source_libraries
     "$@"
   )
 }
@@ -117,6 +116,17 @@ run_release_task() {
   local project_path="$1" task="$2"
   CI=true GITHUB_OUTPUT="${project_path}/outputs.txt" MISE_PROJECT_ROOT="${project_path}" \
     PATH="${project_path}/bin:${PATH}" "${REPO_PATH}/tasks/hardening/${task}"
+}
+
+# Sources all the files of tasks/lib. common.sh is the first one.
+source_libraries() {
+  local library_path
+  for library_path in "${LIB_PATH}/common.sh" "${LIB_PATH}"/*.sh; do
+    if [[ "${library_path}" != */common.sh || -z "${HARDENING_PATH:-}" ]]; then
+      # shellcheck source=/dev/null
+      source "${library_path}"
+    fi
+  done
 }
 
 # The GitHub keys that actionlint does not know yet pass, and the generated files are not checked.
@@ -690,6 +700,28 @@ test_languages_none_without_includes() {
   fi
   echo "FAIL: languages without mise.toml: ${languages}" >&2
   exit 1
+}
+
+# A task that calls a function of a file that it does not source fails only when it runs.
+test_libraries_are_sourced() {
+  local code functions name task_path
+  local -a sources
+  functions="$(source_libraries && declare -F | awk '{ print $3 }')"
+  # The functions of the tests are not in the libraries.
+  functions="$(comm -23 <(sort <<<"${functions}") <(declare -F | awk '{ print $3 }' | sort))"
+  for task_path in "${REPO_PATH}"/tasks/hardening/* "${REPO_PATH}"/tasks-*/hardening/*/* "${REPO_PATH}/mise-tasks/local/check"; do
+    sources=("${task_path}")
+    while IFS= read -r name; do
+      sources+=("${REPO_PATH}/${name}")
+    done < <(sed -n 's/^ *# shellcheck source=//p' "${task_path}")
+    code="$(sed 's/^ *#.*//' "${sources[@]}")"
+    for name in ${functions}; do
+      if grep --quiet --word-regexp "${name}" <<<"${code}" && ! grep --quiet "^${name}() " <<<"${code}"; then
+        echo "FAIL: ${task_path} does not source the file of ${name}" >&2
+        exit 1
+      fi
+    done
+  done
 }
 
 test_managed_files_keep_their_mode() {

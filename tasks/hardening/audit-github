@@ -4,6 +4,8 @@ set -euo pipefail
 
 # shellcheck source=tasks/lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+# shellcheck source=tasks/lib/github-actions.sh
+source "${HARDENING_PATH}/tasks/lib/github-actions.sh"
 
 # Global: the findings of the audit, one on each line. Each check adds to it.
 findings=""

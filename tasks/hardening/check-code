@@ -5,6 +5,20 @@ set -euo pipefail
 
 # shellcheck source=tasks/lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+# shellcheck source=tasks/lib/dart.sh
+source "${HARDENING_PATH}/tasks/lib/dart.sh"
+# shellcheck source=tasks/lib/github-actions.sh
+source "${HARDENING_PATH}/tasks/lib/github-actions.sh"
+# shellcheck source=tasks/lib/gradle.sh
+source "${HARDENING_PATH}/tasks/lib/gradle.sh"
+# shellcheck source=tasks/lib/kotlin.sh
+source "${HARDENING_PATH}/tasks/lib/kotlin.sh"
+# shellcheck source=tasks/lib/mise.sh
+source "${HARDENING_PATH}/tasks/lib/mise.sh"
+# shellcheck source=tasks/lib/rules.sh
+source "${HARDENING_PATH}/tasks/lib/rules.sh"
+# shellcheck source=tasks/lib/shell.sh
+source "${HARDENING_PATH}/tasks/lib/shell.sh"
 
 # The check of each language is a task of its own folder (tasks-<language>):
 # mise installs its tools only when it runs.

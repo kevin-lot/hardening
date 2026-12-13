@@ -13,6 +13,16 @@ check_repository_rules() {
   export MISE_PROJECT_ROOT
   # shellcheck source=tasks/lib/common.sh
   source tasks/lib/common.sh
+  # shellcheck source=tasks/lib/github-actions.sh
+  source tasks/lib/github-actions.sh
+  # shellcheck source=tasks/lib/gradle.sh
+  source tasks/lib/gradle.sh
+  # shellcheck source=tasks/lib/mise.sh
+  source tasks/lib/mise.sh
+  # shellcheck source=tasks/lib/rules.sh
+  source tasks/lib/rules.sh
+  # shellcheck source=tasks/lib/shell.sh
+  source tasks/lib/shell.sh
   check_repository
 }
 

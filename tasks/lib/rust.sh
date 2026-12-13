@@ -1,0 +1,62 @@
+# The lints of clippy and the order of the Rust code.
+# A task sources it after common.sh.
+# shellcheck shell=bash
+
+readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
+
+# Fails when clippy permits a panic outside the tests (rule no-unwrap), asks
+# for let … else (rule no-else) or for if let (rule no-if-let). The lints of
+# Cargo.toml do the check.
+check_rust_lints() {
+  local key level lint
+  if ! is_skipped no-unwrap; then
+    for lint in expect_used unwrap_used; do
+      if ! in_list "$(clippy_level "${lint}")" "deny forbid"; then
+        fail "Cargo.toml: set ${lint} = \"deny\" in [workspace.lints.clippy] or [lints.clippy] (rule no-unwrap)."
+      fi
+    done
+    for key in allow-expect-in-tests allow-unwrap-in-tests; do
+      if [[ "$(yq --input-format=toml --output-format=yaml ".\"${key}\" | ... comments = \"\"" "${PROJECT_PATH}/clippy.toml" 2>/dev/null)" != true ]]; then
+        fail "clippy.toml: set ${key} = true. A test fails with a panic (rule no-unwrap)."
+      fi
+    done
+  fi
+  # pedantic turns on manual_let_else, which asks for let … else.
+  level="$(clippy_level manual_let_else)"
+  if [[ -z "${level}" ]]; then
+    level="$(clippy_level pedantic)"
+  fi
+  if in_list "${level}" "deny forbid warn"; then
+    fail "Cargo.toml: set manual_let_else = \"allow\". It asks for let … else (rule no-else)."
+  fi
+  # single_match is on by default, and asks for if let.
+  if [[ "$(clippy_level single_match)" != allow ]]; then
+    fail "Cargo.toml: set single_match = \"allow\". It asks for if let (rule no-if-let)."
+  fi
+}
+
+# Checks the order of the Rust files of git with order-check, the let … else
+# of rule no-else and the if let of rule no-if-let. It skips the generated
+# files, and the files of git that are not on the disk.
+check_rust_order() {
+  local file
+  local -a files=()
+  while IFS= read -r -d '' file; do
+    if [[ -f "${file}" ]] && ! is_generated "${file}"; then
+      files+=("${file}")
+    fi
+  done < <(git ls-files -z -- '*.rs')
+  if ((${#files[@]} == 0)); then
+    return
+  fi
+  cargo run --locked --manifest-path="${RUST_PATH}/Cargo.toml" --quiet -- "${files[@]}"
+}
+
+# The level of a clippy lint in the Cargo.toml of the project: its value,
+# or the level of its table, without its comments. Empty when the lint is
+# not set.
+clippy_level() {
+  yq --input-format=toml --output-format=yaml \
+    "(.workspace.lints.clippy.$1 // .lints.clippy.$1 // \"\") | (.level // .) | ... comments = \"\"" \
+    "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
+}
