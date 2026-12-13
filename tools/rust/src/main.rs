@@ -718,7 +718,8 @@ fn runs_no_code(expr: &syn::Expr) -> bool {
 
 /// The Rust files under `dir`, sorted.
 fn rust_files(dir: &Path) -> Result<Vec<String>, FolderError> {
-    let entries = fs::read_dir(dir)
+    let entries: Vec<_> = fs::read_dir(dir)
+        .and_then(|entries| return entries.collect())
         .map_err(|source| {
             return FolderError {
                 dir: dir.to_owned(),
@@ -727,7 +728,7 @@ fn rust_files(dir: &Path) -> Result<Vec<String>, FolderError> {
         })
         .or_error()?;
     let mut files = Vec::new();
-    for path in entries.flatten().map(|entry| return entry.path()) {
+    for path in entries.iter().map(fs::DirEntry::path) {
         if path.is_dir() {
             files.extend(rust_files(&path).or_error()?);
             continue;
