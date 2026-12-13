@@ -1037,6 +1037,18 @@ test_rust_lints_are_needed() {
     exit 1
   fi
   printf '%s\n' 'single_match = "allow"' >>"${project_path}/Cargo.toml"
+  if run_in "${project_path}" check_rust_lints 2>/dev/null; then
+    echo "FAIL: a Cargo.toml without question_mark = \"allow\" passes" >&2
+    exit 1
+  fi
+  printf '%s\n' 'question_mark = "allow"' >>"${project_path}/Cargo.toml"
+  run_in "${project_path}" check_rust_lints
+  printf '%s\n' 'restriction = { level = "deny", priority = -1 }' >>"${project_path}/Cargo.toml"
+  if run_in "${project_path}" check_rust_lints 2>/dev/null; then
+    echo "FAIL: restriction without question_mark_used = \"allow\" passes" >&2
+    exit 1
+  fi
+  printf '%s\n' 'question_mark_used = "allow"' >>"${project_path}/Cargo.toml"
   run_in "${project_path}" check_rust_lints
 }
 
@@ -1044,7 +1056,7 @@ test_rust_lints_can_be_skipped() {
   local project_path
   project_path="$(new_project rust)"
   printf '%s\n' '[env]' '# This tool stops on the first error.' 'HARDENING_SKIP = "no-unwrap"' >"${project_path}/mise.toml"
-  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' 'single_match = "allow"' >"${project_path}/Cargo.toml"
+  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' 'question_mark = "allow"' 'single_match = "allow"' >"${project_path}/Cargo.toml"
   run_in "${project_path}" check_rust_lints
 }
 

@@ -8,8 +8,9 @@ check: [clippy:expect_used, clippy:unwrap_used, hardening:check-code]
 
 # No unwrap
 
-Do not call `unwrap()` or `expect()` outside the tests. Return an error, use
-a value by default, or leave with a `match`. For a lock, use
+Do not call `unwrap()` or `expect()` outside the tests. Return an error
+(see [named-exit.md](named-exit.md)), use a value by default, or write a
+`match`. For a lock, use
 `lock().unwrap_or_else(PoisonError::into_inner)`.
 
 ## Reason

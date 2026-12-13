@@ -57,6 +57,62 @@ fn derived_comparisons_keep_the_business_order() {
 }
 
 #[test]
+fn exits_with_a_name_are_accepted() {
+    let error =
+        "fn f() -> Result<u8, E> {\n    let n = g().await.or_error()?;\n    return Ok(n);\n}";
+    assert_eq!(findings(error), Vec::<String>::new());
+    let none = "fn f(x: Option<A>) -> Option<u8> {\n    return x.or_none()?.b().or_none()?.c;\n}";
+    assert_eq!(findings(none), Vec::<String>::new());
+    let in_macro =
+        "fn f() -> Result<(), E> {\n    println!(\"{}\", g().or_error()?);\n    return Ok(());\n}";
+    assert_eq!(findings(in_macro), Vec::<String>::new());
+}
+
+#[test]
+fn exits_without_a_name_are_reported() {
+    let alone = "fn f() -> Result<u8, E> {\n    let n = g()?;\n    return Ok(n);\n}";
+    assert_eq!(
+        findings(alone),
+        ["t.rs:2: `?`: write `.or_error()?` or `.or_none()?`"]
+    );
+    let on_its_line =
+        "fn f() -> Option<u8> {\n    let n = g()\n        .h()\n        ?;\n    return Some(n);\n}";
+    assert_eq!(
+        findings(on_its_line),
+        ["t.rs:4: `?`: write `.or_error()?` or `.or_none()?`"]
+    );
+    // The name is the last call, without arguments.
+    let other_call = "fn f() -> Result<u8, E> {\n    return Ok(g().or_error().h()?);\n}";
+    assert_eq!(findings(other_call).len(), 1);
+    let with_argument = "fn f() -> Result<u8, E> {\n    return Ok(g().or_error(1)?);\n}";
+    assert_eq!(findings(with_argument).len(), 1);
+    let twice = "fn f() -> Result<u8, E> {\n    return Ok(g().or_error()??);\n}";
+    assert_eq!(findings(twice).len(), 1);
+}
+
+#[test]
+fn exits_without_a_name_are_reported_in_a_macro() {
+    for value in [
+        "g()",
+        "x",
+        "x.0",
+        "v[0]",
+        "g().or_error(1)",
+        "or_error()",
+        "g().or_error()?",
+    ] {
+        let source = format!(
+            "fn f() -> Result<(), E> {{\n    println!(\"{{}}\", {value}?);\n    return Ok(());\n}}"
+        );
+        assert_eq!(
+            findings(&source),
+            ["t.rs:2: `?`: write `.or_error()?` or `.or_none()?`"],
+            "{value}"
+        );
+    }
+}
+
+#[test]
 fn explicit_discriminants_keep_the_order_of_variants() {
     let source = "enum Code { Ok = 0, Error = 1 }";
     assert_eq!(findings(source), Vec::<String>::new());
@@ -188,6 +244,16 @@ fn names_are_sorted_in_each_part() {
         findings(one_part),
         ["t.rs:1: `b` (line 1) is out of order: `a` (line 2) comes here"]
     );
+}
+
+#[test]
+fn question_marks_that_are_not_exits_are_accepted() {
+    let fields = "fn f(x: u8) {\n    debug!(?x, y = ?x, \"text\");\n}";
+    assert_eq!(findings(fields), Vec::<String>::new());
+    let bound = "fn f<T: ?Sized>(x: &T) {}\nm! { fn g<T: ?Sized>(x: &T) {} }";
+    assert_eq!(findings(bound), Vec::<String>::new());
+    let repetition = "macro_rules! m {\n    ($x:expr $(, $y:expr)? $(,)?) => { $x $(+ $y)? };\n}";
+    assert_eq!(findings(repetition), Vec::<String>::new());
 }
 
 #[test]
