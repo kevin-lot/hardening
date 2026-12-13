@@ -11,8 +11,8 @@ RUST_PATH="tools/rust"
 check_repository_rules() {
   MISE_PROJECT_ROOT="$(pwd)"
   export MISE_PROJECT_ROOT
-  # shellcheck source=tasks/lib/hardening.sh
-  source tasks/lib/hardening.sh
+  # shellcheck source=tasks/lib/common.sh
+  source tasks/lib/common.sh
   check_repository
 }
 

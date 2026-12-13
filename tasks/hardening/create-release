@@ -2,8 +2,8 @@
 #MISE description="Create the GitHub release of the tag of this commit, with the files of dist/ (only in the CI)"
 set -euo pipefail
 
-# shellcheck source=tasks/lib/hardening.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
+# shellcheck source=tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 # shellcheck source=tasks/lib/release.sh
 source "${HARDENING_PATH}/tasks/lib/release.sh"
 

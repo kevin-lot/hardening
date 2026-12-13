@@ -3,8 +3,8 @@
 #MISE tools={java="temurin-25", ktlint="1.8.0"}
 set -euo pipefail
 
-# shellcheck source=tasks/lib/hardening.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/hardening.sh"
+# shellcheck source=tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/common.sh"
 
 # ktlint then reports what it cannot fix.
 main() {

@@ -3,8 +3,8 @@
 #MISE tools={shfmt="3.15.0"}
 set -euo pipefail
 
-# shellcheck source=tasks/lib/hardening.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
+# shellcheck source=tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
 # Fixes only the files given: a change formats the files that it touches.
 # The files of a language go to the fix task of that language, when the

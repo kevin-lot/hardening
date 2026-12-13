@@ -4,7 +4,7 @@ set -euo pipefail
 
 REPO_PATH="$(pwd)"
 readonly REPO_PATH
-readonly LIB_PATH="${REPO_PATH}/tasks/lib/hardening.sh"
+readonly LIB_PATH="${REPO_PATH}/tasks/lib/common.sh"
 # The temporary projects of the tests. main sets it, and removes it at the end.
 TESTS_PATH=""
 
@@ -106,7 +106,7 @@ run_in() {
   (
     cd "${project_path}"
     export MISE_PROJECT_ROOT="${project_path}"
-    # shellcheck source=tasks/lib/hardening.sh
+    # shellcheck source=tasks/lib/common.sh
     source "${LIB_PATH}"
     "$@"
   )
