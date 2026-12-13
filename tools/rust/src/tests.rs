@@ -93,6 +93,27 @@ fn if_let_is_reported() {
 }
 
 #[test]
+fn if_let_is_reported_in_a_closure_of_a_while() {
+    let source = "fn f() {\n    while v.iter().any(|x| {\n        if let Some(n) = x {\n            g(n);\n        }\n        true\n    }) {}\n}";
+    assert_eq!(
+        findings(source),
+        ["t.rs:3: `if let`: write a `match` that names each case"]
+    );
+}
+
+#[test]
+fn if_let_is_reported_in_a_macro() {
+    let message = "`if let`: write a `match` that names each case";
+    let source = "proptest! {\n    fn t() {\n        if let Some(n) = x { g(n); }\n        if a && let Some(n) = x { g(n); }\n    }\n}";
+    assert_eq!(
+        findings(source),
+        [format!("t.rs:3: {message}"), format!("t.rs:4: {message}")]
+    );
+    let others = "proptest! {\n    fn t() {\n        if a { g(); }\n        let n = 1;\n        while let Some(n) = x { let m = n; }\n    }\n}";
+    assert_eq!(findings(others), Vec::<String>::new());
+}
+
+#[test]
 fn integer_arms_are_sorted_by_value() {
     let sorted =
         "fn f(x: u16) { match x { 2_u16 => (), 10_u16 => (), 0x10 => (), 1_000 => (), _ => () } }";

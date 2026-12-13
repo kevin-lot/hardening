@@ -6,13 +6,16 @@ use std::collections::HashSet;
 use std::io::{self, Write as _};
 use std::path::Path;
 use std::process::ExitCode;
-use std::{env, fs, ptr};
+use std::{env, fs, mem, ptr};
 
-use proc_macro2::Span;
+use proc_macro2::{Delimiter, Span, TokenStream, TokenTree};
 use quote::ToTokens as _;
 use syn::spanned::Spanned as _;
 use syn::visit::{self, Visit};
 use syn::{Arm, Pat};
+
+/// The message of rule no-if-let.
+const IF_LET: &str = "`if let`: write a `match` that names each case";
 
 /// The exit code when a folder cannot be read: the code of a panic, not the code of a finding.
 const UNREADABLE: u8 = 101;
@@ -90,6 +93,25 @@ impl Checker {
         self.report(*at, &message);
     }
 
+    /// Reports each `if let` in the tokens of a macro: `syn` does not parse them.
+    fn check_tokens(&mut self, tokens: TokenStream) {
+        let mut in_if = false;
+        for token in tokens {
+            match token {
+                // The condition ends at its block.
+                TokenTree::Group(group) => {
+                    in_if = in_if && group.delimiter() != Delimiter::Brace;
+                    self.check_tokens(group.stream());
+                }
+                TokenTree::Ident(ident) if ident == "if" => in_if = true,
+                TokenTree::Ident(ident) if ident == "let" && in_if => {
+                    self.report(line(ident.span()), IF_LET);
+                }
+                TokenTree::Ident(_) | TokenTree::Literal(_) | TokenTree::Punct(_) => {}
+            }
+        }
+    }
+
     /// Whether a comment `// order-check: keep` is just above one of the lines from `first` to
     /// `last`.
     fn is_kept(&self, first: usize, last: usize) -> bool {
@@ -103,13 +125,17 @@ impl Checker {
 }
 
 impl Visit<'_> for Checker {
+    /// The exception of the `while` ends at each block: its body, or a closure in its condition.
+    fn visit_block(&mut self, i: &syn::Block) {
+        let outer = mem::replace(&mut self.in_while, false);
+        visit::visit_block(self, i);
+        self.in_while = outer;
+    }
+
     /// Reports an `if let` (rule no-if-let): a `match` names each case.
     fn visit_expr_let(&mut self, i: &syn::ExprLet) {
         if !self.in_while {
-            self.report(
-                line(i.let_token.span),
-                "`if let`: write a `match` that names each case",
-            );
+            self.report(line(i.let_token.span), IF_LET);
         }
         visit::visit_expr_let(self, i);
     }
@@ -142,8 +168,7 @@ impl Visit<'_> for Checker {
     }
 
     fn visit_expr_while(&mut self, i: &syn::ExprWhile) {
-        let outer = self.in_while;
-        self.in_while = true;
+        let outer = mem::replace(&mut self.in_while, true);
         self.visit_expr(&i.cond);
         self.in_while = outer;
         self.visit_block(&i.body);
@@ -206,6 +231,11 @@ impl Visit<'_> for Checker {
             );
         }
         visit::visit_local(self, i);
+    }
+
+    fn visit_macro(&mut self, i: &syn::Macro) {
+        self.check_tokens(i.tokens.clone());
+        visit::visit_macro(self, i);
     }
 
     fn visit_pat_struct(&mut self, i: &syn::PatStruct) {
