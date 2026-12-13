@@ -8,8 +8,9 @@ check: []
 
 # Typed errors
 
-Give each error a type of the project, with `thiserror`. Do not return a
-`String`, a `Box<dyn Error>` or an `anyhow::Error` as an error.
+Give each error a type of the project, with `thiserror`. The error of a
+`Result` is never a `String`, a `&str`, a `Box<dyn Error>` or an
+`anyhow::Error`: in a return type, in a field, or in a message between threads.
 
 - Write an `enum` for each group of failures that a caller handles together,
   with one variant for each failure. One `enum` for each module is usual.
@@ -45,7 +46,8 @@ user would read it two times.
 ## Fix
 
 Replace the type of the error, then follow the errors of the compiler. No tool
-reports this rule: look for `String>`, `Box<dyn`, `anyhow` and `.context(`.
+reports this rule: look for `, String>`, `str>`, `Box<dyn`, `anyhow` and
+`.context(`.
 
 Name the variant after the operation that failed, not after the type of the
 cause: `Read`, not `Io`. Read the errors that the library can return before you
