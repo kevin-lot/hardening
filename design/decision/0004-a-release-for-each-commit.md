@@ -71,4 +71,5 @@ workflow, so one workflow does all. Its group has `queue: max`: two close merges
 - A `feat:` that the same pull request removes still gives a minor version.
 - The ruleset of the tags `v*` must permit the creation: GitHub gives no exception for the token of
   a workflow.
-- actionlint 1.7.12 does not know `queue`. `hardening:check-code` ignores this one message.
+- actionlint 1.7.12 does not know the key `queue`. `hardening:check-code` runs actionlint with
+  `-ignore` for this key only.
