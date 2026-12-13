@@ -34,6 +34,9 @@ jobs:
   # The version comes from the Conventional Commits since the last tag. A build that runs again
   # keeps its tag.
   create-tag:
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -51,6 +54,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           MISE_TASK_RUN_AUTO_INSTALL: false
+        id: tag
         name: Create the tag
         run: mise run hardening:create-tag
     timeout-minutes: 5

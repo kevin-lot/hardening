@@ -7,6 +7,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
 # shellcheck source=tasks/lib/release.sh
 source "${HARDENING_PATH}/tasks/lib/release.sh"
 
+# Whether the tag is higher than the latest public release, which a late run must not replace.
+is_latest() {
+  local published
+  published="$(gh release view --jq=.tagName --json=tagName 2>/dev/null || true)"
+  [[ "$(printf '%s\n' "${published}" "$1" | sort --version-sort | tail -n 1)" == "$1" ]]
+}
+
 # Whether the release of the tag is public. A draft comes from a run that stopped.
 is_published() {
   [[ "$(gh release view "$1" --jq=.isDraft --json=isDraft 2>/dev/null || true)" == false ]]
@@ -35,8 +42,7 @@ main() {
     echo "hardening: the release ${tag} exists."
     return
   fi
-  # A late run of an old tag does not become the latest release.
-  if [[ "${tag}" == "$(highest_release_tag)" ]]; then
+  if is_latest "${tag}"; then
     latest=true
   fi
   gh release create "${tag}" "${files[@]}" --generate-notes "--latest=${latest}" "--title=${tag}" --verify-tag

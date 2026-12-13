@@ -15,11 +15,11 @@ stale_advisories() {
   if [[ ! -f "${CONFIG_PATH}" ]]; then
     return
   fi
-  for id in $(sed -n 's/^[[:space:]]*id[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "${CONFIG_PATH}"); do
+  while IFS= read -r id; do
     if ! grep --extended-regexp --quiet "^${id} .*filtered out" <<<"${output}"; then
       echo "  ${id}"
     fi
-  done
+  done < <(sed -n "s/^[[:space:]]*id[[:space:]]*=[[:space:]]*[\"']\([^\"']*\)[\"'].*/\1/p" "${CONFIG_PATH}")
 }
 
 main() {

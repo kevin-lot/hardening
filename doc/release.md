@@ -21,8 +21,8 @@ all of them in the release. It fails when `dist/` is empty.
 
 ## The first release
 
-1. Set the squash merge of GitHub to keep the commits: "Default to pull request title and commit
-   details", or the title of the commit with its details.
+1. In the settings of the repository, set the message of the squash commits to "Default message"
+   or to "Pull request title and commit details". The other choices do not keep the commits.
 2. Put the first tag on a commit of `main`, then push it: `git tag v0.1.0`, then
    `git push origin v0.1.0`.
 3. If a ruleset protects the tags `v*`, permit their creation.

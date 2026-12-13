@@ -206,7 +206,7 @@ check_mise_lock() {
 # Fails when a task of the project is not in the group local (rule project-tasks).
 check_project_tasks() {
   local found
-  found="$(project_task_findings)"
+  found="$(project_task_findings)" || return
   if [[ -z "${found}" ]]; then
     return
   fi
@@ -581,14 +581,15 @@ mise_lock_findings() {
 # The tasks in git that the project gives without the group local, one on each line.
 # mise gives the list: a sourced file that is not executable is not a task.
 project_task_findings() {
-  local name source tasks
+  local found name source tasks
   tasks="$(mise --cd "${PROJECT_PATH}" tasks ls --hidden --json --no-global)" || fail "mise does not list the tasks of the project."
+  found="$(yq --input-format=json --output-format=tsv \
+    '[.[] | select(.name | test("^local:") | not) | [.source, .name]]' <<<"${tasks}")" || fail "yq does not read the tasks of the project."
   while IFS=$'\t' read -r source name; do
-    if git -C "${PROJECT_PATH}" ls-files --error-unmatch -- "${source}" >/dev/null 2>&1; then
+    if [[ -n "${source}" ]] && git -C "${PROJECT_PATH}" ls-files --error-unmatch -- "${source}" >/dev/null 2>&1; then
       echo "  ${source#"${PROJECT_PATH}/"}: ${name}"
     fi
-  done < <(yq --input-format=json --output-format=tsv \
-    '[.[] | select(.name | test("^local:") | not) | [.source, .name]]' <<<"${tasks}")
+  done <<<"${found}"
 }
 
 # Moves a clone to the last commit of its branch. Fails when the clone

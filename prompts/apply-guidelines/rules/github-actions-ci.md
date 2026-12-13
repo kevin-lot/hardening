@@ -11,8 +11,9 @@ check: [actionlint, hardening:check-code]
 The checks of a change are in one workflow: `.github/workflows/ci.yml`.
 
 - `audit`, `check` and `package` are jobs of `ci.yml`. They are not separate workflows.
-- A step calls a task: `mise run local:<task>` for the project, `mise run hardening:<task>` for
-  the tasks that all the projects have. The same command runs on a computer.
+- A step that checks or packages calls a task: `mise run local:<task>` for the project,
+  `mise run hardening:<task>` for the tasks that all the projects have. The same command runs on a
+  computer.
 - actionlint finds no problem in the workflows.
 - `ci.yml` has this `concurrency` block:
 

@@ -78,19 +78,25 @@ new_project() {
 }
 
 # A project with the tag on its first commit. Its false gh writes its arguments in gh.log,
-# and gives the content of release.txt as the state of the release.
+# and gives the content of release.txt as the state of the release of a tag, and the content
+# of latest.txt as the tag of the latest release.
 new_release_project() {
   local project_path
   project_path="$(new_project)"
   mkdir "${project_path}/bin"
   # The false gh expands its arguments, not this script.
   # shellcheck disable=SC2016
-  printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >>gh.log' 'if [[ "$2" == view ]]; then' \
-    '  cat release.txt' 'fi' >"${project_path}/bin/gh"
+  printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >>gh.log' 'if [[ "$2 $3" == "view v"* ]]; then' \
+    '  cat release.txt' 'elif [[ "$2" == view ]]; then' '  cat latest.txt' 'fi' >"${project_path}/bin/gh"
   chmod +x "${project_path}/bin/gh"
   commit_on_main "${project_path}" "chore: first commit"
   git -C "${project_path}" tag "$1"
   echo "${project_path}"
+}
+
+# Runs the audit in the project, with the false osv-scanner of its folder bin.
+run_audit() {
+  MISE_PROJECT_ROOT="$1" PATH="$1/bin:${PATH}" "${REPO_PATH}/tasks/hardening/audit"
 }
 
 # Runs a function of the library in the project, in a subshell.
@@ -104,11 +110,6 @@ run_in() {
     source "${LIB_PATH}"
     "$@"
   )
-}
-
-# Runs the audit in the project, with the false osv-scanner of its folder bin.
-run_audit() {
-  MISE_PROJECT_ROOT="$1" PATH="$1/bin:${PATH}" "${REPO_PATH}/tasks/hardening/audit"
 }
 
 # Runs a release task in the project, as the CI does. The outputs go in outputs.txt.
@@ -175,7 +176,7 @@ test_audit_looks_for_the_advisories() {
   output="$(run_audit "${project_path}")"
   assert_reports "${output}" "arguments: scan source --recursive ."
   printf '%s\n' '[env]' '# Test projects.' 'HARDENING_AUDIT_EXCLUDE = "playground samples"' >"${project_path}/mise.toml"
-  printf '%s\n' '[[IgnoredVulns]]' 'id = "GHSA-1"' '[[IgnoredVulns]]' 'id = "GHSA-2"' >"${project_path}/osv-scanner.toml"
+  printf '%s\n' '[[IgnoredVulns]]' 'id = "GHSA-1"' '[[IgnoredVulns]]' "id = 'GHSA-2'" >"${project_path}/osv-scanner.toml"
   printf '%s\n' 'GHSA-1 has been filtered out because: a' 'GHSA-2 and 1 alias have been filtered out because: b' \
     >"${project_path}/osv.txt"
   output="$(run_audit "${project_path}")"
@@ -360,6 +361,24 @@ test_ci_timeouts_in_all_workflows() {
   fi
 }
 
+# The latest release is the highest one that is public: a higher tag can have no release.
+test_create_release_chooses_the_latest() {
+  local project_path
+  project_path="$(new_release_project v1.9.0)"
+  mkdir "${project_path}/dist"
+  touch "${project_path}/dist/a.rpm" "${project_path}/release.txt"
+  commit_on_main "${project_path}" "feat: a"
+  git -C "${project_path}" tag v1.10.0
+  git -C "${project_path}" checkout --quiet v1.9.0
+  echo v1.8.0 >"${project_path}/latest.txt"
+  run_release_task "${project_path}" create-release
+  assert_contains "${project_path}/gh.log" "release create v1.9.0 dist/a.rpm --generate-notes --latest=true"
+  rm "${project_path}/gh.log"
+  echo v1.10.0 >"${project_path}/latest.txt"
+  run_release_task "${project_path}" create-release
+  assert_contains "${project_path}/gh.log" "release create v1.9.0 dist/a.rpm --generate-notes --latest=false"
+}
+
 test_create_release_gives_the_files() {
   local output project_path
   project_path="$(new_release_project v1.2.3)"
@@ -389,18 +408,6 @@ test_create_release_needs_its_tag() {
   commit_on_main "${project_path}" "fix: a"
   output="$(run_release_task "${project_path}" create-release 2>&1 || true)"
   assert_reports "${output}" "No release tag on this commit"
-}
-
-test_create_release_of_an_old_tag_is_not_the_latest() {
-  local project_path
-  project_path="$(new_release_project v1.9.0)"
-  mkdir "${project_path}/dist"
-  touch "${project_path}/dist/a.rpm" "${project_path}/release.txt"
-  commit_on_main "${project_path}" "feat: a"
-  git -C "${project_path}" tag v1.10.0
-  git -C "${project_path}" checkout --quiet v1.9.0
-  run_release_task "${project_path}" create-release
-  assert_contains "${project_path}/gh.log" "release create v1.9.0 dist/a.rpm --generate-notes --latest=false"
 }
 
 # The first tag, the message of the commit, then the tag that comes next. The two long messages
@@ -813,6 +820,14 @@ test_project_tasks_are_in_local() {
   git -C "${project_path}" add .
   output="$(run_in "${project_path}" check_project_tasks 2>&1 || true)"
   assert_reports "${output}" "mise-tasks/package: package" "mise.toml: run"
+  # A list that yq cannot read is not a pass.
+  mkdir "${project_path}/bin"
+  printf '%s\n' '#!/usr/bin/env bash' 'exit 1' >"${project_path}/bin/yq"
+  chmod +x "${project_path}/bin/yq"
+  if PATH="${project_path}/bin:${PATH}" run_in "${project_path}" check_project_tasks >/dev/null 2>&1; then
+    echo "FAIL: check_project_tasks passes when yq fails" >&2
+    exit 1
+  fi
   if [[ "${output}" == *local:check* || "${output}" == *hardening:check-code* ]]; then
     echo "FAIL: check_project_tasks reports a task in its group" >&2
     echo "${output}" >&2
