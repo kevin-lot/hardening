@@ -6,10 +6,10 @@
 
 The models of `align-workflows` put the signature in `release.yml`, between the CI and the release.
 
-- `podkast` followed them. `lokal-drive` and `gitree` signed in `ci.yml`, because their test
-  installs the packages from the signed repositories.
-- Two projects with the same need had two forms. A test of the signed files had no place in the
-  first one.
+- Some projects followed them. Others signed in `ci.yml`, because their test installs the packages
+  from the signed repositories.
+- Projects with the same need had two forms. A test of the signed files had no place in the first
+  one.
 
 ## Decision
 
