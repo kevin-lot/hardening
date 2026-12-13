@@ -25,8 +25,6 @@ check_shell() {
   fail "main is not at the end of a shell script (rule shell):"$'\n'"${found}"
 }
 
-# Whether HARDENING_SKIP, in the [env] of mise.toml, has the rule. The
-# file is read, not the environment.
 # A shell script: the extension .sh or .bash, or a shebang of bash or sh.
 is_shell_script() {
   if [[ ! -f "$1" ]]; then

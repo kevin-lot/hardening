@@ -46,6 +46,8 @@ is_generated() {
   head -n 10 "$1" | grep --extended-regexp --quiet '(//|#).*(GENERATED|DO NOT (EDIT|MODIFY))'
 }
 
+# Whether HARDENING_SKIP, in the [env] of mise.toml, has the rule. The
+# file is read, not the environment.
 is_skipped() {
   in_list "$1" "$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true)"
 }

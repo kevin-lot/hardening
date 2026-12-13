@@ -121,8 +121,10 @@ run_release_task() {
 # Sources all the files of tasks/lib. common.sh is the first one.
 source_libraries() {
   local library_path
-  for library_path in "${LIB_PATH}/common.sh" "${LIB_PATH}"/*.sh; do
-    if [[ "${library_path}" != */common.sh || -z "${HARDENING_PATH:-}" ]]; then
+  # shellcheck source=/dev/null
+  source "${LIB_PATH}/common.sh"
+  for library_path in "${LIB_PATH}"/*.sh; do
+    if [[ "${library_path}" != */common.sh ]]; then
       # shellcheck source=/dev/null
       source "${library_path}"
     fi
@@ -712,8 +714,8 @@ test_libraries_are_sourced() {
   for task_path in "${REPO_PATH}"/tasks/hardening/* "${REPO_PATH}"/tasks-*/hardening/*/* "${REPO_PATH}/mise-tasks/local/check"; do
     sources=("${task_path}")
     while IFS= read -r name; do
-      sources+=("${REPO_PATH}/${name}")
-    done < <(sed -n 's/^ *# shellcheck source=//p' "${task_path}")
+      sources+=("${LIB_PATH}/${name}")
+    done < <(sed --quiet --regexp-extended 's|^ *source .*/lib/([a-z-]+\.sh)"?$|\1|p' "${task_path}")
     code="$(sed 's/^ *#.*//' "${sources[@]}")"
     for name in ${functions}; do
       if grep --quiet --word-regexp "${name}" <<<"${code}" && ! grep --quiet "^${name}() " <<<"${code}"; then
