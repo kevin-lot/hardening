@@ -7,7 +7,7 @@ mod exit;
 
 use std::collections::HashSet;
 use std::io::{self, Write as _};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{env, fs, mem, ptr};
 
@@ -376,6 +376,14 @@ impl Entry {
     }
 }
 
+/// A folder that cannot be read.
+#[derive(Debug, thiserror::Error)]
+#[error("cannot read {}: {source}", .dir.display())]
+struct FolderError {
+    dir: PathBuf,
+    source: io::Error,
+}
+
 /// The groups of items in a file, in the order of rule order-rust. Business order (reason 3): the
 /// checker compares the groups in this order.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -581,7 +589,7 @@ fn main() -> ExitCode {
     if files.is_empty() {
         files = match rust_files(Path::new("crates")) {
             Err(error) => {
-                print_error(&error);
+                print_error(&error.to_string());
                 return ExitCode::from(UNREADABLE);
             }
             Ok(found) => found,
@@ -708,14 +716,19 @@ fn runs_no_code(expr: &syn::Expr) -> bool {
     ) || matches!(expr, syn::Expr::Reference(reference) if runs_no_code(&reference.expr));
 }
 
-/// The Rust files under `dir`, sorted, or the message of the folder that cannot be read.
-fn rust_files(dir: &Path) -> Result<Vec<String>, String> {
-    let entries = match fs::read_dir(dir) {
-        Err(error) => return Err(format!("cannot read {}: {error}", dir.display())),
-        Ok(entries) => entries,
-    };
+/// The Rust files under `dir`, sorted.
+fn rust_files(dir: &Path) -> Result<Vec<String>, FolderError> {
+    let entries: Vec<_> = fs::read_dir(dir)
+        .and_then(|entries| return entries.collect())
+        .map_err(|source| {
+            return FolderError {
+                dir: dir.to_owned(),
+                source,
+            };
+        })
+        .or_error()?;
     let mut files = Vec::new();
-    for path in entries.flatten().map(|entry| return entry.path()) {
+    for path in entries.iter().map(fs::DirEntry::path) {
         if path.is_dir() {
             files.extend(rust_files(&path).or_error()?);
             continue;

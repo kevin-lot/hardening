@@ -1,3 +1,4 @@
+use std::io::ErrorKind;
 use std::{env, fs, process};
 
 use super::{check_file, check_source, rust_files};
@@ -17,6 +18,20 @@ fn a_file_that_cannot_be_read_is_reported() {
     assert!(
         found[0].starts_with(&format!("{name}: cannot read: ")),
         "{found:?}"
+    );
+}
+
+#[test]
+fn a_folder_that_cannot_be_read_is_an_error() {
+    let dir = env::temp_dir().join(format!("order-check-no-folder-{}", process::id()));
+    let error = rust_files(&dir).unwrap_err();
+    assert_eq!(error.dir, dir);
+    assert_eq!(error.source.kind(), ErrorKind::NotFound);
+    assert!(
+        error
+            .to_string()
+            .starts_with(&format!("cannot read {}: ", dir.display())),
+        "{error}"
     );
 }
 
