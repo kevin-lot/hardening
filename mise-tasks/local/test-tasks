@@ -328,6 +328,19 @@ test_check_skips_a_generated_file() {
   run_in "${project_path}" check_reasons
 }
 
+test_check_skips_a_generated_file_with_long_lines() {
+  local project_path
+  project_path="$(new_project)"
+  # Longer than the buffer of a pipe, after the mark.
+  {
+    echo '# DO NOT EDIT.'
+    printf '# %0200000d\n\n' 0
+    echo 'run: x # zizmor: ignore[github-env]'
+  } >"${project_path}/w.yml"
+  git -C "${project_path}" add w.yml
+  run_in "${project_path}" check_reasons
+}
+
 test_check_takes_the_reason_above_a_section() {
   local project_path
   project_path="$(new_project)"
