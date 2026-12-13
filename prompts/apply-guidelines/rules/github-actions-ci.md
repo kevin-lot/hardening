@@ -3,19 +3,22 @@ id: github-actions-ci
 level: SOFT_STYLE
 languages: [repository]
 paths: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
-check: [hardening:check-code]
+check: [actionlint, hardening:check-code]
 ---
 
 # GitHub Actions CI
 
 The checks of a change are in one workflow: `.github/workflows/ci.yml`.
 
-- `check` and `audit` are jobs of `ci.yml`. They are not separate workflows.
+- `audit`, `check` and `package` are jobs of `ci.yml`. They are not separate workflows.
+- A step calls a task: `mise run local:<task>` for the project, `mise run hardening:<task>` for
+  the tasks that all the projects have. The same command runs on a computer.
+- actionlint finds no problem in the workflows.
 - `ci.yml` has this `concurrency` block:
 
   ```yaml
-  # A new push to a pull request stops its old run. Each run of `main` and of a release has its
-  # own group: GitHub keeps only one pending run in a group, and a new pending run replaces it.
+  # A new push to a pull request stops its old run. Each release has its own group: release.yml
+  # puts the releases in a queue.
   concurrency:
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     group: >-
@@ -29,7 +32,7 @@ The checks of a change are in one workflow: `.github/workflows/ci.yml`.
   ```yaml
   check-all-jobs:
     if: always()
-    needs: [audit, check]
+    needs: [audit, check, package]
     runs-on: ubuntu-latest
     steps:
       - env:
@@ -48,10 +51,11 @@ The checks of a change are in one workflow: `.github/workflows/ci.yml`.
 - Each job with `runs-on` has `timeout-minutes`, in all the workflows. A job that calls a
   workflow gets the timeouts of the jobs of that workflow.
 - The ruleset of the main branch asks for a pull request and for the check `check-all-jobs`.
-- A release is in its own workflow, `release.yml`. The push of a tag `v*` starts it. Its first
-  job checks the tag. Its next job calls `ci.yml` (`on: workflow_call`) on the tagged commit.
-  The jobs that publish come after it.
-
+- Each commit of `main` is a release. A push to `main` starts `release.yml`, and no other workflow.
+  Its first job runs `hardening:create-tag`. Its next job calls `ci.yml` (`on: workflow_call`) on
+  this commit. Then come the job that runs `hardening:create-release` and the jobs that publish.
+- `release.yml` has one group with `queue: max`: two merges give two releases, in their order.
+- A project with no release has no `release.yml`: its `ci.yml` also runs on a push to `main`.
 - A workflow of gh aw has a source, the `.md` file. Change the `.md` file, then run
   `gh aw compile <name>`. Never edit the `.lock.yml` file: gh aw writes it.
 - The agent of gh aw runs only the commands of its `bash` list, and refuses
@@ -67,6 +71,8 @@ release, or an agentic workflow.
 - One workflow gives one place to read the result of a change.
 - The `concurrency` block stops the runs of the old commits of a pull request. A push to the main
   branch always runs to the end.
+- A tag pushed with the token of a workflow starts no other workflow. Thus `release.yml` makes the
+  tag and also the release.
 - The ruleset asks for one name. A new job does not change the settings of the repository.
 - A job that GitHub skips does not block a pull request. `check-all-jobs` sees a skipped job and
   fails.
@@ -76,8 +82,9 @@ release, or an agentic workflow.
 
 ## Fix
 
-An agent fixes the workflows. No tool has an automatic fix. `hardening:check-code` reports a missing
-gate job, a job that the gate job does not need, the concurrency and a missing timeout.
+An agent fixes the workflows. No tool has an automatic fix. `hardening:check-code` reports the
+findings of actionlint, a missing gate job, a job that the gate job does not need, the concurrency
+and a missing timeout.
 
 1. Move the jobs of the other check workflows into `ci.yml`, then remove these workflows.
 2. Add the `concurrency` block.

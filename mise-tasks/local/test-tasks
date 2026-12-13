@@ -46,6 +46,13 @@ assert_reports() {
   done
 }
 
+# Commits with the message in a project of new_release_project, and moves origin/main.
+commit_on_main() {
+  local project_path="$1"
+  git -C "${project_path}" -c user.email=test@example.com -c user.name=test commit --allow-empty --message="$2" --quiet
+  git -C "${project_path}" update-ref refs/remotes/origin/main HEAD
+}
+
 # A git project with one file of each language given. Its mise.toml
 # includes the task folders of this Hardening, as a local Hardening does.
 new_project() {
@@ -70,6 +77,22 @@ new_project() {
   echo "${project_path}"
 }
 
+# A project with the tag on its first commit. Its false gh writes its arguments in gh.log,
+# and gives the content of release.txt as the state of the release.
+new_release_project() {
+  local project_path
+  project_path="$(new_project)"
+  mkdir "${project_path}/bin"
+  # The false gh expands its arguments, not this script.
+  # shellcheck disable=SC2016
+  printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >>gh.log' 'if [[ "$2" == view ]]; then' \
+    '  cat release.txt' 'fi' >"${project_path}/bin/gh"
+  chmod +x "${project_path}/bin/gh"
+  commit_on_main "${project_path}" "chore: first commit"
+  git -C "${project_path}" tag "$1"
+  echo "${project_path}"
+}
+
 # Runs a function of the library in the project, in a subshell.
 run_in() {
   local project_path="$1"
@@ -81,6 +104,35 @@ run_in() {
     source "${LIB_PATH}"
     "$@"
   )
+}
+
+# Runs the audit in the project, with the false osv-scanner of its folder bin.
+run_audit() {
+  MISE_PROJECT_ROOT="$1" PATH="$1/bin:${PATH}" "${REPO_PATH}/tasks/hardening/audit"
+}
+
+# Runs a release task in the project, as the CI does. The outputs go in outputs.txt.
+run_release_task() {
+  local project_path="$1" task="$2"
+  CI=true GITHUB_OUTPUT="${project_path}/outputs.txt" MISE_PROJECT_ROOT="${project_path}" \
+    PATH="${project_path}/bin:${PATH}" "${REPO_PATH}/tasks/hardening/${task}"
+}
+
+# The GitHub keys that actionlint does not know yet pass, and the generated files are not checked.
+test_actionlint_checks_the_workflows() {
+  local output project_path workflows_path
+  project_path="$(new_project)"
+  workflows_path="${project_path}/.github/workflows"
+  run_in "${project_path}" check_actionlint
+  mkdir -p "${workflows_path}"
+  printf '%s\n' 'on: push' 'concurrency:' '  group: release' '  queue: max' 'jobs:' '  a:' \
+    '    runs-on: ubuntu-latest' '    steps:' '      - run: echo a' >"${workflows_path}/release.yml"
+  printf '%s\n' '# DO NOT EDIT.' 'wrong: key' >"${workflows_path}/agent.lock.yml"
+  git -C "${project_path}" add .github
+  run_in "${project_path}" check_actionlint
+  printf '%s\n' 'wrong: key' >>"${workflows_path}/release.yml"
+  output="$(run_in "${project_path}" check_actionlint 2>&1 || true)"
+  assert_reports "${output}" 'unexpected key "wrong"' 'actionlint reports a problem in a workflow'
 }
 
 test_agentic_workflow_found() {
@@ -104,6 +156,37 @@ test_agentic_workflow_needs_its_source() {
   touch "${workflows_path}/other.md"
   if run_in "${project_path}" has_agentic_workflow; then
     echo "FAIL: has_agentic_workflow finds a lock file without its source in git" >&2
+    exit 1
+  fi
+}
+
+# A false osv-scanner writes its arguments and the text of osv.txt, then exits with its status.
+test_audit_looks_for_the_advisories() {
+  local output project_path
+  project_path="$(new_project)"
+  mkdir "${project_path}/bin"
+  # The false osv-scanner expands its arguments, not this script.
+  # shellcheck disable=SC2016
+  printf '%s\n' '#!/usr/bin/env bash' 'echo "arguments: $*"' 'cat osv.txt' 'exit "$(cat status.txt)"' \
+    >"${project_path}/bin/osv-scanner"
+  chmod +x "${project_path}/bin/osv-scanner"
+  echo "No issues found" >"${project_path}/osv.txt"
+  echo 0 >"${project_path}/status.txt"
+  output="$(run_audit "${project_path}")"
+  assert_reports "${output}" "arguments: scan source --recursive ."
+  printf '%s\n' '[env]' '# Test projects.' 'HARDENING_AUDIT_EXCLUDE = "playground samples"' >"${project_path}/mise.toml"
+  printf '%s\n' '[[IgnoredVulns]]' 'id = "GHSA-1"' '[[IgnoredVulns]]' 'id = "GHSA-2"' >"${project_path}/osv-scanner.toml"
+  printf '%s\n' 'GHSA-1 has been filtered out because: a' 'GHSA-2 and 1 alias have been filtered out because: b' \
+    >"${project_path}/osv.txt"
+  output="$(run_audit "${project_path}")"
+  assert_reports "${output}" \
+    "arguments: scan source --config=osv-scanner.toml --recursive --x-exclude=playground --x-exclude=samples ."
+  echo "GHSA-1 has been filtered out because: a" >"${project_path}/osv.txt"
+  output="$(run_audit "${project_path}" 2>&1 || true)"
+  assert_reports "${output}" "An accepted advisory does not apply anymore" "  GHSA-2"
+  echo 1 >"${project_path}/status.txt"
+  if run_audit "${project_path}" >/dev/null 2>&1; then
+    echo "FAIL: the audit passes when osv-scanner fails" >&2
     exit 1
   fi
 }
@@ -275,6 +358,120 @@ test_ci_timeouts_in_all_workflows() {
     echo "FAIL: check_ci reports a generated workflow" >&2
     exit 1
   fi
+}
+
+test_create_release_gives_the_files() {
+  local output project_path
+  project_path="$(new_release_project v1.2.3)"
+  touch "${project_path}/release.txt"
+  output="$(run_release_task "${project_path}" create-release 2>&1 || true)"
+  assert_reports "${output}" "No file in dist/"
+  mkdir "${project_path}/dist"
+  touch "${project_path}/dist/a.rpm" "${project_path}/dist/b.deb"
+  run_release_task "${project_path}" create-release
+  assert_contains "${project_path}/gh.log" \
+    "release create v1.2.3 dist/a.rpm dist/b.deb --generate-notes --latest=true --title=v1.2.3 --verify-tag"
+  # A draft comes from a run that stopped: the release is made.
+  rm "${project_path}/gh.log"
+  echo true >"${project_path}/release.txt"
+  run_release_task "${project_path}" create-release
+  assert_contains "${project_path}/gh.log" "release create"
+  # A public release stays.
+  rm "${project_path}/gh.log"
+  echo false >"${project_path}/release.txt"
+  run_release_task "${project_path}" create-release
+  assert_not_contains "${project_path}/gh.log" "release create"
+}
+
+test_create_release_needs_its_tag() {
+  local output project_path
+  project_path="$(new_release_project v1.2.3)"
+  commit_on_main "${project_path}" "fix: a"
+  output="$(run_release_task "${project_path}" create-release 2>&1 || true)"
+  assert_reports "${output}" "No release tag on this commit"
+}
+
+test_create_release_of_an_old_tag_is_not_the_latest() {
+  local project_path
+  project_path="$(new_release_project v1.9.0)"
+  mkdir "${project_path}/dist"
+  touch "${project_path}/dist/a.rpm" "${project_path}/release.txt"
+  commit_on_main "${project_path}" "feat: a"
+  git -C "${project_path}" tag v1.10.0
+  git -C "${project_path}" checkout --quiet v1.9.0
+  run_release_task "${project_path}" create-release
+  assert_contains "${project_path}/gh.log" "release create v1.9.0 dist/a.rpm --generate-notes --latest=false"
+}
+
+# The first tag, the message of the commit, then the tag that comes next. The two long messages
+# are the ones of podkast #43 and #14: the title alone does not give their level.
+test_create_tag_gives_the_next_version() {
+  local last message next project_path
+  while IFS='|' read -r last message next; do
+    project_path="$(new_release_project "${last}")"
+    commit_on_main "${project_path}" "$(printf '%b' "${message}")"
+    run_release_task "${project_path}" create-tag >/dev/null
+    assert_contains "${project_path}/outputs.txt" "tag=${next}"
+    assert_contains "${project_path}/outputs.txt" "version=${next#v}"
+    assert_contains "${project_path}/gh.log" \
+      "--raw-field=ref=refs/tags/${next} --raw-field=sha=$(git -C "${project_path}" rev-parse HEAD)"
+  done <<'CASES'
+v1.2.3|fix: a (#1)|v1.2.4
+v1.2.3|docs: a feat: in the text (#1)\n\nThe feat: of the text does not count.\n- feat: a point of a list|v1.2.4
+v1.2.3|Revert "feat: a" (#1)|v1.2.4
+v1.2.3|features: a|v1.2.4
+v1.2.9|feat: a|v1.3.0
+v1.9.9|feat(search): a (#1)|v1.10.0
+v1.2.3|refactor: a monorepo (#43)\n\n* refactor: move Podkast\n\nOnly renames.\n\n* feat(meteok): an empty app\n\n* docs: move|v1.3.0
+v1.2.3|fix: keep the errors (#14)\n\n* feat(search): find a show\n\n* revert(search): remove the search|v1.3.0
+v1.2.3|feat!: a|v2.0.0
+v1.2.3|refactor(api)!: a|v2.0.0
+v1.2.3|fix: a (#1)\n\n* feat: b\n\n* fix(api)!: c|v2.0.0
+v0.4.5|fix: a\n\nBREAKING CHANGE: the file has another format.|v1.0.0
+v0.4.5|fix: a\n\nBREAKING-CHANGE: the file has another format.|v1.0.0
+CASES
+}
+
+test_create_tag_keeps_the_tag_of_the_commit() {
+  local project_path
+  project_path="$(new_release_project v1.2.3)"
+  run_release_task "${project_path}" create-tag
+  assert_contains "${project_path}/outputs.txt" "tag=v1.2.3"
+  assert_missing "${project_path}/gh.log"
+}
+
+# A run that failed before its tag: the next commit takes its level.
+test_create_tag_reads_all_the_commits() {
+  local project_path
+  project_path="$(new_release_project v1.2.3)"
+  # Not a release tag: it does not count.
+  git -C "${project_path}" tag vtest
+  commit_on_main "${project_path}" "feat: a"
+  commit_on_main "${project_path}" "fix: b"
+  run_release_task "${project_path}" create-tag
+  assert_contains "${project_path}/outputs.txt" "tag=v1.3.0"
+}
+
+test_create_tag_stops() {
+  local output project_path
+  project_path="$(new_release_project v1.2.3)"
+  output="$(CI="" MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/tasks/hardening/create-tag" 2>&1 || true)"
+  assert_reports "${output}" "This task runs only in the CI"
+  commit_on_main "${project_path}" "fix: a"
+  commit_on_main "${project_path}" "fix: b"
+  git -C "${project_path}" tag v1.2.4
+  git -C "${project_path}" checkout --quiet HEAD~1
+  output="$(run_release_task "${project_path}" create-tag 2>&1 || true)"
+  assert_reports "${output}" "A newer commit has the release tag v1.2.4"
+  git -C "${project_path}" checkout --quiet v1.2.4
+  git -C "${project_path}" -c user.email=test@example.com -c user.name=test commit --allow-empty --message="fix: c" --quiet
+  output="$(run_release_task "${project_path}" create-tag 2>&1 || true)"
+  assert_reports "${output}" "This commit is not on main"
+  git -C "${project_path}" update-ref refs/remotes/origin/main HEAD
+  git -C "${project_path}" tag --delete v1.2.3 v1.2.4 >/dev/null
+  output="$(run_release_task "${project_path}" create-tag 2>&1 || true)"
+  assert_reports "${output}" "No release tag before this commit"
+  assert_missing "${project_path}/gh.log"
 }
 
 # The check writes the block, the analyzer sees it, and the block goes away
@@ -572,25 +769,55 @@ test_mise_locked_on_each_step() {
 
 # The projects copy the models: a model that breaks a rule breaks each project.
 test_models_follow_the_workflow_rules() {
-  local models_path="${REPO_PATH}/prompts/align-workflows/models" project_path setting workflows_path
+  local models_path="${REPO_PATH}/prompts/align-workflows/models" name project_path setting workflows_path
   project_path="$(new_project)"
   workflows_path="${project_path}/.github/workflows"
   mkdir -p "${workflows_path}"
-  # The backticks are the marks of the code block, not commands.
-  # shellcheck disable=SC2016
-  sed -n '/^```yaml$/,/^```$/{//!p;}' "${models_path}/ci.md" >"${workflows_path}/ci.yml"
+  for name in ci release; do
+    # The backticks are the marks of the code block, not commands.
+    # shellcheck disable=SC2016
+    sed -n '/^```yaml$/,/^```$/{//!p;}' "${models_path}/${name}.md" >"${workflows_path}/${name}.yml"
+  done
   git -C "${project_path}" add .github
   assert_contains "${workflows_path}/ci.yml" "check-all-jobs:"
-  assert_contains "${workflows_path}/ci.yml" "MISE_TASK_RUN_AUTO_INSTALL: false"
+  assert_contains "${workflows_path}/ci.yml" "MISE_ENABLE_TOOLS: osv-scanner"
+  assert_contains "${workflows_path}/release.yml" "queue: max"
+  assert_contains "${workflows_path}/release.yml" "mise run hardening:create-tag"
+  assert_contains "${workflows_path}/release.yml" "mise run hardening:create-release"
+  run_in "${project_path}" check_actionlint
   run_in "${project_path}" check_ci
   run_in "${project_path}" check_workflow_order
-  actionlint "${workflows_path}/ci.yml"
-  zizmor --offline --quiet "${workflows_path}/ci.yml"
+  zizmor --offline --quiet "${workflows_path}"
   # gh aw is not in the CI, so nothing compiles the model of the agent here.
   for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' '  timeout: 1800' \
     'mise run hardening:prompt apply-guidelines --save-prompt '; do
     assert_contains "${models_path}/dependencies-agent.md" "${setting}"
   done
+}
+
+test_project_tasks_are_in_local() {
+  local output project_path
+  project_path="$(new_project)"
+  printf '[task_config]\nincludes = ["mise-tasks", "%s/tasks"]\n' "${REPO_PATH}" >"${project_path}/mise.toml"
+  mkdir -p "${project_path}/mise-tasks/lib" "${project_path}/mise-tasks/local"
+  printf '#!/usr/bin/env bash\n' >"${project_path}/mise-tasks/local/check"
+  chmod +x "${project_path}/mise-tasks/local/check"
+  # A sourced file is not a task.
+  touch "${project_path}/mise-tasks/lib/version.sh"
+  git -C "${project_path}" add .
+  run_in "${project_path}" check_project_tasks
+  cp "${project_path}/mise-tasks/local/check" "${project_path}/mise-tasks/package"
+  # A task out of git does not count: the CI does not have it.
+  run_in "${project_path}" check_project_tasks
+  printf '%s\n' '[tasks.run]' 'run = "true"' >>"${project_path}/mise.toml"
+  git -C "${project_path}" add .
+  output="$(run_in "${project_path}" check_project_tasks 2>&1 || true)"
+  assert_reports "${output}" "mise-tasks/package: package" "mise.toml: run"
+  if [[ "${output}" == *local:check* || "${output}" == *hardening:check-code* ]]; then
+    echo "FAIL: check_project_tasks reports a task in its group" >&2
+    echo "${output}" >&2
+    exit 1
+  fi
 }
 
 # mise reads the options of the task: only a run with mise checks them.
@@ -830,6 +1057,11 @@ test_skip_needs_a_reason() {
   fi
   printf '[env]\n# This project has no tools to lock.\nHARDENING_SKIP = "mise-lock"\n' >"${project_path}/mise.toml"
   run_in "${project_path}" check_reasons
+  printf '[env]\nHARDENING_AUDIT_EXCLUDE = "playground"\n' >"${project_path}/mise.toml"
+  if run_in "${project_path}" check_reasons 2>/dev/null; then
+    echo "FAIL: an excluded folder without a reason passes" >&2
+    exit 1
+  fi
 }
 
 test_workflow_keys_are_sorted() {

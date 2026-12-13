@@ -1,0 +1,46 @@
+---
+id: project-tasks
+level: SOFT_STYLE
+languages: [repository]
+paths: ["mise-tasks/**", "mise.toml"]
+check: [hardening:check-code]
+---
+
+# Project tasks
+
+The mise tasks of a project are in `mise-tasks/local/`, so their names start
+with `local:`. For example, `mise-tasks/local/check` is `mise run local:check`.
+Each project has these tasks:
+
+- `local:check`: all the checks and the tests of the project. It also runs
+  `hardening:check-code`.
+- `local:package`, when the project has a release: it writes the files of the
+  release in `dist/`. Git ignores this folder.
+
+A file that the tasks source is not a task: put it in `mise-tasks/lib/`, and
+do not make it executable.
+
+## Reason
+
+The name of a task tells where its code is: `local:` in the project,
+`hardening:` in Hardening. A project cannot hide a task of Hardening. A
+person and the CI run the same commands in each project.
+
+## Fix
+
+1. Move the task: `git mv mise-tasks/<task> mise-tasks/local/<task>`. A task
+   of `mise.toml` gets the name `local:<task>`.
+2. Change its name in the workflows, the tasks, the docs, `CLAUDE.md` and the
+   sources of the gh aw workflows. Then run `gh aw compile`.
+3. Remove a task that only does the work of a task of Hardening, for example
+   an `audit` that only runs osv-scanner.
+
+## Exceptions
+
+None. To turn the check off, write `project-tasks` in `HARDENING_SKIP`, in the
+`[env]` of `mise.toml`, with a reason on the line above.
+
+## When in doubt
+
+Ask the user before you remove a task that does more than the task of
+Hardening.

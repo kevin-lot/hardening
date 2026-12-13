@@ -6,12 +6,8 @@ DART_PATH="tools/dart"
 KOTLIN_PATH="tools/kotlin"
 RUST_PATH="tools/rust"
 
-check_workflows() {
-  actionlint
-}
-
-# The repository rules of Hardening apply to Hardening too: zizmor, the
-# Gradle checksum, mise.lock, the shell scripts.
+# The repository rules of Hardening apply to Hardening too: the workflows, the
+# Gradle checksum, mise.lock, the place of the tasks, the shell scripts.
 check_repository_rules() {
   MISE_PROJECT_ROOT="$(pwd)"
   export MISE_PROJECT_ROOT
@@ -21,7 +17,7 @@ check_repository_rules() {
 }
 
 check_tasks() {
-  mise run test-tasks
+  mise run local:test-tasks
 }
 
 check_dart() {
@@ -49,7 +45,6 @@ check_rust() {
 }
 
 main() {
-  check_workflows
   (check_repository_rules)
   check_tasks
   (check_dart)

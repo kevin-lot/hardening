@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+#MISE description="Look for the OSV advisories of the dependencies in the lock files of the project"
+#MISE tools={osv-scanner="2.7.1"}
+set -euo pipefail
+
+# shellcheck source=tasks/lib/hardening.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
+
+# The accepted advisories, for all the lock files.
+readonly CONFIG_PATH="osv-scanner.toml"
+
+# The accepted advisories that osv-scanner did not filter out of its output.
+stale_advisories() {
+  local id output="$1"
+  if [[ ! -f "${CONFIG_PATH}" ]]; then
+    return
+  fi
+  for id in $(sed -n 's/^[[:space:]]*id[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "${CONFIG_PATH}"); do
+    if ! grep --extended-regexp --quiet "^${id} .*filtered out" <<<"${output}"; then
+      echo "  ${id}"
+    fi
+  done
+}
+
+main() {
+  local excluded folder output stale status=0
+  local -a options=()
+  update_clone "$@"
+  cd "${PROJECT_PATH}"
+  if [[ -f "${CONFIG_PATH}" ]]; then
+    options+=("--config=${CONFIG_PATH}")
+  fi
+  options+=(--recursive)
+  excluded="$(mise config get --file mise.toml env.HARDENING_AUDIT_EXCLUDE 2>/dev/null || true)"
+  for folder in ${excluded}; do
+    options+=("--x-exclude=${folder}")
+  done
+  output="$(osv-scanner scan source "${options[@]}" . 2>&1)" || status=$?
+  echo "${output}"
+  if ((status != 0)); then
+    fail "osv-scanner reports an advisory, or it did not run (rule dependency-audit)."
+  fi
+  stale="$(stale_advisories "${output}")"
+  if [[ -z "${stale}" ]]; then
+    return
+  fi
+  fail "An accepted advisory does not apply anymore. Remove it from ${CONFIG_PATH} (rule dependency-audit):"$'\n'"${stale}"
+}
+
+main "$@"

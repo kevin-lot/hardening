@@ -29,11 +29,15 @@ its tools, its fix and its exceptions. The other docs are in [doc/DOC.md](doc/DO
    The project always uses the last commit of `main`.
 2. Run `mise run hardening:fix-code`. In a Kotlin project, it also writes a
    block in `.editorconfig`.
-3. Run `mise run hardening:check-code` in the `check` task of the project, for
-   the CI too.
+3. Put the tasks of the project in `mise-tasks/local/`. Run
+   `mise run hardening:check-code` in the task `local:check`, for the CI too.
 
 The tools do not check generated files: `GENERATED`, `DO NOT EDIT` or `DO NOT MODIFY` in a comment
 of the first 10 lines, `*.g.dart`, and the Kotlin files of `build/generated/`.
+
+`mise run hardening:audit` looks for the advisories of the dependencies. In the
+CI, `hardening:create-tag` and `hardening:create-release` make a release for
+each commit of `main`: see [doc/release.md](doc/release.md).
 
 `mise tasks` lists all the tasks. To remove Hardening, remove its includes and
 its block in `.editorconfig`.

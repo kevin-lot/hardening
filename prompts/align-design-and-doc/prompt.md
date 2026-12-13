@@ -22,7 +22,7 @@ all the projects look the same.
 - Each doc agrees with the code of today. A decision, a replaced feature and a report with a date
   tell the past, and stay as they are. The roadmap tells only what is not done.
 - No information is lost. What only an index told is now in the doc of its subject.
-- Each link to a doc works, and `mise run check` passes.
+- Each link to a doc works, and `mise run local:check` passes.
 
 ## How to work
 

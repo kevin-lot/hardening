@@ -45,6 +45,24 @@ build_ruleset() {
   "${KOTLIN_PATH}/gradlew" --project-dir="${KOTLIN_PATH}" --quiet jar
 }
 
+# Runs actionlint on the workflows that a person writes (rule github-actions-ci).
+check_actionlint() {
+  local file
+  local -a files=()
+  while IFS= read -r -d '' file; do
+    if ! is_generated "${PROJECT_PATH}/${file}"; then
+      files+=("${file}")
+    fi
+  done < <(workflow_files)
+  if ((${#files[@]} == 0)); then
+    return
+  fi
+  # actionlint 1.7.12 does not know concurrency.queue of GitHub (rhysd/actionlint, issue 657).
+  if ! (cd "${PROJECT_PATH}" && actionlint -ignore 'unexpected key "queue" for "concurrency" section' "${files[@]}"); then
+    fail "actionlint reports a problem in a workflow (rule github-actions-ci)."
+  fi
+}
+
 # Fails when a block of a managed file has no end mark, or no begin mark: the
 # write of the block would remove the lines of the project after it.
 check_block_ends() {
@@ -185,6 +203,16 @@ check_mise_lock() {
   fail "The CI does not install with the lock. Set MISE_LOCKED: \"1\" in the env of the workflow, of the job or of the step:"$'\n'"${found}"
 }
 
+# Fails when a task of the project is not in the group local (rule project-tasks).
+check_project_tasks() {
+  local found
+  found="$(project_task_findings)"
+  if [[ -z "${found}" ]]; then
+    return
+  fi
+  fail "A task of the project is not in mise-tasks/local/ (rule project-tasks):"$'\n'"${found}"
+}
+
 # Fails when a rule of Hardening is off without a reason. The reason is a
 # comment in the lines just above, with no blank line between them.
 check_reasons() {
@@ -205,6 +233,7 @@ check_reasons() {
 # off, with a reason.
 check_repository() {
   if ! is_skipped github-actions-ci; then
+    check_actionlint
     check_ci
   fi
   if ! is_skipped github-actions-order; then
@@ -218,6 +247,9 @@ check_repository() {
   fi
   if ! is_skipped mise-lock; then
     check_mise_lock
+  fi
+  if ! is_skipped project-tasks; then
+    check_project_tasks
   fi
   if ! is_skipped shell; then
     check_shell
@@ -546,6 +578,19 @@ mise_lock_findings() {
   done < <(workflow_files)
 }
 
+# The tasks in git that the project gives without the group local, one on each line.
+# mise gives the list: a sourced file that is not executable is not a task.
+project_task_findings() {
+  local name source tasks
+  tasks="$(mise --cd "${PROJECT_PATH}" tasks ls --hidden --json --no-global)" || fail "mise does not list the tasks of the project."
+  while IFS=$'\t' read -r source name; do
+    if git -C "${PROJECT_PATH}" ls-files --error-unmatch -- "${source}" >/dev/null 2>&1; then
+      echo "  ${source#"${PROJECT_PATH}/"}: ${name}"
+    fi
+  done < <(yq --input-format=json --output-format=tsv \
+    '[.[] | select(.name | test("^local:") | not) | [.source, .name]]' <<<"${tasks}")
+}
+
 # Moves a clone to the last commit of its branch. Fails when the clone
 # does not move: it is up to date, or the remote is not available.
 pull_clone() {
@@ -606,6 +651,14 @@ replace_content() {
   rm -f "${tmp_path}"
 }
 
+# Stops on a computer: GitHub makes each release.
+require_ci() {
+  if [[ "${CI:-}" == "true" ]]; then
+    return
+  fi
+  fail "This task runs only in the CI, not on a computer."
+}
+
 # Stops in the CI: the task changes files, and only a person runs it.
 require_local() {
   if [[ "${CI:-}" != "true" ]]; then
@@ -620,7 +673,7 @@ rules_turned_off() {
     -e 'ignore(_for_file)?:.*hardening/' \
     -e 'Suppress\(.*ktlint:hardening' \
     -e '^ktlint_hardening' \
-    -e '^HARDENING_SHELL_EXCLUDE' \
+    -e '^HARDENING_(AUDIT|SHELL)_EXCLUDE' \
     -e '// order-check: keep' \
     -e '^HARDENING_SKIP' \
     -e 'zizmor: ignore' \
