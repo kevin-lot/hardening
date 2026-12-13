@@ -62,8 +62,10 @@ pattern_type_mismatch = "allow"
 pedantic = { level = "deny", priority = -1 }
 # The opposite of pub_without_shorthand.
 pub_with_shorthand = "allow"
-# The opposite of question_mark_used.
+# It asks for a `?` alone (named-exit).
 question_mark = "allow"
+# It refuses each `?` (named-exit).
+question_mark_used = "allow"
 # The opposite of unreachable_pub.
 redundant_pub_crate = "allow"
 restriction = { level = "deny", priority = -1 }

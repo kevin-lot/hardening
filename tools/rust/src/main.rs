@@ -3,6 +3,8 @@
 //! changes the code.
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
 
+mod exit;
+
 use std::collections::HashSet;
 use std::io::{self, Write as _};
 use std::path::Path;
@@ -14,6 +16,8 @@ use quote::ToTokens as _;
 use syn::spanned::Spanned as _;
 use syn::visit::{self, Visit};
 use syn::{Arm, Pat};
+
+use crate::exit::{OrError as _, OrNone as _};
 
 /// The message of rule no-if-let.
 const IF_LET: &str = "`if let`: write a `match` that names each case";
@@ -409,14 +413,8 @@ fn arm_keys(arms: &[Arm]) -> Option<Vec<(ArmKey, usize)>> {
     let mut seen = HashSet::new();
     let mut keys = Vec::new();
     for arm in arms {
-        let heads = match pattern_heads(&arm.pat) {
-            None => return None,
-            Some(heads) => heads,
-        };
-        let key = match heads.first() {
-            None => return None,
-            Some(head) => arm_key(head),
-        };
+        let heads = pattern_heads(&arm.pat).or_none()?;
+        let key = arm_key(heads.first().or_none()?);
         if !heads.into_iter().all(|head| return seen.insert(head)) {
             return None;
         }
@@ -464,14 +462,13 @@ fn ends_with_name(tokens: &[TokenTree]) -> bool {
     }
 }
 
-/// Whether the tokens end with a value, that a `?` can follow. The group of `$(…)?` is a repetition.
+/// Whether the tokens end with a value, that a `?` can follow. The group of `$(…)?` is a repetition,
+/// and `impl ?Sized` is a bound.
 fn ends_with_value(tokens: &[TokenTree]) -> bool {
     match tokens {
         [.., before, TokenTree::Group(_)] => return !is_punct('$', before),
-        [
-            ..,
-            TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Literal(_),
-        ] => return true,
+        [.., TokenTree::Ident(word)] => return word != "dyn" && word != "impl",
+        [.., TokenTree::Group(_) | TokenTree::Literal(_)] => return true,
         [.., last] => return is_punct('?', last),
         [] => return false,
     }
@@ -720,10 +717,7 @@ fn rust_files(dir: &Path) -> Result<Vec<String>, String> {
     let mut files = Vec::new();
     for path in entries.flatten().map(|entry| return entry.path()) {
         if path.is_dir() {
-            match rust_files(&path) {
-                Err(error) => return Err(error),
-                Ok(nested) => files.extend(nested),
-            }
+            files.extend(rust_files(&path).or_error()?);
             continue;
         }
         if path

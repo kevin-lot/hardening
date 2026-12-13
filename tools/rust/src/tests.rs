@@ -250,7 +250,8 @@ fn names_are_sorted_in_each_part() {
 fn question_marks_that_are_not_exits_are_accepted() {
     let fields = "fn f(x: u8) {\n    debug!(?x, y = ?x, \"text\");\n}";
     assert_eq!(findings(fields), Vec::<String>::new());
-    let bound = "fn f<T: ?Sized>(x: &T) {}\nm! { fn g<T: ?Sized>(x: &T) {} }";
+    let bound =
+        "fn f<T: ?Sized>(x: &T) {}\nm! { fn g<T: ?Sized>(x: &T, y: &(impl ?Sized + A)) {} }";
     assert_eq!(findings(bound), Vec::<String>::new());
     let repetition = "macro_rules! m {\n    ($x:expr $(, $y:expr)? $(,)?) => { $x $(+ $y)? };\n}";
     assert_eq!(findings(repetition), Vec::<String>::new());

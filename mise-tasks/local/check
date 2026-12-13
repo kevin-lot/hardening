@@ -51,7 +51,7 @@ check_rust() {
   cargo clippy --all-targets --locked --quiet -- --deny warnings
   cargo test --locked --quiet
   # The tool checks the order of its own code.
-  cargo run --locked --quiet -- src/main.rs src/tests.rs
+  cargo run --locked --quiet -- src/*.rs
 }
 
 main() {

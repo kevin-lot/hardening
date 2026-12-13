@@ -28,7 +28,8 @@ calls. A `?` alone does not tell if an error or a `None` leaves the function.
 ## Fix
 
 The two methods are not in the standard library. Add these traits to the
-project: in a small crate for a workspace, or in a module.
+project: in a small crate for a workspace, or in a module. In a module, write
+`pub(crate) trait`.
 
 ```rust
 /// Names an exit with an error.
@@ -76,6 +77,8 @@ A build script (`build.rs`) that cannot use the traits writes a `match`.
 
 A `?` that does not leave the function is not an exit: `debug!(?value)`,
 `T: ?Sized`, and the `$(…)?` of a `macro_rules!`.
+
+No comment turns the rule off: `// order-check: keep` is only for the order.
 
 ## When in doubt
 

@@ -61,6 +61,6 @@ Write the reason in a comment on the line above: without it, the check fails.
 - Kotlin: `@Suppress("ktlint:hardening:<rule>")`. For all the project, write
   `ktlint_hardening_<rule> = disabled` in `.editorconfig`, after the block of
   Hardening, under a new `[*.{kt,kts}]` header.
-- Rust: `// order-check: keep`.
+- Rust: `// order-check: keep`, only for the order. The other rules of `order-check` stay on.
 - The repository (CI, shell, mise lock): the id of the rule in
   `HARDENING_SKIP`, in the `[env]` of `mise.toml`.
