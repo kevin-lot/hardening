@@ -131,6 +131,28 @@ source_libraries() {
   done
 }
 
+# Runs the checks of the workflows on a test project.
+check_workflows() {
+  local project_path="$1"
+  git -C "${project_path}" add .github
+  run_in "${project_path}" check_actionlint
+  run_in "${project_path}" check_ci
+  run_in "${project_path}" check_workflow_order
+  zizmor --offline --quiet "${project_path}/.github/workflows"
+}
+
+# Writes ci.yml and release.yml in a test project, from the models of align-workflows.
+write_workflow_models() {
+  local name workflows_path="$1/.github/workflows"
+  mkdir -p "${workflows_path}"
+  for name in ci release; do
+    # The backticks are the marks of the code block, not commands.
+    # shellcheck disable=SC2016
+    sed -n '/^```yaml$/,/^```$/{//!p;}' "${REPO_PATH}/prompts/align-workflows/models/${name}.md" \
+      >"${workflows_path}/${name}.yml"
+  done
+}
+
 # The GitHub keys that actionlint does not know yet pass, and the generated files are not checked.
 test_actionlint_checks_the_workflows() {
   local output project_path workflows_path
@@ -810,30 +832,47 @@ test_mise_locked_on_each_step() {
 
 # The projects copy the models: a model that breaks a rule breaks each project.
 test_models_follow_the_workflow_rules() {
-  local models_path="${REPO_PATH}/prompts/align-workflows/models" name project_path setting workflows_path
+  local models_path="${REPO_PATH}/prompts/align-workflows/models" project_path setting workflows_path
   project_path="$(new_project)"
   workflows_path="${project_path}/.github/workflows"
-  mkdir -p "${workflows_path}"
-  for name in ci release; do
-    # The backticks are the marks of the code block, not commands.
-    # shellcheck disable=SC2016
-    sed -n '/^```yaml$/,/^```$/{//!p;}' "${models_path}/${name}.md" >"${workflows_path}/${name}.yml"
-  done
-  git -C "${project_path}" add .github
+  write_workflow_models "${project_path}"
   assert_contains "${workflows_path}/ci.yml" "check-all-jobs:"
   assert_contains "${workflows_path}/ci.yml" "MISE_ENABLE_TOOLS: osv-scanner"
   assert_contains "${workflows_path}/release.yml" "queue: max"
   assert_contains "${workflows_path}/release.yml" "mise run hardening:create-tag"
   assert_contains "${workflows_path}/release.yml" "mise run hardening:create-release"
-  run_in "${project_path}" check_actionlint
-  run_in "${project_path}" check_ci
-  run_in "${project_path}" check_workflow_order
-  zizmor --offline --quiet "${workflows_path}"
+  check_workflows "${project_path}"
   # gh aw is not in the CI, so nothing compiles the model of the agent here.
   for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' '  timeout: 1800' \
     'mise run hardening:prompt apply-guidelines --save-prompt '; do
     assert_contains "${models_path}/dependencies-agent.md" "${setting}"
   done
+}
+
+# A project that signs adds the `+` lines of the models: the result follows the rules too.
+test_models_of_a_project_that_signs_follow_the_workflow_rules() {
+  local added_path name project_path workflows_path
+  project_path="$(new_project)"
+  workflows_path="${project_path}/.github/workflows"
+  write_workflow_models "${project_path}"
+  added_path="$(mktemp -d "${TESTS_PATH}/added.XXXXXX")"
+  for name in ci release; do
+    # The backticks are the marks of the code block, not commands.
+    # shellcheck disable=SC2016
+    sed -n '/^ *```diff$/,/^ *```$/s/^ *+//p' "${REPO_PATH}/prompts/align-workflows/models/${name}.md" \
+      | sed 's/sign-<what>/sign-apk/g' >"${added_path}/${name}"
+  done
+  # ci.md adds the input, then the job, which starts at its comment.
+  sed '/^  # Only this job can read/,$d' "${added_path}/ci" >"${added_path}/input"
+  sed -n '/^  # Only this job can read/,$p' "${added_path}/ci" >"${added_path}/job"
+  sed -i -e "/^  workflow_call:$/r ${added_path}/input" -e "/^    timeout-minutes: 30$/r ${added_path}/job" \
+    -e 's/needs: \[audit, check, package\]/needs: [audit, check, package, sign-apk]/' "${workflows_path}/ci.yml"
+  sed -i -e "/^    uses: .*ci.yml/r ${added_path}/release" -e '/ignore\[self-repository\]/d' \
+    "${workflows_path}/release.yml"
+  assert_contains "${workflows_path}/ci.yml" "  sign-apk:"
+  assert_contains "${workflows_path}/ci.yml" "check, package, sign-apk]"
+  assert_contains "${workflows_path}/release.yml" "secrets: inherit"
+  check_workflows "${project_path}"
 }
 
 test_project_tasks_are_in_local() {

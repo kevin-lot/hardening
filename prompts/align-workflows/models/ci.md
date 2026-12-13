@@ -139,7 +139,56 @@ jobs:
   | Rust | `~/.cargo` and each `target`, with each `Cargo.lock` in the key |
 
 - The system packages that the build needs, the containers, and `timeout-minutes`.
-- The matrix of `package`, for example one job for each system. A package that needs a key gets its
-  signature in `release.yml`, not here: a pull request never gets a key.
+- The matrix of `package`, for example one job for each system.
+- The signature, only in a project that has a key: see below.
 - The other jobs. Each one is in the `needs` of `check-all-jobs`.
 - Another audit, for example `cargo audit`: a step `mise run local:audit` in the job `audit`.
+
+## A project that signs
+
+The signature is a job of this file, after `package`. A pull request signs with a temporary key, and
+a release with the real key. The tests of the signed files come after it, so a release tests what it
+publishes. A project with no key has no input and no `sign-…` job.
+
+The lines with a `+` go in the model above. The input tells the two cases apart:
+
+```diff
+   workflow_call:
++    inputs:
++      # For a release, the real key signs. For a pull request, a temporary key signs.
++      release:
++        default: false
++        required: false
++        type: boolean
++    # No `secrets` key: the Release workflow sends its secrets with `inherit`. Only sign-<what>
++    # reads the key, from the `signing` environment.
+```
+
+The job, with the name of what it signs, for example `sign-apk` or `sign-package-repos`:
+
+```diff
++  # Only this job can read the release key: it runs no code of the packages. Without the key, a
++  # release stops here, and nothing is public.
++  sign-<what>:
++    environment: ${{ inputs.release && 'signing' || '' }}
++    needs: package
++    runs-on: ubuntu-latest
++    steps:
++      # The checkout, mise with no cache for a release, and the files of package.
++      - env:
++          MISE_TASK_RUN_AUTO_INSTALL: false
++          SIGNING_KEY: ${{ inputs.release && secrets.SIGNING_KEY || '' }}
++          TEST_KEY: ${{ !inputs.release && '1' || '' }}
++        name: Sign
++        run: mise run local:sign-<what>
++    timeout-minutes: 10
+```
+
+- The task `local:sign-<what>` makes a key that it forgets when `TEST_KEY=1`, and stops with a clear
+  message when it has no key.
+- The key is a secret of the environment `signing`, which accepts only the branch `main`: a pull
+  request cannot read it. It is never a secret of the repository, which each job can read.
+- `sign-<what>` and the tests of the signed files are in the `needs` of `check-all-jobs`.
+- When the release has the signed files, only their artifact is in `dist-*`: the artifact of
+  `package` has another name.
+- The comment of the input tells each thing that it changes, for example the cache of `package`.
