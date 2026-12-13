@@ -76,6 +76,8 @@ Hardening keeps few tasks:
 | `hardening:fix-code` | It writes the managed blocks, then runs the fix of each included language. |
 | `hardening:<language>:check-code`, `hardening:<language>:fix-code` | The check and the fix of one language, in the folder of the language (decision 0002). |
 | `hardening:prompt <name>` | It runs Claude with a prompt folder (see "The prompts"). |
+| `hardening:audit` | It looks for the advisories of the dependencies in the lock files (osv-scanner). |
+| `hardening:create-tag`, `hardening:create-release` | They make the release of a commit of `main`, only in the CI (decision 0004). |
 | `hardening:audit-github` | It reads the GitHub settings of the repository, and changes nothing. It runs only on a computer: the token of the CI cannot read these settings. |
 
 - `languages()` reads the languages from the includes: a `git::` URL or a
@@ -93,11 +95,11 @@ Hardening keeps few tasks:
 
 | Who | Steps |
 |---|---|
-| A person, first time | `git clone`, `mise install`, `mise run check` |
+| A person, first time | `git clone`, `mise install`, `mise run local:check` |
 | A person, new commit of Hardening | nothing: the next task updates the clone. When a managed block changed, `mise run hardening:fix-code`, then a commit |
 | A person, a test of a local Hardening | the includes of the local checkout in `mise.local.toml` |
 | A person, a change with Claude | `mise run hardening:prompt apply-guidelines --model <model>` |
-| The CI | checkout, `mise install`, `mise run check` |
+| The CI | checkout, `mise install`, `mise run local:check` |
 | A gh aw workflow | a step `mise run hardening:prompt <name> --save-prompt /tmp/gh-aw/agent/<name>.md`, then the agent reads this file |
 
 ### The plugin of Dart

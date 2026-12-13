@@ -1,6 +1,6 @@
 # Development
 
-Install the tools with `mise install`, then run all the checks with `mise run check`.
+Install the tools with `mise install`, then run all the checks with `mise run local:check`.
 
 ## One language
 

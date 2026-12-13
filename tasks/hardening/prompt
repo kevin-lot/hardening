@@ -5,8 +5,8 @@
 #USAGE flag "--save-prompt <file>" help="Write the prompt to the file, and do not run Claude"
 set -euo pipefail
 
-# shellcheck source=tasks/lib/hardening.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
+# shellcheck source=tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 
 readonly PROMPTS_PATH="${HARDENING_PATH}/prompts"
 

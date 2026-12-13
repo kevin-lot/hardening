@@ -29,10 +29,10 @@ network:
   allowed:
     # The releases of the mise tools (mise latest).
     - api.github.com
-    # The OSV advisories (mise run audit).
+    # The OSV advisories (mise run hardening:audit).
     - api.osv.dev
     - defaults
-    # The downloads of the mise tools, and the tasks of Hardening (mise run check).
+    # The downloads of the mise tools, and the tasks of Hardening (mise run local:check).
     - github
     - rust
 on:
@@ -83,8 +83,8 @@ tools:
     - "mise install"
     - "mise latest:*"
     - "mise lock --platform linux-x64"
-    - "mise run audit"
-    - "mise run check"
+    - "mise run hardening:audit"
+    - "mise run local:check"
     - "mise run hardening:check-code"
   edit:
   # The time limit of a command, in seconds. The default is 60: too short for the check.
@@ -107,28 +107,28 @@ its parts one at a time.
 
    Before you change code, read `/tmp/gh-aw/agent/apply-guidelines.md`, the coding rules, and
    follow them. The task `hardening:fix-code` does not run here: fix each finding of
-   `mise run check` yourself.
+   `mise run local:check` yourself.
 2. For each tool in the [tools] of mise.toml, run `mise latest <tool>`. If this version is newer
    than the version in mise.toml, change it there (for rust, also `rust-version` in Cargo.toml:
    major.minor only). Run `mise lock --platform linux-x64` (the checksums of mise.lock), then
-   `mise install`, then `mise run check` until it passes (new lints). Commit each tool, with
+   `mise install`, then `mise run local:check` until it passes (new lints). Commit each tool, with
    mise.toml and mise.lock, with the message "build(deps): <tool> <version>".
-3. Run `cargo update`. If Cargo.lock changes, run `mise run check`. When it passes, commit with
-   the message "build(deps): update the dependencies to their compatible versions".
+3. Run `cargo update`. If Cargo.lock changes, run `mise run local:check`. When it passes, commit
+   with the message "build(deps): update the dependencies to their compatible versions".
 4. Run `cargo update --dry-run --verbose`. Each line "Unchanged <crate> … (available: …)" whose
    crate is in a `crates/*/Cargo.toml` is a major update. Do them one at a time (crates of one
    family, like tree-sitter and tree-sitter-rust, together):
    - Change the version in the Cargo.toml.
    - Read the changes of the crate in its source under ~/.cargo/registry (CHANGELOG, renamed
      items) and fix the code.
-   - Run `mise run check` until it passes. Add a test when the behaviour can change.
+   - Run `mise run local:check` until it passes. Add a test when the behaviour can change.
    - Commit with the message "build(deps): <crate> <version>" and a body that tells what
      changed in the code.
    - If you cannot make the check pass, undo this dependency (git checkout) and go on with the
      next one.
-5. Run `mise run audit`. For each vulnerability that has a fixed version, update the crate
+5. Run `mise run hardening:audit`. For each vulnerability that has a fixed version, update the crate
    (`cargo update --package <crate> --precise <version>`, or its Cargo.toml), run
-   `mise run check` and commit with the message "fix(deps): <crate> <version> (<advisory ID>)".
+   `mise run local:check` and commit with the message "fix(deps): <crate> <version> (<advisory ID>)".
    Do not add an accepted advisory. Do not change an `effectiveUntil` date.
 6. If you made no commit, stop: propose nothing.
 7. Write a text that lists each update, each dependency that you had to leave out, with the
@@ -159,14 +159,14 @@ Never change the files under .github/ or mise-tasks/.
   those of its build tool.
 - The steps that update the dependencies. A project with two lock files updates the two.
 - The system packages, the mounts of the sandbox, `max-turns` and `timeout-minutes`.
-- `timeout-minutes` is about 10 times the length of `mise run check` in the CI, and 60 at least. The
-  agent runs one check for each update, and the pull request comes at the end: a job that stops
-  before loses all its updates.
+- `timeout-minutes` is about 10 times the length of `mise run local:check` in the CI, and 60 at
+  least. The agent runs one check for each update, and the pull request comes at the end: a job that
+  stops before loses all its updates.
 - `api.github.com`, `MISE_USE_VERSIONS_HOST` and the `mise` commands, when another agent or a
   person updates the tools of `mise.toml`.
 
 ## Files next to the agent
 
 - `.gitattributes` has `.github/workflows/*.lock.yml linguist-generated=true`.
-- `.github/actionlint.yaml` and `.github/zizmor.yml` accept the findings of the `.lock.yml` file
-  only.
+- `.github/zizmor.yml` accepts the findings of the `.lock.yml` file only. `hardening:check-code`
+  does not run actionlint on this file.

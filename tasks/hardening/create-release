@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+#MISE description="Create the GitHub release of the tag of this commit, with the files of dist/ (only in the CI)"
+set -euo pipefail
+
+# shellcheck source=tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+# shellcheck source=tasks/lib/release.sh
+source "${HARDENING_PATH}/tasks/lib/release.sh"
+
+# Whether the tag is higher than the latest public release, which a late run must not replace.
+is_latest() {
+  local published
+  published="$(gh release view --jq=.tagName --json=tagName 2>/dev/null || true)"
+  [[ "$(printf '%s\n' "${published}" "$1" | sort --version-sort | tail -n 1)" == "$1" ]]
+}
+
+# Whether the release of the tag is public. A draft comes from a run that stopped.
+is_published() {
+  [[ "$(gh release view "$1" --jq=.isDraft --json=isDraft 2>/dev/null || true)" == false ]]
+}
+
+main() {
+  local file latest=false tag
+  local -a files=()
+  update_clone "$@"
+  require_ci
+  cd "${PROJECT_PATH}"
+  tag="$(highest_release_tag --points-at=HEAD)"
+  if [[ -z "${tag}" ]]; then
+    fail "No release tag on this commit. hardening:create-tag comes before, and the checkout needs fetch-depth: 0."
+  fi
+  for file in dist/*; do
+    if [[ -f "${file}" ]]; then
+      files+=("${file}")
+    fi
+  done
+  if ((${#files[@]} == 0)); then
+    fail "No file in dist/. The packages of the release go there."
+  fi
+  # A build that runs again does not change a public release.
+  if is_published "${tag}"; then
+    echo "hardening: the release ${tag} exists."
+    return
+  fi
+  if is_latest "${tag}"; then
+    latest=true
+  fi
+  gh release create "${tag}" "${files[@]}" --generate-notes "--latest=${latest}" "--title=${tag}" --verify-tag
+}
+
+main "$@"

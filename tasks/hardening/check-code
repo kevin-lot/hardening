@@ -1,10 +1,24 @@
 #!/usr/bin/env bash
 #MISE description="Check the managed files and the repository with the rules of Hardening, then each language that the project includes"
-#MISE tools={shellcheck="0.11.0", shfmt="3.15.0", yq="4.54.3", zizmor="1.33.1"}
+#MISE tools={actionlint="1.7.12", shellcheck="0.11.0", shfmt="3.15.0", yq="4.54.3", zizmor="1.33.1"}
 set -euo pipefail
 
-# shellcheck source=tasks/lib/hardening.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/hardening.sh"
+# shellcheck source=tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+# shellcheck source=tasks/lib/dart.sh
+source "${HARDENING_PATH}/tasks/lib/dart.sh"
+# shellcheck source=tasks/lib/github-actions.sh
+source "${HARDENING_PATH}/tasks/lib/github-actions.sh"
+# shellcheck source=tasks/lib/gradle.sh
+source "${HARDENING_PATH}/tasks/lib/gradle.sh"
+# shellcheck source=tasks/lib/kotlin.sh
+source "${HARDENING_PATH}/tasks/lib/kotlin.sh"
+# shellcheck source=tasks/lib/mise.sh
+source "${HARDENING_PATH}/tasks/lib/mise.sh"
+# shellcheck source=tasks/lib/rules.sh
+source "${HARDENING_PATH}/tasks/lib/rules.sh"
+# shellcheck source=tasks/lib/shell.sh
+source "${HARDENING_PATH}/tasks/lib/shell.sh"
 
 # The check of each language is a task of its own folder (tasks-<language>):
 # mise installs its tools only when it runs.

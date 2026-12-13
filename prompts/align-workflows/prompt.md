@@ -10,11 +10,13 @@ Hardening, which come after this text, and keeps what is its own.
 
 - Each workflow that has a model follows it. Each difference that stays has a reason, in a comment,
   in the `CLAUDE.md` or in a decision of the project.
-- The other workflows, like a release, keep their content. Their actions are not older than in the
-  models.
-- Each call to a task of Hardening works, in the workflows and in the other files of the project.
+- The other workflows, and the jobs that only this project has, keep their content. Their actions are
+  not older than in the models.
+- The tasks of the project are in `mise-tasks/local/`, and no task of the project does only the work
+  of a task of Hardening.
+- Each call to a task works, in the workflows and in the other files of the project.
 - Each `.lock.yml` file comes from `gh aw compile`, not from an edit.
-- `mise run check` passes.
+- `mise run local:check` passes.
 
 ## How to work
 

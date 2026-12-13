@@ -6,8 +6,8 @@ This model is for Rust. The text after it tells what changes for each project.
 # Keys are in alphabetical order, except: `jobs` is the last top-level key, and a job comes after
 # the jobs in its needs. Steps keep their execution order.
 
-# A new push to a pull request stops its old run. Each run of `main` has its own group: GitHub
-# keeps only one pending run in a group, and a new pending run replaces it.
+# A new push to a pull request stops its old run. Each release has its own group: release.yml
+# puts the releases in a queue.
 concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   group: >-
@@ -25,8 +25,8 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # release.yml calls it for each commit of main.
+  workflow_call:
 
 # Read only, whatever the default of the repository.
 permissions:
@@ -42,12 +42,12 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          install_args: osv-scanner
+          install: false
       - env:
-          # Without it, `mise run` installs all the other tools of mise.toml.
-          MISE_TASK_RUN_AUTO_INSTALL: false
+          # Only the tool of this task: without it, `mise run` installs all the tools of mise.toml.
+          MISE_ENABLE_TOOLS: osv-scanner
         name: Audit
-        run: mise run audit
+        run: mise run hardening:audit
     timeout-minutes: 10
 
   check:
@@ -68,14 +68,36 @@ jobs:
             target
           restore-keys: cargo-
       - name: Check
-        run: mise run check
+        run: mise run local:check
     timeout-minutes: 45
+
+  # The files of the release. A pull request makes them too: an error shows before the merge.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      # The whole history, tags included: the version comes from the last release tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # No cache: the files come only from this commit.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          cache: false
+      - name: Package
+        run: mise run local:package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: dist-linux
+          path: dist/*
+    timeout-minutes: 30
 
   # The only check that the ruleset of main needs, so a new job needs no change of the ruleset.
   # It always runs and fails if a job did not pass: a skipped required check counts as a pass.
   check-all-jobs:
     if: always()
-    needs: [audit, check]
+    needs: [audit, check, package]
     runs-on: ubuntu-latest
     steps:
       - env:
@@ -94,13 +116,15 @@ jobs:
 ## The same in each project
 
 - The top of the file: `concurrency`, `MISE_LOCKED`, the triggers, and `permissions` with only
-  `contents: read`.
-- The jobs `audit`, `check` and `check-all-jobs`, with these names. The ruleset of `main` needs
-  `check-all-jobs`.
-- `audit` runs `mise run audit`, and installs only the tools that this task needs, with
-  `install_args` and `MISE_TASK_RUN_AUTO_INSTALL`.
-- `check` runs `mise run check`, the same command as on a computer. The checks are in the task,
-  not in the workflow.
+  `contents: read`. A push to `main` starts `release.yml`, which calls this file.
+- The jobs `audit`, `check`, `package` and `check-all-jobs`, with these names. The ruleset of
+  `main` needs `check-all-jobs`.
+- `audit` runs `mise run hardening:audit`, and installs only its tool, with `MISE_ENABLE_TOOLS`. The
+  version of osv-scanner is in Hardening, not in the `mise.toml` of the project.
+- `check` runs `mise run local:check`, the same command as on a computer. The checks are in the
+  task, not in the workflow.
+- `package` runs `mise run local:package`. The task writes the files of the release in `dist/`, and
+  git ignores this folder. Each artifact of the release has a name that starts with `dist-`.
 - The version of each action, with its SHA. Keep the newer one: if the project is ahead, the model
   is behind.
 
@@ -114,7 +138,8 @@ jobs:
   | Kotlin with Gradle | `gradle/actions/setup-gradle`, which only `main` writes |
   | Rust | `~/.cargo` and each `target`, with each `Cargo.lock` in the key |
 
-- The system packages that the build needs, the containers, and `timeout-minutes` of `check`.
-- The other jobs, for example the packages. Each one is in the `needs` of `check-all-jobs`.
-- The trigger `workflow_call`, when a release workflow calls the CI. The comment of `concurrency`
-  then names the release too.
+- The system packages that the build needs, the containers, and `timeout-minutes`.
+- The matrix of `package`, for example one job for each system. A package that needs a key gets its
+  signature in `release.yml`, not here: a pull request never gets a key.
+- The other jobs. Each one is in the `needs` of `check-all-jobs`.
+- Another audit, for example `cargo audit`: a step `mise run local:audit` in the job `audit`.

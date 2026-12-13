@@ -15,7 +15,7 @@ can decide. You find the rest, because you understand the code.
   small enough for a review. The next run does the rest. If the project already follows the rules,
   change nothing.
 
-In the two cases, `mise run check` passes: it runs the tests, and the rules
+In the two cases, `mise run local:check` passes: it runs the tests, and the rules
 that a tool can check. If it already failed before your change, add no new finding.
 
 ## How to work
