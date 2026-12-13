@@ -101,9 +101,19 @@ jobs:
 
 ## Different in each project
 
-- The jobs that sign: they come between `ci` and `create-release`, and only these jobs read a key,
-  from an environment of GitHub. The artifact that they write is in `dist-*`. The artifact that
-  they read is not.
+- A project that signs does it in `ci.yml`: see "A project that signs" in its model. The job `ci`
+  then sends the secrets and the input:
+
+  ```diff
+  +    # Without `inherit`, the key of the `signing` environment is empty in sign-<what>. The called
+  +    # workflow is in this repository, at the same commit: no other code gets the secrets.
+  +    secrets: inherit
+       # actionlint does not know the form `$/` yet, and this call is always in this repository.
+  -    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+  +    uses: ./.github/workflows/ci.yml # zizmor: ignore[secrets-inherit,self-repository]
+  +    with:
+  +      release: true
+  ```
 - The jobs that publish somewhere else, for example on GitHub Pages: they come after
   `create-release`.
 - `create-tag` has two outputs, `tag` and `version`, for the jobs that need them. A task of the
@@ -114,4 +124,5 @@ jobs:
 The user does these steps once, in GitHub. Tell the user when one is missing.
 
 - A first tag `v<major>.<minor>.<patch>` on a commit of `main`: `create-tag` stops without it.
+- For a project that signs: the environment `signing`, only for the branch `main`, with the key.
 - The ruleset of the tags `v*` permits the creation, and forbids the update and the deletion.
