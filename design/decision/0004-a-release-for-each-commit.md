@@ -69,7 +69,7 @@ workflow, so one workflow does all. Its group has `queue: max`: two close merges
   before the merge.
 - A tag can have no release, when its checks fail. The next commit gets a new tag.
 - A `feat:` that the same pull request removes still gives a minor version.
-- The ruleset of the tags `v*` must permit the creation: GitHub gives no exception for the token of
-  a workflow.
+- The ruleset of the tags `v*` must permit the creation. The docs of GitHub do not tell if the token
+  of a workflow can be in its bypass list, and we did not test it.
 - actionlint 1.7.12 does not know the key `queue`. `hardening:check-code` runs actionlint with
   `-ignore` for this key only.
