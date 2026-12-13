@@ -15,9 +15,12 @@ the same reason.
 When a case has a value, the `match` gives it:
 
 ```rust
-let found = match store.get(inode) {
-    Err(error) => return Err(error),
-    Ok(found) => found,
+let config = match read_config(path) {
+    Err(error) => {
+        log_error(&error);
+        Config::default()
+    }
+    Ok(config) => config,
 };
 ```
 
@@ -25,10 +28,13 @@ When a case has nothing to do, its arm is `{}`:
 
 ```rust
 match store.clear(inode) {
-    Err(error) => return Err(error),
+    Err(error) => log_error(&error),
     Ok(()) => {}
 }
 ```
+
+When a case only returns the error or `None`, do not write a `match`: see
+[named-exit.md](named-exit.md).
 
 ## Reason
 

@@ -41,9 +41,10 @@ in_list() {
 }
 
 # Whether a tool wrote the file: a mark in its first 10 lines, as the
-# rules of the tools find it.
+# rules of the tools find it. Not a pipe: grep stops at the mark, and pipefail
+# would give the SIGPIPE of head when the 10 lines are long.
 is_generated() {
-  head -n 10 "$1" | grep --extended-regexp --quiet '(//|#).*(GENERATED|DO NOT (EDIT|MODIFY))'
+  grep --extended-regexp --quiet '(//|#).*(GENERATED|DO NOT (EDIT|MODIFY))' <(head -n 10 "$1")
 }
 
 # Whether HARDENING_SKIP, in the [env] of mise.toml, has the rule. The

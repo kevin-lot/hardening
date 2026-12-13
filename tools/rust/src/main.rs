@@ -1,6 +1,9 @@
 //! Checks the order of the Rust code (prompts/apply-guidelines/rules/order-rust.md), the `let … else` of
-//! rule no-else and the `if let` of rule no-if-let. It reports, and never changes the code.
+//! rule no-else, the `if let` of rule no-if-let and the `?` of rule named-exit. It reports, and never
+//! changes the code.
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
+
+mod exit;
 
 use std::collections::HashSet;
 use std::io::{self, Write as _};
@@ -14,8 +17,13 @@ use syn::spanned::Spanned as _;
 use syn::visit::{self, Visit};
 use syn::{Arm, Pat};
 
+use crate::exit::{OrError as _, OrNone as _};
+
 /// The message of rule no-if-let.
 const IF_LET: &str = "`if let`: write a `match` that names each case";
+
+/// The message of rule named-exit.
+const UNNAMED_EXIT: &str = "`?`: write `.or_error()?` or `.or_none()?`";
 
 /// The exit code when a folder cannot be read: the code of a panic, not the code of a finding.
 const UNREADABLE: u8 = 101;
@@ -70,6 +78,17 @@ impl Checker {
         self.report(found.line, &message);
     }
 
+    /// Reports each `?` without its name in the tokens of one level of a macro. A `?` that does not
+    /// come after a value is not an exit: `debug!(?value)`, `T: ?Sized` and `$(…)?`.
+    fn check_exits(&mut self, tokens: &[TokenTree]) {
+        for (index, token) in tokens.iter().enumerate() {
+            let before = tokens.get(..index).unwrap_or_default();
+            if is_punct('?', token) && ends_with_value(before) && !ends_with_name(before) {
+                self.report(line(token.span()), UNNAMED_EXIT);
+            }
+        }
+    }
+
     /// Reports the named fields of `fields` that are not in alphabetical order.
     fn check_fields(&mut self, fields: &syn::Fields) {
         let names: Vec<_> = fields
@@ -93,8 +112,11 @@ impl Checker {
         self.report(*at, &message);
     }
 
-    /// Reports each `if let` in the tokens of a macro: `syn` does not parse them.
+    /// Reports each `if let` and each `?` without its name in the tokens of a macro: `syn` does not
+    /// parse them.
     fn check_tokens(&mut self, tokens: TokenStream) {
+        let tokens: Vec<_> = tokens.into_iter().collect();
+        self.check_exits(&tokens);
         let mut in_if = false;
         for token in tokens {
             match token {
@@ -165,6 +187,18 @@ impl Visit<'_> for Checker {
             self.check_names(&names, "field");
         }
         visit::visit_expr_struct(self, i);
+    }
+
+    /// Reports a `?` without its name (rule named-exit): the line tells what leaves the function.
+    fn visit_expr_try(&mut self, i: &syn::ExprTry) {
+        let named = matches!(
+            i.expr.as_ref(),
+            syn::Expr::MethodCall(call) if call.args.is_empty() && is_exit_name(&call.method)
+        );
+        if !named {
+            self.report(line(i.question_token.span()), UNNAMED_EXIT);
+        }
+        visit::visit_expr_try(self, i);
     }
 
     fn visit_expr_while(&mut self, i: &syn::ExprWhile) {
@@ -379,14 +413,8 @@ fn arm_keys(arms: &[Arm]) -> Option<Vec<(ArmKey, usize)>> {
     let mut seen = HashSet::new();
     let mut keys = Vec::new();
     for arm in arms {
-        let heads = match pattern_heads(&arm.pat) {
-            None => return None,
-            Some(heads) => heads,
-        };
-        let key = match heads.first() {
-            None => return None,
-            Some(head) => arm_key(head),
-        };
+        let heads = pattern_heads(&arm.pat).or_none()?;
+        let key = arm_key(heads.first().or_none()?);
         if !heads.into_iter().all(|head| return seen.insert(head)) {
             return None;
         }
@@ -422,6 +450,28 @@ fn check_source(file: &str, source: &str) -> Vec<String> {
     checker.check_entries(&entries);
     checker.visit_file(&syntax);
     return checker.findings;
+}
+
+/// Whether the tokens end with the name of an exit: `.or_error()` or `.or_none()`.
+fn ends_with_name(tokens: &[TokenTree]) -> bool {
+    match tokens {
+        [.., dot, TokenTree::Ident(name), TokenTree::Group(arguments)] => {
+            return is_punct('.', dot) && is_exit_name(name) && arguments.stream().is_empty();
+        }
+        _ => return false,
+    }
+}
+
+/// Whether the tokens end with a value, that a `?` can follow. The group of `$(…)?` is a repetition,
+/// and `impl ?Sized` is a bound.
+fn ends_with_value(tokens: &[TokenTree]) -> bool {
+    match tokens {
+        [.., before, TokenTree::Group(_)] => return !is_punct('$', before),
+        [.., TokenTree::Ident(word)] => return word != "dyn" && word != "impl",
+        [.., TokenTree::Group(_) | TokenTree::Literal(_)] => return true,
+        [.., last] => return is_punct('?', last),
+        [] => return false,
+    }
 }
 
 /// The entries in the order: groups, then public first, then names. Each `impl`
@@ -472,8 +522,18 @@ fn is_catch_all(pat: &Pat) -> bool {
                 .starts_with(|letter: char| return letter.is_lowercase() || letter == '_'));
 }
 
+/// The methods of rule named-exit, on a `Result` and on an `Option`.
+fn is_exit_name(name: &syn::Ident) -> bool {
+    return name == "or_error" || name == "or_none";
+}
+
 const fn is_public(vis: &syn::Visibility) -> bool {
     return !matches!(vis, syn::Visibility::Inherited);
+}
+
+/// Whether `token` is the sign `sign`.
+fn is_punct(sign: char, token: &TokenTree) -> bool {
+    return matches!(token, TokenTree::Punct(punct) if punct.as_char() == sign);
 }
 
 fn is_test_module(module: &syn::ItemMod) -> bool {
@@ -543,7 +603,8 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     print_error(&format!(
-        "{} finding(s): see prompts/apply-guidelines/rules/order-rust.md, no-else.md and no-if-let.md",
+        "{} finding(s): see prompts/apply-guidelines/rules/order-rust.md, no-else.md, \
+         no-if-let.md and named-exit.md",
         findings.len()
     ));
     return ExitCode::FAILURE;
@@ -656,10 +717,7 @@ fn rust_files(dir: &Path) -> Result<Vec<String>, String> {
     let mut files = Vec::new();
     for path in entries.flatten().map(|entry| return entry.path()) {
         if path.is_dir() {
-            match rust_files(&path) {
-                Err(error) => return Err(error),
-                Ok(nested) => files.extend(nested),
-            }
+            files.extend(rust_files(&path).or_error()?);
             continue;
         }
         if path

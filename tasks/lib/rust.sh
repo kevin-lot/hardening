@@ -5,7 +5,8 @@
 readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
 
 # Fails when clippy permits a panic outside the tests (rule no-unwrap), asks
-# for let … else (rule no-else) or for if let (rule no-if-let). The lints of
+# for let … else (rule no-else) or for if let (rule no-if-let), or when it
+# asks for a ? alone or refuses each ? (rule named-exit). The lints of
 # Cargo.toml do the check.
 check_rust_lints() {
   local key level lint
@@ -33,11 +34,23 @@ check_rust_lints() {
   if [[ "$(clippy_level single_match)" != allow ]]; then
     fail "Cargo.toml: set single_match = \"allow\". It asks for if let (rule no-if-let)."
   fi
+  # question_mark is on by default, and asks for a ? without its name.
+  if [[ "$(clippy_level question_mark)" != allow ]]; then
+    fail "Cargo.toml: set question_mark = \"allow\". It asks for a ? alone (rule named-exit)."
+  fi
+  # restriction turns on question_mark_used, which refuses each ?.
+  level="$(clippy_level question_mark_used)"
+  if [[ -z "${level}" ]]; then
+    level="$(clippy_level restriction)"
+  fi
+  if in_list "${level}" "deny forbid warn"; then
+    fail "Cargo.toml: set question_mark_used = \"allow\". It refuses each ? (rule named-exit)."
+  fi
 }
 
 # Checks the order of the Rust files of git with order-check, the let … else
-# of rule no-else and the if let of rule no-if-let. It skips the generated
-# files, and the files of git that are not on the disk.
+# of rule no-else, the if let of rule no-if-let and the ? of rule named-exit.
+# It skips the generated files, and the files of git that are not on the disk.
 check_rust_order() {
   local file
   local -a files=()

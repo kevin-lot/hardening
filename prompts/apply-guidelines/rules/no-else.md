@@ -12,7 +12,8 @@ Do not write `else` after an `if` statement. Leave early in the `if`
 branch, then write the main path. Use guard clauses and early returns.
 
 In Rust, do not write `let … else`. Write a `match` that names each case:
-`None => return …`, then `Some(x) => x`. The clippy lint `manual_let_else`
+`None => return false`, then `Some(x) => x`. To return only `None` or the
+error, see [named-exit.md](named-exit.md). The clippy lint `manual_let_else`
 asks for `let … else`, so the project allows it.
 
 ## Reason
