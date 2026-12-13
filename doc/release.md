@@ -27,6 +27,10 @@ all of them in the release. It fails when `dist/` is empty.
    `git push origin v0.1.0`.
 3. If a ruleset protects the tags `v*`, permit their creation.
 
+For a project that signs, create the environment `signing` in the settings of the repository, and
+permit only the branch `main`. Put the key in the secrets of this environment, not in those of the
+repository: a pull request can read those. Without the key, a release stops before it is public.
+
 This first tag has no release: it only gives the start of the versions. The next merge makes the
 first release.
 

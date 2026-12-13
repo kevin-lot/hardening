@@ -172,6 +172,7 @@ The job, with the name of what it signs, for example `sign-apk` or `sign-package
 +  sign-<what>:
 +    environment: ${{ inputs.release && 'signing' || '' }}
 +    needs: package
++    runs-on: ubuntu-latest
 +    steps:
 +      # The checkout, mise with no cache for a release, and the files of package.
 +      - env:
@@ -180,11 +181,13 @@ The job, with the name of what it signs, for example `sign-apk` or `sign-package
 +          TEST_KEY: ${{ !inputs.release && '1' || '' }}
 +        name: Sign
 +        run: mise run local:sign-<what>
++    timeout-minutes: 10
 ```
 
 - The task `local:sign-<what>` makes a key that it forgets when `TEST_KEY=1`, and stops with a clear
   message when it has no key.
-- The environment `signing` accepts only the branch `main`: a pull request cannot read the key.
+- The key is a secret of the environment `signing`, which accepts only the branch `main`: a pull
+  request cannot read it. It is never a secret of the repository, which each job can read.
 - `sign-<what>` and the tests of the signed files are in the `needs` of `check-all-jobs`.
 - When the release has the signed files, only their artifact is in `dist-*`: the artifact of
   `package` has another name.

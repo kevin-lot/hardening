@@ -124,5 +124,6 @@ jobs:
 The user does these steps once, in GitHub. Tell the user when one is missing.
 
 - A first tag `v<major>.<minor>.<patch>` on a commit of `main`: `create-tag` stops without it.
-- For a project that signs: the environment `signing`, only for the branch `main`, with the key.
+- For a project that signs: the environment `signing`, only for the branch `main`. The key is a
+  secret of this environment, never of the repository.
 - The ruleset of the tags `v*` permits the creation, and forbids the update and the deletion.
