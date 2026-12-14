@@ -48,8 +48,8 @@ check_rust_lints() {
   fi
 }
 
-# Checks the order of the Rust files of git with order-check, the else
-# of rule no-else, the if let of rule no-if-let and the ? of rule named-exit.
+# Checks the Rust files of git with order-check: their order, and the rules
+# named-exit, no-else, no-if-let, no-nested-match and option-chain.
 # It skips the generated files, and the files of git that are not on the disk.
 check_rust_order() {
   local file

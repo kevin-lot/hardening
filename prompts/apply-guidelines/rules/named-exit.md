@@ -20,6 +20,29 @@ Do not write a `match` that only returns the error or `None`. Keep the `match`
 when a case does something different: then it tells that the function handles
 this case.
 
+When more than one step gives the same error, write a small function with one
+`.or_error()?` for each step. It keeps the error of the library, and its caller
+converts the error one time:
+
+```rust
+// Not good
+let tree = commit
+    .parent(0)
+    .and_then(|parent| return parent.tree())
+    .map_err(FilesError::ReadParent)
+    .or_error()?;
+
+// Good
+let tree = first_parent_tree(&commit)
+    .map_err(FilesError::ReadParent)
+    .or_error()?;
+
+fn first_parent_tree<'repo>(commit: &Commit<'repo>) -> Result<Tree<'repo>, git2::Error> {
+    let parent = commit.parent(0).or_error()?;
+    return parent.tree();
+}
+```
+
 ## Reason
 
 The reader of a diff sees one line, not the signature of the function that it
@@ -62,7 +85,8 @@ impl<T, E> OrError for Result<T, E> {
 Implement each trait for one type only: then a wrong name does not compile.
 
 `order-check` reports each `?` without its name, in the macros too. It does not
-report a `match` that only returns the error or `None`: look for it.
+report a `match` that only returns the error or `None`, or a chain of steps
+before one `.map_err(…)`: look for them.
 
 `hardening:check-code` reports two clippy lints that go against the rule. Set
 them in `Cargo.toml`, in `[workspace.lints.clippy]` or `[lints.clippy]`:
