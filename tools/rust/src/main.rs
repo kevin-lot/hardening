@@ -25,6 +25,9 @@ const ELSE: &str = "`else`: return early, in a function of its own when the code
 /// The message of rule no-if-let.
 const IF_LET: &str = "`if let`: write a `match` that names each case";
 
+/// The message of rule no-else for a `let … else`.
+const LET_ELSE: &str = "`let … else`: write a `match` that names each case";
+
 /// The message of rule named-exit.
 const UNNAMED_EXIT: &str = "`?`: write `.or_error()?` or `.or_none()?`";
 
@@ -62,12 +65,19 @@ impl Checker {
         self.report(*at, &message);
     }
 
-    /// Reports each `else` of an `if` in the tokens of one level of a macro. An `else =>` is an arm of
-    /// the macro.
+    /// Reports each `else` in the tokens of one level of a macro. The `else` of an `if` comes after a
+    /// block, and the one of a `let` does not. An `else =>` is an arm of the macro.
     fn check_elses(&mut self, tokens: &[TokenTree]) {
         for [before, token, after] in tokens.array_windows() {
-            if is_block(before) && is_word(token, "else") && !is_punct('=', after) {
+            if !is_word(token, "else") || is_punct('=', after) {
+                continue;
+            }
+            if is_block(before) {
                 self.report(line(token.span()), ELSE);
+                continue;
+            }
+            if is_block(after) {
+                self.report(line(token.span()), LET_ELSE);
             }
         }
     }
@@ -125,8 +135,8 @@ impl Checker {
         self.report(*at, &message);
     }
 
-    /// Reports each `else` of an `if`, each `if let` and each `?` without its name in the tokens of a
-    /// macro: `syn` does not parse them.
+    /// Reports each `else`, each `if let` and each `?` without its name in the tokens of a macro:
+    /// `syn` does not parse them.
     fn check_tokens(&mut self, tokens: TokenStream) {
         let tokens: Vec<_> = tokens.into_iter().collect();
         self.check_elses(&tokens);
@@ -282,10 +292,7 @@ impl Visit<'_> for Checker {
             .as_ref()
             .is_some_and(|init| return init.diverge.is_some())
         {
-            self.report(
-                line(i.let_token.span),
-                "`let … else`: write a `match` that names each case",
-            );
+            self.report(line(i.let_token.span), LET_ELSE);
         }
         visit::visit_local(self, i);
     }

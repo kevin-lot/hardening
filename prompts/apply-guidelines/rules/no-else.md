@@ -49,10 +49,12 @@ Put `return`, `continue` or `break` at the end of the `if` branch. Then move
 the `else` branch after the `if`. In Dart, the fix of the plugin does this
 when the `if` branch already leaves.
 
-In Rust, `order-check` reports each `else` of an `if`, in the macros too, and
-each `let … else`. It has no automatic fix. `hardening:check-code` reports a
-`manual_let_else` that is not `allow`. Set it in `Cargo.toml`:
-`manual_let_else = "allow"`, in `[workspace.lints.clippy]` or
+In Rust, `order-check` reports each `else` of an `if` and each `let … else`,
+in the macros too. It has no automatic fix. In place of `cfg_if!`, write
+`cfg_select!` of the standard library: it has no `else`.
+
+`hardening:check-code` reports a `manual_let_else` that is not `allow`. Set it
+in `Cargo.toml`: `manual_let_else = "allow"`, in `[workspace.lints.clippy]` or
 `[lints.clippy]`.
 
 ## Exceptions
@@ -66,5 +68,5 @@ For example, in `tokio::select!`.
 
 ## When in doubt
 
-Ask the user when a guard clause makes the code less clear. Longer
-code is not a reason.
+Ask the user when a guard clause makes the code less clear. Longer code
+is not a reason to keep the `else`.

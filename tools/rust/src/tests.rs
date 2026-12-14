@@ -1,7 +1,7 @@
 use std::io::ErrorKind;
 use std::{env, fs, process};
 
-use super::{ELSE, check_file, check_source, rust_files};
+use super::{ELSE, LET_ELSE, check_file, check_source, rust_files};
 
 #[test]
 fn a_catch_all_arm_stays_last() {
@@ -81,6 +81,9 @@ fn early_returns_are_accepted() {
 fn else_in_a_macro_is_reported() {
     let source = "fn f(a: bool) {\n    g!(if a {\n        1\n    } else {\n        2\n    });\n}";
     assert_eq!(findings(source), [format!("t.rs:4: {ELSE}")]);
+    let with_let =
+        "fn f(x: Option<u8>) {\n    g! {\n        let Some(n) = x else { return; };\n    }\n}";
+    assert_eq!(findings(with_let), [format!("t.rs:3: {LET_ELSE}")]);
     // This `else` is an arm of the macro.
     let arm = "fn f() {\n    select! { x = g() => { h(x) } else => {} }\n}";
     assert_eq!(findings(arm), Vec::<String>::new());
