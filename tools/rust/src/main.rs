@@ -524,7 +524,8 @@ fn ends_with_match(expr: &syn::Expr) -> bool {
             |last| return matches!(last, syn::Stmt::Expr(value, _) if ends_with_match(value)),
         ))
         || matches!(expr, syn::Expr::Paren(group) if ends_with_match(&group.expr))
-        || matches!(expr, syn::Expr::Return(exit) if exit.expr.as_deref().is_some_and(ends_with_match));
+        || matches!(expr, syn::Expr::Return(exit)
+            if exit.expr.as_deref().is_some_and(ends_with_match));
 }
 
 /// Whether the tokens end with the name of an exit: `.or_error()` or `.or_none()`.
