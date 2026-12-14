@@ -328,6 +328,8 @@ fn none_that_stays_none_is_reported() {
     assert_eq!(findings(source), [format!("t.rs:3: {NONE_STAYS_NONE}")]);
     let other_value = "fn f(x: Option<u8>) {\n    let n = match x {\n        None => Some(0),\n        Some(_) => None,\n    };\n}";
     assert_eq!(findings(other_value), Vec::<String>::new());
+    let exit = "fn f(x: Option<u8>) -> Option<u8> {\n    match x {\n        None => return None,\n        Some(n) => return g(n),\n    }\n}";
+    assert_eq!(findings(exit), Vec::<String>::new());
 }
 
 #[test]

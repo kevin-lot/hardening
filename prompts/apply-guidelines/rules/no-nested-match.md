@@ -51,7 +51,8 @@ Choose the form that fits:
 
 `order-check` reports each arm that ends with a `match`: alone, after a
 `return`, or at the end of a block. It has no automatic fix, and it does not
-read the macros.
+read the macros. It does not report a `match` with one more statement after it
+in the arm: write a function there too.
 
 ## Exceptions
 
