@@ -50,8 +50,11 @@ the `else` branch after the `if`. In Dart, the fix of the plugin does this
 when the `if` branch already leaves.
 
 In Rust, `order-check` reports each `else` of an `if` and each `let … else`,
-in the macros too. It has no automatic fix. In place of `cfg_if!`, write
-`cfg_select!` of the standard library: it has no `else`.
+in the macros too. It has no automatic fix. It does not report the `else` of
+`if $a $b else $c` in a `macro_rules!`: look for it.
+
+In place of `cfg_if!`, write `cfg_select!` of the standard library: it has no
+`else`.
 
 `hardening:check-code` reports a `manual_let_else` that is not `allow`. Set it
 in `Cargo.toml`: `manual_let_else = "allow"`, in `[workspace.lints.clippy]` or
