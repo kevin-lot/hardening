@@ -1,7 +1,7 @@
 use std::io::ErrorKind;
 use std::{env, fs, process};
 
-use super::{check_file, check_source, rust_files};
+use super::{ELSE, LET_ELSE, check_file, check_source, rust_files};
 
 #[test]
 fn a_catch_all_arm_stays_last() {
@@ -69,6 +69,38 @@ fn derived_comparisons_keep_the_business_order() {
     let fields =
         "#[derive(Eq, Ord, PartialEq, PartialOrd)]\nstruct Version { major: u8, minor: u8 }";
     assert_eq!(findings(fields), Vec::<String>::new());
+}
+
+#[test]
+fn early_returns_are_accepted() {
+    let source = "fn f(a: bool) -> u8 {\n    if a {\n        return 1;\n    }\n    return 2;\n}";
+    assert_eq!(findings(source), Vec::<String>::new());
+}
+
+#[test]
+fn else_in_a_macro_is_reported() {
+    let source = "fn f(a: bool) {\n    g!(if a {\n        1\n    } else {\n        2\n    });\n}";
+    assert_eq!(findings(source), [format!("t.rs:4: {ELSE}")]);
+    let with_let =
+        "fn f(x: Option<u8>) {\n    g! {\n        let Some(n) = x else { return; };\n    }\n}";
+    assert_eq!(findings(with_let), [format!("t.rs:3: {LET_ELSE}")]);
+    // This `else` is an arm of the macro.
+    let arm = "fn f() {\n    select! { x = g() => { h(x) } else => {} }\n}";
+    assert_eq!(findings(arm), Vec::<String>::new());
+}
+
+#[test]
+fn else_is_reported() {
+    let statement =
+        "fn f(a: bool) {\n    if a {\n        g();\n    } else {\n        h();\n    }\n}";
+    assert_eq!(findings(statement), [format!("t.rs:4: {ELSE}")]);
+    let value = "fn f(a: bool) {\n    let n = if a { 1 } else { 2 };\n}";
+    assert_eq!(findings(value), [format!("t.rs:2: {ELSE}")]);
+    let chain = "fn f(a: bool, b: bool) {\n    let n = if a {\n        1\n    } else if b {\n        2\n    } else {\n        3\n    };\n}";
+    assert_eq!(
+        findings(chain),
+        [format!("t.rs:4: {ELSE}"), format!("t.rs:6: {ELSE}")]
+    );
 }
 
 #[test]

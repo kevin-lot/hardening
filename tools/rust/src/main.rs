@@ -1,4 +1,4 @@
-//! Checks the order of the Rust code (prompts/apply-guidelines/rules/order-rust.md), the `let … else` of
+//! Checks the order of the Rust code (prompts/apply-guidelines/rules/order-rust.md), the `else` of
 //! rule no-else, the `if let` of rule no-if-let and the `?` of rule named-exit. It reports, and never
 //! changes the code.
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
@@ -19,8 +19,14 @@ use syn::{Arm, Pat};
 
 use crate::exit::{OrError as _, OrNone as _};
 
+/// The message of rule no-else.
+const ELSE: &str = "`else`: return early, in a function of its own when the code continues";
+
 /// The message of rule no-if-let.
 const IF_LET: &str = "`if let`: write a `match` that names each case";
+
+/// The message of rule no-else for a `let … else`.
+const LET_ELSE: &str = "`let … else`: write a `match` that names each case";
 
 /// The message of rule named-exit.
 const UNNAMED_EXIT: &str = "`?`: write `.or_error()?` or `.or_none()?`";
@@ -57,6 +63,23 @@ impl Checker {
         };
         let message = format!("match arm `{second}` comes before `{first}`");
         self.report(*at, &message);
+    }
+
+    /// Reports each `else` in the tokens of one level of a macro. The `else` of an `if` comes after a
+    /// block, and the one of a `let` does not. An `else =>` is an arm of the macro.
+    fn check_elses(&mut self, tokens: &[TokenTree]) {
+        for [before, token, after] in tokens.array_windows() {
+            if !is_word(token, "else") || is_punct('=', after) {
+                continue;
+            }
+            if is_block(before) {
+                self.report(line(token.span()), ELSE);
+                continue;
+            }
+            if is_block(after) {
+                self.report(line(token.span()), LET_ELSE);
+            }
+        }
     }
 
     /// Reports the first entry of `entries` that is not where the order puts it.
@@ -112,10 +135,11 @@ impl Checker {
         self.report(*at, &message);
     }
 
-    /// Reports each `if let` and each `?` without its name in the tokens of a macro: `syn` does not
-    /// parse them.
+    /// Reports each `else`, each `if let` and each `?` without its name in the tokens of a macro:
+    /// `syn` does not parse them.
     fn check_tokens(&mut self, tokens: TokenStream) {
         let tokens: Vec<_> = tokens.into_iter().collect();
+        self.check_elses(&tokens);
         self.check_exits(&tokens);
         let mut in_if = false;
         for token in tokens {
@@ -152,6 +176,15 @@ impl Visit<'_> for Checker {
         let outer = mem::replace(&mut self.in_while, false);
         visit::visit_block(self, i);
         self.in_while = outer;
+    }
+
+    /// Reports the `else` of an `if` (rule no-else). The visit finds each `if` of a chain.
+    fn visit_expr_if(&mut self, i: &syn::ExprIf) {
+        match &i.else_branch {
+            None => {}
+            Some((keyword, _)) => self.report(line(keyword.span), ELSE),
+        }
+        visit::visit_expr_if(self, i);
     }
 
     /// Reports an `if let` (rule no-if-let): a `match` names each case.
@@ -259,10 +292,7 @@ impl Visit<'_> for Checker {
             .as_ref()
             .is_some_and(|init| return init.diverge.is_some())
         {
-            self.report(
-                line(i.let_token.span),
-                "`let … else`: write a `match` that names each case",
-            );
+            self.report(line(i.let_token.span), LET_ELSE);
         }
         visit::visit_local(self, i);
     }
@@ -521,6 +551,11 @@ fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
     return order;
 }
 
+/// Whether `token` is a block `{ … }`.
+fn is_block(token: &TokenTree) -> bool {
+    return matches!(token, TokenTree::Group(group) if group.delimiter() == Delimiter::Brace);
+}
+
 fn is_catch_all(pat: &Pat) -> bool {
     return matches!(pat, Pat::Wild(_))
         || matches!(pat, Pat::Ident(binding) if binding.subpat.is_none()
@@ -550,6 +585,11 @@ fn is_test_module(module: &syn::ItemMod) -> bool {
             return attr.path().is_ident("cfg")
                 && attr.meta.to_token_stream().to_string().contains("test");
         });
+}
+
+/// Whether `token` is the word `word`.
+fn is_word(token: &TokenTree, word: &str) -> bool {
+    return matches!(token, TokenTree::Ident(ident) if ident == word);
 }
 
 /// Whether the order of the fields or of the variants of a type with `attrs` can change the
