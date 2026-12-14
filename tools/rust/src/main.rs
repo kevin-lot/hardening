@@ -1,6 +1,6 @@
-//! Checks the order of the Rust code (prompts/apply-guidelines/rules/order-rust.md), the `else` of
-//! rule no-else, the `if let` of rule no-if-let and the `?` of rule named-exit. It reports, and never
-//! changes the code.
+//! Checks the order of the Rust code (prompts/apply-guidelines/rules/order-rust.md), and the rules
+//! named-exit, no-else, no-if-let, no-nested-match and option-chain of the same folder. It reports,
+//! and never changes the code.
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
 
 mod exit;
@@ -27,6 +27,15 @@ const IF_LET: &str = "`if let`: write a `match` that names each case";
 
 /// The message of rule no-else for a `let … else`.
 const LET_ELSE: &str = "`let … else`: write a `match` that names each case";
+
+/// The message of rule option-chain for a closure.
+const LONG_CLOSURE: &str = "`and_then`: write a function in place of this closure";
+
+/// The message of rule no-nested-match.
+const NESTED_MATCH: &str = "`match` in the arm of a `match`: write a function";
+
+/// The message of rule option-chain for a `match`.
+const NONE_STAYS_NONE: &str = "`None => None`: write `and_then`, or a function with `.or_none()?`";
 
 /// The message of rule named-exit.
 const UNNAMED_EXIT: &str = "`?`: write `.or_error()?` or `.or_none()?`";
@@ -195,12 +204,30 @@ impl Visit<'_> for Checker {
         visit::visit_expr_let(self, i);
     }
 
+    /// Reports the arms that are not in order, the arms that end with a `match` (rule
+    /// no-nested-match) and each `None => None` (rule option-chain).
     fn visit_expr_match(&mut self, i: &syn::ExprMatch) {
         let at = line(i.match_token.span);
         if !self.is_kept(at, at) {
             self.check_arms(&i.arms);
         }
+        for arm in &i.arms {
+            if ends_with_match(&arm.body) {
+                self.report(line(arm.pat.span()), NESTED_MATCH);
+            }
+            if is_none_to_none(arm) {
+                self.report(line(arm.pat.span()), NONE_STAYS_NONE);
+            }
+        }
         visit::visit_expr_match(self, i);
+    }
+
+    /// Reports the closure of an `and_then` that is not one expression (rule option-chain).
+    fn visit_expr_method_call(&mut self, i: &syn::ExprMethodCall) {
+        if i.method == "and_then" && i.args.iter().any(is_long_closure) {
+            self.report(line(i.method.span()), LONG_CLOSURE);
+        }
+        visit::visit_expr_method_call(self, i);
     }
 
     /// Rust runs the values of a struct literal in the order of the text: a literal with a value
@@ -490,6 +517,16 @@ fn check_source(file: &str, source: &str) -> Vec<String> {
     return checker.findings;
 }
 
+/// Whether the last thing that `expr` runs is a `match`.
+fn ends_with_match(expr: &syn::Expr) -> bool {
+    return matches!(expr, syn::Expr::Match(_))
+        || matches!(expr, syn::Expr::Block(block) if block.block.stmts.last().is_some_and(
+            |last| return matches!(last, syn::Stmt::Expr(value, _) if ends_with_match(value)),
+        ))
+        || matches!(expr, syn::Expr::Paren(group) if ends_with_match(&group.expr))
+        || matches!(expr, syn::Expr::Return(exit) if exit.expr.as_deref().is_some_and(ends_with_match));
+}
+
 /// Whether the tokens end with the name of an exit: `.or_error()` or `.or_none()`.
 fn ends_with_name(tokens: &[TokenTree]) -> bool {
     match tokens {
@@ -568,6 +605,18 @@ fn is_catch_all(pat: &Pat) -> bool {
 /// The methods of rule named-exit, on a `Result` and on an `Option`.
 fn is_exit_name(name: &syn::Ident) -> bool {
     return name == "or_error" || name == "or_none";
+}
+
+/// Whether `expr` is a closure with a `match` at its end or with more than one statement.
+fn is_long_closure(expr: &syn::Expr) -> bool {
+    return matches!(expr, syn::Expr::Closure(closure) if ends_with_match(&closure.body)
+        || matches!(closure.body.as_ref(), syn::Expr::Block(block) if block.block.stmts.len() > 1));
+}
+
+/// Whether `arm` is `None => None`.
+fn is_none_to_none(arm: &Arm) -> bool {
+    return arm.pat.to_token_stream().to_string() == "None"
+        && arm.body.to_token_stream().to_string() == "None";
 }
 
 const fn is_public(vis: &syn::Visibility) -> bool {
@@ -651,8 +700,8 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     print_error(&format!(
-        "{} finding(s): see prompts/apply-guidelines/rules/order-rust.md, no-else.md, \
-         no-if-let.md and named-exit.md",
+        "{} finding(s): see prompts/apply-guidelines/rules/order-rust.md, \
+         named-exit.md, no-else.md, no-if-let.md, no-nested-match.md and option-chain.md",
         findings.len()
     ));
     return ExitCode::FAILURE;

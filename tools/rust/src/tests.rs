@@ -1,7 +1,10 @@
 use std::io::ErrorKind;
 use std::{env, fs, process};
 
-use super::{ELSE, LET_ELSE, check_file, check_source, rust_files};
+use super::{
+    ELSE, LET_ELSE, LONG_CLOSURE, NESTED_MATCH, NONE_STAYS_NONE, check_file, check_source,
+    rust_files,
+};
 
 #[test]
 fn a_catch_all_arm_stays_last() {
@@ -36,6 +39,22 @@ fn a_folder_that_cannot_be_read_is_an_error() {
 }
 
 #[test]
+fn a_match_before_the_end_of_an_arm_is_accepted() {
+    let source = "fn f(x: A) {\n    match x {\n        A(n) => {\n            let m = match n {\n                None => return,\n                Some(m) => m,\n            };\n            g(m);\n        }\n        _ => {}\n    }\n}";
+    assert_eq!(findings(source), Vec::<String>::new());
+}
+
+#[test]
+fn a_match_in_an_arm_is_reported() {
+    let action = "fn f(x: A) {\n    match x {\n        A(n) => match n {\n            Err(e) => g(e),\n            Ok(()) => {}\n        },\n        _ => {}\n    }\n}";
+    assert_eq!(findings(action), [format!("t.rs:3: {NESTED_MATCH}")]);
+    let returned = "fn f(x: A) -> u8 {\n    match x {\n        A(n) => return match n {\n            0 => 1,\n            _ => 2,\n        },\n        _ => return 3,\n    }\n}";
+    assert_eq!(findings(returned), [format!("t.rs:3: {NESTED_MATCH}")]);
+    let after_a_let = "fn f(x: A) {\n    match x {\n        A(n) => {\n            let m = g(n);\n            match m {\n                0 => h(),\n                _ => {}\n            }\n        }\n        _ => {}\n    }\n}";
+    assert_eq!(findings(after_a_let), [format!("t.rs:3: {NESTED_MATCH}")]);
+}
+
+#[test]
 fn an_impl_comes_right_after_its_type() {
     let sorted = "struct A; impl A {} impl std::fmt::Display for A {} struct B; impl B {}";
     assert_eq!(findings(sorted), Vec::<String>::new());
@@ -44,6 +63,16 @@ fn an_impl_comes_right_after_its_type() {
         findings(unsorted),
         ["t.rs:1: `B` (line 1) is out of order: `impl A` (line 1) comes here"]
     );
+}
+
+#[test]
+fn and_then_takes_a_short_closure() {
+    let short = "fn f(x: Option<u8>) -> Option<u8> {\n    return x.and_then(|n| return g(n)).and_then(h);\n}";
+    assert_eq!(findings(short), Vec::<String>::new());
+    let statements = "fn f(x: Option<u8>) -> Option<u8> {\n    return x.and_then(|n| {\n        let m = g(n);\n        return h(m);\n    });\n}";
+    assert_eq!(findings(statements), [format!("t.rs:2: {LONG_CLOSURE}")]);
+    let with_match = "fn f(x: Option<u8>) -> Option<u8> {\n    return x.and_then(|n| match n {\n        0 => return None,\n        _ => return g(n),\n    });\n}";
+    assert_eq!(findings(with_match), [format!("t.rs:2: {LONG_CLOSURE}")]);
 }
 
 #[test]
@@ -291,6 +320,14 @@ fn names_are_sorted_in_each_part() {
         findings(one_part),
         ["t.rs:1: `b` (line 1) is out of order: `a` (line 2) comes here"]
     );
+}
+
+#[test]
+fn none_that_stays_none_is_reported() {
+    let source = "fn f(x: Option<u8>) {\n    let n = match x {\n        None => None,\n        Some(n) => g(n),\n    };\n}";
+    assert_eq!(findings(source), [format!("t.rs:3: {NONE_STAYS_NONE}")]);
+    let other_value = "fn f(x: Option<u8>) {\n    let n = match x {\n        None => Some(0),\n        Some(_) => None,\n    };\n}";
+    assert_eq!(findings(other_value), Vec::<String>::new());
 }
 
 #[test]

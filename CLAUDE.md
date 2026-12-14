@@ -8,6 +8,8 @@ managed blocks or the prompts, and the roadmap before you add a tool rule.
 - The doc comment of a tool rule names its rule file. The `check` list of the rule file names the
   tool rule.
 - Each tool rule has tests: one good and one bad example at least, and one for each exception.
+- Before the merge of a stricter tool rule, run it read-only on each project that includes Hardening.
+  Give the user the number of findings for each one.
 - A fix changes only the order or the layout, never the behaviour.
 - The `prompt.md` of a prompt gives a goal, a result and limits, not a list of steps: Claude chooses
   how to work.

@@ -36,6 +36,9 @@ match store.clear(inode) {
 When a case only returns the error or `None`, do not write a `match`: see
 [named-exit.md](named-exit.md).
 
+When `None` gives `None`, do not write a `match`: see
+[option-chain.md](option-chain.md).
+
 ## Reason
 
 One form for all the cases: the reader sees each case and what it does. An
