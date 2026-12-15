@@ -15,6 +15,23 @@ readonly BEGIN_REGEX="^[[:space:]]*(#|<!--) ${BEGIN_MARK}( -->)?[[:space:]]*\$"
 # shellcheck disable=SC2034
 readonly END_REGEX="^[[:space:]]*(#|<!--) ${END_MARK}( -->)?[[:space:]]*\$"
 
+# Fails when the marks of the managed block of the file are not in pairs: the write of the block
+# would remove the lines of the project after it. A missing file passes.
+check_block_pairs() {
+  local file_path="$1"
+  if [[ ! -f "${file_path}" ]]; then
+    return
+  fi
+  if awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
+    $0 ~ begin { if (on) bad = 1; on = 1 }
+    $0 ~ end { if (!on) bad = 1; on = 0 }
+    END { exit (bad || on) }
+  ' "${file_path}"; then
+    return
+  fi
+  fail "The marks of the managed block of ${file_path##*/} are not in pairs. Each \"${BEGIN_MARK}\" needs its \"${END_MARK}\"."
+}
+
 fail() {
   echo "hardening: $1" >&2
   exit 1
@@ -53,11 +70,16 @@ is_skipped() {
   in_list "$1" "$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true)"
 }
 
-# The languages of the project: the task folders of Hardening that it
-# includes, for example tasks-dart. An include is a git:: URL, with a ref to
-# test a branch, or the path of a local Hardening in mise.local.toml.
+# The languages of the project. The tasks of the control tower give them in HARDENING_LANGUAGES,
+# also when it is empty. Else they are the task folders of Hardening that the project includes, for
+# example tasks-dart. An include is a git:: URL, with a ref to test a branch, or the path of a local
+# Hardening in mise.local.toml.
 languages() {
   local include
+  if [[ -n "${HARDENING_LANGUAGES+set}" ]]; then
+    echo "${HARDENING_LANGUAGES}"
+    return
+  fi
   while IFS= read -r include; do
     include="${include%\"}"
     include="${include#\"}"
@@ -86,6 +108,30 @@ pull_clone() {
   git -C "${clone_path}" merge --ff-only --quiet '@{upstream}'
 }
 
+# Removes the managed block of the file, and the blank lines that it leaves. A file that becomes
+# empty goes away.
+remove_block() {
+  local file_path="$1" tmp_path
+  if [[ ! -f "${file_path}" ]]; then
+    return
+  fi
+  tmp_path="$(mktemp)"
+  awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
+    $0 ~ begin { skip = 1; next }
+    skip && $0 ~ end { skip = 0; after = 1; next }
+    skip { next }
+    /^[[:space:]]*$/ {
+      if (!after && printed) blanks = blanks "\n"
+      next
+    }
+    { after = 0; printed = 1; printf "%s%s\n", blanks, $0; blanks = "" }
+  ' "${file_path}" >"${tmp_path}"
+  replace_content "${file_path}" "${tmp_path}"
+  if [[ ! -s "${file_path}" ]]; then
+    rm -f "${file_path}"
+  fi
+}
+
 # Gives a file the content of a temporary file, and removes this one. The file
 # keeps its mode: mktemp makes a file that only its owner can read.
 replace_content() {
@@ -108,6 +154,39 @@ require_local() {
     return
   fi
   fail "This task runs only on a computer, not in the CI."
+}
+
+# Runs a task of a language: with mise when the project includes its folder, else from its file
+# (the control tower). The files are the files to fix, when there are some.
+run_language_task() {
+  local language="$1" task="$2"
+  shift 2
+  if [[ -n "${HARDENING_LANGUAGES+set}" ]]; then
+    run_task "${PROJECT_PATH}" "${HARDENING_PATH}/tasks-${language}/hardening/${language}/${task}" "$@"
+    return
+  fi
+  if (($# == 0)); then
+    mise run "hardening:${language}:${task}"
+    return
+  fi
+  mise run "hardening:${language}:${task}" -- "$@"
+}
+
+# Runs a task of Hardening from its file in the folder of a project, with the tools of its
+# #MISE tools= header and the tools of the project. The project does not need to include its folder.
+run_task() {
+  local project_path="$1" task_path="$2"
+  local -a tools=()
+  shift 2
+  read -r -a tools <<<"$(task_tools "${task_path}")"
+  MISE_PROJECT_ROOT="${project_path}" mise --cd "${project_path}" exec "${tools[@]}" -- "${task_path}" "$@"
+}
+
+# The tools of the #MISE tools= header of a task, as tool@version.
+task_tools() {
+  sed --quiet 's/^#MISE tools={\(.*\)}$/\1/p' "$1" \
+    | grep --extended-regexp --only-matching '[a-z0-9_-]+="[^"]*"' \
+    | sed 's/="/@/; s/"$//' | paste --serial --delimiters=' '
 }
 
 # mise does not update the clone of a git include, so the tasks do it, once

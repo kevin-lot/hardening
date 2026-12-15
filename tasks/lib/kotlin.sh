@@ -14,19 +14,9 @@ build_ruleset() {
 # Fails when a block of a managed file has no end mark, or no begin mark: the
 # write of the block would remove the lines of the project after it.
 check_block_ends() {
-  local file file_path folder_path="$1"
+  local file folder_path="$1"
   for file in ${MANAGED_FILES}; do
-    file_path="${folder_path}/${file}"
-    if [[ ! -f "${file_path}" ]]; then
-      continue
-    fi
-    if ! awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
-      $0 ~ begin { if (on) bad = 1; on = 1 }
-      $0 ~ end { if (!on) bad = 1; on = 0 }
-      END { exit (bad || on) }
-    ' "${file_path}"; then
-      fail "The marks of the managed block of ${file} are not in pairs. Each \"${BEGIN_MARK}\" needs its \"${END_MARK}\"."
-    fi
+    check_block_pairs "${folder_path}/${file}"
   done
 }
 
@@ -93,28 +83,6 @@ editorconfig_block() {
     on { print }
     $0 ~ end { on = 0 }
   ' "${HARDENING_PATH}/.editorconfig"
-}
-
-remove_block() {
-  local file_path="$1" tmp_path
-  if [[ ! -f "${file_path}" ]]; then
-    return
-  fi
-  tmp_path="$(mktemp)"
-  awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
-    $0 ~ begin { skip = 1; next }
-    skip && $0 ~ end { skip = 0; after = 1; next }
-    skip { next }
-    /^[[:space:]]*$/ {
-      if (!after && printed) blanks = blanks "\n"
-      next
-    }
-    { after = 0; printed = 1; printf "%s%s\n", blanks, $0; blanks = "" }
-  ' "${file_path}" >"${tmp_path}"
-  replace_content "${file_path}" "${tmp_path}"
-  if [[ ! -s "${file_path}" ]]; then
-    rm -f "${file_path}"
-  fi
 }
 
 # Replaces the managed block of .editorconfig, or puts it before the first

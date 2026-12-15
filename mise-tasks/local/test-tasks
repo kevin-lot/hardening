@@ -94,6 +94,18 @@ new_release_project() {
   echo "${project_path}"
 }
 
+# A list of projects for the tasks of the control tower, in its own folder. Each argument is
+# name=path. The tasks read it from HARDENING_REPOS_CONFIG.
+new_tower() {
+  local config_path entry
+  config_path="$(mktemp -d "${TESTS_PATH}/tower.XXXXXX")"
+  for entry in "$@"; do
+    printf '[repos.%s]\nurl = "https://example.invalid/%s.git"\n' "${entry%%=*}" "${entry%%=*}" >>"${config_path}/repo.toml"
+    printf '[repos.%s]\npath = "%s"\n' "${entry%%=*}" "${entry#*=}" >>"${config_path}/repo.local.toml"
+  done
+  echo "${config_path}"
+}
+
 # Runs the audit in the project, with the false osv-scanner of its folder bin.
 run_audit() {
   MISE_PROJECT_ROOT="$1" PATH="$1/bin:${PATH}" "${REPO_PATH}/tasks/hardening/audit"
@@ -116,6 +128,16 @@ run_release_task() {
   local project_path="$1" task="$2"
   CI=true GITHUB_OUTPUT="${project_path}/outputs.txt" MISE_PROJECT_ROOT="${project_path}" \
     PATH="${project_path}/bin:${PATH}" "${REPO_PATH}/tasks/hardening/${task}"
+}
+
+# Runs a task of the control tower with the list of projects of the folder, as on a computer, but
+# without a terminal: sync-repos does not ask.
+run_tower() {
+  local config_path="$1" task="$2"
+  shift 2
+  CI="" GIT_AUTHOR_EMAIL=test@example.com GIT_AUTHOR_NAME=test GIT_COMMITTER_EMAIL=test@example.com \
+    GIT_COMMITTER_NAME=test HARDENING_REPOS_CONFIG="${config_path}" XDG_CACHE_HOME="${TESTS_PATH}/cache" \
+    "${REPO_PATH}/mise-tasks/local/${task}" "$@" </dev/null
 }
 
 # Sources all the files of tasks/lib. common.sh is the first one.
@@ -408,6 +430,66 @@ test_ci_timeouts_in_all_workflows() {
   fi
 }
 
+# A project without a path: the check clones it in the cache, and the clone follows its remote.
+test_control_tower_checks_a_clone() {
+  local config_path output project_path
+  project_path="$(new_project)"
+  rm "${project_path}/mise.toml"
+  printf '#!/usr/bin/env bash\necho a\n' >"${project_path}/run.sh"
+  git -C "${project_path}" add .
+  commit_on_main "${project_path}" "chore: first commit"
+  config_path="$(mktemp -d "${TESTS_PATH}/tower.XXXXXX")"
+  printf '[repos.remote]\nurl = "file://%s"\n' "${project_path}" >"${config_path}/repo.toml"
+  run_tower "${config_path}" check-repos --repo remote >/dev/null
+  assert_contains "${TESTS_PATH}/cache/hardening/repos/remote/run.sh" "echo a"
+  printf '#!/usr/bin/env bash\nif true;then\necho b\nfi\n' >"${project_path}/run.sh"
+  git -C "${project_path}" add run.sh
+  commit_on_main "${project_path}" "chore: bad format"
+  output="$(run_tower "${config_path}" check-repos 2>&1 || true)"
+  assert_reports "${output}" "not in the format of shfmt" "The check fails in: remote."
+}
+
+test_control_tower_finds_the_languages() {
+  local config_path project_path
+  project_path="$(new_project dart rust)"
+  mkdir -p "${project_path}/android"
+  touch "${project_path}/android/build.gradle.kts"
+  config_path="$(new_tower "demo=${project_path}")"
+  if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" project_languages demo "${project_path}")" != "dart rust" ]]; then
+    echo "FAIL: the languages of the files at the root" >&2
+    exit 1
+  fi
+  printf 'languages = ["kotlin"]\n' >>"${config_path}/repo.local.toml"
+  if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" project_languages demo "${project_path}")" != "kotlin" ]]; then
+    echo "FAIL: the languages of repo.local.toml" >&2
+    exit 1
+  fi
+  if [[ "$(HARDENING_LANGUAGES="" run_in "${project_path}" languages)" != "" ]]; then
+    echo "FAIL: an empty HARDENING_LANGUAGES gives languages" >&2
+    exit 1
+  fi
+}
+
+test_control_tower_finds_the_project_of_a_worktree() {
+  local config_path project_path
+  project_path="$(new_project)"
+  commit_on_main "${project_path}" "chore: first commit"
+  git -C "${project_path}" worktree add --quiet -b feat/x "${project_path}-x"
+  config_path="$(new_tower "demo=${project_path}")"
+  if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" repo_of_folder "${project_path}-x")" != demo ]]; then
+    echo "FAIL: the project of a worktree" >&2
+    exit 1
+  fi
+  if [[ "$(run_in "${project_path}" worktree_folder "${project_path}" feat/x)" != "${project_path}-x" ]]; then
+    echo "FAIL: the worktree of a branch" >&2
+    exit 1
+  fi
+  if run_in "${project_path}" worktree_folder "${project_path}" missing 2>/dev/null; then
+    echo "FAIL: a missing worktree passes" >&2
+    exit 1
+  fi
+}
+
 # The latest release is the highest one that is public: a higher tag can have no release.
 test_create_release_chooses_the_latest() {
   local project_path
@@ -610,6 +692,35 @@ test_fix_is_stable() {
   run_in "${project_path}" check_managed_files >/dev/null
 }
 
+# The fix goes on the current branch, in a commit of its own. The work of the user stays out of it.
+test_fix_repos_commits_only_its_files() {
+  local config_path output project_path
+  project_path="$(new_project)"
+  rm "${project_path}/mise.toml"
+  printf '#!/usr/bin/env bash\nif true;then\necho a\nfi\n' >"${project_path}/a.sh"
+  cp "${project_path}/a.sh" "${project_path}/b.sh"
+  git -C "${project_path}" add .
+  commit_on_main "${project_path}" "chore: first commit"
+  git -C "${project_path}" switch --quiet --create feat/work
+  echo '# work' >>"${project_path}/b.sh"
+  config_path="$(new_tower "demo=${project_path}")"
+  output="$(run_tower "${config_path}" fix-repos --repo demo 2>&1)"
+  assert_reports "${output}" "the fix changed b.sh, which had a change before"
+  if [[ "$(git -C "${project_path}" log -1 --format='%s %D' --name-only)" != $'style: apply the automatic fixes of Hardening HEAD -> feat/work\n\na.sh' ]]; then
+    echo "FAIL: the commit of the fix" >&2
+    git -C "${project_path}" log -1 --stat >&2
+    exit 1
+  fi
+  if [[ "$(git -C "${project_path}" status --short)" != " M b.sh" ]]; then
+    echo "FAIL: the work of the user is not as before" >&2
+    exit 1
+  fi
+  if run_tower "${config_path}" fix-repos >/dev/null 2>&1; then
+    echo "FAIL: a fix without --repo passes" >&2
+    exit 1
+  fi
+}
+
 test_gitignore_stays() {
   local project_path
   project_path="$(new_project dart kotlin)"
@@ -746,7 +857,7 @@ test_libraries_are_sourced() {
   functions="$(source_libraries && declare -F | awk '{ print $3 }')"
   # The functions of the tests are not in the libraries.
   functions="$(comm -23 <(sort <<<"${functions}") <(declare -F | awk '{ print $3 }' | sort))"
-  for task_path in "${REPO_PATH}"/tasks/hardening/* "${REPO_PATH}"/tasks-*/hardening/*/* "${REPO_PATH}/mise-tasks/local/check"; do
+  for task_path in "${REPO_PATH}"/tasks/hardening/* "${REPO_PATH}"/tasks-*/hardening/*/* "${REPO_PATH}/mise-tasks/local/check" "${REPO_PATH}"/mise-tasks/local/*-repos; do
     sources=("${task_path}")
     while IFS= read -r name; do
       sources+=("${LIB_PATH}/${name}")
@@ -917,6 +1028,20 @@ test_project_tasks_are_in_local() {
   if [[ "${output}" == *local:check* || "${output}" == *hardening:check-code* ]]; then
     echo "FAIL: check_project_tasks reports a task in its group" >&2
     echo "${output}" >&2
+    exit 1
+  fi
+}
+
+test_project_tasks_take_the_task_of_the_tower() {
+  local config_path project_path
+  project_path="$(new_project)"
+  printf '[task_config]\nincludes = ["mise-tasks"]\n' >"${project_path}/mise.toml"
+  config_path="$(new_tower "demo=${project_path}")"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  git -C "${project_path}" add .
+  run_in "${project_path}" check_project_tasks
+  if ! shellcheck "${project_path}/mise-tasks/hardening/update"; then
+    echo "FAIL: shellcheck reports a problem in the task of the tower" >&2
     exit 1
   fi
 }
@@ -1175,6 +1300,105 @@ test_skip_needs_a_reason() {
     echo "FAIL: an excluded folder without a reason passes" >&2
     exit 1
   fi
+}
+
+# A file with the name of a copy and without the mark belongs to the project.
+test_sync_asks_before_it_replaces_a_file() {
+  local config_path output project_path rule_path
+  project_path="$(new_project)"
+  rule_path="${project_path}/.claude/rules/hardening/no-else.md"
+  mkdir -p "${rule_path%/*}"
+  printf 'my rule\n' >"${rule_path}"
+  config_path="$(new_tower "demo=${project_path}")"
+  output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1 || true)"
+  assert_reports "${output}" "no-else.md belongs to the project" "--force"
+  assert_contains "${rule_path}" "my rule"
+  run_tower "${config_path}" sync-repos --repo demo --force >/dev/null
+  assert_contains "${rule_path}" "GENERATED by hardening"
+  # A copy with the mark is replaced without a question.
+  echo "x" >>"${rule_path}"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  if [[ "$(tail -n 1 "${rule_path}")" == x ]]; then
+    echo "FAIL: the sync keeps a change in a copy" >&2
+    exit 1
+  fi
+}
+
+test_sync_check_finds_a_change() {
+  local config_path output project_path rules_path
+  project_path="$(new_project rust)"
+  # Its includes hold the path of this Hardening: the check of the local path would find them.
+  git -C "${project_path}" rm --quiet --force mise.toml
+  rules_path="${project_path}/.claude/rules/hardening"
+  config_path="$(new_tower "demo=${project_path}")"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  git -C "${project_path}" add .
+  HARDENING_LANGUAGES=rust run_in "${project_path}" check_synced_files
+  echo "x" >>"${rules_path}/no-else.md"
+  output="$(HARDENING_LANGUAGES=rust run_in "${project_path}" check_synced_files 2>&1 || true)"
+  assert_reports "${output}" "+++ " "Run mise run hardening:update."
+  # A rule that does not apply anymore: the check reports it, and the sync removes it.
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  output="$(HARDENING_LANGUAGES=dart run_in "${project_path}" check_synced_files 2>&1 || true)"
+  assert_reports "${output}" "order-rust.md is not a rule of Hardening anymore"
+  printf 'languages = ["dart"]\n' >>"${config_path}/repo.local.toml"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  assert_missing "${rules_path}/order-rust.md"
+  assert_contains "${rules_path}/order-dart.md" "GENERATED by hardening"
+  chmod -x "${project_path}/mise-tasks/hardening/update"
+  output="$(HARDENING_LANGUAGES=dart run_in "${project_path}" check_synced_files 2>&1 || true)"
+  assert_reports "${output}" "mise-tasks/hardening/update is not executable"
+}
+
+test_sync_check_protects_the_local_path() {
+  local config_path output project_path
+  project_path="$(new_project)"
+  # Its includes hold the path of this Hardening: the check of the local path would find them.
+  git -C "${project_path}" rm --quiet --force mise.toml
+  config_path="$(new_tower "demo=${project_path}")"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  assert_contains "${project_path}/mise.local.toml" "HARDENING_DIR = \"${REPO_PATH}\""
+  assert_contains "${project_path}/.gitignore" "mise.local.toml"
+  git -C "${project_path}" add .
+  if [[ -n "$(git -C "${project_path}" ls-files mise.local.toml)" ]]; then
+    echo "FAIL: mise.local.toml goes into git" >&2
+    exit 1
+  fi
+  HARDENING_LANGUAGES="" run_in "${project_path}" check_synced_files
+  printf 'path = "%s"\n' "${REPO_PATH}" >"${project_path}/notes.toml"
+  git -C "${project_path}" add notes.toml
+  output="$(HARDENING_LANGUAGES="" run_in "${project_path}" check_synced_files 2>&1 || true)"
+  assert_reports "${output}" "A file in git holds the path of Hardening" "notes.toml"
+  git -C "${project_path}" rm --cached --quiet notes.toml
+  sed --in-place '/mise.local.toml/d' "${project_path}/.gitignore"
+  output="$(HARDENING_LANGUAGES="" run_in "${project_path}" check_synced_files 2>&1 || true)"
+  assert_reports "${output}" "Run mise run hardening:update."
+}
+
+test_sync_keeps_the_gitignore_of_the_project() {
+  local config_path project_path
+  project_path="$(new_project)"
+  printf 'target/\n' >"${project_path}/.gitignore"
+  printf '[env]\nOTHER = "1"\n' >"${project_path}/mise.local.toml"
+  config_path="$(new_tower "demo=${project_path}")"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  if [[ "$(cat "${project_path}/.gitignore")" != $'target/\n\n# >>> hardening\nmise.local.toml\n# <<< hardening' ]]; then
+    echo "FAIL: the .gitignore after two syncs" >&2
+    cat "${project_path}/.gitignore" >&2
+    exit 1
+  fi
+  assert_contains "${project_path}/mise.local.toml" 'OTHER = "1"'
+}
+
+test_task_tools_come_from_the_header() {
+  local tools
+  tools="$(source_libraries && task_tools "${REPO_PATH}/tasks-kotlin/hardening/kotlin/fix-code")"
+  if [[ "${tools}" == "java@temurin-25 ktlint@1.8.0" ]]; then
+    return
+  fi
+  echo "FAIL: the tools of the header: ${tools}" >&2
+  exit 1
 }
 
 test_workflow_keys_are_sorted() {
