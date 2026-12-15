@@ -31,16 +31,18 @@ check_synced_files() {
 }
 
 # Fails when git does not ignore mise.local.toml, or when a file in git holds the path of Hardening.
+# Through a git include, HARDENING_PATH is the clone of mise: HARDENING_DIR gives the checkout.
 check_local_path() {
-  local found
+  local checked_path found
   if ! git -C "${PROJECT_PATH}" check-ignore --quiet --no-index mise.local.toml; then
     fail "git does not ignore mise.local.toml: it holds the path of Hardening on this computer. Run mise run hardening:update."
   fi
-  found="$(git -C "${PROJECT_PATH}" grep --files-with-matches --fixed-strings -e "${HARDENING_PATH}" -- . || true)"
-  if [[ -z "${found}" ]]; then
-    return
-  fi
-  fail "A file in git holds the path of Hardening on this computer (${HARDENING_PATH}):"$'\n'"${found}"
+  for checked_path in "${HARDENING_PATH}" ${HARDENING_DIR:+"${HARDENING_DIR}"}; do
+    found="$(git -C "${PROJECT_PATH}" grep --files-with-matches --fixed-strings -e "${checked_path}" -- . || true)"
+    if [[ -n "${found}" ]]; then
+      fail "A file in git holds the path of Hardening on this computer (${checked_path}):"$'\n'"${found}"
+    fi
+  done
 }
 
 # The block of .gitignore: mise.local.toml holds the path of Hardening on this computer.
@@ -158,6 +160,10 @@ write_end_block() {
     ' "${file_path}" >"${tmp_path}"
     replace_content "${file_path}" "${tmp_path}"
     return
+  fi
+  # The last line ends, then a blank line comes before the block.
+  if [[ -s "${file_path}" && -n "$(tail --bytes=1 "${file_path}")" ]]; then
+    echo >>"${file_path}"
   fi
   if [[ -s "${file_path}" && -n "$(tail -n 1 "${file_path}")" ]]; then
     echo >>"${file_path}"

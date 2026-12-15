@@ -56,7 +56,7 @@ file_hashes() {
 
 # Fixes a project on the current branch of its checkout, or of the worktree given.
 fix_repo() {
-  local before checkout_path folder_path hashes languages name="$1" worktree="$2"
+  local before branch checkout_path folder_path hashes languages name="$1" worktree="$2"
   checkout_path="$(repo_checkout "${name}")"
   if [[ -z "${checkout_path}" || ! -d "${checkout_path}" ]]; then
     fail "${name}: no checkout on this computer. Give its path in repo.local.toml: the fix writes only in the work of the user."
@@ -65,8 +65,12 @@ fix_repo() {
   if [[ -n "${worktree}" ]]; then
     folder_path="$(worktree_folder "${checkout_path}" "${worktree}")"
   fi
+  branch="$(git -C "${folder_path}" branch --show-current)"
+  if [[ -z "${branch}" ]]; then
+    fail "${name}: ${folder_path} is on no branch. The fix goes on the current branch: switch to one."
+  fi
   languages="$(project_languages "${name}" "${folder_path}")"
-  echo "hardening: ${name}: ${folder_path}, branch $(git -C "${folder_path}" branch --show-current) (languages: ${languages:-none})"
+  echo "hardening: ${name}: ${folder_path}, branch ${branch} (languages: ${languages:-none})"
   before="$(changed_files "${folder_path}")"
   hashes="$(file_hashes "${folder_path}" "${before}")"
   HARDENING_LANGUAGES="${languages}" run_task "${folder_path}" "${HARDENING_PATH}/tasks/hardening/fix-code"

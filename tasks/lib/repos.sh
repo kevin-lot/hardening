@@ -20,8 +20,10 @@ cached_clone() {
     git clone --quiet -- "${url}" "${clone_path}" >&2 || fail "$1: git cannot clone ${url}."
   fi
   git -C "${clone_path}" fetch --quiet origin || fail "$1: git cannot fetch ${url}."
-  git -C "${clone_path}" checkout --quiet --force --detach origin/HEAD
-  git -C "${clone_path}" clean --quiet --force -d
+  # check-repos runs this function where set -e does not stop it.
+  git -C "${clone_path}" checkout --quiet --force --detach origin/HEAD \
+    || fail "$1: git cannot move ${clone_path} to origin/HEAD."
+  git -C "${clone_path}" clean --quiet --force -d || fail "$1: git cannot clean ${clone_path}."
   echo "${clone_path}"
 }
 
@@ -142,6 +144,9 @@ require_repo() {
 # The folder of a worktree of the checkout: the worktree with this path, folder name or branch.
 worktree_folder() {
   local branch="" checkout_path="$1" line path="" wanted="$2"
+  if [[ -d "${wanted}" ]]; then
+    wanted="$(realpath "${wanted}")"
+  fi
   while IFS= read -r line; do
     case "${line}" in
     "worktree "*) path="${line#worktree }" ;;
