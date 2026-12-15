@@ -19,6 +19,8 @@ cached_clone() {
     mkdir -p "${REPOS_CACHE_PATH}"
     git clone --quiet -- "${url}" "${clone_path}" >&2 || fail "$1: git cannot clone ${url}."
   fi
+  # repo.toml can give a new url to a project.
+  git -C "${clone_path}" remote set-url origin "${url}"
   git -C "${clone_path}" fetch --quiet origin || fail "$1: git cannot fetch ${url}."
   # check-repos runs this function where set -e does not stop it.
   git -C "${clone_path}" checkout --quiet --force --detach origin/HEAD \
@@ -91,18 +93,25 @@ repo_folder() {
   echo "${checkout_path}"
 }
 
-# The names of the projects, one on each line, in the order of the names.
+# The names of the projects, one on each line, in the order of the names. Fails without a project.
+# Take them in an assignment: set -e does not see the failure of a process substitution.
 repo_names() {
-  repos_config '.repos // {} | keys | .[]' | LC_ALL=C sort
+  local names
+  names="$(repos_config '.repos // {} | keys | .[]' | LC_ALL=C sort)"
+  if [[ -z "${names}" ]]; then
+    fail "No project in ${REPOS_CONFIG_PATH}/repo.toml."
+  fi
+  echo "${names}"
 }
 
 # The project of a checkout or of one of its worktrees: the project whose path has the same git
 # folder. Empty when repo.toml does not know it.
 repo_of_folder() {
-  local checkout_path common name
+  local checkout_path common name names
   common="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
     || fail "$1 is not in a git repository."
-  for name in $(repo_names); do
+  names="$(repo_names)"
+  for name in ${names}; do
     checkout_path="$(repo_checkout "${name}")"
     if [[ -n "${checkout_path}" && -d "${checkout_path}" ]] \
       && [[ "$(git -C "${checkout_path}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" == "${common}" ]]; then
@@ -143,16 +152,16 @@ require_repo() {
 
 # The folder of a worktree of the checkout: the worktree with this path, folder name or branch.
 worktree_folder() {
-  local branch="" checkout_path="$1" line path="" wanted="$2"
+  local branch="" checkout_path="$1" line path="" wanted="$2" wanted_path="$2"
   if [[ -d "${wanted}" ]]; then
-    wanted="$(realpath "${wanted}")"
+    wanted_path="$(realpath "${wanted}")"
   fi
   while IFS= read -r line; do
     case "${line}" in
     "worktree "*) path="${line#worktree }" ;;
     "branch refs/heads/"*) branch="${line#branch refs/heads/}" ;;
     "")
-      if [[ "${path}" == "${wanted}" || "${path##*/}" == "${wanted}" || "${branch}" == "${wanted}" ]]; then
+      if [[ "${path}" == "${wanted_path}" || "${path##*/}" == "${wanted}" || "${branch}" == "${wanted}" ]]; then
         echo "${path}"
         return
       fi

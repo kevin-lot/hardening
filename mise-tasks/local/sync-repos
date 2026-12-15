@@ -20,7 +20,7 @@ sync_folder() {
 }
 
 main() {
-  local checkout_path force="" folder_path="" name
+  local all_names checkout_path force="" folder_path="" name
   local -a names=()
   require_local
   while (($# > 0)); do
@@ -42,11 +42,13 @@ main() {
     esac
   done
   if [[ -n "${folder_path}" ]]; then
-    sync_folder "$(repo_of_folder "${folder_path}")" "${folder_path}" "${force}"
+    name="$(repo_of_folder "${folder_path}")"
+    sync_folder "${name}" "${folder_path}" "${force}"
     return
   fi
   if ((${#names[@]} == 0)); then
-    mapfile -t names < <(repo_names)
+    all_names="$(repo_names)"
+    mapfile -t names <<<"${all_names}"
   fi
   for name in "${names[@]}"; do
     checkout_path="$(repo_checkout "${name}")"

@@ -447,10 +447,40 @@ test_control_tower_checks_a_clone() {
   commit_on_main "${project_path}" "chore: bad format"
   output="$(run_tower "${config_path}" check-repos 2>&1 || true)"
   assert_reports "${output}" "not in the format of shfmt" "The check fails in: remote."
+  # The clone follows the url of repo.toml.
+  printf '[repos.remote]\nurl = "file://%s/"\n' "${project_path}" >"${config_path}/repo.toml"
+  run_tower "${config_path}" check-repos >/dev/null 2>&1 || true
+  if [[ "$(git -C "${TESTS_PATH}/cache/hardening/repos/remote" remote get-url origin)" != "file://${project_path}/" ]]; then
+    echo "FAIL: the clone keeps the old url" >&2
+    exit 1
+  fi
   # A clone that git cannot move stops the check of the project: the lock of its index stops git.
   touch "${TESTS_PATH}/cache/hardening/repos/remote/.git/index.lock"
   output="$(run_tower "${config_path}" check-repos 2>&1 || true)"
   assert_reports "${output}" "git cannot move" "The check fails in: remote."
+}
+
+# A list of projects that yq cannot read, or with no project, stops each task.
+test_control_tower_fails_without_a_list() {
+  local config_path content output task
+  config_path="$(mktemp -d "${TESTS_PATH}/tower.XXXXXX")"
+  for content in '[repos.demo\n' '# No project.\n'; do
+    # The content is a format of printf.
+    # shellcheck disable=SC2059
+    printf "${content}" >"${config_path}/repo.toml"
+    for task in check-repos list-repos sync-repos; do
+      if run_tower "${config_path}" "${task}" >/dev/null 2>&1; then
+        echo "FAIL: ${task} passes with the list ${content}" >&2
+        exit 1
+      fi
+    done
+  done
+  # A folder without git is not a checkout to sync.
+  printf '[repos.demo]\nurl = "https://example.invalid/demo.git"\n' >"${config_path}/repo.toml"
+  mkdir "${config_path}/notes"
+  output="$(run_tower "${config_path}" sync-repos --path "${config_path}/notes" 2>&1 || true)"
+  assert_reports "${output}" "is not in a git repository"
+  assert_missing "${config_path}/notes/mise.local.toml"
 }
 
 test_control_tower_finds_the_languages() {
@@ -490,6 +520,12 @@ test_control_tower_finds_the_project_of_a_worktree() {
   fi
   if [[ "$(cd "${project_path}" && run_in "${project_path}" worktree_folder "${project_path}" "../${project_path##*/}-x/")" != "${project_path}-x" ]]; then
     echo "FAIL: the worktree of a relative path" >&2
+    exit 1
+  fi
+  # A folder of the current directory with the name of the branch does not hide the branch.
+  mkdir -p "${project_path}/feat/x"
+  if [[ "$(cd "${project_path}" && run_in "${project_path}" worktree_folder "${project_path}" feat/x)" != "${project_path}-x" ]]; then
+    echo "FAIL: a folder hides the branch" >&2
     exit 1
   fi
   if run_in "${project_path}" worktree_folder "${project_path}" missing 2>/dev/null; then

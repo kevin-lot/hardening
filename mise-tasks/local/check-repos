@@ -23,7 +23,7 @@ check_repo() {
 }
 
 main() {
-  local name
+  local all_names name
   local -a failed=() names=()
   while (($# > 0)); do
     case "$1" in
@@ -36,7 +36,8 @@ main() {
     esac
   done
   if ((${#names[@]} == 0)); then
-    mapfile -t names < <(repo_names)
+    all_names="$(repo_names)"
+    mapfile -t names <<<"${all_names}"
   fi
   # One project after the other: a failure does not stop the check of the next project.
   for name in "${names[@]}"; do

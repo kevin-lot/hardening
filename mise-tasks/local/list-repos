@@ -23,10 +23,11 @@ repo_line() {
 }
 
 main() {
-  local name
+  local name names
+  names="$(repo_names)"
   {
     printf '%s\t%s\t%s\n' PROJECT FOLDER LANGUAGES
-    for name in $(repo_names); do
+    for name in ${names}; do
       repo_line "${name}"
     done
   } | column --table --separator $'\t'
