@@ -9,7 +9,8 @@ check: [hardening:audit]
 # Dependency audit
 
 The dependencies in the lock files have no known advisory.
-`mise run hardening:audit` runs osv-scanner on each lock file of the project.
+`mise run local:hardening:audit` runs osv-scanner on each lock file of the project. In
+Hardening, the task is `hardening:audit`.
 The CI runs it for each pull request and for each release.
 
 An advisory with no fix is accepted in `osv-scanner.toml`, at the root, with a

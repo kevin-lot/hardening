@@ -47,7 +47,7 @@ jobs:
           # Only the tool of this task: without it, `mise run` installs all the tools of mise.toml.
           MISE_ENABLE_TOOLS: osv-scanner
         name: Audit
-        run: mise run hardening:audit
+        run: mise run local:hardening:audit
     timeout-minutes: 10
 
   check:
@@ -119,8 +119,9 @@ jobs:
   `contents: read`. A push to `main` starts `release.yml`, which calls this file.
 - The jobs `audit`, `check`, `package` and `check-all-jobs`, with these names. The ruleset of
   `main` needs `check-all-jobs`.
-- `audit` runs `mise run hardening:audit`, and installs only its tool, with `MISE_ENABLE_TOOLS`. The
-  version of osv-scanner is in Hardening, not in the `mise.toml` of the project.
+- `audit` runs `mise run local:hardening:audit`, and installs only its tool, with
+  `MISE_ENABLE_TOOLS`. The version of osv-scanner is in the copy of the task, from Hardening, not in
+  the `mise.toml` of the project.
 - `check` runs `mise run local:check`, the same command as on a computer. The checks are in the
   task, not in the workflow.
 - `package` runs `mise run local:package`. The task writes the files of the release in `dist/`, and
