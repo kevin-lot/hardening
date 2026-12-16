@@ -162,6 +162,10 @@ The copies in the projects have the same path.
   already use TOML for mise and Cargo.
 - One list of the projects only in `repo.local.toml`: the list in git gives each computer the
   URLs.
+- Keep the `git::` include for the tasks that the CI runs: the project then has the tasks
+  `hardening:*` again, and the CI runs the last commit of Hardening, not the reviewed copy.
+- Copy the libraries of the tasks in a folder of the project: more files to keep in step, for three
+  tasks. One file for each task is enough.
 
 ## Consequences
 
@@ -171,4 +175,6 @@ The copies in the projects have the same path.
   Hardening: `local:hardening:audit`, `local:hardening:create-tag` and
   `local:hardening:create-release`. Hardening checks their rules from its own folder.
 - `local:hardening:update` needs `HARDENING_DIR`: in the CI, the task stops with a message.
+- `hardening:prompt` works on Hardening only. The prompts reach a project later, from the CI of
+  Hardening (roadmap).
 - A new file to write in the projects goes in `tasks/lib/sync.sh`, with its check.
