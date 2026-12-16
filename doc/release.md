@@ -1,11 +1,11 @@
 # Release a project
 
-Each commit of `main` gets a tag and a GitHub release. The workflow `release.yml` makes them:
-`mise run hardening:prompt align-workflows --model opus` adds it to the project.
+Each commit of `main` gets a tag and a GitHub release. The workflow `release.yml` makes them. Its
+model is `prompts/align-workflows/models/release.md`.
 
 ## The version
 
-`hardening:create-tag` reads the Conventional Commits since the last tag: the title of each squash
+`local:hardening:create-tag` reads the Conventional Commits since the last tag: the title of each squash
 commit, and the commits that its body lists. The highest level wins.
 
 | Commit | `v1.2.3` becomes |
@@ -16,8 +16,8 @@ commit, and the commits that its body lists. The highest level wins.
 
 ## The files
 
-`local:package`, a task of the project, writes the files in `dist/`. `hardening:create-release` puts
-all of them in the release. It fails when `dist/` is empty.
+`local:package`, a task of the project, writes the files in `dist/`.
+`local:hardening:create-release` puts all of them in the release. It fails when `dist/` is empty.
 
 ## The first release
 

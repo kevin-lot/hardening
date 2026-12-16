@@ -12,11 +12,13 @@ Install the tools with `mise install`, then run all the checks with `mise run lo
 
 ## Test a change in a project
 
-Write the path of this checkout in the `mise.local.toml` of the project. Do not commit this file.
+The tasks of the control tower use the code of this checkout.
 
-```toml
-[task_config]
-includes = ["mise-tasks", "/path/to/hardening/tasks", "/path/to/hardening/tasks-rust"]
+```bash
+# Check the project with the rules of this checkout. It changes no file.
+mise run local:check-repos --repo <project>
+# Write the rules and the tasks of this checkout in a checkout of the project.
+mise run local:sync-repos --path /path/to/project
 ```
 
 ## Update ktlint
