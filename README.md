@@ -3,52 +3,32 @@
 Hardening makes projects stricter. It gives the rules and the tools that
 check them, one tool for each language.
 
-Each file of [prompts/apply-guidelines/rules/](prompts/apply-guidelines/rules/) is one rule, with
+Each file of [.claude/rules/hardening/](.claude/rules/hardening/) is one rule, with
 its tools, its fix and its exceptions. The other docs are in [doc/DOC.md](doc/DOC.md).
 
 ## Use it
 
-1. In the `mise.toml` of the project, include the tasks of Hardening and the
-   folder of each language to check: `tasks-dart`, `tasks-kotlin` or
-   `tasks-rust`. Keep `mise-tasks`: `includes` replaces the default folders
-   of mise.
+Hardening works on the projects from its own folder: the projects do not include it.
 
-   ```toml
-   [settings]
-   # The git:: includes are experimental in mise.
-   experimental = true
-
-   [task_config]
-   includes = [
-     "mise-tasks",
-     "git::https://github.com/kevin-lot/hardening.git//tasks",
-     "git::https://github.com/kevin-lot/hardening.git//tasks-rust",
-   ]
-   ```
-
-   The project always uses the last commit of `main`.
-2. Run `mise run hardening:fix-code`. In a Kotlin project, it also writes a
-   block in `.editorconfig`.
-3. Put the tasks of the project in `mise-tasks/local/`. Run
-   `mise run hardening:check-code` in the task `local:check`, for the CI too.
+1. Add the project to `repo.toml`, and its folder on this computer to `repo.local.toml`.
+2. Run `mise run local:sync-repos --repo <project>`. It writes the rules in
+   `.claude/rules/hardening/` and the tasks `local:hardening:*` in the project. Commit them.
+3. Run `mise run local:fix-repos --repo <project>`, then `mise run local:check-repos`.
 
 The tools do not check generated files: `GENERATED`, `DO NOT EDIT` or `DO NOT MODIFY` in a comment
 of the first 10 lines, `*.g.dart`, and the Kotlin files of `build/generated/`.
 
-`mise run hardening:audit` looks for the advisories of the dependencies. In the
-CI, `hardening:create-tag` and `hardening:create-release` make a release for
-each commit of `main`: see [doc/release.md](doc/release.md).
+`mise run local:hardening:audit` looks for the advisories of the dependencies of the project. In
+the CI, `local:hardening:create-tag` and `local:hardening:create-release` make a release for each
+commit of `main`: see [doc/release.md](doc/release.md).
 
-`mise tasks` lists all the tasks. To remove Hardening, remove its includes and
-its block in `.editorconfig`.
-
-## Check all the projects
-
-`repo.toml` lists the projects, and `repo.local.toml` gives their folder on this computer. Run
-`mise run local:check-repos` in Hardening to check them all. See the control tower in
-[doc/DOC.md](doc/DOC.md).
+To remove Hardening from a project, remove the files of the sync and its block in `.gitignore`.
+The control tower is in [doc/DOC.md](doc/DOC.md).
 
 ## Use it with Claude
+
+`hardening:prompt` works on the checkout where it runs: for now, on Hardening only. A project does
+not include Hardening anymore, so the prompts reach it later, from the CI of Hardening.
 
 ```bash
 # Bring the project closer to the rules, in a pull request.

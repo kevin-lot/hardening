@@ -1,4 +1,4 @@
-//! The names of rule named-exit (prompts/apply-guidelines/rules/named-exit.md).
+//! The names of rule named-exit (.claude/rules/hardening/named-exit.md).
 
 /// Names an exit with an error.
 pub(crate) trait OrError: Sized {

@@ -1,4 +1,4 @@
-/// Checks the rule prompts/apply-guidelines/rules/order-dart.md of Hardening for the kinds
+/// Checks the rule .claude/rules/hardening/order-dart.md of Hardening for the kinds
 /// of declarations.
 library;
 

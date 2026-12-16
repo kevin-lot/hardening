@@ -56,7 +56,7 @@ jobs:
           MISE_TASK_RUN_AUTO_INSTALL: false
         id: tag
         name: Create the tag
-        run: mise run hardening:create-tag
+        run: mise run local:hardening:create-tag
     timeout-minutes: 5
 
   # The same checks and packages as in the pull request, on the tagged commit.
@@ -88,7 +88,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MISE_TASK_RUN_AUTO_INSTALL: false
         name: Create the release
-        run: mise run hardening:create-release
+        run: mise run local:hardening:create-release
     timeout-minutes: 10
 ```
 
@@ -96,7 +96,7 @@ jobs:
 
 - The top of the file: the trigger, `concurrency` with its queue, `MISE_LOCKED` and `permissions`.
 - The jobs `create-tag`, `ci` and `create-release`, with these names.
-- The release has all the files of the artifacts `dist-*`. `hardening:create-release` writes its
+- The release has all the files of the artifacts `dist-*`. `local:hardening:create-release` writes its
   notes and chooses the latest release.
 
 ## Different in each project

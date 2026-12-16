@@ -29,10 +29,13 @@ the strict part.
 
 ## The control tower
 
-- Remove the `git::` includes from the projects. Then decide how their CI runs the checks of
-  Hardening.
+- Decide how the CI of a project checks the rules: the projects have no include of Hardening, and
+  only the copies of `audit`, `create-tag` and `create-release` run in their CI.
 - Fix a project without a checkout: a clone in the CI that commits the fixes, pushes a branch and
   opens a pull request.
+- Run the prompts on a project from the CI of Hardening: check out the project, run
+  `local:sync-repos` on it, run Claude with the prompt, and open a pull request. Until then,
+  `hardening:prompt` works on Hardening only.
 
 ## The GitHub settings
 
