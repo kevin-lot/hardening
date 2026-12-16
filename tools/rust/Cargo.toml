@@ -2,7 +2,7 @@
 name = "order-check"
 version = "0.0.0"
 edition = "2024"
-description = "Checks the order of the Rust code (.claude/rules/hardening/order-rust.md): a development tool"
+description = "Checks the order of the Rust code (prompts/apply-guidelines/rules/order-rust.md): a development tool"
 publish = false
 rust-version = "1.100"
 

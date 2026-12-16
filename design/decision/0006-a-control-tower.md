@@ -102,19 +102,23 @@ They are tasks of Hardening, so they are in `mise-tasks/local/` (rule `project-t
 - A file that had a change before stays out of the commit. The task names it when the fix changed
   it.
 
-### The rules in Hardening
+### The rules and their copies
 
-The rules are in `.claude/rules/hardening/` of Hardening, the folder of the rules of Claude Code.
-The copies in the projects have the same path.
+The source of the rules is `prompts/apply-guidelines/rules/`. Their copies are in
+`.claude/rules/hardening/` of each project, the folder of the rules of Claude Code.
 
+- Hardening is a project of `repo.toml` too. `local:sync-repos` writes its copies of the rules and of
+  the tasks, as in the other projects. Its `languages` are in `repo.toml`: its code is in `tools/`,
+  not at the root.
+- The `local:check` of Hardening checks its copies: a change of a rule without a new sync fails.
+- The prompt `apply-guidelines` holds the rules: it works on a checkout without copies, for example
+  in the CI of Hardening.
 - Claude Code reads the key `paths` of a rule and ignores the other keys. It loads a rule when it
   reads or writes a file of its `paths`. A file without `paths` loads at the start of a session.
 - `hardening.md` is the guide of the rules and of their levels. It has no `paths`.
-- The prompt `apply-guidelines` tells Claude to read this folder. It does not hold the rules.
 - The sub-folder `hardening/` tells who owns the files. The rules of a project go next to it.
 - A copy, not a link: Claude Code loads a link to a folder outside the project only after an
   approval, and then without the rules that have `paths`.
-- `local:sync-repos` refuses to write in Hardening: its rules are the source.
 
 ### The files that `local:sync-repos` writes
 
@@ -174,6 +178,8 @@ The copies in the projects have the same path.
 - The projects have no `git::` include of Hardening. Their CI runs the copies of the tasks of
   Hardening: `local:hardening:audit`, `local:hardening:create-tag` and
   `local:hardening:create-release`. Hardening checks their rules from its own folder.
+- Each project has the rules in `.claude/rules/hardening/`, Hardening too: a global `CLAUDE.md`
+  does not need to point to them.
 - `local:hardening:update` needs `HARDENING_DIR`: in the CI, the task stops with a message.
 - `hardening:prompt` works on Hardening only. The prompts reach a project later, from the CI of
   Hardening (roadmap).

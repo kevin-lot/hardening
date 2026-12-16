@@ -3,7 +3,7 @@
 The design docs are listed in `design/INDEX.md`. Read the decisions there before you change the
 managed blocks or the prompts, and the roadmap before you add a tool rule.
 
-- A new rule is a new file in `.claude/rules/hardening/`, from `design/rule-template.md`.
+- A new rule is a new file in `prompts/apply-guidelines/rules/`, from `design/rule-template.md`.
   Do not list the rules in another file.
 - The doc comment of a tool rule names its rule file. The `check` list of the rule file names the
   tool rule.

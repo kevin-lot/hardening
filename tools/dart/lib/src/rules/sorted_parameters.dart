@@ -1,4 +1,4 @@
-/// Checks the rule .claude/rules/hardening/order-dart.md of Hardening for named
+/// Checks the rule prompts/apply-guidelines/rules/order-dart.md of Hardening for named
 /// parameters.
 library;
 
