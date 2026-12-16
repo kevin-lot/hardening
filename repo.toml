@@ -1,11 +1,14 @@
 # The projects of the control tower (decision 0006). repo.local.toml, which git ignores, gives the
 # keys of this computer: path, the checkout of the project, and languages, to replace the languages
-# that Hardening finds. A key of repo.local.toml replaces the same key here.
+# that Hardening finds. A key of repo.local.toml replaces the same key here. check = false keeps a
+# project out of local:check-repos.
 
-# Hardening checks itself and has the copies of its rules. Its code is in tools/, not at the root.
+# Hardening has the copies of its rules. Its code is in tools/, not at the root. Its own local:check
+# checks it: the tests and the tools of Hardening hold the comments that turn a rule off, as text.
 [repos.hardening]
 url = "https://github.com/kevin-lot/hardening.git"
 languages = ["dart", "kotlin", "rust"]
+check = false
 
 [repos.gitkree]
 url = "https://github.com/kevin-lot/gitkree.git"

@@ -21,6 +21,12 @@ mise run local:check-repos --repo <project>
 mise run local:sync-repos --path /path/to/project
 ```
 
+## Change a rule
+
+The source of the rules is `prompts/apply-guidelines/rules/`. After a change, run
+`mise run local:hardening:update`: it writes the copies of Hardening again. `mise run local:check`
+fails when a copy is not as the sync writes it.
+
 ## Update ktlint
 
 Change its version in the three places together: `mise.toml`, `tools/kotlin/build.gradle.kts` and

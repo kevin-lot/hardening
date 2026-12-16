@@ -126,6 +126,11 @@ repo_value() {
   NAME="$1" KEY="$2" repos_config '.repos[strenv(NAME)][strenv(KEY)] // ""'
 }
 
+# Whether local:check-repos checks the project: the key check is not false.
+repo_is_checked() {
+  [[ "$(NAME="$1" repos_config '.repos[strenv(NAME)].check == false')" != true ]]
+}
+
 # Runs a yq expression on repo.toml, with the keys of repo.local.toml over it.
 repos_config() {
   local file

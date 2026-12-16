@@ -5,6 +5,8 @@ managed blocks or the prompts, and the roadmap before you add a tool rule.
 
 - A new rule is a new file in `prompts/apply-guidelines/rules/`, from `design/rule-template.md`.
   Do not list the rules in another file.
+- After a change of a rule or of a copied task, run `mise run local:hardening:update`: it writes the
+  copies of Hardening again, in `.claude/rules/hardening/` and `mise-tasks/local/hardening/`.
 - The doc comment of a tool rule names its rule file. The `check` list of the rule file names the
   tool rule.
 - Each tool rule has tests: one good and one bad example at least, and one for each exception.

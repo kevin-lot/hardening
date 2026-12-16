@@ -458,6 +458,10 @@ test_control_tower_checks_a_clone() {
   touch "${TESTS_PATH}/cache/hardening/repos/remote/.git/index.lock"
   output="$(run_tower "${config_path}" check-repos 2>&1 || true)"
   assert_reports "${output}" "git cannot move" "The check fails in: remote."
+  # check = false keeps the project out of the check.
+  printf 'check = false\n' >>"${config_path}/repo.toml"
+  output="$(run_tower "${config_path}" check-repos 2>&1)"
+  assert_reports "${output}" "remote: skipped, check = false"
 }
 
 # A list of projects that yq cannot read, or with no project, stops each task.

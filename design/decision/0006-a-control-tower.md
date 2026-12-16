@@ -111,6 +111,8 @@ The source of the rules is `prompts/apply-guidelines/rules/`. Their copies are i
   the tasks, as in the other projects. Its `languages` are in `repo.toml`: its code is in `tools/`,
   not at the root.
 - The `local:check` of Hardening checks its copies: a change of a rule without a new sync fails.
+- `check = false` keeps Hardening out of `local:check-repos`: its tests and its tools hold, as
+  text, the comments that turn a rule off. Its own `local:check` checks it.
 - The prompt `apply-guidelines` holds the rules: it works on a checkout without copies, for example
   in the CI of Hardening.
 - Claude Code reads the key `paths` of a rule and ignores the other keys. It loads a rule when it
