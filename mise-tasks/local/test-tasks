@@ -484,6 +484,8 @@ test_control_tower_fails_without_a_list() {
   # Hardening holds the source of the copies.
   output="$(run_tower "${config_path}" sync-repos --path "${REPO_PATH}" 2>&1 || true)"
   assert_reports "${output}" "is Hardening"
+  # Its rules have no mark: the check of the copies does not compare them.
+  run_in "${REPO_PATH}" check_synced_files
 }
 
 test_control_tower_finds_the_languages() {

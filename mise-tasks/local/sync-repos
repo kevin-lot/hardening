@@ -12,10 +12,8 @@ source "${HARDENING_PATH}/tasks/lib/sync.sh"
 
 # Writes the files of Hardening in a checkout. The user reviews them, then commits them.
 sync_folder() {
-  local folder_git folder_path="$2" force="$3" hardening_git languages name="$1"
-  folder_git="$(git -C "${folder_path}" rev-parse --path-format=absolute --git-common-dir)"
-  hardening_git="$(git -C "${HARDENING_PATH}" rev-parse --path-format=absolute --git-common-dir)"
-  if [[ "${folder_git}" == "${hardening_git}" ]]; then
+  local folder_path="$2" force="$3" languages name="$1"
+  if is_hardening "${folder_path}"; then
     fail "${folder_path} is Hardening: its rules are the source of the copies."
   fi
   languages="$(project_languages "${name}" "${folder_path}")"
