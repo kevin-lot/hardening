@@ -59,14 +59,16 @@ mise_lock_findings() {
 }
 
 # The tasks in git that the project gives without the group local, one on each line.
-# mise gives the list: a sourced file that is not executable is not a task.
+# mise gives the list: a sourced file that is not executable is not a task. The task hardening:update
+# that the control tower writes is a task of Hardening.
 project_task_findings() {
   local found name source tasks
   tasks="$(mise --cd "${PROJECT_PATH}" tasks ls --hidden --json --no-global)" || fail "mise does not list the tasks of the project."
   found="$(yq --input-format=json --output-format=tsv \
     '[.[] | select(.name | test("^local:") | not) | [.source, .name]]' <<<"${tasks}")" || fail "yq does not read the tasks of the project."
   while IFS=$'\t' read -r source name; do
-    if [[ -n "${source}" ]] && git -C "${PROJECT_PATH}" ls-files --error-unmatch -- "${source}" >/dev/null 2>&1; then
+    if [[ -n "${source}" ]] && git -C "${PROJECT_PATH}" ls-files --error-unmatch -- "${source}" >/dev/null 2>&1 \
+      && ! { [[ "${name}" == hardening:update ]] && has_sync_mark "${source}"; }; then
       echo "  ${source#"${PROJECT_PATH}/"}: ${name}"
     fi
   done <<<"${found}"

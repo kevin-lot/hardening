@@ -27,6 +27,13 @@ the strict part.
 - It reads the repeated review findings and proposes a new rule with its
   tests.
 
+## The control tower
+
+- Remove the `git::` includes from the projects. Then decide how their CI runs the checks of
+  Hardening.
+- Fix a project without a checkout: a clone in the CI that commits the fixes, pushes a branch and
+  opens a pull request.
+
 ## The GitHub settings
 
 Run `hardening:audit-github` on a schedule. The weekly agent cannot do it: the token of the CI

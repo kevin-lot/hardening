@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+#MISE description="Check each project of repo.toml with the rules of Hardening, or the projects of --repo"
+set -euo pipefail
+
+# shellcheck source=tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../tasks/lib/common.sh"
+# shellcheck source=tasks/lib/repos.sh
+source "${HARDENING_PATH}/tasks/lib/repos.sh"
+
+# Checks a project in its folder. It runs in a subshell of an if, where set -e does not stop it:
+# each step stops it with its status. mise trusts the configuration of a clone of the cache for
+# this check only.
+check_repo() {
+  local folder_path languages name="$1" trusted="${MISE_TRUSTED_CONFIG_PATHS:-}"
+  folder_path="$(repo_folder "${name}")" || return 1
+  languages="$(project_languages "${name}" "${folder_path}")" || return 1
+  echo "hardening: ${name}: ${folder_path} (languages: ${languages:-none})"
+  if [[ "${folder_path}" == "${REPOS_CACHE_PATH}/"* ]]; then
+    trusted="${folder_path}${trusted:+:${trusted}}"
+  fi
+  export HARDENING_LANGUAGES="${languages}" MISE_TRUSTED_CONFIG_PATHS="${trusted}"
+  run_task "${folder_path}" "${HARDENING_PATH}/tasks/hardening/check-code"
+}
+
+main() {
+  local all_names name
+  local -a failed=() names=()
+  while (($# > 0)); do
+    case "$1" in
+    --repo)
+      require_repo "${2:-}"
+      names+=("$2")
+      shift 2
+      ;;
+    *) fail "Unknown argument $1. Give --repo <name>, or nothing for all the projects." ;;
+    esac
+  done
+  if ((${#names[@]} == 0)); then
+    all_names="$(repo_names)"
+    mapfile -t names <<<"${all_names}"
+  fi
+  # One project after the other: a failure does not stop the check of the next project.
+  for name in "${names[@]}"; do
+    if ! (check_repo "${name}"); then
+      failed+=("${name}")
+    fi
+  done
+  if ((${#failed[@]} == 0)); then
+    echo "hardening: each project passes the check: ${names[*]}."
+    return
+  fi
+  fail "The check fails in: ${failed[*]}."
+}
+
+main "$@"

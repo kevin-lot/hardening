@@ -5,5 +5,6 @@
 - [decision/0003-tasks-from-a-git-include.md](decision/0003-tasks-from-a-git-include.md)
 - [decision/0004-a-release-for-each-commit.md](decision/0004-a-release-for-each-commit.md)
 - [decision/0005-sign-in-the-ci.md](decision/0005-sign-in-the-ci.md)
+- [decision/0006-a-control-tower.md](decision/0006-a-control-tower.md)
 - [roadmap.md](roadmap.md)
 - [rule-template.md](rule-template.md)

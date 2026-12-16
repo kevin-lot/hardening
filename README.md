@@ -42,6 +42,12 @@ each commit of `main`: see [doc/release.md](doc/release.md).
 `mise tasks` lists all the tasks. To remove Hardening, remove its includes and
 its block in `.editorconfig`.
 
+## Check all the projects
+
+`repo.toml` lists the projects, and `repo.local.toml` gives their folder on this computer. Run
+`mise run local:check-repos` in Hardening to check them all. See the control tower in
+[doc/DOC.md](doc/DOC.md).
+
 ## Use it with Claude
 
 ```bash

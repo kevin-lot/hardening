@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#MISE description="Show each project of repo.toml, its folder and its languages"
+set -euo pipefail
+
+# shellcheck source=tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../tasks/lib/common.sh"
+# shellcheck source=tasks/lib/repos.sh
+source "${HARDENING_PATH}/tasks/lib/repos.sh"
+
+# One line of the table: the name, the folder and the languages. A project that is not on this
+# computer yet gets its languages at its first check.
+repo_line() {
+  local folder_path languages name="$1"
+  folder_path="$(repo_checkout "${name}")"
+  if [[ -z "${folder_path}" ]]; then
+    folder_path="${REPOS_CACHE_PATH}/${name}"
+  fi
+  languages="?"
+  if [[ -d "${folder_path}" ]] || [[ "$(NAME="${name}" repos_config '.repos[strenv(NAME)] | has("languages")')" == true ]]; then
+    languages="$(project_languages "${name}" "${folder_path}")"
+  fi
+  printf '%s\t%s\t%s\n' "${name}" "${folder_path}" "${languages:--}"
+}
+
+main() {
+  local name names
+  names="$(repo_names)"
+  {
+    printf '%s\t%s\t%s\n' PROJECT FOLDER LANGUAGES
+    for name in ${names}; do
+      repo_line "${name}"
+    done
+  } | column --table --separator $'\t'
+}
+
+main "$@"

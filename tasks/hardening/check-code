@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Check the managed files and the repository with the rules of Hardening, then each language that the project includes"
+#MISE description="Check the managed files, the files of the control tower and the repository with the rules of Hardening, then each language of the project"
 #MISE tools={actionlint="1.7.12", shellcheck="0.11.0", shfmt="3.15.0", yq="4.54.3", zizmor="1.33.1"}
 set -euo pipefail
 
@@ -19,6 +19,8 @@ source "${HARDENING_PATH}/tasks/lib/mise.sh"
 source "${HARDENING_PATH}/tasks/lib/rules.sh"
 # shellcheck source=tasks/lib/shell.sh
 source "${HARDENING_PATH}/tasks/lib/shell.sh"
+# shellcheck source=tasks/lib/sync.sh
+source "${HARDENING_PATH}/tasks/lib/sync.sh"
 
 # The check of each language is a task of its own folder (tasks-<language>):
 # mise installs its tools only when it runs.
@@ -31,8 +33,9 @@ main() {
   check_managed_files
   check_reasons
   check_repository
+  check_synced_files
   for language in $(languages); do
-    mise run "hardening:${language}:check-code"
+    run_language_task "${language}" check-code
   done
 }
 
