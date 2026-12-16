@@ -24,7 +24,7 @@ check_repo() {
 
 main() {
   local all_names name
-  local -a failed=() names=()
+  local -a checked=() failed=() names=()
   while (($# > 0)); do
     case "$1" in
     --repo)
@@ -41,12 +41,17 @@ main() {
   fi
   # One project after the other: a failure does not stop the check of the next project.
   for name in "${names[@]}"; do
+    if ! repo_is_checked "${name}"; then
+      echo "hardening: ${name}: skipped, check = false in repo.toml."
+      continue
+    fi
+    checked+=("${name}")
     if ! (check_repo "${name}"); then
       failed+=("${name}")
     fi
   done
   if ((${#failed[@]} == 0)); then
-    echo "hardening: each project passes the check: ${names[*]}."
+    echo "hardening: each project passes the check: ${checked[*]}."
     return
   fi
   fail "The check fails in: ${failed[*]}."

@@ -33,11 +33,6 @@ main() {
   if [[ ! -d "${prompt_path}" ]]; then
     fail "No prompt ${usage_name}. The prompts: $(find "${PROMPTS_PATH}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | paste --serial --delimiters=' ')"
   fi
-  # The prompt tells Claude to read the rules of the project: a project that has none gets no rule.
-  if grep --quiet --fixed-strings '.claude/rules/hardening/' "${prompt_path}/prompt.md" \
-    && [[ ! -f "${PROJECT_PATH}/.claude/rules/hardening/hardening.md" ]]; then
-    fail "The project has no rules of Hardening. In Hardening, run mise run local:sync-repos --path ${PROJECT_PATH}."
-  fi
   text="$(prompt_text "${prompt_path}")"
   if [[ -n "${usage_save_prompt:-}" ]]; then
     printf '%s\n' "${text}" >"${usage_save_prompt}"

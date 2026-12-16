@@ -13,7 +13,12 @@ only: git ignores it. A key of `repo.local.toml` replaces the same key of `repo.
 [repos.my-app]
 path = "~/dev/my-app"      # The checkout of the project on this computer.
 languages = ["dart"]       # Optional: replaces the languages that Hardening finds.
+check = false              # Optional: local:check-repos skips the project.
 ```
+
+Hardening is in the list too. The sync writes its copies of the rules and of the tasks, as in the
+other projects. `check = false` keeps it out of `local:check-repos`: its own `local:check` checks
+it, the copies too.
 
 Hardening finds the languages from the files at the root of the project: `Cargo.toml` for Rust,
 `pubspec.yaml` for Dart, `settings.gradle.kts`, `build.gradle.kts`, `settings.gradle` or

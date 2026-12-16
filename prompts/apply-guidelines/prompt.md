@@ -1,7 +1,7 @@
 # Hardening
 
-The rules of Hardening are the files of `.claude/rules/hardening/` in this project. They apply to
-this project: read them all, `hardening.md` first.
+The rules of Hardening come after this text. They apply to this project. `hardening.md`, one of
+them, tells how to read them and what their levels mean.
 
 ## Goal
 
@@ -16,15 +16,16 @@ can decide. You find the rest, because you understand the code.
   small enough for a review. The next run does the rest. If the project already follows the rules,
   change nothing.
 
-In the two cases, `mise run local:check` passes: it runs the tests, and the rules
-that a tool can check. If it already failed before your change, add no new finding.
+In the two cases, `mise run local:check` passes: it runs the checks and the tests of the project.
+If it already failed before your change, add no new finding.
 
 ## How to work
 
 Read the rules, then look at the project. Start with what protects it the most, and with what no
 tool finds: the rules with `check: []`, and the parts of the other rules that need to understand
-the code. `mise run hardening:fix-code` does the automatic fixes. Do not use it in Hardening
-itself.
+the code. In the folder of Hardening, `mise run local:fix-repos --repo <project>` does the
+automatic fixes, and `mise run local:check-repos --repo <project>` checks the rules that a tool can
+check.
 
 Before you finish, read your diff again like a reviewer. Is each comment short, in English, and does
 it tell why? Does each order that is not alphabetical have a reason?

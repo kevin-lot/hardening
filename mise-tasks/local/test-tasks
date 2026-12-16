@@ -458,6 +458,10 @@ test_control_tower_checks_a_clone() {
   touch "${TESTS_PATH}/cache/hardening/repos/remote/.git/index.lock"
   output="$(run_tower "${config_path}" check-repos 2>&1 || true)"
   assert_reports "${output}" "git cannot move" "The check fails in: remote."
+  # check = false keeps the project out of the check.
+  printf 'check = false\n' >>"${config_path}/repo.toml"
+  output="$(run_tower "${config_path}" check-repos 2>&1)"
+  assert_reports "${output}" "remote: skipped, check = false"
 }
 
 # A list of projects that yq cannot read, or with no project, stops each task.
@@ -481,11 +485,6 @@ test_control_tower_fails_without_a_list() {
   output="$(run_tower "${config_path}" sync-repos --path "${config_path}/notes" 2>&1 || true)"
   assert_reports "${output}" "is not in a git repository"
   assert_missing "${config_path}/notes/mise.local.toml"
-  # Hardening holds the source of the copies.
-  output="$(run_tower "${config_path}" sync-repos --path "${REPO_PATH}" 2>&1 || true)"
-  assert_reports "${output}" "is Hardening"
-  # Its rules have no mark: the check of the copies does not compare them.
-  run_in "${REPO_PATH}" check_synced_files
 }
 
 test_control_tower_finds_the_languages() {
@@ -1125,7 +1124,7 @@ test_prompt_needs_a_model_or_a_file() {
 }
 
 test_prompt_puts_the_goal_first() {
-  local name output output_path="${TESTS_PATH}/prompt.md" project_path prompt_path
+  local name output_path="${TESTS_PATH}/prompt.md" prompt_path
   for prompt_path in "${REPO_PATH}"/prompts/*/; do
     name="$(basename "${prompt_path}")"
     usage_name="${name}" usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
@@ -1135,14 +1134,10 @@ test_prompt_puts_the_goal_first() {
     fi
     assert_contains "${output_path}" "## Goal"
   done
+  # The prompt holds the rules: it needs no copy in the project.
   usage_name=apply-guidelines usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
-  assert_contains "${output_path}" ".claude/rules/hardening/"
-  # A project without the rules of Hardening gets no prompt that tells Claude to read them.
-  project_path="$(new_project)"
-  output="$(MISE_PROJECT_ROOT="${project_path}" usage_name=apply-guidelines usage_save_prompt="${output_path}.2" \
-    "${REPO_PATH}/tasks/hardening/prompt" 2>&1 || true)"
-  assert_reports "${output}" "The project has no rules of Hardening"
-  assert_missing "${output_path}.2"
+  assert_contains "${output_path}" "## Levels of the rules"
+  assert_contains "${output_path}" "# No else"
   usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
   assert_contains "${output_path}" "# Model: the dependency agent"
   if usage_name=missing usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt" 2>/dev/null; then

@@ -1,0 +1,44 @@
+---
+id: mise-lock
+level: SECURITY
+languages: [repository]
+paths: ["mise.toml", "mise.lock"]
+check: [hardening:check-code]
+---
+
+# mise lock
+
+Take the tool versions from `mise.toml` only, on the computer and in the
+CI. A project with a `mise.toml` has a `mise.lock` in git. The CI installs the
+tools with the lock: each step of `jdx/mise-action` gets `MISE_LOCKED: "1"`
+from its `env`, the `env` of its job or the `env` of the workflow.
+
+## Reason
+
+`mise.lock` keeps the checksum and the download URL of each tool. With
+`MISE_LOCKED`, the CI installs only the files of the lock. Do not set
+`locked = true` in `mise.toml`: mise then also locks the global tools of
+each computer, and they are not in the lock.
+
+## Fix
+
+1. Write the lock: `mise lock`. It also locks the tools of the task folders
+   of Hardening that the project includes. Run it again when the tools of
+   Hardening change.
+2. Add `mise.lock` to git.
+3. In each workflow that uses `jdx/mise-action`, set `MISE_LOCKED: "1"` in
+   the `env` of the workflow. `hardening:check-code` reports each step without
+   it.
+4. A gh aw workflow: `hardening:check-code` reads the compiled `.lock.yml`, and
+   reports the source `.md` first. Set `MISE_LOCKED: "1"` in the `env` of the
+   frontmatter, or of the `jdx/mise-action` step in its `steps`. Then
+   compile it again: `gh aw compile`.
+
+## Exceptions
+
+None. To turn the check off, write `mise-lock` in `HARDENING_SKIP`, in the
+`[env]` of `mise.toml`, with a reason on the line above.
+
+## When in doubt
+
+Ask the user when `mise lock` cannot find a checksum for a tool.
