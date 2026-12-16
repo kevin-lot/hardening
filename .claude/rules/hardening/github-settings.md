@@ -2,7 +2,7 @@
 id: github-settings
 level: SECURITY
 languages: [repository]
-paths: []
+paths: [".github/**"]
 check: [hardening:audit-github]
 ---
 

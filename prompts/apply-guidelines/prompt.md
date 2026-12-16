@@ -1,6 +1,7 @@
 # Hardening
 
-The rules of Hardening come after this text. They apply to this project.
+The rules of Hardening are the files of `.claude/rules/hardening/` in this project. They apply to
+this project: read them all, `hardening.md` first.
 
 ## Goal
 
@@ -39,14 +40,3 @@ in the pull request.
 
 - Do not change the behaviour of the code to follow a rule.
 - Do not merge without the yes of the user.
-
-## Levels of the rules
-
-Each rule has a level:
-
-- `SECURITY`: obey the rule. Only the native configuration of the project
-  can turn it off, with a reason.
-- `HARD_STYLE`: obey the rule. Only the native configuration of the project
-  can turn it off, with a reason.
-- `SOFT_STYLE`: obey the rule, but the `CLAUDE.md` of the project can
-  change it.

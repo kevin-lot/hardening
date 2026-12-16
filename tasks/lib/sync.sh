@@ -88,21 +88,15 @@ rule_applies() {
   return 1
 }
 
-# A rule with the mark in its front matter: Claude Code reads the paths of the front matter.
+# A rule with the mark after its front matter, or first without one: Claude Code reads the front
+# matter, and its docs give no rule for a comment in it.
 rule_copy() {
-  MARK="${SYNC_MARK}" awk 'NR == 1 && $0 == "---" { print; print "# " ENVIRON["MARK"]; next } { print }' "$1"
-}
-
-# The rules of this folder, for Claude.
-rules_guide() {
-  # The backticks are text of the guide, not commands.
-  # shellcheck disable=SC2016
-  printf '%s\n' "<!-- ${SYNC_MARK} -->" '# Hardening' '' \
-    'The rules of this folder come from Hardening. They apply to this project.' '' \
-    '- Do not change them: `mise run hardening:update` writes them again from Hardening.' \
-    '- `mise run hardening:check-code` checks the rules that a tool can check.' \
-    '- `mise run hardening:fix-code` applies the automatic fixes.' \
-    '- `HARDENING_DIR`, in `mise.local.toml`, is the folder of Hardening on this computer.'
+  MARK="${SYNC_MARK}" awk '
+    NR == 1 && $0 != "---" { print "<!-- " ENVIRON["MARK"] " -->" }
+    { print }
+    NR == 1 && $0 == "---" { front = 1; next }
+    front && $0 == "---" { front = 0; print "<!-- " ENVIRON["MARK"] " -->" }
+  ' "$1"
 }
 
 # Shows each difference between the files of the project and the expected files. Fails when there
@@ -172,18 +166,18 @@ write_local_settings() {
   mise set --file "$1/mise.local.toml" "HARDENING_DIR=${HARDENING_PATH}"
 }
 
-# Writes the files of the control tower in the folder: the rules for Claude, their guide, the task
+# Writes the files of the control tower in the folder: the rules for Claude and their guide, the task
 # hardening:update and the block of .gitignore. With force, a copy replaces a file of the project.
 write_synced_files() {
-  local file_path folder_path="$1" force="$2" rule_path rules_path wanted="hardening.md"
+  local file_path folder_path="$1" force="$2" rule_path rules_path wanted=""
   rules_path="${folder_path}/${SYNC_RULES_FOLDER}"
-  for rule_path in "${HARDENING_PATH}"/prompts/apply-guidelines/rules/*.md; do
-    if rule_applies "${rule_path}"; then
+  for rule_path in "${HARDENING_PATH}/${SYNC_RULES_FOLDER}"/*.md; do
+    # The guide has no languages: it applies to each project.
+    if [[ "${rule_path##*/}" == hardening.md ]] || rule_applies "${rule_path}"; then
       place_copy "${rules_path}/${rule_path##*/}" "$(rule_copy "${rule_path}")" "${force}"
       wanted="${wanted} ${rule_path##*/}"
     fi
   done
-  place_copy "${rules_path}/hardening.md" "$(rules_guide)" "${force}"
   # A copy of a rule that does not apply anymore goes away.
   while IFS= read -r -d '' file_path; do
     if ! in_list "${file_path##*/}" "${wanted}" && has_sync_mark "${file_path}"; then

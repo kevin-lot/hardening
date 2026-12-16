@@ -3,7 +3,7 @@
 Hardening makes projects stricter. It gives the rules and the tools that
 check them, one tool for each language.
 
-Each file of [prompts/apply-guidelines/rules/](prompts/apply-guidelines/rules/) is one rule, with
+Each file of [.claude/rules/hardening/](.claude/rules/hardening/) is one rule, with
 its tools, its fix and its exceptions. The other docs are in [doc/DOC.md](doc/DOC.md).
 
 ## Use it
