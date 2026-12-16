@@ -16,6 +16,10 @@ languages = ["dart"]       # Optional: replaces the languages that Hardening fin
 check = false              # Optional: local:check-repos skips the project.
 ```
 
+Hardening is in the list too. The sync writes its copies of the rules and of the tasks, as in the
+other projects. `check = false` keeps it out of `local:check-repos`: its own `local:check` checks
+it, the copies too.
+
 Hardening finds the languages from the files at the root of the project: `Cargo.toml` for Rust,
 `pubspec.yaml` for Dart, `settings.gradle.kts`, `build.gradle.kts`, `settings.gradle` or
 `build.gradle` for Kotlin.
