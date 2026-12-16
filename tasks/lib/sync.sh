@@ -214,7 +214,7 @@ write_local_settings() {
 # Writes the files of the control tower in the folder: the rules for Claude and their guide, the tasks
 # of local:hardening and the block of .gitignore. With force, a copy replaces a file of the project.
 write_synced_files() {
-  local folder_path="$1" force="$2" rule_path rules_path task task_path tasks_path wanted=""
+  local content folder_path="$1" force="$2" rule_path rules_path task task_path tasks_path wanted=""
   rules_path="${folder_path}/${SYNC_RULES_FOLDER}"
   for rule_path in "${HARDENING_PATH}/${SYNC_RULES_FOLDER}"/*.md; do
     # The guide has no languages: it applies to each project.
@@ -227,7 +227,9 @@ write_synced_files() {
   tasks_path="${folder_path}/${SYNC_TASKS_FOLDER}"
   place_copy "${tasks_path}/update" "$(update_task)" "${force}"
   for task in ${SYNC_TASKS}; do
-    place_copy "${tasks_path}/${task}" "$(task_copy "${HARDENING_PATH}/tasks/hardening/${task}")" "${force}"
+    # An assignment, so that set -e stops on a library that task_copy cannot copy.
+    content="$(task_copy "${HARDENING_PATH}/tasks/hardening/${task}")"
+    place_copy "${tasks_path}/${task}" "${content}" "${force}"
   done
   remove_old_copies "${tasks_path}" "update ${SYNC_TASKS}"
   for task_path in "${tasks_path}"/*; do
