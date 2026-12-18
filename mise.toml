@@ -3,7 +3,9 @@
 [tools]
 # Lint of the GitHub workflows and of the shell scripts (mise run local:check).
 actionlint = "1.7.12"
-flutter = "3.50.1-stable"
+# Its Dart builds and tests tools/dart (mise run local:check). Flutter, not Dart alone: a later
+# rule on the types needs `pub get` in a Flutter project, and only Flutter has its packages.
+flutter = "3.50.3-stable"
 # Runs the Kotlin tool of tools/kotlin/ (mise run local:check).
 java = "temurin-25"
 # Builds and runs the Kotlin tool and its tests from their sources (mise run local:check).
