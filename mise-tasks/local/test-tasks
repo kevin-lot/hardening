@@ -84,7 +84,9 @@ new_release_project() {
   # The false gh expands its arguments, not this script.
   # shellcheck disable=SC2016
   printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >>gh.log' 'if [[ "$2 $3" == "view v"* ]]; then' \
-    '  cat release.txt' 'elif [[ "$2" == view ]]; then' '  cat latest.txt' 'fi' >"${project_path}/bin/gh"
+    '  cat release.txt' 'elif [[ "$2" == view ]]; then' '  cat latest.txt' \
+    'elif [[ "$1" == api && "$2" == */commits/* ]]; then' '  git rev-parse "${2##*/}^{commit}"' 'fi' \
+    >"${project_path}/bin/gh"
   chmod +x "${project_path}/bin/gh"
   commit_on_main "${project_path}" "chore: first commit"
   git -C "${project_path}" tag "$1"
@@ -502,11 +504,11 @@ test_control_tower_takes_this_checkout_for_hardening() {
 # The latest release is the highest one that is public: a higher tag can have no release.
 test_create_release_chooses_the_latest() {
   local project_path
-  project_path="$(new_release_project v1.9.0)"
+  project_path="$(new_release_project v1.10.0)"
   mkdir "${project_path}/dist"
   touch "${project_path}/dist/a.rpm" "${project_path}/release.txt"
   commit_on_main "${project_path}" "feat: a"
-  git -C "${project_path}" tag v1.10.0
+  git -C "${project_path}" tag v1.9.0
   echo v1.8.0 >"${project_path}/latest.txt"
   run_release_task "${project_path}" create-release v1.9.0
   assert_contains "${project_path}/gh.log" "release create v1.9.0 dist/a.rpm --generate-notes --latest=true"
@@ -549,6 +551,11 @@ test_create_release_needs_its_tag() {
     assert_reports "${output}" "'${tag}' is not a release tag."
   done
   assert_missing "${project_path}/gh.log"
+  # A tag of another commit would get the files of this build.
+  commit_on_main "${project_path}" "fix: a"
+  output="$(run_release_task "${project_path}" create-release v1.2.3 2>&1 || true)"
+  assert_reports "${output}" "v1.2.3 does not name this commit."
+  assert_not_contains "${project_path}/gh.log" "release create"
 }
 
 # The first tag, the message of the commit, then the tag that comes next. The two long messages

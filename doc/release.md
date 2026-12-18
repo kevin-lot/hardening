@@ -22,7 +22,7 @@ Only this task chooses the tag. `release.yml` gives the version to `local:packag
 
 `local:package`, a task of the project, writes the files in `dist/`.
 `generated:hardening:create-release` puts all of them in the release. It fails when `dist/` is
-empty.
+empty, or when the tag does not name the commit of the build.
 
 ## The first release
 

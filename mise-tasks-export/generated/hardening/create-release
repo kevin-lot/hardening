@@ -37,6 +37,10 @@ main() {
   if ((${#files[@]} == 0)); then
     fail "No file in dist/. The packages of the release go there."
   fi
+  # The release gets the files of this build, so its tag must name this commit.
+  if [[ "$(gh api "repos/{owner}/{repo}/commits/${tag}" --jq=.sha)" != "$(git rev-parse HEAD)" ]]; then
+    fail "${tag} does not name this commit. Give the output tag of generated:hardening:create-tag."
+  fi
   # A build that runs again does not change a public release.
   if is_published "${tag}"; then
     echo "hardening: the release ${tag} exists."
