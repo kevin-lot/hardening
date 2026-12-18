@@ -47,6 +47,18 @@ assert_reports() {
   done
 }
 
+# check_synced_files with a copy that stops on a bad source of Hardening. Give it to run_in: the
+# libraries come first.
+check_with_a_bad_source() {
+  # check_synced_files calls it.
+  # shellcheck disable=SC2329
+  write_synced_files() {
+    touch "$1/partial"
+    fail "a bad source"
+  }
+  check_synced_files
+}
+
 # Commits with the message in a project of new_release_project, and moves origin/main.
 commit_on_main() {
   local project_path="$1"
@@ -556,6 +568,9 @@ test_create_release_needs_its_tag() {
   output="$(run_release_task "${project_path}" create-release v1.2.3 2>&1 || true)"
   assert_reports "${output}" "v1.2.3 does not name this commit."
   assert_not_contains "${project_path}/gh.log" "release create"
+  # An error of gh is not a tag of another commit.
+  output="$(run_release_task "${project_path}" create-release v9.9.9 2>&1 || true)"
+  assert_reports "${output}" "gh cannot read the commit of v9.9.9."
 }
 
 # The first tag, the message of the commit, then the tag that comes next. The two long messages
@@ -974,7 +989,7 @@ test_project_tasks_take_the_task_of_the_tower() {
   git -C "${project_path}" add .
   run_in "${project_path}" check_project_tasks
   # The path of a project can have a link: mise gives the real path of the copies.
-  ln -s "${project_path}" "${project_path}-link"
+  ln --symbolic "${project_path}" "${project_path}-link"
   run_in "${project_path}-link" check_project_tasks
   # A task out of the group local is a finding, also a generated one.
   mkdir -p "${project_path}/mise-tasks/hardening"
@@ -1348,6 +1363,12 @@ test_sync_copies_the_tasks_of_the_ci() {
     echo "FAIL: the blank lines between the libraries of a copied task" >&2
     exit 1
   fi
+  # A last line without a newline stays in the copy.
+  printf '#!/usr/bin/env bash\nmain "$@"' >"${TESTS_PATH}/last-line-task"
+  if [[ "$(run_in "${project_path}" task_copy "${TESTS_PATH}/last-line-task" | tail --lines=1)" != 'main "$@"' ]]; then
+    echo "FAIL: the copy of a task loses its last line without a newline" >&2
+    exit 1
+  fi
   # The blank lines of the task stay: a heredoc can hold two of them.
   printf '#!/usr/bin/env bash\ncat <<EOF\na\n\n\nb\nEOF\n' >"${TESTS_PATH}/blank-task"
   if [[ "$(run_in "${project_path}" task_copy "${TESTS_PATH}/blank-task" | sed --quiet '4,7p')" != $'a\n\n\nb' ]]; then
@@ -1382,16 +1403,7 @@ test_sync_check_finds_a_change() {
   HARDENING_LANGUAGES=rust run_in "${project_path}" check_synced_files
   # A copy that stops on a bad source of Hardening leaves no temporary folder.
   mkdir "${TESTS_PATH}/check-tmp"
-  output="$(
-    cd "${project_path}"
-    export MISE_PROJECT_ROOT="${project_path}" TMPDIR="${TESTS_PATH}/check-tmp"
-    source_libraries
-    write_synced_files() {
-      touch "$1/partial"
-      fail "a bad source"
-    }
-    check_synced_files 2>&1
-  )" || true
+  output="$(TMPDIR="${TESTS_PATH}/check-tmp" run_in "${project_path}" check_with_a_bad_source 2>&1)" || true
   assert_reports "${output}" "a bad source"
   if [[ -n "$(find "${TESTS_PATH}/check-tmp" -mindepth 1)" ]]; then
     echo "FAIL: the check leaves its temporary folder" >&2
@@ -1412,6 +1424,11 @@ test_sync_check_finds_a_change() {
   if [[ "$(head --lines=1 "${rules_path}/order-dart.md")" != "---" ]] \
     || ! run_in "${project_path}" has_sync_mark "${rules_path}/order-dart.md"; then
     echo "FAIL: the mark of a rule with a long front matter" >&2
+    exit 1
+  fi
+  # The text of the mark in a line of code is not the mark: sync.sh holds it.
+  if run_in "${project_path}" has_sync_mark "${LIB_PATH}/sync.sh"; then
+    echo "FAIL: the text of the mark in a line of code is a mark" >&2
     exit 1
   fi
   # Claude Code does not read the key level: the copy tells it after the title.
@@ -1465,11 +1482,11 @@ test_sync_refuses_another_hardening() {
   git -C "${tower_path}" worktree add --detach --quiet "${tower_path}-old"
   cp --recursive "${REPO_PATH}/mise-tasks" "${REPO_PATH}/mise-tasks-export" "${REPO_PATH}/prompts-export" "${tower_path}"
   config_path="$(new_tower "hardening=${tower_path}")"
-  output="$(CI="" HARDENING_REPOS_CONFIG="${config_path}" "${tower_path}/mise-tasks/local/sync-repos" \
-    --path "${tower_path}-old" 2>&1 </dev/null)" && {
+  if output="$(CI="" HARDENING_REPOS_CONFIG="${config_path}" \
+    "${tower_path}/mise-tasks/local/sync-repos" --path "${tower_path}-old" 2>&1 </dev/null)"; then
     echo "FAIL: the sync of an old branch of Hardening passes" >&2
     exit 1
-  }
+  fi
   assert_reports "${output}" "is another checkout of Hardening"
   assert_missing "${tower_path}-old/mise-tasks"
 }

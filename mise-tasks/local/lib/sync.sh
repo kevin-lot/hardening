@@ -45,14 +45,15 @@ check_tool_index() {
   fi
 }
 
-# Whether the file is a copy of the control tower: the mark in its first 10 lines after its front
-# matter. Claude Code reads the front matter of a rule, so the mark of a rule comes after it.
+# Whether the file is a copy of the control tower: the mark as a comment line in its first 10 lines
+# after its front matter. Claude Code reads the front matter of a rule, so the mark comes after it.
+# The whole line counts: sync.sh holds the text of the mark in its code.
 has_sync_mark() {
   MARK="${SYNC_MARK}" awk '
     NR == 1 && $0 == "---" { front = 1; next }
     front { if ($0 == "---") front = 0; next }
     ++lines > 10 { exit }
-    index($0, ENVIRON["MARK"]) { found = 1; exit }
+    $0 == "# " ENVIRON["MARK"] || $0 == "<!-- " ENVIRON["MARK"] " -->" { found = 1; exit }
     END { exit !found }
   ' "$1"
 }
@@ -166,7 +167,8 @@ synced_differences() {
 # about Hardening: they stay out. One blank line comes before a library, and none at its top.
 task_copy() {
   local library line previous=""
-  while IFS= read -r line; do
+  # A last line without a newline counts too: it is often the call of main.
+  while IFS= read -r line || [[ -n "${line}" ]]; do
     # The patterns are the text of the lines, not commands.
     # shellcheck disable=SC2016
     case "${line}" in

@@ -133,8 +133,8 @@ jobs:
 - `package` runs `mise run local:package`. The task writes the files of the release in `dist/`, and
   git ignores this folder. Each artifact of the release has a name that starts with `dist-`.
 - `RELEASE_VERSION` gives the version of a release to `local:package`, and to each task that needs
-  it. The task looks for no tag. Without it, in a pull request or on a computer, the version is
-  `0.0.0`.
+  it. The task looks for no tag. When it is empty or not set, in a pull request or on a computer,
+  the version is `0.0.0`.
 - The version of each action, with its SHA. Keep the newer one: if the project is ahead, the model
   is behind.
 

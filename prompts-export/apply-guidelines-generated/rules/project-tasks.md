@@ -18,8 +18,8 @@ Each project has these tasks:
   `mise-tasks/generated/`.
 - `local:package`, when the project has a release: it writes the files of the
   release in `dist/`. Git ignores this folder. It takes the version from
-  `RELEASE_VERSION`, and looks for no git tag. Without `RELEASE_VERSION`, in a
-  pull request or on a computer, the version is `0.0.0`.
+  `RELEASE_VERSION`, and looks for no git tag. When `RELEASE_VERSION` is empty
+  or not set, in a pull request or on a computer, the version is `0.0.0`.
 
 A file that the tasks source is not a task: put it in `mise-tasks/local/lib/`,
 and do not make it executable.
