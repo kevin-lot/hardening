@@ -163,5 +163,5 @@ Never change the files under .github/ or mise-tasks/.
 ## Files next to the agent
 
 - `.gitattributes` has `.github/workflows/*.lock.yml linguist-generated=true`.
-- `.github/zizmor.yml` accepts the findings of the `.lock.yml` file only. `hardening:check-code`
+- `.github/zizmor.yml` accepts the findings of the `.lock.yml` file only. The check of Hardening
   does not run actionlint on this file.

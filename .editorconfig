@@ -2,7 +2,7 @@
 # (tools/kotlin): the rules of Hardening, then ktfmt.
 root = true
 
-# Format of the shell scripts, for the editors. hardening:check-code gives the same
+# Format of the shell scripts, for the editors. local:hardening:check-code gives the same
 # options to shfmt (rule shell).
 [mise-tasks/**]
 binary_next_line = true
