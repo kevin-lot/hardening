@@ -1,23 +1,28 @@
 # 0006. Hardening is a control tower for the projects
-- Date: 2026-12-15
+- Date: 2026-12-18
 - Status: draft
 
 ## Context
 
-Before this decision, each project pulled Hardening (decision 0003):
+Before this decision, each project pulled Hardening:
 
-- A project included the task folders of Hardening with a `git::` URL.
-- A stricter rule of Hardening made the check of each project fail at the next run. The user
-  found the failures one project after the other.
-- The rules for Claude were only in the prompts. A session that did not start from
-  `hardening:prompt` did not get them.
-- To test a change of Hardening, each project needed the includes of the local checkout in its
+- The project included the task folders of Hardening with a `git::` URL of mise, one folder for
+  each language. mise cloned the last commit of `main` of Hardening.
+- The CI of the project built the tools of Hardening and ran `hardening:check-code`. A stricter
+  rule made the CI of each project fail on the same day. The user found the failures one project
+  after the other.
+- A skill, and later the prompts, held the rules for Claude. A session that did not load them did
+  not get the rules.
+- To test a change of Hardening, each project needed the paths of the local checkout in its
   `mise.local.toml`.
+
+The project and Hardening depended on each other: Hardening wrote in the project, and the project
+read Hardening.
 
 ## Decision
 
 Hardening drives the projects. It knows the projects, checks them, fixes them and writes its
-files in them.
+files in them. A project never reads Hardening.
 
 ### The list of the projects
 
@@ -49,9 +54,13 @@ languages = ["dart"]
 | `url` | The repository to clone when the project has no `path`. |
 | `path` | The checkout of the project on this computer. |
 | `languages` | The languages to check. Without this key, Hardening finds them. |
+| `check` | `false` keeps the project out of `local:check-repos`. |
 
 - `repo.toml` is configuration, not a doc: it names the projects. They are public.
 - The tasks read the two files with yq, which reads TOML.
+- Hardening is a project of `repo.toml` too. Its code is in `tools/`, not at the root, so its
+  `languages` are in `repo.toml`. `check = false` keeps it out of `local:check-repos`: its tests
+  and its tools hold, as text, the comments that turn a rule off. Its own `local:check` checks it.
 
 ### The languages
 
@@ -63,24 +72,29 @@ Without `languages`, a file at the root of the project gives each language:
 | `pubspec.yaml` | `dart` |
 | `settings.gradle.kts`, `build.gradle.kts`, `settings.gradle`, `build.gradle` | `kotlin` |
 
-Only the root counts: the `android/` folder of a Flutter app holds Gradle files, and they are not
-Kotlin to check (decision 0002).
+Only the root counts: the `android/` folder of a Flutter app holds Gradle files. The `flutter` tool
+writes them, and they are not Kotlin to check.
 
-### The tasks of the control tower
+### The tasks of Hardening
 
-They are tasks of Hardening, so they are in `mise-tasks/local/` (rule `project-tasks`).
+All the tasks of Hardening are in `mise-tasks/local/`, and their libraries in
+`mise-tasks/local/lib/` (rule `project-tasks`).
 
 | Task | What it does |
 |---|---|
 | `local:list-repos` | It shows each project, its folder and its languages. |
-| `local:check-repos` | It runs `hardening:check-code` on each project, or on the projects of `--repo`. |
-| `local:fix-repos` | It runs `hardening:fix-code` on the projects of `--repo`, then makes a commit. |
-| `local:sync-repos` | It writes the files of Hardening in each project, or in the projects of `--repo`. |
+| `local:check-repos` | It runs `local:hardening:check-code` on each project, or on the projects of `--repo`. |
+| `local:fix-repos` | It runs `local:hardening:fix-code` on the projects of `--repo`, then makes a commit. |
+| `local:sync-repos` | It writes the copies of Hardening in each project, or in the projects of `--repo`. |
+| `local:hardening:check-code`, `local:hardening:fix-code` | The check and the fix of a project: the copies, the repository, then the task of each language. |
+| `local:hardening:<language>:check-code`, `local:hardening:<language>:fix-code` | The check and the fix of one language. |
+| `local:hardening:prompt <name>` | It runs Claude with a prompt (see "The prompts"). |
+| `local:hardening:audit-github` | It reads the GitHub settings of a repository, and changes nothing. |
 
-- The tasks run the tasks of `tasks/` and `tasks-<language>/` from their files, with the tools of
-  their `#MISE tools=` headers (`mise exec`). The project needs no include.
-- `HARDENING_LANGUAGES` gives the languages to these tasks. When it is not set, `languages()`
-  reads the includes, as before.
+- `HARDENING_LANGUAGES` gives the languages to the code tasks. The tasks of the control tower set
+  it.
+- A task runs the task of a language from its file, with the tools of its `#MISE tools=` header
+  (`mise exec`). The project needs no tool of Hardening.
 
 ### A project without a `path`
 
@@ -88,10 +102,9 @@ They are tasks of Hardening, so they are in `mise-tasks/local/` (rule `project-t
   to the last commit, then checks it. mise trusts the configuration of this clone for the check
   only.
 - `local:fix-repos` stops, and `local:sync-repos` skips the project: the clone is not the work of
-  the user. A fix in
-  the CI comes later.
+  the user.
 
-### The fix
+### The fix on this computer
 
 - `local:fix-repos` writes on the current branch of a checkout of the project. It does not make a
   worktree and does not change the branch.
@@ -102,101 +115,147 @@ They are tasks of Hardening, so they are in `mise-tasks/local/` (rule `project-t
 - A file that had a change before stays out of the commit. The task names it when the fix changed
   it.
 
-### The folders prompts-export/ and mise-tasks-export/
+### The copies
 
-These two folders hold only what the sync copies into the projects. A folder whose name ends with
-`generated` has the same name in a project: the reader of the project sees that Hardening writes
-it.
+Two folders of Hardening hold only what the sync copies into the projects. A folder whose name ends
+with `generated` has the same name in a project: the reader of the project sees that Hardening
+writes it.
 
-- `mise-tasks-export/` holds the tasks that the sync copies, in `generated/hardening/`, and their
-  libraries, in `generated/lib/`. The sync writes the copies in `mise-tasks/generated/hardening/` of
-  the projects.
-- `prompts-export/` holds the prompts whose files go into the projects. The rules of the prompt
-  `apply-guidelines-generated` are in its folder `rules/`. Another set of rules to copy is another
-  folder `prompts-export/<name>-generated/`.
+| Source in Hardening | Copy in each project | Content |
+|---|---|---|
+| `prompts-export/apply-guidelines-generated/rules/<rule>.md` | `.claude/rules/apply-guidelines-generated/<rule>.md` | The rules of the languages of the project, for Claude. |
+| `mise-tasks-export/generated/hardening/<task>` | `mise-tasks/generated/hardening/<task>` | `audit`, `create-tag` and `create-release`, the tasks of Hardening that the CI of the project runs. |
 
-- The copy of a task holds the content of its libraries. `base.sh` holds only what these tasks
-  use, so a copy has no code of the other tasks of Hardening. `common.sh` sources it.
-- Hardening gets the same copies as the other projects, at the same paths.
-
-### The rules and their copies
-
-The source of the rules is `prompts-export/apply-guidelines-generated/rules/`. Their copies are in
-`.claude/rules/apply-guidelines-generated/` of each project, the folder of the rules of Claude Code.
-
-- Hardening is a project of `repo.toml` too. `local:sync-repos` writes its copies of the rules and of
-  the tasks, as in the other projects. Its `languages` are in `repo.toml`: its code is in `tools/`,
-  not at the root.
-- The `local:check` of Hardening checks its copies: a change of a rule without a new sync fails.
-- `check = false` keeps Hardening out of `local:check-repos`: its tests and its tools hold, as
-  text, the comments that turn a rule off. Its own `local:check` checks it.
-- The prompt `apply-guidelines-generated` does not hold the rules: Claude Code loads the copies of
-  the project. `local:hardening:prompt` does not read the folder `rules/` of a prompt.
-- Claude Code reads the key `paths` of a rule and ignores the other keys. It loads a rule when it
-  reads or writes a file of its `paths`. A file without `paths` loads at the start of a session.
-- Each copy of a rule tells its level after its title: Claude Code does not read the key `level`.
-- The sub-folder `hardening/` tells who owns the files. The rules of a project go next to it.
+- `mise-tasks-export/generated/` has the tree of `mise-tasks/` of a project: the tasks in
+  `hardening/`, their libraries in `lib/`. The copy of a task is one file: the content of each
+  library replaces the line that sources it. `base.sh` holds only what these tasks use, so a copy
+  has no code of the other tasks of Hardening.
+- The copied tasks are `generated:hardening:audit`, `generated:hardening:create-tag` and
+  `generated:hardening:create-release`. `local/` stays for the tasks of the project, and
+  `generated/` for the copies of Hardening.
+- Another set of rules to copy is another folder `prompts-export/<name>-generated/rules/`.
+- Hardening gets the same copies as the other projects, at the same paths. The sync has no special
+  case for it.
+- Claude Code loads the rules of `.claude/rules/`. It reads the key `paths` of a rule and ignores
+  the other keys: it loads a rule when it reads or writes a file of its `paths`. So each copy tells
+  its level after its title.
 - A copy, not a link: Claude Code loads a link to a folder outside the project only after an
   approval, and then without the rules that have `paths`.
 
-### The files that `local:sync-repos` writes
-
-| File | Content | In git |
-|---|---|---|
-| `.claude/rules/apply-guidelines-generated/<rule>.md` | A copy of each rule for the languages of the project, with `paths` for Claude. | yes |
-| `mise-tasks/generated/hardening/<task>` | A copy, as one file, of the tasks of Hardening that the CI runs: `audit`, `create-tag` and `create-release`. | yes |
+### The sync
 
 - A copy has a mark in its first 10 lines after the front matter: `GENERATED by the Hardening
-  project. DO NOT EDIT.` It names no task, command or path of Hardening. In a
-  rule it is an HTML comment after the front matter, because Claude Code reads the front matter
-  first. In a task it is the second line. The task replaces a copy with this mark.
-- A file with the same name and no mark belongs to the project. The task shows the diff and asks
-  before it replaces the file. `--force` replaces it without a question. Without a terminal, the
-  task stops.
+  project. DO NOT EDIT.` It names no task, command or path of Hardening. In a rule, it is an HTML
+  comment after the front matter. In a task, it is the second line.
+- The sync replaces a file with this mark. A file with the same name and no mark belongs to the
+  project: the sync shows the diff and asks before it replaces the file. `--force` replaces it
+  without a question. Without a terminal, the sync stops.
 - A copy that Hardening does not give anymore, or a rule that does not apply anymore, goes away.
-- A copied task is one file: the content of each library replaces the line that sources it. The
-  project needs no folder of libraries.
-- The task writes no other file. Hardening writes the copies again: a project does not run the
-  sync, and it does not need the path of Hardening.
-- The copied tasks are in `mise-tasks/generated/hardening/`. Their names start with `generated:`, as
-  the rule `project-tasks` asks: `local/` stays for the tasks of the project, and `generated/` for
-  the copies of Hardening. `hardening` tells where they come from.
+- The sync writes no other file. A project does not run the sync, and it does not need the path of
+  Hardening.
+- `local:hardening:check-code` fails when a copy is not as the sync writes it, when a copied task
+  is not executable, or when a copy that Hardening does not give anymore stays.
 
-### The checks of the written files
+### Two levels of check
 
-`hardening:check-code` fails, in a project that has the files of `local:sync-repos`, when:
+| Level | Where | Tools | Stops a pull request of the project |
+|---|---|---|---|
+| Simple | The CI of the project | The native tools: the compiler, the tests, and the linter or the formatter that the project chooses | yes |
+| Strict | The control tower | The tools of Hardening, with its rules, and an agent | no: it opens a pull request |
 
-- a copy is not as `local:sync-repos` writes it, or a copied task is not executable;
-- a copy that Hardening does not give anymore stays.
+- The CI of the project does not need Hardening. A clone of the project alone passes its check.
+- The CI of a project never runs a tool of Hardening: no `order-check`, no shellcheck, shfmt,
+  actionlint or zizmor, no check of the copies.
+- A rule of Hardening does not stop a pull request of the project. A bad change can go into `main`:
+  the next pass of the control tower fixes it.
+- The strict code passes the simple check (decision 0007), so the pull request of the control tower
+  passes the CI of the project.
+
+### The control tower in the CI of Hardening
+
+A scheduled workflow of Hardening does the strict level on each project of `repo.toml`:
+
+1. It checks out the project.
+2. `local:sync-repos` writes the new copies.
+3. `local:fix-repos` applies the fixes of the tools of Hardening.
+4. An agent of gh aw, with the prompt `apply-guidelines-generated`, does what no tool does.
+5. `mise run local:check` of the project must pass. When it fails, the control tower opens no pull
+   request.
+6. It opens a pull request in the project. When its pull request is still open, it updates the same
+   branch.
+
+- The token can write in each project: `contents: write` and `pull-requests: write`. A GitHub App
+  is preferred to a personal access token: its tokens are short, and each repository gives its
+  access. The user creates it.
+- On this computer, `mise run local:check-repos` and `mise run local:fix-repos` do the same work.
+
+### The prompts
+
+- A prompt is a folder. `prompts/<name>/` stays in Hardening. `prompts-export/<name>-generated/`
+  also has files that the sync copies, in `rules/`.
+- Its name is a verb and an object: what Claude does.
+
+  | Folder | What Claude does |
+  |---|---|
+  | `prompts/align-design-and-doc` | It makes `design/` and `doc/` true, then opens a pull request. |
+  | `prompts/align-workflows` | It makes the GitHub Actions workflows follow the models of Hardening, then opens a pull request. |
+  | `prompts-export/apply-guidelines-generated` | It brings the project closer to the rules, then opens a pull request. With another task, it applies the rules only to the code of this task. |
+
+- `prompt.md` gives the goal, the result and the limits. It does not give a list of steps: the
+  projects are different, and Claude chooses how to work. The user reviews the pull request.
+- `local:hardening:prompt <name>` joins the `*.md` files of the folder: first the files of the
+  folder, then the files of its subfolders, each level in the order of the names. It does not read
+  `rules/`: Claude Code loads the copies of the project.
+  - `--model <model>`: an interactive session of Claude, that starts with the prompt. Outside a
+    terminal, the task fails: Claude does not ask to trust the folder there.
+  - `--save-prompt <file>`: the task writes the prompt to the file, and does not run Claude. In a
+    gh aw workflow, the workflow gives the model.
+  - `--model` and `--save-prompt` exclude each other, and one of them is required: without
+    `--model`, Claude takes the model of the settings of each person.
+
+### The plugin of Dart
+
+`dart analyze` loads a plugin only from `analysis_options.yaml`, with a `path:`. The path of
+Hardening is different on each computer, so the file in git cannot give it. Thus the Dart tasks
+write the plugin only while they run:
+
+1. They write the block `plugins` of Hardening between the marks `>>> hardening` and
+   `<<< hardening` in `analysis_options.yaml`, with the absolute path of `tools/dart`.
+2. They run the analyzer.
+3. They remove the block. A `trap` on `EXIT` removes it also after an interruption.
+
+- Before step 1, the check fails when the file has the marks: a block from an interruption must
+  not go into a commit.
+- `check_dart_canary` fails when the plugin does not load. Thus a missing plugin is not a silent
+  pass.
 
 ## Other options
 
+- The `git::` include of mise: the project reads Hardening, and the CI runs the last commit of
+  `main`, not the reviewed copy. A stricter rule makes each CI fail on the same day.
+- A git submodule: a person must run `git submodule update` after each pull, and each CI must
+  fetch it.
+- A gate in the CI of the project: a reusable workflow of Hardening, pinned at a commit. It stops a
+  bad pull request, but the project reads Hardening again, each project must change the commit for
+  each new rule, and its CI installs the tools of Hardening.
+- A gate and the control tower together: the costs of the two.
+- A task in the project that runs the sync, with the path of Hardening in `mise.local.toml`: the
+  project then reads Hardening. Hardening is the only one to write the copies.
 - A link from the project to the folder of Hardening: it works only on the computer of the user,
   not in a session of Claude in the cloud.
-- The size of the diff to decide when to ask before a replacement: a limit of size is arbitrary.
-  The mark tells who wrote the file.
-- A new worktree for each fix: the user wants the fix in the work in progress.
+- Copy the libraries of the tasks in a folder of the project: more files to keep in step, for three
+  tasks.
+- `exported` in place of `generated`: the mark of a copy already says `GENERATED`, and the sync
+  changes the files, it does not only copy them.
 - YAML for the list of the projects: it has traps (`no` and `on` are booleans), and the projects
   already use TOML for mise and Cargo.
-- One list of the projects only in `repo.local.toml`: the list in git gives each computer the
-  URLs.
-- Keep the `git::` include for the tasks that the CI runs: the project then has the tasks
-  `hardening:*` again, and the CI runs the last commit of Hardening, not the reviewed copy.
-- A task in the project that runs the sync, with the path of Hardening in `mise.local.toml`: the
-  project then pulls from Hardening. Hardening pushes the copies, and it is the only one to write
-  them.
-- Copy the libraries of the tasks in a folder of the project: more files to keep in step, for three
-  tasks. One file for each task is enough.
 
 ## Consequences
 
 - To add a project, add its URL to `repo.toml`, and its `path` to `repo.local.toml`.
 - A stricter rule runs on all the projects with `mise run local:check-repos`, before its merge.
-- The projects have no `git::` include of Hardening. Their CI runs the copies of the tasks of
-  Hardening: `generated:hardening:audit`, `generated:hardening:create-tag` and
-  `generated:hardening:create-release`. Hardening checks their rules from its own folder.
-- Each project has the rules in `.claude/rules/apply-guidelines-generated/`, Hardening too: a global
-  `CLAUDE.md` does not need to point to them.
-- `hardening:prompt` works on Hardening only. The prompts reach a project later, from the CI of
-  Hardening (roadmap).
-- A new task to copy into the projects goes in `mise-tasks-export/generated/hardening/`.
+- A new task to copy into the projects goes in `mise-tasks-export/generated/hardening/`, and its
+  library in `mise-tasks-export/generated/lib/`.
+- A new rule is a new file in `prompts-export/apply-guidelines-generated/rules/`.
+- A project without the copies gets them at the next sync. It removes by hand its old `git::`
+  includes and its old folders of copies.

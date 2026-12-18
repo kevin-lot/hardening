@@ -30,7 +30,7 @@ cached_clone() {
 }
 
 # The languages of the files at the root of the folder. Only the root counts: the android/ folder
-# of a Flutter app holds Gradle files (decision 0002).
+# of a Flutter app holds Gradle files (decision 0006).
 detect_languages() {
   local file folder_path="$1"
   local -a found=()

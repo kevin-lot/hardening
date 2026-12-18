@@ -13,11 +13,11 @@ Before this decision, a rule named its tools:
 - Its text, for example "`order-check` reports each `if let`" or "Run `mise run
   hardening:fix-code`".
 
-Since decision 0007, Hardening runs its tools on the projects. A project does not have
+Since decision 0006, Hardening runs its tools on the projects. A project does not have
 `order-check`, the Kotlin tool or the Dart plugin. So the copy named tools that did not exist in
 the project. Claude could not run them, and the text was noise.
 
-Decision 0001 made `check: []` the mark of a rule without a tool. This part of 0001 is replaced.
+`check: []` marked a rule without a tool.
 
 ## Decision
 
@@ -73,7 +73,7 @@ names a rule that does not exist.
 - A new rule has no key `check`. The template does not have it.
 - A new check has the marker of its rule, below its doc comment. Without the marker, the index
   shows `none` for the rule.
-- `mise run local:sync-repos --repo hardening` writes the index again after a change of a marker or of a
-  rule.
+- `mise run local:sync-repos --repo hardening` writes the index again after a change of a marker or
+  of a rule.
 - The exceptions of a rule still name the keys of the project: `HARDENING_SKIP`,
   `HARDENING_KOTLIN_EXCLUDE`, `HARDENING_SHELL_EXCLUDE`. To move them to `repo.toml` is open.
