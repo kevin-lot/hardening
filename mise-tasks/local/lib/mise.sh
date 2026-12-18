@@ -1,5 +1,5 @@
 # The rules mise-lock and project-tasks.
-# A task sources it after common.sh.
+# A task sources it after common.sh and sync.sh.
 # shellcheck shell=bash
 
 # Fails when the tools of mise are not locked: mise.lock in git, and
@@ -61,15 +61,16 @@ mise_lock_findings() {
 }
 
 # The tasks in git that the project gives without the group local, one on each line. A copy of
-# Hardening in the group generated is not a finding. mise gives the list: a sourced file that is not
-# executable is not a task.
+# Hardening in its folder of copies is not a finding: check_synced_files checks this folder. mise
+# gives the list: a sourced file that is not executable is not a task.
 project_task_findings() {
-  local found name source tasks
+  local file_path found name source tasks
   tasks="$(mise --cd "${PROJECT_PATH}" tasks ls --hidden --json --no-global)" || fail "mise does not list the tasks of the project."
   found="$(yq --input-format=json --output-format=tsv \
     '[.[] | select(.name | test("^local:") | not) | [.source, .name]]' <<<"${tasks}")" || fail "yq does not read the tasks of the project."
   while IFS=$'\t' read -r source name; do
-    if [[ "${name}" == generated:* && -n "${source}" ]] && has_sync_mark "${source}"; then
+    file_path="${source#"${PROJECT_PATH}/"}"
+    if [[ "${file_path%/*}" == "${SYNC_TASKS_FOLDER}" ]] && has_sync_mark "${source}"; then
       continue
     fi
     if [[ -n "${source}" ]] && git -C "${PROJECT_PATH}" ls-files --error-unmatch -- "${source}" >/dev/null 2>&1; then

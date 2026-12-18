@@ -117,9 +117,9 @@ All the tasks of Hardening are in `mise-tasks/local/`, and their libraries in
 
 ### The copies
 
-Two folders of Hardening hold only what the sync copies into the projects. A folder whose name ends
-with `generated` has the same name in a project: the reader of the project sees that Hardening
-writes it.
+Two folders of Hardening hold only what the sync copies into the projects. A prompt there keeps its
+`prompt.md` in Hardening: the sync copies only its `rules/`. A folder whose name ends with
+`generated` has the same name in a project: the reader of the project sees that Hardening writes it.
 
 | Source in Hardening | Copy in each project | Content |
 |---|---|---|

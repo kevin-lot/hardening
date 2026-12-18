@@ -122,7 +122,8 @@ level_text() {
 # The copy of a rule: the mark after the front matter, and the text of its level after its title.
 rule_copy() {
   local level
-  level="$(level_text "$(yq --front-matter=extract '.level // ""' "$1")" "$1")"
+  # Bash turns off set -e in a command substitution, so the copy stops here on a bad level.
+  level="$(level_text "$(yq --front-matter=extract '.level // ""' "$1")" "$1")" || return
   MARK="${SYNC_MARK}" LEVEL="${level}" awk '
     { print }
     NR == 1 && $0 == "---" { front = 1; next }
@@ -157,7 +158,7 @@ synced_differences() {
 
 # A task of mise-tasks-export/ as one file, with the mark after its first line. The content of each
 # library of mise-tasks-export/generated/lib replaces the line that sources it: the project needs no
-# folder of libraries.
+# folder of libraries. The comments at the top of a library speak about Hardening: they stay out.
 task_copy() {
   local library line
   while IFS= read -r line; do
@@ -167,7 +168,7 @@ task_copy() {
     '# shellcheck source='*) ;;
     'source "$(dirname "${BASH_SOURCE[0]}")/../lib/'*'.sh"')
       library="${line##*/}"
-      grep --invert-match --line-regexp '# shellcheck shell=bash' "${HARDENING_PATH}/${SYNC_TASKS_SOURCE}/generated/lib/${library%\"}"
+      awk 'body { print; next } /^#/ { next } { body = 1 } NF { print }' "${HARDENING_PATH}/${SYNC_TASKS_SOURCE}/generated/lib/${library%\"}"
       ;;
     'source '*) fail "${1##*/} sources a file that local:sync-repos cannot copy: ${line}" ;;
     *) printf '%s\n' "${line}" ;;

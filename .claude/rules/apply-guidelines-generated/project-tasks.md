@@ -28,8 +28,8 @@ and do not make it executable.
 ## Reason
 
 The name of a task tells where its code is: `local:` in the project,
-`hardening:` in Hardening. A project cannot hide a task of Hardening. A
-person and the CI run the same commands in each project.
+`generated:` for the copies of Hardening. A project cannot hide a task of
+Hardening. A person and the CI run the same commands in each project.
 
 ## Fix
 

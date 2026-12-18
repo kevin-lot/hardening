@@ -6,9 +6,9 @@ sync, the copies or the prompts, and the roadmap before you add a tool rule.
 - A new rule is a new file in `prompts-export/apply-guidelines-generated/rules/`, from
   `design/rule-template.md`. Do not list the rules in another file.
 - The tasks of Hardening are in `mise-tasks/local/` and their libraries in `mise-tasks/local/lib/`.
-- `prompts-export/` and `mise-tasks-export/` hold only what the sync copies into the projects. The
-  name of a folder that ends with `generated` is its name in a project too. Hardening is a project
-  too: it gets the same copies.
+- `prompts-export/` and `mise-tasks-export/` hold only what the sync copies into the projects, and
+  the `prompt.md` of a prompt whose `rules/` the sync copies. The name of a folder that ends with
+  `generated` is its name in a project too. Hardening is a project too: it gets the same copies.
 - After a change in `prompts-export/` or `mise-tasks-export/`, run `mise run local:sync-repos --repo
   hardening`: it writes the copies in Hardening and the tool index.
 - A rule names no tool of Hardening: its copies go to projects that do not have these tools.

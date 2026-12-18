@@ -3,9 +3,6 @@
 #MISE description="Create the GitHub release of the tag of this commit, with the files of dist/ (only in the CI)"
 set -euo pipefail
 
-# The code that each task of mise-tasks-export sources first. The sync puts it in each copy of these
-# tasks, so it holds only what they use. common.sh sources it for the other tasks of Hardening.
-
 # The folder of the project. The tasks that source this file use it.
 # shellcheck disable=SC2034
 readonly PROJECT_PATH="${MISE_PROJECT_ROOT:-${PWD}}"
@@ -22,9 +19,6 @@ require_ci() {
   fi
   fail "This task runs only in the CI, not on a computer."
 }
-# The release tags of a project. create-tag and create-release source this file.
-# It is not executable, so mise does not show it as a task.
-
 # Without leading zeros: rpm, dpkg and the IDE compare 08 and 8 as equal.
 readonly RELEASE_FORM='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 

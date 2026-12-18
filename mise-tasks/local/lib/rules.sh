@@ -1,6 +1,6 @@
 # The rules of the repository that run, and the reasons of the rules that are off.
 # A task sources it after common.sh. check_repository also needs github-actions.sh, gradle.sh,
-# mise.sh and shell.sh.
+# mise.sh, shell.sh and sync.sh.
 # shellcheck shell=bash
 
 # Fails when a rule of Hardening is off without a reason. The reason is a
