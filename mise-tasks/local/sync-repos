@@ -22,7 +22,6 @@ sync_folder() {
   if [[ -n "${own}" ]]; then
     write_tool_index "${folder_path}"
   fi
-  write_local_settings "${folder_path}"
   echo "hardening: ${name:-${folder_path##*/}}: the files of Hardening are in ${folder_path} (languages: ${languages:-none}). Review them, then commit them."
 }
 

@@ -48,7 +48,7 @@ lines of a comment, and the layout keeps it on its line.
 
 ### A tool index in Hardening only
 
-`mise run local:hardening:update`, in Hardening, writes `.claude/rules/tool-index.md` after the
+`mise run local:sync-repos --repo hardening` writes `.claude/rules/tool-index.md` after the
 copies of the rules. It reads the sources, not the copies: the markers in `mise-tasks/` and
 `tools/`, and the rules of `prompts/apply-guidelines/rules/`. Each rule gets one line, with
 the files of its checks, or `none`.
@@ -73,7 +73,7 @@ names a rule that does not exist.
 - A new rule has no key `check`. The template does not have it.
 - A new check has the marker of its rule, below its doc comment. Without the marker, the index
   shows `none` for the rule.
-- `mise run local:hardening:update` writes the index again after a change of a marker or of a
+- `mise run local:sync-repos --repo hardening` writes the index again after a change of a marker or of a
   rule.
 - The exceptions of a rule still name the keys of the project: `HARDENING_SKIP`,
   `HARDENING_KOTLIN_EXCLUDE`, `HARDENING_SHELL_EXCLUDE`. To move them to `repo.toml` is open.

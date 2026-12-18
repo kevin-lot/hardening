@@ -37,7 +37,7 @@ a project has the same path and the same name there.
 
 ### The sync in Hardening
 
-In Hardening, `local:hardening:update` writes the copies of the rules and the tool index. It does not
+In Hardening, `local:sync-repos --repo hardening` writes the copies of the rules and the tool index. It does not
 write copies of the tasks: the sources are in the same folder. The check of the copies does the same.
 
 ## Other options

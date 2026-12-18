@@ -7,12 +7,10 @@ These rules come from Hardening. They apply to this project.
 - Apply each rule when you write the code, and check it when you read your diff again. Hardening
   checks the project later with its own tools: the project does not have them.
 - When a rule leaves a doubt, ask the user.
-- Their copies are in `.claude/rules/hardening/`. Do not change a copy: `mise run
-  local:hardening:update` writes them again from the source, `prompts/apply-guidelines/rules/` of
-  Hardening.
-- Hardening checks and fixes the project from its own folder, `HARDENING_DIR` in
-  `mise.local.toml`: `mise run local:check-repos --repo <project>` and `mise run local:fix-repos
-  --repo <project>`.
+- Their copies are in `.claude/rules/hardening/`. Do not change a copy: Hardening writes them again
+  from its source, `prompts/apply-guidelines/rules/`.
+- Hardening checks and fixes the project from its own folder: `mise run local:check-repos --repo
+  <project>` and `mise run local:fix-repos --repo <project>`.
 - `mise-tasks/local/hardening/` holds copies of the tasks of Hardening that the CI of a project
   runs, for example `local:hardening:audit`.
 
