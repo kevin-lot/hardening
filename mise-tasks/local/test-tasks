@@ -1355,7 +1355,7 @@ test_sync_check_finds_a_change() {
   HARDENING_LANGUAGES=rust run_in "${project_path}" check_synced_files
   echo "x" >>"${rules_path}/no-else.md"
   output="$(HARDENING_LANGUAGES=rust run_in "${project_path}" check_synced_files 2>&1 || true)"
-  assert_reports "${output}" "+++ " "Run mise run local:sync-repos --repo hardening."
+  assert_reports "${output}" "+++ " "In Hardening, run mise run local:sync-repos --path ${project_path}."
   # A rule that does not apply anymore: the check reports it, and the sync removes it.
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
   output="$(HARDENING_LANGUAGES=dart run_in "${project_path}" check_synced_files 2>&1 || true)"
