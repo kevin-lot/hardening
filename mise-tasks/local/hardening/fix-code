@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Apply the automatic fixes of Hardening, to the files given or to all the project, with each language that the project includes"
+#MISE description="Apply the automatic fixes of Hardening, to the files given or to all the project, with each language of HARDENING_LANGUAGES"
 #MISE tools={shfmt="3.15.0"}
 set -euo pipefail
 
@@ -12,7 +12,7 @@ source "${HARDENING_PATH}/mise-tasks/lib/shell.sh"
 
 # Fixes only the files given: a change formats the files that it touches.
 # The files of a language go to the fix task of that language, when the
-# project includes it.
+# project has it in HARDENING_LANGUAGES.
 fix_files() {
   local file
   local -a dart_files=() kotlin_files=() shell_files=()
@@ -50,6 +50,7 @@ fix_shell() {
 main() {
   local language
   require_local
+  require_languages
   cd "${PROJECT_PATH}"
   if (($# > 0)); then
     fix_files "$@"

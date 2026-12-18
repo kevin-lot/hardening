@@ -14,7 +14,7 @@ source "${HARDENING_PATH}/mise-tasks/lib/sync.sh"
 sync_folder() {
   local folder_path="$2" force="$3" languages name="$1" own=""
   languages="$(project_languages "${name}" "${folder_path}")"
-  if [[ "${folder_path}" -ef "${HARDENING_PATH}" ]]; then
+  if is_hardening "${folder_path}"; then
     own=1
   fi
   HARDENING_LANGUAGES="${languages}" write_synced_files "${folder_path}" "${force}" "${own}"

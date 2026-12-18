@@ -91,6 +91,15 @@ require_ci() {
   fail "This task runs only in the CI, not on a computer."
 }
 
+# Stops when the languages of the project are not known: the tasks of the control tower give them in
+# HARDENING_LANGUAGES, also when it is empty.
+require_languages() {
+  if [[ -n "${HARDENING_LANGUAGES+set}" ]]; then
+    return
+  fi
+  fail "HARDENING_LANGUAGES is not set. Run the task on a project from Hardening: mise run local:check-repos or local:fix-repos."
+}
+
 # Stops in the CI: the task changes files, and only a person runs it.
 require_local() {
   if [[ "${CI:-}" != "true" ]]; then

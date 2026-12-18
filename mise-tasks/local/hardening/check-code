@@ -20,10 +20,11 @@ source "${HARDENING_PATH}/mise-tasks/lib/shell.sh"
 # shellcheck source=mise-tasks/lib/sync.sh
 source "${HARDENING_PATH}/mise-tasks/lib/sync.sh"
 
-# The check of each language is a task of its own folder (tasks-<language>):
-# mise installs its tools only when it runs.
+# The check of each language is a task of its own folder, mise-tasks/local/hardening/<language>/:
+# run_task installs its tools only when it runs.
 main() {
   local language
+  require_languages
   cd "${PROJECT_PATH}"
   echo "hardening: languages: $(languages)"
   check_dart_block_removed

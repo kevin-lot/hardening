@@ -356,6 +356,22 @@ test_ci_timeouts_in_all_workflows() {
   fi
 }
 
+# The CI of a project runs the copies of the tasks of Hardening: each one is one file that works
+# alone.
+# The code tasks of Hardening need the languages: without them, the copies of the language rules
+# would look like files that Hardening does not give anymore.
+test_code_tasks_need_the_languages() {
+  local output project_path task
+  project_path="$(new_project)"
+  for task in check-code fix-code; do
+    if output="$(MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/${task}" 2>&1)"; then
+      echo "FAIL: ${task} runs without HARDENING_LANGUAGES" >&2
+      exit 1
+    fi
+    assert_reports "${output}" "HARDENING_LANGUAGES is not set"
+  done
+}
+
 # A project without a path: the check clones it in the cache, and the clone follows its remote.
 test_control_tower_checks_a_clone() {
   local config_path output project_path
@@ -1198,8 +1214,6 @@ test_sync_asks_before_it_replaces_a_file() {
   fi
 }
 
-# The CI of a project runs the copies of the tasks of Hardening: each one is one file that works
-# alone.
 test_sync_copies_the_tasks_of_the_ci() {
   local config_path project_path task tasks_path
   project_path="$(new_release_project v1.2.3)"
@@ -1321,6 +1335,24 @@ test_sync_keeps_the_gitignore_of_the_project() {
     fi
     assert_contains "${project_path}/mise.local.toml" 'OTHER = "1"'
   done
+}
+
+# In a checkout of Hardening, the tasks of local:hardening are the sources: the sync writes no copy
+# over them, and its check finds no difference.
+test_sync_keeps_the_tasks_of_a_hardening() {
+  local config_path project_path
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/prompts/apply-guidelines/rules" "${project_path}/mise-tasks/lib" \
+    "${project_path}/mise-tasks/local/hardening"
+  touch "${project_path}/prompts/apply-guidelines/rules/hardening.md" "${project_path}/mise-tasks/lib/sync.sh"
+  printf '#!/usr/bin/env bash\necho source\n' >"${project_path}/mise-tasks/local/hardening/audit"
+  git -C "${project_path}" add .
+  config_path="$(new_tower "demo=${project_path}")"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  assert_contains "${project_path}/mise-tasks/local/hardening/audit" "echo source"
+  assert_missing "${project_path}/mise-tasks/local/hardening/create-tag"
+  assert_contains "${project_path}/.claude/rules/tool-index.md" "# Tool index"
+  HARDENING_LANGUAGES="" run_in "${project_path}" check_synced_files
 }
 
 test_task_tools_come_from_the_header() {
