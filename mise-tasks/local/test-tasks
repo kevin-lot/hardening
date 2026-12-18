@@ -123,8 +123,9 @@ run_in() {
 # Runs a release task in the project, as the CI does. The outputs go in outputs.txt.
 run_release_task() {
   local project_path="$1" task="$2"
+  shift 2
   CI=true GITHUB_OUTPUT="${project_path}/outputs.txt" MISE_PROJECT_ROOT="${project_path}" \
-    PATH="${project_path}/bin:${PATH}" "${EXPORT_PATH}/generated/hardening/${task}"
+    PATH="${project_path}/bin:${PATH}" "${EXPORT_PATH}/generated/hardening/${task}" "$@"
 }
 
 # Runs a task of the control tower with the list of projects of the folder, as on a computer, but
@@ -505,13 +506,12 @@ test_create_release_chooses_the_latest() {
   touch "${project_path}/dist/a.rpm" "${project_path}/release.txt"
   commit_on_main "${project_path}" "feat: a"
   git -C "${project_path}" tag v1.10.0
-  git -C "${project_path}" checkout --quiet v1.9.0
   echo v1.8.0 >"${project_path}/latest.txt"
-  run_release_task "${project_path}" create-release
+  run_release_task "${project_path}" create-release v1.9.0
   assert_contains "${project_path}/gh.log" "release create v1.9.0 dist/a.rpm --generate-notes --latest=true"
   rm "${project_path}/gh.log"
   echo v1.10.0 >"${project_path}/latest.txt"
-  run_release_task "${project_path}" create-release
+  run_release_task "${project_path}" create-release v1.9.0
   assert_contains "${project_path}/gh.log" "release create v1.9.0 dist/a.rpm --generate-notes --latest=false"
 }
 
@@ -519,31 +519,35 @@ test_create_release_gives_the_files() {
   local output project_path
   project_path="$(new_release_project v1.2.3)"
   touch "${project_path}/release.txt"
-  output="$(run_release_task "${project_path}" create-release 2>&1 || true)"
+  output="$(run_release_task "${project_path}" create-release v1.2.3 2>&1 || true)"
   assert_reports "${output}" "No file in dist/"
   mkdir "${project_path}/dist"
   touch "${project_path}/dist/a.rpm" "${project_path}/dist/b.deb"
-  run_release_task "${project_path}" create-release
+  run_release_task "${project_path}" create-release v1.2.3
   assert_contains "${project_path}/gh.log" \
     "release create v1.2.3 dist/a.rpm dist/b.deb --generate-notes --latest=true --title=v1.2.3 --verify-tag"
   # A draft comes from a run that stopped: the release is made.
   rm "${project_path}/gh.log"
   echo true >"${project_path}/release.txt"
-  run_release_task "${project_path}" create-release
+  run_release_task "${project_path}" create-release v1.2.3
   assert_contains "${project_path}/gh.log" "release create"
   # A public release stays.
   rm "${project_path}/gh.log"
   echo false >"${project_path}/release.txt"
-  run_release_task "${project_path}" create-release
+  run_release_task "${project_path}" create-release v1.2.3
   assert_not_contains "${project_path}/gh.log" "release create"
 }
 
 test_create_release_needs_its_tag() {
-  local output project_path
+  local output project_path tag
   project_path="$(new_release_project v1.2.3)"
-  commit_on_main "${project_path}" "fix: a"
-  output="$(run_release_task "${project_path}" create-release 2>&1 || true)"
-  assert_reports "${output}" "No release tag on this commit"
+  mkdir "${project_path}/dist"
+  touch "${project_path}/dist/a.rpm" "${project_path}/release.txt"
+  for tag in "" vtest v1.2; do
+    output="$(run_release_task "${project_path}" create-release "${tag}" 2>&1 || true)"
+    assert_reports "${output}" "'${tag}' is not a release tag."
+  done
+  assert_missing "${project_path}/gh.log"
 }
 
 # The first tag, the message of the commit, then the tag that comes next. The two long messages
@@ -892,15 +896,19 @@ test_models_of_a_project_that_signs_follow_the_workflow_rules() {
   # ci.md adds the input, then the job, which starts at its comment.
   sed '/^  # Only this job can read/,$d' "${added_path}/ci" >"${added_path}/input"
   sed --quiet '/^  # Only this job can read/,$p' "${added_path}/ci" >"${added_path}/job"
-  sed --expression="/^  workflow_call:$/r ${added_path}/input" \
+  sed --expression="/^    inputs:$/r ${added_path}/input" \
     --expression="/^    timeout-minutes: 30$/r ${added_path}/job" \
     --expression='s/needs: \[audit, check, package\]/needs: [audit, check, package, sign-apk]/' \
     --in-place "${workflows_path}/ci.yml"
-  sed --expression="/^    uses: .*ci.yml/r ${added_path}/release" \
+  # release.md adds the secrets before the call, and the input in its with.
+  grep --invert-match '^ *release: true$' "${added_path}/release" >"${added_path}/secrets"
+  sed --expression="/^    uses: .*ci.yml/r ${added_path}/secrets" \
+    --expression='/^    with:$/a\      release: true' \
     --expression='/ignore\[self-repository\]/d' --in-place "${workflows_path}/release.yml"
   assert_contains "${workflows_path}/ci.yml" "  sign-apk:"
   assert_contains "${workflows_path}/ci.yml" "check, package, sign-apk]"
   assert_contains "${workflows_path}/release.yml" "secrets: inherit"
+  assert_contains "${workflows_path}/release.yml" "      release: true"
   check_workflows "${project_path}"
 }
 

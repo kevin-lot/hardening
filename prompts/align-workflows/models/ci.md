@@ -27,6 +27,12 @@ on:
   pull_request:
   # release.yml calls it for each commit of main.
   workflow_call:
+    inputs:
+      # The version of the release, from create-tag. A pull request has none.
+      version:
+        default: ""
+        required: false
+        type: string
 
 # Read only, whatever the default of the repository.
 permissions:
@@ -75,16 +81,16 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
-      # The whole history, tags included: the version comes from the last release tag.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       # No cache: the files come only from this commit.
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           cache: false
-      - name: Package
+      - env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        name: Package
         run: mise run local:package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -126,6 +132,9 @@ jobs:
   task, not in the workflow.
 - `package` runs `mise run local:package`. The task writes the files of the release in `dist/`, and
   git ignores this folder. Each artifact of the release has a name that starts with `dist-`.
+- `RELEASE_VERSION` gives the version of a release to `local:package`, and to each task that needs
+  it. The task looks for no tag. Without it, in a pull request or on a computer, the version is
+  `0.0.0`.
 - The version of each action, with its SHA. Keep the newer one: if the project is ahead, the model
   is behind.
 
@@ -149,18 +158,19 @@ jobs:
 
 The signature is a job of this file, after `package`. A pull request signs with a temporary key, and
 a release with the real key. The tests of the signed files come after it, so a release tests what it
-publishes. A project with no key has no input and no `sign-…` job.
+publishes. A project with no key has no input `release` and no `sign-…` job.
 
 The lines with a `+` go in the model above. The input tells the two cases apart:
 
 ```diff
    workflow_call:
-+    inputs:
+     inputs:
 +      # For a release, the real key signs. For a pull request, a temporary key signs.
 +      release:
 +        default: false
 +        required: false
 +        type: boolean
+       version:
 +    # No `secrets` key: the Release workflow sends its secrets with `inherit`. Only sign-<what>
 +    # reads the key, from the `signing` environment.
 ```

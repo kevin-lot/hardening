@@ -14,6 +14,10 @@ each squash commit, and the commits that its body lists. The highest level wins.
 | `feat: …` | `v1.3.0` |
 | all the others, for example `fix: …` or `docs: …` | `v1.2.4` |
 
+Only this task chooses the tag. `release.yml` gives the version to `local:package` in
+`RELEASE_VERSION`, and the tag to `generated:hardening:create-release`. In a pull request,
+`RELEASE_VERSION` is empty.
+
 ## The files
 
 `local:package`, a task of the project, writes the files in `dist/`.

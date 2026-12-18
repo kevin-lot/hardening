@@ -34,6 +34,9 @@ highest level wins:
 - The first tag is put by hand: it gives the start of the versions.
 - A commit that has a release tag keeps it: a build that runs again makes the same version.
 - A commit that is older than the last release tag gets no tag: a release never goes back.
+- Only this task chooses the tag. `release.yml` gives its outputs to the other jobs: the version to
+  `local:package` in `RELEASE_VERSION`, and the tag to `generated:hardening:create-release`. No
+  other task looks for the tag: two searches can give two versions.
 
 ### One workflow
 
