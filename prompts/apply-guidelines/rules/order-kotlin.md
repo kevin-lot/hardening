@@ -4,16 +4,16 @@ level: HARD_STYLE
 languages: [kotlin]
 paths: ["**/*.kt", "**/*.kts"]
 check:
-  - ktlint:hardening:declaration-order
-  - ktlint:hardening:sorted-arguments
-  - ktlint:hardening:sorted-functions
+  - kotlin:hardening/declaration_order
+  - kotlin:hardening/sorted_arguments
+  - kotlin:hardening/sorted_functions
 ---
 
 # Kotlin order
 
-The declarations of a Kotlin file have one strict order. An item keeps its
-place only when a move can change the behaviour. The general rule is in
-[order.md](order.md).
+This rule gives a strict order to the declarations and the named arguments.
+An item keeps its place only when a move can change the behaviour. The
+general rule is in [order.md](order.md).
 
 ## Names
 
@@ -58,15 +58,11 @@ children.
 
 ## Class body
 
-| Place | Declarations |
-|---|---|
-| 1 | The entries of an `enum`. They keep their order: it gives `ordinal` and `compareTo`. |
-| 2 | `companion object`. Its body follows the same rules. |
-| 3 | Secondary constructors, by the text of their parameters. Kotlin runs them after the properties, so their place does not matter. |
-| 4 | Properties. See [Properties](#properties). |
-| 5 | Functions. See [Functions](#functions). |
-| 6 | Nested classes and objects. See [Classes](#classes). |
-| 7 | Member extensions. See [Extensions](#extensions). |
+- Secondary constructors: by the text of their parameters.
+- A member extension goes with the functions or with the properties of its
+  class, in their order.
+- Nested classes and objects come last, after the `companion object`, in
+  the order of [Classes](#classes).
 
 The parameters of the primary constructor keep their order.
 
@@ -102,7 +98,6 @@ also follow the name.
 |---|---|
 | The type is a class of the file, `Doc` or `Doc?` | Just after the class. |
 | Another type, for example `List<Doc>` or `String` | At the end of the file, by the text of the type. |
-| A member extension | At the end of the class. |
 
 In each place, the `val` come before the `fun`. Then the order is the name.
 For one name, `Doc` comes before `Doc?`.
@@ -140,17 +135,13 @@ private fun clean(text: String) = text.trim()
 sealed interface Shape
 
 open class Doc(val text: String) {
-    companion object {
-        fun empty() = Doc("")
-    }
-
-    constructor() : this("")
-
     lateinit var cache: String
 
     val size = text.length
 
     open val title: String get() = text
+
+    constructor() : this("")
 
     open fun render() = text
 
@@ -162,9 +153,13 @@ open class Doc(val text: String) {
 
     private fun trim() = text.trim()
 
-    class Page(val number: Int)
+    private fun String.wrap() = chunked(size)
 
-    private fun String.wrap() = chunked(80)
+    companion object {
+        fun empty() = Doc("")
+    }
+
+    class Page(val number: Int)
 }
 
 val Doc.isEmpty get() = text.isEmpty()
@@ -182,33 +177,22 @@ fun String.slug() = lowercase()
 
 ## Reason
 
-The official Kotlin conventions do not sort by name. They put the companion
-object last, and they keep related functions together. A reader must then
-search a long file for a declaration.
-
-A sort can also change the behaviour of the code:
+One strict order: the reader finds a declaration without a search, and a
+diff shows only real changes. A sort can change the behaviour of the code:
 
 - Kotlin initializes the properties in the order of the text.
 - Kotlin runs the arguments of a call in the order of the text.
 - The order of the parameters of a constructor gives `component1`, the
   positions of the calls and the defaults.
 
-| Other option | Why it is not the rule |
-|---|---|
-| The official Kotlin conventions | They have no strict order. A reader must search for a declaration. |
-| Sort all the properties | A property can read another one through a function. The code then fails at run time. |
-| Sort the parameters of a constructor, and change each call | A ktlint fix sees one file, without the types. It cannot find the calls in the other files. |
-| Named arguments in each call of a constructor | Kotlin does not permit named arguments for a Java class. Without the types, the tool cannot see a Java class. |
-| One class in each file | Kotlin code often has more than one class in a file. |
-
 ## Fix
 
 `mise run hardening:fix-code -- <file>` moves what cannot change the behaviour.
 
-- `hardening:declaration-order` checks the order of the file, of the
+- `hardening:declaration_order` checks the order of the file, of the
   classes, of the properties and of the extensions.
-- `hardening:sorted-functions` checks the groups of functions.
-- `hardening:sorted-arguments` sorts the named arguments. It reports nothing
+- `hardening:sorted_functions` checks the groups of functions.
+- `hardening:sorted_arguments` sorts the named arguments. It reports nothing
   when a named value runs code.
 
 ## Exceptions
@@ -219,7 +203,7 @@ gives the reason.
 
 ```kotlin
 // The steps run in the order of the list.
-@Suppress("ktlint:hardening:declaration-order")
+@Suppress("hardening:declaration_order")
 ```
 
 ## When in doubt

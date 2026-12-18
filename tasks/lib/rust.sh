@@ -4,10 +4,8 @@
 
 readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
 
-# Fails when clippy permits a panic outside the tests (rule no-unwrap), asks
-# for let … else (rule no-else) or for if let (rule no-if-let), or when it
-# asks for a ? alone or refuses each ? (rule named-exit). The lints of
-# Cargo.toml do the check.
+# Fails when a lint of clippy goes against a rule: no-unwrap, no-else, no-if-let or named-exit.
+# The lints of Cargo.toml do the check, in the CI of the project too.
 check_rust_lints() {
   local key level lint
   if ! is_skipped no-unwrap; then
@@ -29,6 +27,10 @@ check_rust_lints() {
   fi
   if in_list "${level}" "deny forbid warn"; then
     fail "Cargo.toml: set manual_let_else = \"allow\". It asks for let … else (rule no-else)."
+  fi
+  # needless_return is on by default, and refuses the return at the end of a function.
+  if [[ "$(clippy_level needless_return)" != allow ]]; then
+    fail "Cargo.toml: set needless_return = \"allow\". It refuses the last return (rule no-else)."
   fi
   # single_match is on by default, and asks for if let.
   if [[ "$(clippy_level single_match)" != allow ]]; then

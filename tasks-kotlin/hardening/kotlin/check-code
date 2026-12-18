@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-#MISE description="Check the Kotlin code with ktlint and the rule set of Hardening"
-#MISE tools={java="temurin-25", ktlint="1.8.0"}
+#MISE description="Check the Kotlin code with the Kotlin tool of Hardening: its rules and the layout of ktfmt"
+#MISE tools={java="temurin-25", jbang="0.145.0"}
 set -euo pipefail
 
 # shellcheck source=tasks/lib/common.sh
@@ -9,11 +9,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/common.sh"
 source "${HARDENING_PATH}/tasks/lib/kotlin.sh"
 
 main() {
+  local -a files
   update_clone "$@"
   cd "${PROJECT_PATH}"
-  build_ruleset
-  check_kotlin_canary
-  git ls-files -z -- '*.kt' '*.kts' | xargs -0 ktlint --relative --ruleset="${RULESET_PATH}"
+  mapfile -t files < <(project_kotlin_files)
+  if ((${#files[@]} == 0)); then
+    return
+  fi
+  run_kotlin_tool check "${files[@]}"
 }
 
 main "$@"

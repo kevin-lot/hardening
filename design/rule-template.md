@@ -8,10 +8,13 @@ level: HARD_STYLE
 languages: [dart, kotlin]
 # The files that the rule applies to.
 paths: ["**/*.dart", "**/*.kt"]
-# The tool checks of the rule, as `<tool>:<rule id of the tool>`, or the
-# task that checks it, for example `hardening:check-code`. Use an empty list when
-# no tool can check the rule: then an agent checks it.
-check: [dart:hardening/rule_id, ktlint:hardening:rule-id]
+# The tool checks of the rule. A language tool is `<language>:<rule set>/<rule>`,
+# for example `kotlin:hardening/no_else` or `rust:clippy/unwrap_used`, or
+# `<language>:<tool>` for a tool without rules, as `rust:order-check`. A rule id
+# of Hardening is the same in each language, in snake_case. A tool of the
+# repository keeps its name: `actionlint`, or a task as `hardening:check-code`.
+# Use an empty list when no tool can check the rule: then an agent checks it.
+check: [dart:hardening/rule_id, kotlin:hardening/rule_id]
 ---
 
 # Rule name

@@ -11,8 +11,6 @@ source "${HARDENING_PATH}/tasks/lib/dart.sh"
 source "${HARDENING_PATH}/tasks/lib/github-actions.sh"
 # shellcheck source=tasks/lib/gradle.sh
 source "${HARDENING_PATH}/tasks/lib/gradle.sh"
-# shellcheck source=tasks/lib/kotlin.sh
-source "${HARDENING_PATH}/tasks/lib/kotlin.sh"
 # shellcheck source=tasks/lib/mise.sh
 source "${HARDENING_PATH}/tasks/lib/mise.sh"
 # shellcheck source=tasks/lib/rules.sh
@@ -30,7 +28,6 @@ main() {
   cd "${PROJECT_PATH}"
   echo "hardening: languages: $(languages)"
   check_dart_block_removed
-  check_managed_files
   check_reasons
   check_repository
   check_synced_files

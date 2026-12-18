@@ -112,30 +112,6 @@ pull_clone() {
   git -C "${clone_path}" merge --ff-only --quiet '@{upstream}'
 }
 
-# Removes the managed block of the file, and the blank lines that it leaves. A file that becomes
-# empty goes away.
-remove_block() {
-  local file_path="$1" tmp_path
-  if [[ ! -f "${file_path}" ]]; then
-    return
-  fi
-  tmp_path="$(mktemp)"
-  awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
-    $0 ~ begin { skip = 1; next }
-    skip && $0 ~ end { skip = 0; after = 1; next }
-    skip { next }
-    /^[[:space:]]*$/ {
-      if (!after && printed) blanks = blanks "\n"
-      next
-    }
-    { after = 0; printed = 1; printf "%s%s\n", blanks, $0; blanks = "" }
-  ' "${file_path}" >"${tmp_path}"
-  replace_content "${file_path}" "${tmp_path}"
-  if [[ ! -s "${file_path}" ]]; then
-    rm -f "${file_path}"
-  fi
-}
-
 # Gives a file the content of a temporary file, and removes this one. The file
 # keeps its mode: mktemp makes a file that only its owner can read.
 replace_content() {

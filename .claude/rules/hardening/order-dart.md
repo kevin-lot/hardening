@@ -216,7 +216,7 @@ Kotlin:
 
 | Other option | Why it is not the rule |
 |---|---|
-| The `static` members first, like the companion object of Kotlin | Dart puts the constructors first: the lint `sort_constructors_first` asks for it. |
+| The `static` members first | Dart puts the constructors first: the lint `sort_constructors_first` asks for it. |
 | Sort all the fields | An initializer can call code that has an effect. The order of the effects can then change. |
 | The getters with the methods | In Kotlin, a getter is a property. Dart follows the same idea. |
 | The operators with the public methods | An operator has no name. Its symbol would come before all the names. |

@@ -7,7 +7,7 @@ Install the tools with `mise install`, then run all the checks with `mise run lo
 | Folder | Commands |
 |---|---|
 | `tools/dart/` | `dart test`, `dart analyze` |
-| `tools/kotlin/` | `./gradlew test jar`, then `ktlint --format --ruleset=build/libs/hardening-ktlint.jar <files>` |
+| `tools/kotlin/` | `jbang test.kt`, `jbang hardening-kotlin.kt check <files>` |
 | `tools/rust/` | `cargo test --locked`, `cargo clippy --all-targets --locked` |
 
 ## Test a change in a project
@@ -27,8 +27,9 @@ The source of the rules is `prompts/apply-guidelines/rules/`. After a change, ru
 `mise run local:hardening:update`: it writes the copies of Hardening again. `mise run local:check`
 fails when a copy is not as the sync writes it.
 
-## Update ktlint
+## Update ktfmt
 
-Change its version in the three places together: `mise.toml`, `tools/kotlin/build.gradle.kts` and
-the `#MISE tools=` headers of the Kotlin tasks. Then run `./gradlew dependencies --write-locks` in
-`tools/kotlin/`.
+Change the version of `com.facebook:ktfmt` in the `//DEPS` lines of
+`tools/kotlin/hardening-kotlin.kt` and `tools/kotlin/test.kt`. Give `//KOTLIN` the version of
+`kotlin-stdlib` that ktfmt needs. Then run `mise run local:check`: the layout of the projects can
+change.

@@ -13,7 +13,10 @@ reads all the languages costs too much.
 - Shell: an ast-grep rule for the long options, with the BSD exceptions.
   ast-grep is for simple bans, with a `fix`. Do not use it to sort with
   exceptions: that needs a plugin.
-- Kotlin: detekt, only for a rule that needs the types.
+- Kotlin: the Analysis API of Kotlin in `tools/kotlin`, only for a rule that needs the types, as a
+  `when` without `else` on an enum or a sealed class.
+- Kotlin: `expression_body` in `tools/kotlin` again: a block with one `return` becomes `= x`,
+  before ktfmt.
 
 ## A weekly agent for the rules
 

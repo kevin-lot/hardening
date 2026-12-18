@@ -3,7 +3,7 @@ id: no-unwrap
 level: HARD_STYLE
 languages: [rust]
 paths: ["Cargo.toml", "clippy.toml", "**/*.rs"]
-check: [clippy:expect_used, clippy:unwrap_used, hardening:check-code]
+check: [rust:clippy/expect_used, rust:clippy/unwrap_used, hardening:check-code]
 ---
 
 # No unwrap

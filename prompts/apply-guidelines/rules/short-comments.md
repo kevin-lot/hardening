@@ -3,7 +3,7 @@ id: short-comments
 level: HARD_STYLE
 languages: [all]
 paths: ["**/*"]
-check: [dart:hardening/short_comments, ktlint:hardening:short-comments]
+check: [dart:hardening/short_comments, kotlin:hardening/short_comments]
 ---
 
 # Short comments

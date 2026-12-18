@@ -3,7 +3,7 @@ id: no-infix
 level: HARD_STYLE
 languages: [kotlin]
 paths: ["**/*.kt", "**/*.kts"]
-check: [ktlint:hardening:no-infix-declaration]
+check: [kotlin:hardening/no_infix_declaration]
 ---
 
 # No infix
@@ -24,7 +24,7 @@ fix, because the fix must also change the calls.
 ## Exceptions
 
 None. To turn the check off for one function, write
-`@Suppress("ktlint:hardening:no-infix-declaration")`, with the reason on the
+`@Suppress("hardening:no_infix_declaration")`, with the reason on the
 line above.
 
 ## When in doubt

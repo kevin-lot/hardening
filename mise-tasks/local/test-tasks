@@ -248,79 +248,6 @@ test_audit_looks_for_the_advisories() {
   fi
 }
 
-test_block_goes_before_the_sections() {
-  local begin_line project_path section_line
-  project_path="$(new_project kotlin)"
-  printf '%s\n' 'root = true' '' '# One object in each file.' '[*Format.kt]' 'ktlint_standard_filename = disabled' \
-    >"${project_path}/.editorconfig"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ "$(head -n 1 "${project_path}/.editorconfig")" != "root = true" ]]; then
-    echo "FAIL: root = true is not on the first line" >&2
-    exit 1
-  fi
-  begin_line="$(grep --line-number --fixed-strings -- '# >>> hardening' "${project_path}/.editorconfig" | cut -d: -f1)"
-  section_line="$(grep --line-number --fixed-strings -- '[*Format.kt]' "${project_path}/.editorconfig" | cut -d: -f1)"
-  if ((begin_line > section_line)); then
-    echo "FAIL: the block comes after the section of the project" >&2
-    exit 1
-  fi
-  if [[ "$(sed -n "$((section_line - 1))p" "${project_path}/.editorconfig")" != "# One object in each file." ]]; then
-    echo "FAIL: the block comes between the section and its comment" >&2
-    cat "${project_path}/.editorconfig" >&2
-    exit 1
-  fi
-  run_in "${project_path}" check_managed_files >/dev/null
-}
-
-test_block_without_its_end_changes_nothing() {
-  local before editorconfig_path project_path
-  project_path="$(new_project kotlin)"
-  editorconfig_path="${project_path}/.editorconfig"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  printf '%s\n' '' '[*.md]' 'indent_size = 4' >>"${editorconfig_path}"
-  sed -i.bak '/# <<< hardening/d' "${editorconfig_path}"
-  before="$(cat "${editorconfig_path}")"
-  if run_in "${project_path}" write_managed_files "${project_path}" 2>/dev/null; then
-    echo "FAIL: a block without its end mark passes" >&2
-    exit 1
-  fi
-  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
-    echo "FAIL: check passes with a block without its end mark" >&2
-    exit 1
-  fi
-  if [[ "$(cat "${editorconfig_path}")" != "${before}" ]]; then
-    echo "FAIL: .editorconfig changed" >&2
-    exit 1
-  fi
-}
-
-test_check_fails_on_a_block_after_a_section() {
-  local project_path
-  project_path="$(new_project kotlin)"
-  printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  printf '%s\n' 'root = true' '' '# One object in each file.' '[*Format.kt]' 'ktlint_standard_filename = disabled' '' \
-    >"${project_path}/.editorconfig.new"
-  tail -n +2 "${project_path}/.editorconfig" >>"${project_path}/.editorconfig.new"
-  mv "${project_path}/.editorconfig.new" "${project_path}/.editorconfig"
-  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
-    echo "FAIL: a block after a section passes" >&2
-    exit 1
-  fi
-}
-
-test_check_fails_on_a_changed_block() {
-  local project_path
-  project_path="$(new_project kotlin)"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  run_in "${project_path}" check_managed_files >/dev/null
-  sed -i.bak 's/max_line_length = 140/max_line_length = 200/' "${project_path}/.editorconfig"
-  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
-    echo "FAIL: a changed block passes" >&2
-    exit 1
-  fi
-}
-
 test_check_needs_a_reason() {
   local project_path
   project_path="$(new_project dart)"
@@ -339,6 +266,23 @@ test_check_needs_a_reason() {
     exit 1
   fi
   printf '%s\n' '// The guard drops before the data.' '// order-check: keep' 'struct S {}' >"${project_path}/a.rs"
+  run_in "${project_path}" check_reasons
+}
+
+# The Kotlin tool takes a rule id with or without its rule set, and "all" for all the rules.
+test_check_needs_a_reason_for_each_form_of_suppression() {
+  local form project_path
+  project_path="$(new_project kotlin)"
+  for form in '@Suppress("no_else")' '@SuppressWarnings("hardening.no_else")' '@Suppress("all")' \
+    '@file:Suppress("hardening:declaration_order")'; do
+    printf '%s\n' "${form}" 'fun f() = 1' >"${project_path}/A.kt"
+    git -C "${project_path}" add A.kt
+    if run_in "${project_path}" check_reasons 2>/dev/null; then
+      echo "FAIL: ${form} without a reason passes" >&2
+      exit 1
+    fi
+  done
+  printf '%s\n' '@Suppress("UNUSED")' 'fun f() = 1' >"${project_path}/A.kt"
   run_in "${project_path}" check_reasons
 }
 
@@ -361,20 +305,6 @@ test_check_skips_a_generated_file_with_long_lines() {
   } >"${project_path}/w.yml"
   git -C "${project_path}" add w.yml
   run_in "${project_path}" check_reasons
-}
-
-test_check_takes_the_reason_above_a_section() {
-  local project_path
-  project_path="$(new_project)"
-  printf '%s\n' '# Imported code: never edited by hand.' '[upstream/**]' 'ktlint_standard = disabled' \
-    'ktlint_hardening = disabled' >"${project_path}/.editorconfig"
-  git -C "${project_path}" add .editorconfig
-  run_in "${project_path}" check_reasons
-  printf '%s\n' '[upstream/**]' 'ktlint_hardening = disabled' >"${project_path}/.editorconfig"
-  if run_in "${project_path}" check_reasons 2>/dev/null; then
-    echo "FAIL: a section without a reason passes" >&2
-    exit 1
-  fi
 }
 
 # The $ and the backticks are text of the workflows and of the messages, not commands.
@@ -730,16 +660,6 @@ test_dart_block_stays_with_the_other_plugins() {
   fi
 }
 
-test_fix_is_stable() {
-  local project_path
-  project_path="$(new_project dart kotlin)"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  assert_contains "${project_path}/.editorconfig" "ktlint_code_style = ktlint_official"
-  run_in "${project_path}" check_managed_files >/dev/null
-  run_in "${project_path}" write_managed_files "${project_path}"
-  run_in "${project_path}" check_managed_files >/dev/null
-}
-
 # The fix goes on the current branch, in a commit of its own. The work of the user stays out of it.
 test_fix_repos_commits_only_its_files() {
   local config_path output project_path
@@ -772,19 +692,6 @@ test_fix_repos_commits_only_its_files() {
   assert_reports "${output}" "is on no branch"
 }
 
-test_gitignore_stays() {
-  local project_path
-  project_path="$(new_project dart kotlin)"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  assert_missing "${project_path}/.gitignore"
-  printf '%s\n' 'build/' >"${project_path}/.gitignore"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ "$(cat "${project_path}/.gitignore")" != "build/" ]]; then
-    echo "FAIL: .gitignore changed" >&2
-    exit 1
-  fi
-}
-
 test_gradle_checksum_is_needed() {
   local project_path properties_path
   project_path="$(new_project)"
@@ -800,46 +707,13 @@ test_gradle_checksum_is_needed() {
   run_in "${project_path}" check_gradle_checksum
 }
 
-# The languages come from the task folders that mise.toml includes, not
-# from the files: a Flutter app has Kotlin files that it does not check.
-# A project that stops including Kotlin loses its block of .editorconfig,
-# and keeps its own sections.
-test_language_out_loses_its_block() {
-  local project_path
-  project_path="$(new_project kotlin)"
-  printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  printf '%s\n' '' '[*.sh]' 'indent_size = 2' >>"${project_path}/.editorconfig"
-  printf '[task_config]\nincludes = ["%s/tasks"]\n' "${REPO_PATH}" >"${project_path}/mise.toml"
-  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
-    echo "FAIL: check passes with the block of a language that is out" >&2
-    exit 1
-  fi
-  run_in "${project_path}" write_managed_files "${project_path}"
-  assert_not_contains "${project_path}/.editorconfig" '>>> hardening'
-  assert_contains "${project_path}/.editorconfig" '[*.sh]'
-  run_in "${project_path}" check_managed_files >/dev/null
-}
-
-# An .editorconfig with only the block goes away with it: check sees it.
-test_language_out_removes_an_empty_file() {
-  local project_path
-  project_path="$(new_project kotlin)"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  printf '[task_config]\nincludes = ["%s/tasks"]\n' "${REPO_PATH}" >"${project_path}/mise.toml"
-  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
-    echo "FAIL: check passes with an .editorconfig that the update removes" >&2
-    exit 1
-  fi
-}
-
 # mise installs the tools of each task that a project includes, and mise
-# lock locks them: Java and ktlint stay in the Kotlin folder only.
+# lock locks them: Java and jbang stay in the Kotlin folder only.
 test_language_tools_stay_in_their_folder() {
   local header
   for header in "${REPO_PATH}"/tasks/hardening/* "${REPO_PATH}"/tasks-dart/hardening/*/* "${REPO_PATH}"/tasks-rust/hardening/*/*; do
-    if grep --quiet --extended-regexp '^#MISE tools=.*(java|ktlint)' "${header}"; then
-      echo "FAIL: ${header} needs Java or ktlint" >&2
+    if grep --quiet --extended-regexp '^#MISE tools=.*(java|jbang)' "${header}"; then
+      echo "FAIL: ${header} needs Java or jbang" >&2
       exit 1
     fi
   done
@@ -921,21 +795,6 @@ test_libraries_are_sourced() {
       fi
     done
   done
-}
-
-test_managed_files_keep_their_mode() {
-  local editorconfig_path project_path
-  project_path="$(new_project kotlin)"
-  editorconfig_path="${project_path}/.editorconfig"
-  printf '%s\n' '# A file of the project.' >"${editorconfig_path}"
-  chmod 644 "${editorconfig_path}"
-  # The second run replaces the block that the first one wrote.
-  run_in "${project_path}" write_managed_files "${project_path}"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ -z "$(find "${editorconfig_path}" -perm 644)" ]]; then
-    echo "FAIL: .editorconfig does not keep its mode" >&2
-    exit 1
-  fi
 }
 
 test_mise_lock_is_needed() {
@@ -1189,23 +1048,6 @@ test_pull_clone_moves_to_the_last_commit() {
   fi
 }
 
-test_removal_keeps_the_exceptions() {
-  local project_path
-  project_path="$(new_project dart kotlin)"
-  printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  printf '%s\n' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled' >>"${project_path}/.editorconfig"
-  run_in "${project_path}" remove_block "${project_path}/.editorconfig"
-  assert_not_contains "${project_path}/.editorconfig" "# >>> hardening"
-  assert_contains "${project_path}/.editorconfig" "ktlint_hardening_no-else = disabled"
-  assert_missing "${project_path}/analysis_options.yaml"
-  if [[ "$(cat "${project_path}/.editorconfig")" != "$(printf '%s\n' 'root = true' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled')" ]]; then
-    echo "FAIL: .editorconfig is not as before" >&2
-    cat "${project_path}/.editorconfig" >&2
-    exit 1
-  fi
-}
-
 test_rust_lints_are_needed() {
   local project_path
   project_path="$(new_project rust)"
@@ -1221,6 +1063,11 @@ test_rust_lints_are_needed() {
     exit 1
   fi
   printf '%s\n' 'manual_let_else = "allow"' >>"${project_path}/Cargo.toml"
+  if run_in "${project_path}" check_rust_lints 2>/dev/null; then
+    echo "FAIL: a Cargo.toml without needless_return = \"allow\" passes" >&2
+    exit 1
+  fi
+  printf '%s\n' 'needless_return = "allow"' >>"${project_path}/Cargo.toml"
   if run_in "${project_path}" check_rust_lints 2>/dev/null; then
     echo "FAIL: a Cargo.toml without single_match = \"allow\" passes" >&2
     exit 1
@@ -1245,7 +1092,7 @@ test_rust_lints_can_be_skipped() {
   local project_path
   project_path="$(new_project rust)"
   printf '%s\n' '[env]' '# This tool stops on the first error.' 'HARDENING_SKIP = "no-unwrap"' >"${project_path}/mise.toml"
-  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' 'question_mark = "allow"' 'single_match = "allow"' >"${project_path}/Cargo.toml"
+  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' 'needless_return = "allow"' 'question_mark = "allow"' 'single_match = "allow"' >"${project_path}/Cargo.toml"
   run_in "${project_path}" check_rust_lints
 }
 
@@ -1347,6 +1194,39 @@ test_shell_scripts_are_found() {
   fi
 }
 
+# The Kotlin tool reads the Kotlin files that git does not ignore, also a new one, without the
+# excluded paths.
+test_kotlin_files_skip_the_excluded_paths() {
+  local found project_path
+  project_path="$(new_project kotlin)"
+  mkdir -p "${project_path}/m/src/upstream" "${project_path}/m/testData"
+  printf 'val a = 1\n' >"${project_path}/A.kt"
+  printf 'val b = 1\n' >"${project_path}/m/src/upstream/B.kt"
+  printf 'val c = 1\n' >"${project_path}/m/testData/C.kts"
+  printf 'd\n' >"${project_path}/D.txt"
+  git -C "${project_path}" add A.kt m D.txt
+  printf 'val e = 1\n' >"${project_path}/E.kt"
+  printf 'E.kt\n' >"${project_path}/.gitignore"
+  printf 'val f = 1\n' >"${project_path}/F.kt"
+  found="$(run_in "${project_path}" project_kotlin_files | sort | paste -sd' ' -)"
+  if [[ "${found}" != "A.kt F.kt m/src/upstream/B.kt m/testData/C.kts" ]]; then
+    echo "FAIL: project_kotlin_files gives: ${found}" >&2
+    exit 1
+  fi
+  printf '%s\n' '[env]' '# Copied code and test data.' 'HARDENING_KOTLIN_EXCLUDE = "*/upstream/* */testData/*"' \
+    >>"${project_path}/mise.toml"
+  found="$(run_in "${project_path}" project_kotlin_files | sort | paste -sd' ' -)"
+  if [[ "${found}" != "A.kt F.kt" ]]; then
+    echo "FAIL: project_kotlin_files with excluded paths gives: ${found}" >&2
+    exit 1
+  fi
+  found="$(run_in "${project_path}" project_kotlin_files m/src/upstream/B.kt D.txt | paste -sd' ' -)"
+  if [[ -n "${found}" ]]; then
+    echo "FAIL: project_kotlin_files keeps a file given that is excluded or not Kotlin: ${found}" >&2
+    exit 1
+  fi
+}
+
 test_skip_needs_a_reason() {
   local project_path
   project_path="$(new_project)"
@@ -1362,6 +1242,11 @@ test_skip_needs_a_reason() {
   printf '[env]\nHARDENING_AUDIT_EXCLUDE = "playground"\n' >"${project_path}/mise.toml"
   if run_in "${project_path}" check_reasons 2>/dev/null; then
     echo "FAIL: an excluded folder without a reason passes" >&2
+    exit 1
+  fi
+  printf '[env]\nHARDENING_KOTLIN_EXCLUDE = "*/upstream/*"\n' >"${project_path}/mise.toml"
+  if run_in "${project_path}" check_reasons 2>/dev/null; then
+    echo "FAIL: an excluded Kotlin path without a reason passes" >&2
     exit 1
   fi
 }
@@ -1516,7 +1401,7 @@ test_sync_keeps_the_gitignore_of_the_project() {
 test_task_tools_come_from_the_header() {
   local tools
   tools="$(source_libraries && task_tools "${REPO_PATH}/tasks-kotlin/hardening/kotlin/fix-code")"
-  if [[ "${tools}" == "java@temurin-25 ktlint@1.8.0" ]]; then
+  if [[ "${tools}" == "java@temurin-25 jbang@0.145.0" ]]; then
     return
   fi
   echo "FAIL: the tools of the header: ${tools}" >&2

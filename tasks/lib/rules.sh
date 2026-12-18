@@ -47,8 +47,7 @@ check_repository() {
 }
 
 # Whether a comment gives a reason above the line: the lines above, up to
-# a blank line, hold a comment that is not a suppression. In .editorconfig,
-# the comment is often above the [section] header.
+# a blank line, hold a comment that is not a suppression.
 has_reason() {
   local file_path="$1" line="$2"
   awk -v target="${line}" '
@@ -56,20 +55,28 @@ has_reason() {
     END {
       for (n = target - 1; n >= 1; n--) {
         if (lines[n] ~ /^[[:space:]]*$/) exit 1
-        if (lines[n] ~ /^[[:space:]]*(\/\/|#)/ && lines[n] !~ /ignore(_for_file)?:|Suppress|ktlint_|zizmor:|order-check:|[<>]{3} hardening/) exit 0
+        if (lines[n] ~ /^[[:space:]]*(\/\/|#)/ && lines[n] !~ /ignore(_for_file)?:|Suppress|zizmor:|order-check:|[<>]{3} hardening/) exit 0
       }
       exit 1
     }
   ' "${file_path}"
 }
 
+# The ids of the Kotlin rules of Hardening, joined with '|': `hardening:sorted-arguments` in the
+# sources is `sorted_arguments`.
+kotlin_rule_ids() {
+  grep --extended-regexp --only-matching --no-filename --recursive \
+    'HardeningRule\(id = "hardening:[a-z-]+"|RuleName\("[a-z_]+"\)' "${HARDENING_PATH}/tools/kotlin/src" \
+    | sed -E 's/.*"(hardening:)?([a-z_-]+)".*/\2/' | tr '-' '_' | sort -u | paste -sd'|' -
+}
+
 # Each line that turns a rule of Hardening off, as file:line:text.
 rules_turned_off() {
+  # The Kotlin tool takes each of these forms: "all", "no_else", "hardening:no_else", "hardening.no_else".
   git -C "${PROJECT_PATH}" grep --extended-regexp --line-number \
     -e 'ignore(_for_file)?:.*hardening/' \
-    -e 'Suppress\(.*ktlint:hardening' \
-    -e '^ktlint_hardening' \
-    -e '^HARDENING_(AUDIT|SHELL)_EXCLUDE' \
+    -e "Suppress(Warnings)?\\(.*\"(all|ALL|All|(hardening[:.])?($(kotlin_rule_ids)))\"" \
+    -e '^HARDENING_(AUDIT|KOTLIN|SHELL)_EXCLUDE' \
     -e '// order-check: keep' \
     -e '^HARDENING_SKIP' \
     -e 'zizmor: ignore' \

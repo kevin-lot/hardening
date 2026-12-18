@@ -3,7 +3,7 @@ id: no-else
 level: HARD_STYLE
 languages: [all]
 paths: ["**/*"]
-check: [dart:hardening/no_else, hardening:check-code, ktlint:hardening:no-else, rust:order-check]
+check: [dart:hardening/no_else, kotlin:hardening/no_else, hardening:check-code, rust:order-check]
 ---
 
 # No else
@@ -56,9 +56,12 @@ in the macros too. It has no automatic fix. It does not report the `else` of
 In place of `cfg_if!`, write `cfg_select!` of the standard library: it has no
 `else`.
 
-`hardening:check-code` reports a `manual_let_else` that is not `allow`. Set it
-in `Cargo.toml`: `manual_let_else = "allow"`, in `[workspace.lints.clippy]` or
-`[lints.clippy]`.
+`hardening:check-code` reports two clippy lints that go against the rule. Set
+them in `Cargo.toml`, in `[workspace.lints.clippy]` or `[lints.clippy]`:
+
+- `manual_let_else = "allow"`. It asks for `let … else`.
+- `needless_return = "allow"`. It is on by default, and refuses the `return` at
+  the end of a function.
 
 ## Exceptions
 

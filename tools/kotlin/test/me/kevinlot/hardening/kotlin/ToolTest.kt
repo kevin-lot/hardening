@@ -1,0 +1,73 @@
+package me.kevinlot.hardening.kotlin
+
+import java.nio.file.Files
+import java.nio.file.Path
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+
+class ToolTest {
+    @TempDir lateinit var dir: Path
+
+    @Test
+    fun `a file in the layout and without finding has no problem`() {
+        assertEquals(0, run(listOf(file("fun f() = 1\n")), write = false))
+    }
+
+    @Test
+    fun `a jbang script keeps its layout`() {
+        val code = "///usr/bin/env jbang \"$0\"\n//DEPS a:b:1\n\nfun f(\n    a: Int,\n) = a\n"
+        assertEquals(code, fix("A.kt", code))
+    }
+
+    @Test
+    fun `a rule turned off with Suppress does not report`() {
+        val code = "@Suppress(\"no_else\")\nfun f(a: Boolean) {\n    if (a) print(1) else print(2)\n}\n"
+        assertEquals(emptyList<Finding>(), findings("T.kt", code))
+    }
+
+    @Test
+    fun `code that does not parse fails the fix`() {
+        assertThrows(Exception::class.java) { fix("A.kt", "fun f( {\n") }
+    }
+
+    @Test
+    fun `the check reports a file that the fix would change`() {
+        val path = file("fun f(\n    a: Int,\n) = a\n")
+        assertEquals(1, run(listOf(path), write = false))
+        assertEquals("fun f(\n    a: Int,\n) = a\n", Files.readString(Path.of(path)))
+    }
+
+    @Test
+    fun `the fix gives a text that a second fix does not change`() {
+        val code =
+            "class A {\n    fun b(a: Boolean): Int {\n        if (a) {\n            return 1\n        } else {\n" +
+                "            return 2\n        }\n    }\n\n    val z = 1\n    fun a() = listOf(\n        1,\n        2\n    )\n}\n"
+        val fixed = fix("A.kt", code)
+        val expected =
+            "class A {\n    val z = 1\n\n    fun a() = listOf(1, 2)\n\n    fun b(a: Boolean): Int {\n" +
+                "        if (a) {\n            return 1\n        }\n        return 2\n    }\n}\n"
+        assertEquals(expected, fixed)
+        assertEquals(fixed, fix("A.kt", fixed))
+    }
+
+    @Test
+    fun `the fix reports what it cannot fix`() {
+        val path = file("infix fun Int.plus2(b: Int) = this + b\n")
+        assertEquals(1, run(listOf(path), write = true))
+    }
+
+    @Test
+    fun `the fix writes the file`() {
+        val path = file("fun f(\n    a: Int,\n) = a\n")
+        assertEquals(0, run(listOf(path), write = true))
+        assertEquals("fun f(a: Int) = a\n", Files.readString(Path.of(path)))
+    }
+
+    private fun file(code: String): String {
+        val path = dir.resolve("A.kt")
+        Files.writeString(path, code)
+        return path.toString()
+    }
+}

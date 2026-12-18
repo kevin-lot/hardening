@@ -46,9 +46,9 @@ check_dart() {
 
 check_kotlin() {
   cd "${KOTLIN_PATH}"
-  ./gradlew --quiet test jar
-  # The rule set checks its own code, with the standard rules of ktlint.
-  ktlint --relative --ruleset=build/libs/hardening-ktlint.jar 'src/**/*.kt' '*.kts'
+  jbang --quiet test.kt
+  # The tool checks its own code, as check-code checks a project.
+  git ls-files -z -- '*.kt' | xargs -0 jbang --quiet hardening-kotlin.kt check
 }
 
 check_rust() {

@@ -7,8 +7,6 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 # shellcheck source=tasks/lib/gradle.sh
 source "${HARDENING_PATH}/tasks/lib/gradle.sh"
-# shellcheck source=tasks/lib/kotlin.sh
-source "${HARDENING_PATH}/tasks/lib/kotlin.sh"
 # shellcheck source=tasks/lib/shell.sh
 source "${HARDENING_PATH}/tasks/lib/shell.sh"
 
@@ -54,7 +52,6 @@ main() {
   update_clone "$@"
   require_local
   cd "${PROJECT_PATH}"
-  write_managed_files "${PROJECT_PATH}"
   if (($# > 0)); then
     fix_files "$@"
     return

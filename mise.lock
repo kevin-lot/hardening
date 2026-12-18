@@ -111,52 +111,99 @@ url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0
 checksum = "sha256:849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b"
 url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip"
 
-[[tools.ktlint]]
-version = "1.8.0"
-backend = "aqua:ktlint/ktlint"
-specifiers = ["1.8.0"]
+[[tools.jbang]]
+version = "0.145.0"
+backend = "aqua:jbangdev/jbang"
+specifiers = ["0.145.0"]
 
-[tools.ktlint."platforms.linux-arm64"]
-checksum = "sha256:3722801dd119b96a2fbeda0b9d66f173994f249998c87bcf2274b51977aa8f77"
+[tools.jbang."platforms.linux-arm64"]
+checksum = "sha256:22d0e4060d2838e2e235cbe134ff7aab43aebf59288c175684ce2a14a4578d3b"
 checksum_source = "mise-versions"
-url = "https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint-1.8.0.zip"
-url_api = "https://api.github.com/repos/ktlint/ktlint/releases/assets/316074523"
+url = "https://github.com/jbangdev/jbang/releases/download/v0.145.0/jbang.zip"
+url_api = "https://api.github.com/repos/jbangdev/jbang/releases/assets/847081334"
 
-[tools.ktlint."platforms.linux-arm64-musl"]
-checksum = "sha256:3722801dd119b96a2fbeda0b9d66f173994f249998c87bcf2274b51977aa8f77"
+[tools.jbang."platforms.linux-arm64-musl"]
+checksum = "sha256:22d0e4060d2838e2e235cbe134ff7aab43aebf59288c175684ce2a14a4578d3b"
 checksum_source = "mise-versions"
-url = "https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint-1.8.0.zip"
-url_api = "https://api.github.com/repos/ktlint/ktlint/releases/assets/316074523"
+url = "https://github.com/jbangdev/jbang/releases/download/v0.145.0/jbang.zip"
+url_api = "https://api.github.com/repos/jbangdev/jbang/releases/assets/847081334"
 
-[tools.ktlint."platforms.linux-x64"]
-checksum = "sha256:3722801dd119b96a2fbeda0b9d66f173994f249998c87bcf2274b51977aa8f77"
+[tools.jbang."platforms.linux-x64"]
+checksum = "sha256:22d0e4060d2838e2e235cbe134ff7aab43aebf59288c175684ce2a14a4578d3b"
 checksum_source = "mise-versions"
-url = "https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint-1.8.0.zip"
-url_api = "https://api.github.com/repos/ktlint/ktlint/releases/assets/316074523"
+url = "https://github.com/jbangdev/jbang/releases/download/v0.145.0/jbang.zip"
+url_api = "https://api.github.com/repos/jbangdev/jbang/releases/assets/847081334"
 
-[tools.ktlint."platforms.linux-x64-musl"]
-checksum = "sha256:3722801dd119b96a2fbeda0b9d66f173994f249998c87bcf2274b51977aa8f77"
+[tools.jbang."platforms.linux-x64-musl"]
+checksum = "sha256:22d0e4060d2838e2e235cbe134ff7aab43aebf59288c175684ce2a14a4578d3b"
 checksum_source = "mise-versions"
-url = "https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint-1.8.0.zip"
-url_api = "https://api.github.com/repos/ktlint/ktlint/releases/assets/316074523"
+url = "https://github.com/jbangdev/jbang/releases/download/v0.145.0/jbang.zip"
+url_api = "https://api.github.com/repos/jbangdev/jbang/releases/assets/847081334"
 
-[tools.ktlint."platforms.macos-arm64"]
-checksum = "sha256:3722801dd119b96a2fbeda0b9d66f173994f249998c87bcf2274b51977aa8f77"
+[tools.jbang."platforms.macos-arm64"]
+checksum = "sha256:22d0e4060d2838e2e235cbe134ff7aab43aebf59288c175684ce2a14a4578d3b"
 checksum_source = "mise-versions"
-url = "https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint-1.8.0.zip"
-url_api = "https://api.github.com/repos/ktlint/ktlint/releases/assets/316074523"
+url = "https://github.com/jbangdev/jbang/releases/download/v0.145.0/jbang.zip"
+url_api = "https://api.github.com/repos/jbangdev/jbang/releases/assets/847081334"
 
-[tools.ktlint."platforms.macos-x64"]
-checksum = "sha256:3722801dd119b96a2fbeda0b9d66f173994f249998c87bcf2274b51977aa8f77"
+[tools.jbang."platforms.macos-x64"]
+checksum = "sha256:22d0e4060d2838e2e235cbe134ff7aab43aebf59288c175684ce2a14a4578d3b"
 checksum_source = "mise-versions"
-url = "https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint-1.8.0.zip"
-url_api = "https://api.github.com/repos/ktlint/ktlint/releases/assets/316074523"
+url = "https://github.com/jbangdev/jbang/releases/download/v0.145.0/jbang.zip"
+url_api = "https://api.github.com/repos/jbangdev/jbang/releases/assets/847081334"
 
-[tools.ktlint."platforms.windows-x64"]
-checksum = "sha256:3722801dd119b96a2fbeda0b9d66f173994f249998c87bcf2274b51977aa8f77"
+[tools.jbang."platforms.windows-x64"]
+checksum = "sha256:22d0e4060d2838e2e235cbe134ff7aab43aebf59288c175684ce2a14a4578d3b"
 checksum_source = "mise-versions"
-url = "https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint-1.8.0.zip"
-url_api = "https://api.github.com/repos/ktlint/ktlint/releases/assets/316074523"
+url = "https://github.com/jbangdev/jbang/releases/download/v0.145.0/jbang.zip"
+url_api = "https://api.github.com/repos/jbangdev/jbang/releases/assets/847081334"
+
+[[tools.osv-scanner]]
+version = "2.7.1"
+backend = "aqua:google/osv-scanner"
+specifiers = ["2.7.1"]
+
+[tools.osv-scanner."platforms.linux-arm64"]
+checksum = "sha256:983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_arm64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165576"
+
+[tools.osv-scanner."platforms.linux-arm64-musl"]
+checksum = "sha256:983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_arm64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165576"
+
+[tools.osv-scanner."platforms.linux-x64"]
+checksum = "sha256:fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165286"
+
+[tools.osv-scanner."platforms.linux-x64-musl"]
+checksum = "sha256:fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165286"
+
+[tools.osv-scanner."platforms.macos-arm64"]
+checksum = "sha256:b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_darwin_arm64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165290"
+
+[tools.osv-scanner."platforms.macos-x64"]
+checksum = "sha256:b8420d5485ba792626315f1bf9a5a2046e971d38eea75bf9090c38852dbc3b1b"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_darwin_amd64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165293"
+
+[tools.osv-scanner."platforms.windows-x64"]
+checksum = "sha256:7121dcf420aefbbf89a7f0050c4d3094e079ff93afd334dfc96f16b02ec85800"
+checksum_source = "mise-versions"
+url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_windows_amd64.exe"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/726165294"
 
 [[tools.rust]]
 version = "1.100.1"

@@ -44,9 +44,9 @@ mise run hardening:prompt align-workflows --model opus
 Write the reason in a comment on the line above: without it, the check fails.
 
 - Dart: `// ignore: hardening/<rule>`, or `// ignore_for_file: hardening/<rule>`.
-- Kotlin: `@Suppress("ktlint:hardening:<rule>")`. For all the project, write
-  `ktlint_hardening_<rule> = disabled` in `.editorconfig`, after the block of
-  Hardening, under a new `[*.{kt,kts}]` header.
+- Kotlin: `@Suppress("hardening:<rule>")`, or `@file:Suppress("hardening:<rule>")` for a file.
+  For copied code and test data: their paths in `HARDENING_KOTLIN_EXCLUDE`, in the `[env]` of
+  `mise.toml`, as `"*/upstream/* */testData/*"`.
 - Rust: `// order-check: keep`, only for the order. The other rules of `order-check` stay on.
 - The repository (CI, shell, mise lock): the id of the rule in
   `HARDENING_SKIP`, in the `[env]` of `mise.toml`.
