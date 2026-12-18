@@ -1,7 +1,7 @@
 # Hardening
 
-The rules of Hardening come after this text. They apply to this project. `level_text`, in
-`mise-tasks/lib/sync.sh`, tells what the level of a rule means.
+The rules of Hardening are in `.claude/rules/apply-guidelines-generated/` of this project, and they
+apply to it. Claude Code loads them.
 
 ## Goal
 

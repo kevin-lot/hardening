@@ -3,8 +3,8 @@
 #MISE tools={osv-scanner="2.7.1"}
 set -euo pipefail
 
-# shellcheck source=mise-tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+# shellcheck source=mise-tasks-export/generated/lib/base.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/base.sh"
 
 # The accepted advisories, for all the lock files.
 readonly CONFIG_PATH="osv-scanner.toml"

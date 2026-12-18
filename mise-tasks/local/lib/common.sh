@@ -1,13 +1,16 @@
-# The code that more than one subject uses. Each task sources this file first, then
-# the files of mise-tasks/lib that it needs. They are not executable: mise shows no task for them.
+# The code that more than one subject uses. Each task of mise-tasks sources this file first, then
+# the files of mise-tasks/local/lib that it needs. They are not executable: mise shows no task for
+# them.
 # shellcheck shell=bash
 
 readonly BEGIN_MARK=">>> hardening"
 readonly END_MARK="<<< hardening"
-# The real folder of Hardening: the parent of mise-tasks/lib.
-HARDENING_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# The real folder of Hardening: the parent of mise-tasks/local/lib.
+HARDENING_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 readonly HARDENING_PATH
-readonly PROJECT_PATH="${MISE_PROJECT_ROOT:-${PWD}}"
+# PROJECT_PATH, fail and require_ci: the copied tasks need them too.
+# shellcheck source=mise-tasks-export/generated/lib/base.sh
+source "${HARDENING_PATH}/mise-tasks-export/generated/lib/base.sh"
 # A mark line: a comment of the format around the mark, with any indent.
 readonly BEGIN_REGEX="^[[:space:]]*(#|<!--) ${BEGIN_MARK}( -->)?[[:space:]]*\$"
 # dart.sh and kotlin.sh use it.
@@ -29,11 +32,6 @@ check_block_pairs() {
     return
   fi
   fail "The marks of the managed block of ${file_path##*/} are not in pairs. Each \"${BEGIN_MARK}\" needs its \"${END_MARK}\"."
-}
-
-fail() {
-  echo "hardening: $1" >&2
-  exit 1
 }
 
 # Whether the file has a managed block.
@@ -81,14 +79,6 @@ replace_content() {
   local file_path="$1" tmp_path="$2"
   cat "${tmp_path}" >"${file_path}"
   rm -f "${tmp_path}"
-}
-
-# Stops on a computer: GitHub makes each release.
-require_ci() {
-  if [[ "${CI:-}" == "true" ]]; then
-    return
-  fi
-  fail "This task runs only in the CI, not on a computer."
 }
 
 # Stops when the languages of the project are not known: the tasks of the control tower give them in

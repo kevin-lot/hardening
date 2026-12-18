@@ -2,10 +2,10 @@
 #MISE description="Check the Dart code with the analyzer plugin of Hardening"
 set -euo pipefail
 
-# shellcheck source=mise-tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../../lib/common.sh"
-# shellcheck source=mise-tasks/lib/dart.sh
-source "${HARDENING_PATH}/mise-tasks/lib/dart.sh"
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/dart.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/dart.sh"
 
 # Removes what the check writes in the project, also after an interruption.
 clean_project() {

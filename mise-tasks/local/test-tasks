@@ -4,7 +4,8 @@ set -euo pipefail
 
 REPO_PATH="$(pwd)"
 readonly REPO_PATH
-readonly LIB_PATH="${REPO_PATH}/mise-tasks/lib"
+readonly LIB_PATH="${REPO_PATH}/mise-tasks/local/lib"
+readonly EXPORT_PATH="${REPO_PATH}/mise-tasks-export"
 # The temporary projects of the tests. main sets it, and removes it at the end.
 TESTS_PATH=""
 
@@ -104,7 +105,7 @@ new_tower() {
 
 # Runs the audit in the project, with the false osv-scanner of its folder bin.
 run_audit() {
-  MISE_PROJECT_ROOT="$1" PATH="$1/bin:${PATH}" "${REPO_PATH}/mise-tasks/local/hardening/audit"
+  MISE_PROJECT_ROOT="$1" PATH="$1/bin:${PATH}" "${EXPORT_PATH}/generated/hardening/audit"
 }
 
 # Runs a function of the libraries in the project, in a subshell.
@@ -123,7 +124,7 @@ run_in() {
 run_release_task() {
   local project_path="$1" task="$2"
   CI=true GITHUB_OUTPUT="${project_path}/outputs.txt" MISE_PROJECT_ROOT="${project_path}" \
-    PATH="${project_path}/bin:${PATH}" "${REPO_PATH}/mise-tasks/local/hardening/${task}"
+    PATH="${project_path}/bin:${PATH}" "${EXPORT_PATH}/generated/hardening/${task}"
 }
 
 # Runs a task of the control tower with the list of projects of the folder, as on a computer, but
@@ -136,12 +137,13 @@ run_tower() {
     "${REPO_PATH}/mise-tasks/local/${task}" "$@" </dev/null
 }
 
-# Sources all the files of mise-tasks/lib. common.sh is the first one.
+# Sources all the files of mise-tasks/local/lib and mise-tasks-export/generated/lib. common.sh is
+# the first one, and it sources base.sh.
 source_libraries() {
   local library_path
   # shellcheck source=/dev/null
   source "${LIB_PATH}/common.sh"
-  for library_path in "${LIB_PATH}"/*.sh; do
+  for library_path in "${LIB_PATH}"/*.sh "${EXPORT_PATH}/generated/lib/release.sh"; do
     if [[ "${library_path}" != */common.sh ]]; then
       # shellcheck source=/dev/null
       source "${library_path}"
@@ -582,7 +584,7 @@ test_create_tag_reads_all_the_commits() {
 test_create_tag_stops() {
   local output project_path
   project_path="$(new_release_project v1.2.3)"
-  output="$(CI="" MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/create-tag" 2>&1 || true)"
+  output="$(CI="" MISE_PROJECT_ROOT="${project_path}" "${EXPORT_PATH}/generated/hardening/create-tag" 2>&1 || true)"
   assert_reports "${output}" "This task runs only in the CI"
   commit_on_main "${project_path}" "fix: a"
   commit_on_main "${project_path}" "fix: b"
@@ -736,18 +738,28 @@ test_language_tools_stay_in_their_folder() {
 
 # A task that calls a function of a file that it does not source fails only when it runs.
 test_libraries_are_sourced() {
-  local code functions name task_path
+  local code functions library_path name task_path
   local -a sources
   functions="$(source_libraries && declare -F | awk '{ print $3 }')"
   # The functions of the tests are not in the libraries.
   functions="$(comm -23 <(sort <<<"${functions}") <(declare -F | awk '{ print $3 }' | sort))"
-  for task_path in "${REPO_PATH}"/mise-tasks/local/hardening/* "${REPO_PATH}"/mise-tasks/local/hardening/*/* "${REPO_PATH}/mise-tasks/local/check" "${REPO_PATH}"/mise-tasks/local/*-repos; do
-    if [[ -d "${task_path}" ]]; then
+  for task_path in "${REPO_PATH}"/mise-tasks/local/hardening/* "${REPO_PATH}"/mise-tasks/local/hardening/*/* \
+    "${REPO_PATH}/mise-tasks/local/check" "${REPO_PATH}"/mise-tasks/local/*-repos "${EXPORT_PATH}"/generated/hardening/*; do
+    # A copy holds its libraries: its source is in mise-tasks-export/.
+    if [[ -d "${task_path}" ]] || (source_libraries && has_sync_mark "${task_path}"); then
       continue
     fi
     sources=("${task_path}")
     while IFS= read -r name; do
-      sources+=("${LIB_PATH}/${name}")
+      library_path="${LIB_PATH}/${name}"
+      if [[ ! -f "${library_path}" ]]; then
+        library_path="${EXPORT_PATH}/generated/lib/${name}"
+      fi
+      sources+=("${library_path}")
+      # common.sh sources base.sh.
+      if [[ "${name}" == common.sh ]]; then
+        sources+=("${EXPORT_PATH}/generated/lib/base.sh")
+      fi
     done < <(sed --quiet --regexp-extended 's|^ *source .*/lib/([a-z-]+\.sh)"?$|\1|p' "${task_path}")
     code="$(sed 's/^ *#.*//' "${sources[@]}")"
     for name in ${functions}; do
@@ -835,8 +847,8 @@ test_models_follow_the_workflow_rules() {
   assert_contains "${workflows_path}/ci.yml" "check-all-jobs:"
   assert_contains "${workflows_path}/ci.yml" "MISE_ENABLE_TOOLS: osv-scanner"
   assert_contains "${workflows_path}/release.yml" "queue: max"
-  assert_contains "${workflows_path}/release.yml" "mise run local:hardening:create-tag"
-  assert_contains "${workflows_path}/release.yml" "mise run local:hardening:create-release"
+  assert_contains "${workflows_path}/release.yml" "mise run generated:hardening:create-tag"
+  assert_contains "${workflows_path}/release.yml" "mise run generated:hardening:create-release"
   check_workflows "${project_path}"
   # gh aw is not in the CI, so nothing compiles the model of the agent here.
   for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' '  timeout: 1800' \
@@ -880,11 +892,11 @@ test_project_tasks_are_in_local() {
   local output project_path
   project_path="$(new_project)"
   printf '[task_config]\nincludes = ["mise-tasks"]\n' >"${project_path}/mise.toml"
-  mkdir -p "${project_path}/mise-tasks/lib" "${project_path}/mise-tasks/local"
+  mkdir -p "${project_path}/mise-tasks/local/lib" "${project_path}/mise-tasks/local"
   printf '#!/usr/bin/env bash\n' >"${project_path}/mise-tasks/local/check"
   chmod +x "${project_path}/mise-tasks/local/check"
   # A sourced file is not a task.
-  touch "${project_path}/mise-tasks/lib/version.sh"
+  touch "${project_path}/mise-tasks/local/lib/version.sh"
   git -C "${project_path}" add .
   run_in "${project_path}" check_project_tasks
   cp "${project_path}/mise-tasks/local/check" "${project_path}/mise-tasks/package"
@@ -924,6 +936,17 @@ test_project_tasks_take_the_task_of_the_tower() {
   git -C "${project_path}" add .
   output="$(run_in "${project_path}" check_project_tasks 2>&1 || true)"
   assert_reports "${output}" "mise-tasks/hardening/check-code: hardening:check-code"
+  # In the group generated, only a copy of Hardening is not a finding.
+  printf '#!/usr/bin/env bash\nexit 0\n' >"${project_path}/mise-tasks/generated/hardening/own"
+  chmod +x "${project_path}/mise-tasks/generated/hardening/own"
+  git -C "${project_path}" add .
+  output="$(run_in "${project_path}" check_project_tasks 2>&1 || true)"
+  assert_reports "${output}" "mise-tasks/generated/hardening/own: generated:hardening:own"
+  if [[ "${output}" == *generated:hardening:audit* ]]; then
+    echo "FAIL: check_project_tasks reports a copy of Hardening" >&2
+    echo "${output}" >&2
+    exit 1
+  fi
 }
 
 # mise reads the options of the task: only a run with mise checks them.
@@ -942,7 +965,7 @@ test_prompt_needs_a_model_or_a_file() {
 
 test_prompt_puts_the_goal_first() {
   local name output_path="${TESTS_PATH}/prompt.md" prompt_path
-  for prompt_path in "${REPO_PATH}"/prompts/*/; do
+  for prompt_path in "${REPO_PATH}"/prompts/*/ "${REPO_PATH}"/prompts-export/*/; do
     name="$(basename "${prompt_path}")"
     usage_name="${name}" usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
     if [[ "$(head -n 1 "${output_path}")" != "$(head -n 1 "${prompt_path}/prompt.md")" ]]; then
@@ -951,11 +974,14 @@ test_prompt_puts_the_goal_first() {
     fi
     assert_contains "${output_path}" "## Goal"
   done
-  # The prompt holds the rules: it needs no copy in the project.
-  usage_name=apply-guidelines usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
-  assert_contains "${output_path}" "# No else"
   usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
   assert_contains "${output_path}" "# Model: the dependency agent"
+  # The project has the copies of the rules: the prompt does not hold them.
+  usage_name=apply-guidelines-generated usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
+  if grep --quiet '^id: ' "${output_path}"; then
+    echo "FAIL: the prompt apply-guidelines-generated holds the rules" >&2
+    exit 1
+  fi
   if usage_name=missing usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt" 2>/dev/null; then
     echo "FAIL: a prompt with no folder passes" >&2
     exit 1
@@ -1192,7 +1218,7 @@ test_skip_needs_a_reason() {
 test_sync_asks_before_it_replaces_a_file() {
   local config_path output project_path rule_path
   project_path="$(new_project)"
-  rule_path="${project_path}/.claude/rules/hardening/no-else.md"
+  rule_path="${project_path}/.claude/rules/apply-guidelines-generated/no-else.md"
   mkdir -p "${rule_path%/*}"
   printf 'my rule\n' >"${rule_path}"
   config_path="$(new_tower "demo=${project_path}")"
@@ -1232,7 +1258,7 @@ test_sync_copies_the_tasks_of_the_ci() {
   project_path="$(new_release_project v1.2.3)"
   config_path="$(new_tower "demo=${project_path}")"
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
-  tasks_path="${project_path}/mise-tasks/local/hardening"
+  tasks_path="${project_path}/mise-tasks/generated/hardening"
   for task in audit create-release create-tag; do
     if [[ ! -x "${tasks_path}/${task}" ]] || grep --quiet '^source ' "${tasks_path}/${task}"; then
       echo "FAIL: the copy of ${task} is not one executable file" >&2
@@ -1264,7 +1290,7 @@ test_sync_copies_the_tasks_of_the_ci() {
 test_sync_check_finds_a_change() {
   local config_path output project_path rules_path
   project_path="$(new_project rust)"
-  rules_path="${project_path}/.claude/rules/hardening"
+  rules_path="${project_path}/.claude/rules/apply-guidelines-generated"
   config_path="$(new_tower "demo=${project_path}")"
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
   git -C "${project_path}" add .
@@ -1292,9 +1318,9 @@ test_sync_check_finds_a_change() {
     exit 1
   fi
   assert_missing "${rules_path}/hardening.md"
-  chmod -x "${project_path}/mise-tasks/local/hardening/audit"
+  chmod -x "${project_path}/mise-tasks/generated/hardening/audit"
   output="$(HARDENING_LANGUAGES=dart run_in "${project_path}" check_synced_files 2>&1 || true)"
-  assert_reports "${output}" "mise-tasks/local/hardening/audit is not executable"
+  assert_reports "${output}" "mise-tasks/generated/hardening/audit is not executable"
 }
 
 # Hardening writes in the project only its copies: the files of the project stay as they are.
@@ -1309,23 +1335,20 @@ test_sync_keeps_the_files_of_the_project() {
     echo "FAIL: the sync changes the .gitignore or the mise.local.toml of the project" >&2
     exit 1
   fi
-  assert_missing "${project_path}/mise-tasks/local/hardening/update"
+  assert_missing "${project_path}/mise-tasks/generated/hardening/update"
 }
 
-# In a checkout of Hardening, the tasks of local:hardening are the sources: the sync writes no copy
-# over them, and its check finds no difference.
-test_sync_keeps_the_tasks_of_a_hardening() {
+# A checkout of Hardening is a project too: it gets the copies of the tasks, and the tool index.
+test_sync_writes_the_tool_index_in_a_hardening() {
   local config_path project_path
   project_path="$(new_project)"
-  mkdir -p "${project_path}/prompts/apply-guidelines/rules" "${project_path}/mise-tasks/lib" \
-    "${project_path}/mise-tasks/local/hardening"
-  touch "${project_path}/mise-tasks/lib/sync.sh"
-  printf '#!/usr/bin/env bash\necho source\n' >"${project_path}/mise-tasks/local/hardening/audit"
+  mkdir -p "${project_path}/prompts-export/apply-guidelines-generated/rules" \
+    "${project_path}/mise-tasks/local/lib"
+  touch "${project_path}/mise-tasks/local/lib/sync.sh"
   git -C "${project_path}" add .
   config_path="$(new_tower "demo=${project_path}")"
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
-  assert_contains "${project_path}/mise-tasks/local/hardening/audit" "echo source"
-  assert_missing "${project_path}/mise-tasks/local/hardening/create-tag"
+  assert_contains "${project_path}/mise-tasks/generated/hardening/audit" "GENERATED by the Hardening project"
   assert_contains "${project_path}/.claude/rules/tool-index.md" "# Tool index"
   HARDENING_LANGUAGES="" run_in "${project_path}" check_synced_files
 }
@@ -1392,8 +1415,8 @@ test_zizmor_config_keeps_the_project() {
 new_tool_index_tower() {
   local entry root_path
   root_path="$(mktemp -d "${TESTS_PATH}/tower.XXXXXX")"
-  mkdir -p "${root_path}/prompts/apply-guidelines/rules"
-  touch "${root_path}/prompts/apply-guidelines/rules/"{hardening,one,one-a,two}.md
+  mkdir -p "${root_path}/prompts-export/apply-guidelines-generated/rules"
+  touch "${root_path}/prompts-export/apply-guidelines-generated/rules/"{one,one-a,two}.md
   for entry in "$@"; do
     mkdir -p "$(dirname "${root_path}/${entry%%=*}")"
     printf '%s\n' '// Checks the rule.' "// hardening-rule: ${entry#*=}" 'class A' >"${root_path}/${entry%%=*}"
@@ -1405,7 +1428,7 @@ new_tool_index_tower() {
 
 test_tool_index_fails_on_an_unknown_rule() {
   local output root_path
-  root_path="$(new_tool_index_tower mise-tasks/lib/a.sh=three)"
+  root_path="$(new_tool_index_tower mise-tasks/local/lib/a.sh=three)"
   if output="$(run_in "${root_path}" tool_index "${root_path}" 2>&1)"; then
     echo "FAIL: a marker of an unknown rule passes" >&2
     exit 1
@@ -1417,11 +1440,15 @@ test_tool_index_fails_on_an_unknown_rule() {
 # shellcheck disable=SC2016
 test_tool_index_lists_the_markers() {
   local root_path
-  root_path="$(new_tool_index_tower mise-tasks/lib/a.sh=one tools/a/src/A.kt=one tools/a/test/T.kt=two)"
+  root_path="$(new_tool_index_tower mise-tasks/local/lib/a.sh=one tools/a/src/A.kt=one tools/a/test/T.kt=two)"
+  # A copy holds the marker of its source: only the source counts.
+  mkdir -p "${root_path}/mise-tasks/generated/hardening"
+  printf '%s\n' '#!/usr/bin/env bash' '# GENERATED by the Hardening project. DO NOT EDIT.' '# hardening-rule: two' \
+    >"${root_path}/mise-tasks/generated/hardening/copy"
+  git -C "${root_path}" add .
   run_in "${root_path}" tool_index "${root_path}" >"${root_path}/index.md"
-  assert_contains "${root_path}/index.md" '| `one` | `mise-tasks/lib/a.sh`, `tools/a/src/A.kt` |'
+  assert_contains "${root_path}/index.md" '| `one` | `mise-tasks/local/lib/a.sh`, `tools/a/src/A.kt` |'
   assert_contains "${root_path}/index.md" '| `two` | none |'
-  assert_not_contains "${root_path}/index.md" '`hardening`'
   # The order of LC_ALL=C, in each locale: "-" comes before ".".
   if [[ "$(grep --only-matching '^| `[a-z-]*`' "${root_path}/index.md" | tr -d '|` ' | paste --serial --delimiters=' ')" != "one-a one two" ]]; then
     echo "FAIL: the rules of the tool index are not in the order of LC_ALL=C" >&2

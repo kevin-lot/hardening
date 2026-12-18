@@ -8,7 +8,7 @@ The rules of Hardening apply at two moments:
 
 | Moment | Who applies the rule | How |
 |---|---|---|
-| Live | Claude, in a session in the project | It reads the copies in `.claude/rules/hardening/`. |
+| Live | Claude, in a session in the project | It reads the copies in `.claude/rules/apply-guidelines-generated/`. |
 | CI | A tool | It checks the code after the change. |
 
 Before decision 0006, the CI of a project ran `hardening:check-code` from a `git::` include:
@@ -45,8 +45,8 @@ Three questions stay open:
 
 - The CI of the project does not need Hardening. A clone of the project alone passes its check.
 - The control tower checks out the project. It applies the prompt rules, with an agent and the
-  prompt `apply-guidelines`, and the algorithmic rules, with its tools. Then it opens a pull
-  request in the project.
+  prompt `apply-guidelines-generated`, and the algorithmic rules, with its tools. Then it opens a
+  pull request in the project.
 - On this computer, `mise run local:check-repos` and `mise run local:fix-repos` do the strict
   level. Later, the CI of Hardening does it too (roadmap).
 

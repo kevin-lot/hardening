@@ -3,9 +3,9 @@
 Hardening makes projects stricter. It gives the rules and the tools that
 check them, one tool for each language.
 
-Each file of [prompts/apply-guidelines/rules/](prompts/apply-guidelines/rules/) is one rule, with
-its reason, its fix and its exceptions. The sync copies the rules into each project: they tell
-there how to turn a rule off. The other docs are in [doc/DOC.md](doc/DOC.md).
+Each file of [the folder of the rules](prompts-export/apply-guidelines-generated/rules/) is one
+rule, with its reason, its fix and its exceptions. The sync copies the rules into each project: they
+tell there how to turn a rule off. The other docs are in [doc/DOC.md](doc/DOC.md).
 
 ## Use it
 
@@ -13,17 +13,18 @@ Hardening works on the projects from its own folder: the projects do not include
 
 1. Add the project to `repo.toml`, and its folder on this computer to `repo.local.toml`.
 2. Run `mise run local:sync-repos --repo <project>`. It writes the rules in
-   `.claude/rules/hardening/` and the tasks `local:hardening:*` in the project. Commit them.
+   `.claude/rules/apply-guidelines-generated/` and the tasks `generated:hardening:*` in the project.
+   Commit them.
 3. Run `mise run local:fix-repos --repo <project>`, then `mise run local:check-repos`.
 
 The tools do not check generated files: `GENERATED`, `DO NOT EDIT` or `DO NOT MODIFY` in a comment
 of the first 10 lines, `*.g.dart`, and the Kotlin files of `build/generated/`.
 
-`mise run local:hardening:audit` looks for the advisories of the dependencies of the project. In
-the CI, `local:hardening:create-tag` and `local:hardening:create-release` make a release for each
-commit of `main`: see [doc/release.md](doc/release.md).
+`mise run generated:hardening:audit` looks for the advisories of the dependencies of the project. In
+the CI, `generated:hardening:create-tag` and `generated:hardening:create-release` make a release for
+each commit of `main`: see [doc/release.md](doc/release.md).
 
-To remove Hardening from a project, remove the files of the sync and its block in `.gitignore`.
+To remove Hardening from a project, remove the files of the sync.
 The control tower is in [doc/DOC.md](doc/DOC.md).
 
 ## Use it with Claude
@@ -33,7 +34,7 @@ not include Hardening anymore, so the prompts reach it later, from the CI of Har
 
 ```bash
 # Bring the project closer to the rules, in a pull request.
-mise run local:hardening:prompt apply-guidelines --model opus
+mise run local:hardening:prompt apply-guidelines-generated --model opus
 # Make design/ and doc/ true, with no copy, and with one index each.
 mise run local:hardening:prompt align-design-and-doc --model opus
 # Make the GitHub Actions workflows follow the models of Hardening.

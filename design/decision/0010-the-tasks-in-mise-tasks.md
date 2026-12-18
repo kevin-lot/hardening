@@ -23,11 +23,12 @@ and the same task was in two places in Hardening: its source and its copy.
 |---|---|
 | `tasks/hardening/<task>` | `mise-tasks/local/hardening/<task>` |
 | `tasks-<language>/hardening/<language>/<task>` | `mise-tasks/local/hardening/<language>/<task>` |
-| `tasks/lib/*.sh` | `mise-tasks/lib/*.sh`, as the rule `project-tasks` asks |
-| The copies in `mise-tasks/local/hardening/` of Hardening | None: the sources are there |
+| `tasks/lib/*.sh` | `mise-tasks/local/lib/*.sh`, as the rule `project-tasks` asks |
+| The copies in `mise-tasks/local/hardening/` of Hardening | `mise-tasks/generated/hardening/`, as in each project |
 
-The names follow: `local:hardening:check-code`, `local:hardening:dart:check-code`. A task copied into
-a project has the same path and the same name there.
+The names follow: `local:hardening:check-code`, `local:hardening:dart:check-code`. A task of
+`mise-tasks-export/` has the same path under `mise-tasks/` of a project:
+`mise-tasks-export/generated/hardening/audit` is `generated:hardening:audit`.
 
 ### No include mode
 
@@ -37,23 +38,24 @@ a project has the same path and the same name there.
 
 ### The sync in Hardening
 
-In Hardening, `local:sync-repos --repo hardening` writes the copies of the rules and the tool index. It does not
-write copies of the tasks: the sources are in the same folder. The check of the copies does the same.
+In Hardening, `local:sync-repos --repo hardening` writes the copies of the rules and of
+`mise-tasks-export/` (decision 0006), as in the other projects, and the tool index.
 
 ## Other options
 
 | Option | Why we did not choose it |
 |---|---|
 | Keep `tasks*/` for the sources | Two trees, and the names of the include that no project uses. |
-| `mise-tasks/local/hardening/lib/` for the libraries | The rule `project-tasks` puts the sourced files in `mise-tasks/lib/`. |
+| `mise-tasks/local/hardening/lib/` for the libraries | The rule `project-tasks` puts the sourced files in `mise-tasks/local/lib/`. |
 | Keep the include mode until the migration of the projects | The include points to folders that do not exist anymore. A migration is needed in any case. |
 
 ## Consequences
 
-- A new task for the projects goes in `mise-tasks/local/hardening/`, and its library in
-  `mise-tasks/lib/`.
+- A new task for the projects goes in `mise-tasks-export/generated/hardening/`, and its library in
+  `mise-tasks-export/generated/lib/`.
 - A project that still includes `tasks/` or `tasks-<language>/` of Hardening fails after the merge.
   Its migration, by hand: remove the includes, run `mise run local:sync-repos --repo <project>`, and
-  call `local:hardening:audit`, `local:hardening:create-tag` and `local:hardening:create-release` in
-  its CI. `hardening:prompt` has no copy yet: the roadmap keeps it.
+  call `generated:hardening:audit`, `generated:hardening:create-tag` and
+  `generated:hardening:create-release` in its CI. `hardening:prompt` has no copy yet: the roadmap
+  keeps it.
 - This decision replaces the folders of decision 0002 and the include of decision 0003.

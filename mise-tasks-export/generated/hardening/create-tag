@@ -2,10 +2,10 @@
 #MISE description="Create the release tag of this commit from the Conventional Commits since the last one (only in the CI)"
 set -euo pipefail
 
-# shellcheck source=mise-tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
-# shellcheck source=mise-tasks/lib/release.sh
-source "${HARDENING_PATH}/mise-tasks/lib/release.sh"
+# shellcheck source=mise-tasks-export/generated/lib/base.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/base.sh"
+# shellcheck source=mise-tasks-export/generated/lib/release.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/release.sh"
 
 # The tag that comes after the last release tag.
 next_tag() {

@@ -2,10 +2,10 @@
 #MISE description="Create the GitHub release of the tag of this commit, with the files of dist/ (only in the CI)"
 set -euo pipefail
 
-# shellcheck source=mise-tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
-# shellcheck source=mise-tasks/lib/release.sh
-source "${HARDENING_PATH}/mise-tasks/lib/release.sh"
+# shellcheck source=mise-tasks-export/generated/lib/base.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/base.sh"
+# shellcheck source=mise-tasks-export/generated/lib/release.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/release.sh"
 
 # Whether the tag is higher than the latest public release, which a late run must not replace.
 is_latest() {
@@ -26,7 +26,7 @@ main() {
   cd "${PROJECT_PATH}"
   tag="$(highest_release_tag --points-at=HEAD)"
   if [[ -z "${tag}" ]]; then
-    fail "No release tag on this commit. hardening:create-tag comes before, and the checkout needs fetch-depth: 0."
+    fail "No release tag on this commit. generated:hardening:create-tag comes before, and the checkout needs fetch-depth: 0."
   fi
   for file in dist/*; do
     if [[ -f "${file}" ]]; then

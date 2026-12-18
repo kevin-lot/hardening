@@ -22,8 +22,8 @@ private val GROUPS = listOf("abstract", "public", "internal", "protected", "priv
 private val ORDER = GROUPS.joinToString(", ")
 
 /**
- * Checks the rule prompts/apply-guidelines/rules/order-kotlin.md for the functions of a file and of a class: in the order of [GROUPS], each
- * group by name. The fix moves each function with its comments; [DeclarationOrderRule] orders the extensions of a file.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/order-kotlin.md for the functions of a file and of a class: in the order
+ * of [GROUPS], each group by name. The fix moves each function with its comments; [DeclarationOrderRule] orders the extensions of a file.
  */
 // hardening-rule: order-kotlin
 class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {

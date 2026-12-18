@@ -25,8 +25,8 @@ user reviews. An agent is not always right and does not always give the same res
 understands the code, and the distance to the rules becomes smaller each week. The tool rules stay
 the strict part.
 
-- It reads the prompt `apply-guidelines`, in a gh aw workflow of each project. The model of this
-  workflow goes in `prompts/align-workflows/models/`.
+- It reads the prompt `apply-guidelines-generated`, in a gh aw workflow of each project. The model
+  of this workflow goes in `prompts/align-workflows/models/`.
 - It reads the repeated review findings and proposes a new rule with its
   tests.
 

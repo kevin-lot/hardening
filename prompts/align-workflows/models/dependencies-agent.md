@@ -29,7 +29,7 @@ network:
   allowed:
     # The releases of the mise tools (mise latest).
     - api.github.com
-    # The OSV advisories (mise run local:hardening:audit).
+    # The OSV advisories (mise run generated:hardening:audit).
     - api.osv.dev
     - defaults
     # The downloads of the mise tools.
@@ -81,7 +81,7 @@ tools:
     - "mise latest:*"
     - "mise lock --platform linux-x64"
     - "mise run local:check"
-    - "mise run local:hardening:audit"
+    - "mise run generated:hardening:audit"
   edit:
   # The time limit of a command, in seconds. The default is 60: too short for the check.
   timeout: 1800
@@ -101,8 +101,8 @@ its parts one at a time.
      `git merge origin/main`. You add your commits to this pull request.
    - If there is none, run `git checkout -B deps/github-agentic-workflow origin/main`.
 
-   Before you change code, read the coding rules in `.claude/rules/hardening/`, and follow them.
-   Fix each finding of `mise run local:check` yourself.
+   Before you change code, read the coding rules in `.claude/rules/apply-guidelines-generated/`, and
+   follow them. Fix each finding of `mise run local:check` yourself.
 2. For each tool in the [tools] of mise.toml, run `mise latest <tool>`. If this version is newer
    than the version in mise.toml, change it there (for rust, also `rust-version` in Cargo.toml:
    major.minor only). Run `mise lock --platform linux-x64` (the checksums of mise.lock), then
@@ -121,8 +121,8 @@ its parts one at a time.
      changed in the code.
    - If you cannot make the check pass, undo this dependency (git checkout) and go on with the
      next one.
-5. Run `mise run local:hardening:audit`. For each vulnerability that has a fixed version, update the crate
-   (`cargo update --package <crate> --precise <version>`, or its Cargo.toml), run
+5. Run `mise run generated:hardening:audit`. For each vulnerability that has a fixed version, update
+   the crate (`cargo update --package <crate> --precise <version>`, or its Cargo.toml), run
    `mise run local:check` and commit with the message "fix(deps): <crate> <version> (<advisory ID>)".
    Do not add an accepted advisory. Do not change an `effectiveUntil` date.
 6. If you made no commit, stop: propose nothing.
@@ -143,7 +143,8 @@ Never change the files under .github/ or mise-tasks/.
 - `checkout`, `engine`, `env` (but see `MISE_USE_VERSIONS_HOST` below), `on`, `permissions` and
   `tools.timeout`.
 - `safe-outputs`: the policy `blocked`, the branch, and the prefix of the title.
-- The text that tells the agent to read the coding rules in `.claude/rules/hardening/`.
+- The text that tells the agent to read the coding rules in
+  `.claude/rules/apply-guidelines-generated/`.
 - The rules of the text: each command alone, one commit for each update, undo an update that does
   not pass, never add an accepted advisory, never change `.github/`.
 - One pull request with the updates, the dependencies left out and the advisories with no fix.

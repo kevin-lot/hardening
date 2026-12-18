@@ -1,4 +1,4 @@
-/// Checks the rule prompts/apply-guidelines/rules/short-comments.md of Hardening.
+/// Checks the rule prompts-export/apply-guidelines-generated/rules/short-comments.md of Hardening.
 library;
 
 import 'package:analyzer/analysis_rule/analysis_rule.dart';

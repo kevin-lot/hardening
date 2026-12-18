@@ -1,4 +1,4 @@
-//! The names of rule named-exit (prompts/apply-guidelines/rules/named-exit.md).
+//! The names of rule named-exit (prompts-export/apply-guidelines-generated/rules/named-exit.md).
 // hardening-rule: named-exit
 
 /// Names an exit with an error.

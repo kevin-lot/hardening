@@ -12,22 +12,22 @@ RUST_PATH="tools/rust"
 check_repository_rules() {
   MISE_PROJECT_ROOT="$(pwd)"
   export MISE_PROJECT_ROOT
-  # shellcheck source=mise-tasks/lib/common.sh
-  source mise-tasks/lib/common.sh
-  # shellcheck source=mise-tasks/lib/github-actions.sh
-  source mise-tasks/lib/github-actions.sh
-  # shellcheck source=mise-tasks/lib/gradle.sh
-  source mise-tasks/lib/gradle.sh
-  # shellcheck source=mise-tasks/lib/mise.sh
-  source mise-tasks/lib/mise.sh
-  # shellcheck source=mise-tasks/lib/rules.sh
-  source mise-tasks/lib/rules.sh
-  # shellcheck source=mise-tasks/lib/shell.sh
-  source mise-tasks/lib/shell.sh
-  # shellcheck source=mise-tasks/lib/repos.sh
-  source mise-tasks/lib/repos.sh
-  # shellcheck source=mise-tasks/lib/sync.sh
-  source mise-tasks/lib/sync.sh
+  # shellcheck source=mise-tasks/local/lib/common.sh
+  source mise-tasks/local/lib/common.sh
+  # shellcheck source=mise-tasks/local/lib/github-actions.sh
+  source mise-tasks/local/lib/github-actions.sh
+  # shellcheck source=mise-tasks/local/lib/gradle.sh
+  source mise-tasks/local/lib/gradle.sh
+  # shellcheck source=mise-tasks/local/lib/mise.sh
+  source mise-tasks/local/lib/mise.sh
+  # shellcheck source=mise-tasks/local/lib/rules.sh
+  source mise-tasks/local/lib/rules.sh
+  # shellcheck source=mise-tasks/local/lib/shell.sh
+  source mise-tasks/local/lib/shell.sh
+  # shellcheck source=mise-tasks/local/lib/repos.sh
+  source mise-tasks/local/lib/repos.sh
+  # shellcheck source=mise-tasks/local/lib/sync.sh
+  source mise-tasks/local/lib/sync.sh
   check_repository
   HARDENING_LANGUAGES="$(project_languages hardening .)" check_synced_files
   check_tool_index

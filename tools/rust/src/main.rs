@@ -1,6 +1,7 @@
-//! Checks the order of the Rust code (prompts/apply-guidelines/rules/order-rust.md), and the rules
-//! named-exit, no-else, no-if-let, no-nested-match and option-chain of the same folder. It reports,
-//! and never changes the code.
+//! Checks the order of the Rust code
+//! (prompts-export/apply-guidelines-generated/rules/order-rust.md), and the rules named-exit,
+//! no-else, no-if-let, no-nested-match and option-chain of the same folder. It reports, and never
+//! changes the code.
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
 
 // hardening-rule: named-exit
@@ -708,7 +709,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     print_error(&format!(
-        "{} finding(s): see prompts/apply-guidelines/rules/order-rust.md, \
+        "{} finding(s): see prompts-export/apply-guidelines-generated/rules/order-rust.md, \
          named-exit.md, no-else.md, no-if-let.md, no-nested-match.md and option-chain.md",
         findings.len()
     ));

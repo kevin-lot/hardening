@@ -1,4 +1,4 @@
-/// Checks the rule prompts/apply-guidelines/rules/no-else.md of Hardening.
+/// Checks the rule prompts-export/apply-guidelines-generated/rules/no-else.md of Hardening.
 library;
 
 import 'package:analyzer/analysis_rule/analysis_rule.dart';

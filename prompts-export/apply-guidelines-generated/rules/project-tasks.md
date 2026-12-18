@@ -13,13 +13,14 @@ Each project has these tasks:
 
 - `local:check`: all the checks and the tests of the project. Hardening checks
   its rules from its own folder: `mise run local:check-repos`.
-- `local:hardening:*`: the copies of the tasks of Hardening that the CI runs.
-  `local:sync-repos` of Hardening writes them in `mise-tasks/local/hardening/`.
+- `generated:hardening:*`: the copies of the tasks of Hardening that the CI
+  runs, in `mise-tasks/generated/hardening/`. Only Hardening writes in
+  `mise-tasks/generated/`.
 - `local:package`, when the project has a release: it writes the files of the
   release in `dist/`. Git ignores this folder.
 
-A file that the tasks source is not a task: put it in `mise-tasks/lib/`, and
-do not make it executable.
+A file that the tasks source is not a task: put it in `mise-tasks/local/lib/`,
+and do not make it executable.
 
 ## Reason
 

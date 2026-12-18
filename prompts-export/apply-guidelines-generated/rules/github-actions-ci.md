@@ -11,8 +11,8 @@ The checks of a change are in one workflow: `.github/workflows/ci.yml`.
 
 - `audit`, `check` and `package` are jobs of `ci.yml`. They are not separate workflows.
 - A step that checks or packages calls a task: `mise run local:<task>` for the project,
-  `mise run local:hardening:<task>` for the copies of the tasks of Hardening. The same command runs
-  on a computer.
+  `mise run generated:hardening:<task>` for the copies of the tasks of Hardening. The same command
+  runs on a computer.
 - actionlint finds no problem in the workflows.
 - `ci.yml` has this `concurrency` block:
 
@@ -51,10 +51,10 @@ The checks of a change are in one workflow: `.github/workflows/ci.yml`.
 - Each job with `runs-on` has `timeout-minutes`, in all the workflows. A job that calls a
   workflow gets the timeouts of the jobs of that workflow.
 - The ruleset of the main branch asks for a pull request and for the check `check-all-jobs`.
-- Each commit of `main` is a release. A push to `main` starts `release.yml`, and no other workflow.
-  Its first job runs `local:hardening:create-tag`. Its next job calls `ci.yml` (`on: workflow_call`) on
-  this commit. Then come the job that runs `local:hardening:create-release` and the jobs that
-  publish.
+- Each commit of `main` is a release. A push to `main` starts `release.yml`, and
+  no other workflow. Its first job runs `generated:hardening:create-tag`. Its
+  next job calls `ci.yml` (`on: workflow_call`) on this commit. Then come the
+  job that runs `generated:hardening:create-release` and the jobs that publish.
 - `release.yml` has one group with `queue: max`: two merges give two releases, in their order.
 - A project with no release has no `release.yml`: its `ci.yml` also runs on a push to `main`.
 - A workflow of gh aw has a source, the `.md` file. Change the `.md` file, then run

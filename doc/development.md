@@ -23,9 +23,9 @@ mise run local:sync-repos --path /path/to/project
 
 ## Change a rule
 
-The source of the rules is `prompts/apply-guidelines/rules/`. After a change, run
-`mise run local:sync-repos --repo hardening`: it writes the copies of Hardening again. `mise run local:check`
-fails when a copy is not as the sync writes it.
+The source of the rules is `prompts-export/apply-guidelines-generated/rules/`. After a change, run
+`mise run local:sync-repos --repo hardening`: it writes the copies of Hardening again.
+`mise run local:check` fails when a copy is not as the sync writes it.
 
 ## Update ktfmt
 
