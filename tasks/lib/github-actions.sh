@@ -3,6 +3,7 @@
 # shellcheck shell=bash
 
 # Runs actionlint on the workflows that a person writes (rule github-actions-ci).
+# hardening-rule: github-actions-ci
 check_actionlint() {
   local file
   local -a files=()
@@ -21,6 +22,7 @@ check_actionlint() {
 }
 
 # The gate job of ci.yml, and a timeout for each job (rule github-actions-ci).
+# hardening-rule: github-actions-ci
 check_ci() {
   local found
   found="$(ci_findings)"
@@ -32,6 +34,7 @@ check_ci() {
 
 # Fails when a key of a workflow is out of order: keys sorted without case,
 # jobs last, each job after its needs, then by name (rule github-actions-order).
+# hardening-rule: github-actions-order
 check_workflow_order() {
   local file found
   found="$(
@@ -49,6 +52,7 @@ check_workflow_order() {
 }
 
 # Runs zizmor on the workflows, with the configuration of write_zizmor_config.
+# hardening-rule: github-actions-security
 check_workflows() {
   local config_path status=0
   if [[ ! -d "${PROJECT_PATH}/.github/workflows" ]]; then

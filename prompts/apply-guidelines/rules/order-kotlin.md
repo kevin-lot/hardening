@@ -3,10 +3,6 @@ id: order-kotlin
 level: HARD_STYLE
 languages: [kotlin]
 paths: ["**/*.kt", "**/*.kts"]
-check:
-  - kotlin:hardening/declaration_order
-  - kotlin:hardening/sorted_arguments
-  - kotlin:hardening/sorted_functions
 ---
 
 # Kotlin order
@@ -77,7 +73,7 @@ The parameters of the primary constructor keep their order.
 
 A property with an initializer can read another property through a
 function. This code compiles, but the value is `null` if the order changes.
-The tool cannot see it, so these properties do not move.
+A sort cannot see it, so these properties keep their order.
 
 ## Functions
 
@@ -105,17 +101,16 @@ For one name, `Doc` comes before `Doc?`.
 ## Arguments
 
 The named arguments of a call are in alphabetical order. The positional
-arguments stay first, and a trailing lambda stays last. The tool sorts a
-call only when no named value runs code: a literal, a name, a lambda or a
-reference. When a value runs code, the tool reports nothing, because Kotlin
-runs the arguments in the order of the text.
+arguments stay first, and a trailing lambda stays last. Sort a call only
+when no named value runs code: a literal, a name, a lambda or a reference.
+When a value runs code, the arguments keep their order, because Kotlin runs
+the arguments in the order of the text.
 
 ## Comments
 
-The fix moves a declaration with its KDoc, its annotations and the comment
-lines just above it. A comment apart from a declaration, like a section
-title, is not permitted. The tool reports it and does not apply the fix. A
-description of the file goes above the `package` line.
+A declaration moves with its KDoc, its annotations and the comment lines
+just above it. A comment apart from a declaration, like a section title, is
+not permitted. A description of the file goes above the `package` line.
 
 ## Example
 
@@ -187,19 +182,15 @@ diff shows only real changes. A sort can change the behaviour of the code:
 
 ## Fix
 
-`mise run hardening:fix-code -- <file>` moves what cannot change the behaviour.
-
-- `hardening:declaration_order` checks the order of the file, of the
-  classes, of the properties and of the extensions.
-- `hardening:sorted_functions` checks the groups of functions.
-- `hardening:sorted_arguments` sorts the named arguments. It reports nothing
-  when a named value runs code.
+Move the declarations and the named arguments by hand. Do not move what can
+change the behaviour: see the properties and the arguments above.
 
 ## Exceptions
 
 A different order needs one of the reasons of [order.md](order.md), and a
-`@Suppress` annotation with the id of the rule. A comment on the line above
-gives the reason.
+`@Suppress` annotation with the id of the rule: `hardening:declaration_order`,
+`hardening:sorted_functions` or `hardening:sorted_arguments`. A comment on the
+line above gives the reason.
 
 ```kotlin
 // The steps run in the order of the list.

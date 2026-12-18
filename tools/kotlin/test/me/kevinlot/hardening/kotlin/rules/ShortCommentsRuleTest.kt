@@ -32,6 +32,11 @@ class ShortCommentsRuleTest {
     }
 
     @Test
+    fun `a marker of the tool index does not count`() {
+        assertThatRule("// One.\n// Two.\n// hardening-rule: no-else\nval x = 1\n").hasNoLintViolations()
+    }
+
+    @Test
     fun `comments at the end of three lines of code`() {
         assertThatRule("val a = 1 // One.\nval b = 2 // Two.\nval c = 3 // Three.\n").hasNoLintViolations()
     }

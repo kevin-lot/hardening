@@ -19,6 +19,7 @@ expect() {
   findings="${findings}  ${setting} is ${actual}, expected ${expected}"$'\n'
 }
 
+# hardening-rule: github-settings
 main() {
   local create_pull_requests=false repo
   update_clone "$@"

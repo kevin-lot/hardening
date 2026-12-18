@@ -1455,6 +1455,49 @@ test_zizmor_config_keeps_the_project() {
   assert_contains "${config_path}" '"*": hash-pin'
 }
 
+# A Hardening with the rules one, one-a and two, and a marker in the code of each check given as
+# <file>=<rule>.
+new_tool_index_tower() {
+  local entry root_path
+  root_path="$(mktemp -d "${TESTS_PATH}/tower.XXXXXX")"
+  mkdir -p "${root_path}/prompts/apply-guidelines/rules"
+  touch "${root_path}/prompts/apply-guidelines/rules/"{hardening,one,one-a,two}.md
+  for entry in "$@"; do
+    mkdir -p "$(dirname "${root_path}/${entry%%=*}")"
+    printf '%s\n' '// Checks the rule.' "// hardening-rule: ${entry#*=}" 'class A' >"${root_path}/${entry%%=*}"
+  done
+  git -C "${root_path}" init --quiet
+  git -C "${root_path}" add .
+  echo "${root_path}"
+}
+
+test_tool_index_fails_on_an_unknown_rule() {
+  local output root_path
+  root_path="$(new_tool_index_tower tasks/lib/a.sh=three)"
+  if output="$(run_in "${root_path}" tool_index "${root_path}" 2>&1)"; then
+    echo "FAIL: a marker of an unknown rule passes" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "three"
+}
+
+# The backticks are text of the index, not commands.
+# shellcheck disable=SC2016
+test_tool_index_lists_the_markers() {
+  local root_path
+  root_path="$(new_tool_index_tower tasks/lib/a.sh=one tools/a/src/A.kt=one tools/a/test/T.kt=two)"
+  run_in "${root_path}" tool_index "${root_path}" >"${root_path}/index.md"
+  assert_contains "${root_path}/index.md" '| `one` | `tasks/lib/a.sh`, `tools/a/src/A.kt` |'
+  assert_contains "${root_path}/index.md" '| `two` | none |'
+  assert_not_contains "${root_path}/index.md" '`hardening`'
+  # The order of LC_ALL=C, in each locale: "-" comes before ".".
+  if [[ "$(grep --only-matching '^| `[a-z-]*`' "${root_path}/index.md" | tr -d '|` ' | paste --serial --delimiters=' ')" != "one-a one two" ]]; then
+    echo "FAIL: the rules of the tool index are not in the order of LC_ALL=C" >&2
+    cat "${root_path}/index.md" >&2
+    exit 1
+  fi
+}
+
 main() {
   local test_name
   TESTS_PATH="$(mktemp -d)"

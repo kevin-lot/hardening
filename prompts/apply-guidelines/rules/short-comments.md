@@ -3,7 +3,6 @@ id: short-comments
 level: HARD_STYLE
 languages: [all]
 paths: ["**/*"]
-check: [dart:hardening/short_comments, kotlin:hardening/short_comments]
 ---
 
 # Short comments
@@ -25,8 +24,7 @@ explanation to the docs or to the commit message.
 
 ## Exceptions
 
-Code blocks in a comment and the `ignore` comments of Dart do not count. The
-tools check only the number of lines. A review checks "why, not what",
+Code blocks in a comment and the `ignore` comments of Dart do not count. A review checks "why, not what",
 English and ASD-STE100.
 
 ## When in doubt

@@ -3,6 +3,13 @@
 //! and never changes the code.
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
 
+// hardening-rule: named-exit
+// hardening-rule: no-else
+// hardening-rule: no-if-let
+// hardening-rule: no-nested-match
+// hardening-rule: option-chain
+// hardening-rule: order-rust
+
 mod exit;
 
 use std::collections::HashSet;

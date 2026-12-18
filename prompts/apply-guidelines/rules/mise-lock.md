@@ -3,7 +3,6 @@ id: mise-lock
 level: SECURITY
 languages: [repository]
 paths: ["mise.toml", "mise.lock"]
-check: [hardening:check-code]
 ---
 
 # mise lock
@@ -27,11 +26,8 @@ each computer, and they are not in the lock.
    Hardening change.
 2. Add `mise.lock` to git.
 3. In each workflow that uses `jdx/mise-action`, set `MISE_LOCKED: "1"` in
-   the `env` of the workflow. `hardening:check-code` reports each step without
-   it.
-4. A gh aw workflow: `hardening:check-code` reads the compiled `.lock.yml`, and
-   reports the source `.md` first. Set `MISE_LOCKED: "1"` in the `env` of the
-   frontmatter, or of the `jdx/mise-action` step in its `steps`. Then
+   the `env` of the workflow.
+4. A gh aw workflow: set `MISE_LOCKED: "1"` in the `env` of the frontmatter, or of the `jdx/mise-action` step in its `steps`. Then
    compile it again: `gh aw compile`.
 
 ## Exceptions

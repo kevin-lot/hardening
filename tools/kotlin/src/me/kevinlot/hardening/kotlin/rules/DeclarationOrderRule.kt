@@ -35,6 +35,7 @@ private const val FILE_ORDER = "properties, type aliases, functions, classes wit
  * Checks the rule prompts/apply-guidelines/rules/order-kotlin.md for the declarations of a file and of a class. The functions keep their
  * order here: [SortedFunctionsRule] sorts them.
  */
+// hardening-rule: order-kotlin
 class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {
     override fun before(node: ASTNode, emit: Emit) {
         val inFile = node.elementType == ElementType.FILE

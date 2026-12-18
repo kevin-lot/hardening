@@ -3,7 +3,6 @@ id: shell
 level: HARD_STYLE
 languages: [repository]
 paths: ["**/*.sh", "**/*.bash"]
-check: [hardening:check-code, shellcheck, shfmt]
 ---
 
 # Shell
@@ -32,9 +31,6 @@ a shebang of bash or sh.
 - Replace a dense idiom with a function that has a clear name: `in_list`,
   not `[[ " $list " == *" $x "* ]]`.
 
-`hardening:check-code` checks the format, shellcheck and the place of `main`.
-The agent checks the other points.
-
 ## Reason
 
 One format and one layout: the reader finds `main` at the end and reads the
@@ -43,8 +39,8 @@ shellcheck finds the errors of quotes and of word splitting.
 
 ## Fix
 
-`mise run hardening:fix-code` formats the scripts with shfmt. Fix the findings of
-shellcheck and the place of `main` by hand.
+Format the scripts with shfmt. Fix the findings of shellcheck and the place of
+`main` by hand.
 
 ## Exceptions
 

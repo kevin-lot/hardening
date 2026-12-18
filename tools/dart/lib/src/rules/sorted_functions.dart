@@ -89,6 +89,7 @@ List<Declaration> sortedFunctions(List<Declaration> functions) => stableSort(
 
 /// The functions of a file, and the methods of a class: in the order of
 /// [groups], each group by name.
+// hardening-rule: order-dart
 class SortedFunctions extends AnalysisRule {
   SortedFunctions()
     : super(

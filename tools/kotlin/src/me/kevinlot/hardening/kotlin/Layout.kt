@@ -16,6 +16,9 @@ private const val LIST_START = "-*#@`|0123456789"
 /** The tokens after a trailing comma. */
 private val CLOSERS = setOf(")", "]", ">", "->", "}", ";")
 
+/** A directive for a tool, not text for the reader: it stays on its line. jbang reads `///usr/bin/env` and `//DEPS`. */
+val DIRECTIVE = Regex("^(//\\s*(@formatter:|hardening-rule: |noinspection )|///usr/bin/env |//[A-Z][A-Z_]+ )")
+
 /** The nodes where a line break separates statements or declarations: the breaks there stay. */
 private val KEEP = setOf("BLOCK", "CLASS_BODY", "IMPORT_LIST", "PACKAGE_DIRECTIVE", "SCRIPT", "WHEN", "kotlin.FILE")
 
@@ -32,6 +35,7 @@ private val OPTIONS =
     )
 
 /** The layout of [code]: the passes that remove the choices of the author, then ktfmt. */
+// hardening-rule: kotlin-layout
 fun layout(code: String): String = Formatter.format(OPTIONS, joinComments(flatten(stripTrailingCommas(code))))
 
 /** Puts each text of [edits] in the place of its range, from the end, so that the next ranges do not move. */
@@ -65,6 +69,7 @@ private fun joinComments(code: String): String {
         if (next.node.elementType != KtTokens.EOL_COMMENT || space.text.count { it == '\n' } != 1) continue
         val first = leaf.text.removePrefix("//").trim()
         val second = next.text.removePrefix("//").trim()
+        if (DIRECTIVE.containsMatchIn(leaf.text) || DIRECTIVE.containsMatchIn(next.text)) continue
         if (first.isEmpty() || second.isEmpty() || first.last() in LINE_END || second.first() in LIST_START) continue
         // The line break, the `//` and the spaces after it become one space.
         val end = next.textRange.startOffset + 2 + next.text.drop(2).takeWhile { it == ' ' }.length

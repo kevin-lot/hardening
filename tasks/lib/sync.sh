@@ -14,6 +14,10 @@ readonly SYNC_RULES_FOLDER=".claude/rules/hardening"
 # their names start with local: (rule project-tasks).
 readonly SYNC_TASKS="audit create-release create-tag"
 readonly SYNC_TASKS_FOLDER="mise-tasks/local/hardening"
+# The tools of each rule, for Claude in Hardening only: the projects do not have these tools.
+readonly TOOL_INDEX=".claude/rules/tool-index.md"
+# The line that names the rule of a check, below its doc comment.
+readonly TOOL_MARKER_REGEX='^[[:space:]]*(//|#) hardening-rule: [a-z0-9-]+$'
 
 # Fails when a project that has the files of the control tower does not have them as
 # local:sync-repos writes them, or when the path of Hardening on this computer can go into git.
@@ -49,6 +53,15 @@ check_local_path() {
       fail "A file in git holds the path of Hardening on this computer (${checked_path}):"$'\n'"${found}"
     fi
   done
+}
+
+# Fails when the tool index of Hardening is not as tool_index writes it.
+check_tool_index() {
+  local content
+  content="$(tool_index "${HARDENING_PATH}")"
+  if [[ "${content}" != "$(cat "${HARDENING_PATH}/${TOOL_INDEX}" 2>/dev/null)" ]]; then
+    fail "${TOOL_INDEX} is not as the markers of the tools give it. Run mise run local:hardening:update."
+  fi
 }
 
 # The block of .gitignore: mise.local.toml holds the path of Hardening on this computer.
@@ -170,6 +183,41 @@ task_copy() {
   done <"$1" | MARK="${SYNC_MARK}" awk '{ print } NR == 1 { print "# " ENVIRON["MARK"] }'
 }
 
+# The tool index of the Hardening of the folder: for each rule, the files of the code that checks
+# it, from their markers. The tests of the tools do not count. A marker of an unknown rule fails.
+# The order is the one of LC_ALL=C: the order of a locale differs between the computer and the CI.
+# The backticks are text of the index, not commands.
+# shellcheck disable=SC2016
+tool_index() {
+  local files id markers root_path="$1" rule_path unknown
+  markers="$(git -C "${root_path}" grep --extended-regexp --no-color "${TOOL_MARKER_REGEX}" \
+    -- tasks 'tasks-*' tools ':(exclude,glob)tools/*/test/**' \
+    | sed -E 's/^([^:]+):.* hardening-rule: ([a-z0-9-]+)$/\2 \1/' | LC_ALL=C sort -u || true)"
+  unknown="$(while read -r id _; do
+    if [[ -n "${id}" && ! -f "${root_path}/${SYNC_RULES_SOURCE}/${id}.md" ]]; then
+      echo "${id}"
+    fi
+  done <<<"${markers}")"
+  if [[ -n "${unknown}" ]]; then
+    fail "A marker hardening-rule names a rule that is not in ${SYNC_RULES_SOURCE}:"$'\n'"${unknown}"
+  fi
+  printf '%s\n' '---' 'paths: ["prompts/**", "tasks/**", "tasks-*/**", "tools/**"]' '---' "<!-- ${SYNC_MARK} -->" '' \
+    '# Tool index' '' \
+    'The code of Hardening that checks each rule. The line `// hardening-rule: <id>` or' \
+    '`# hardening-rule: <id>`, below the doc comment of a check, puts its file here. No tool checks' \
+    'a rule with `none`: read the diff for it.' '' '| Rule | Code |' '|---|---|'
+  while IFS= read -r rule_path; do
+    id="${rule_path##*/}"
+    id="${id%.md}"
+    # The guide is not a rule.
+    if [[ "${id}" == hardening ]]; then
+      continue
+    fi
+    files="$(awk -v id="${id}" '$1 == id { printf "%s`%s`", (n++ ? ", " : ""), $2 }' <<<"${markers}")"
+    echo "| \`${id}\` | ${files:-none} |"
+  done < <(printf '%s\n' "${root_path}/${SYNC_RULES_SOURCE}"/*.md | LC_ALL=C sort)
+}
+
 # The task local:hardening:update of the project: it runs local:sync-repos of the Hardening of
 # HARDENING_DIR on the checkout.
 update_task() {
@@ -241,4 +289,11 @@ write_synced_files() {
     fi
   done
   write_end_block "${folder_path}/.gitignore" "$(gitignore_block)"
+}
+
+# Writes the tool index in the Hardening of the folder.
+write_tool_index() {
+  local content
+  content="$(tool_index "$1")"
+  printf '%s\n' "${content}" >"$1/${TOOL_INDEX}"
 }

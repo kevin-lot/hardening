@@ -5,6 +5,7 @@
 # Fails when the tools of mise are not locked: mise.lock in git, and
 # MISE_LOCKED in the CI. A locked setting in mise.toml would also lock the
 # global tools of each computer: mise reads locked_scopes only globally.
+# hardening-rule: mise-lock
 check_mise_lock() {
   local found
   if ! git -C "${PROJECT_PATH}" ls-files --error-unmatch mise.toml >/dev/null 2>&1; then
@@ -21,6 +22,7 @@ check_mise_lock() {
 }
 
 # Fails when a task of the project is not in the group local (rule project-tasks).
+# hardening-rule: project-tasks
 check_project_tasks() {
   local found
   found="$(project_task_findings)" || return

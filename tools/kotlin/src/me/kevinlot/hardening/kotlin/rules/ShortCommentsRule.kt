@@ -1,5 +1,6 @@
 package me.kevinlot.hardening.kotlin.rules
 
+import me.kevinlot.hardening.kotlin.DIRECTIVE
 import me.kevinlot.hardening.kotlin.ElementType
 import me.kevinlot.hardening.kotlin.Emit
 import me.kevinlot.hardening.kotlin.HardeningRule
@@ -9,9 +10,6 @@ import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 
 /** The most lines a comment can have. */
 const val MAX_COMMENT_LINES = 2
-
-/** Directives for the tools, not text for the reader: they do not count. jbang reads `///usr/bin/env` and `//DEPS`. */
-private val DIRECTIVE = Regex("^(//\\s*(@formatter:|noinspection )|///usr/bin/env |//[A-Z][A-Z_]+ )")
 
 /** The start or the end of a comment on a line: it is not text. */
 private val PREFIX = Regex("^(/\\*+|\\*/|\\*|//)\\s?")
@@ -34,6 +32,7 @@ fun countedLines(block: List<PsiComment>): Int {
 }
 
 /** Checks the rule prompts/apply-guidelines/rules/short-comments.md of Hardening. Code blocks do not count. */
+// hardening-rule: short-comments
 class ShortCommentsRule : HardeningRule(id = "hardening:short-comments") {
     override fun before(node: ASTNode, emit: Emit) {
         if (node.elementType != ElementType.FILE) return

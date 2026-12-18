@@ -74,6 +74,7 @@ bool _literalRunsNoCode(Expression literal) => switch (literal) {
 
 /// Named arguments in alphabetical order; `child` and `children` last. A call
 /// where a named value runs code is not checked.
+// hardening-rule: order-dart
 class SortedArguments extends AnalysisRule {
   SortedArguments()
     : super(

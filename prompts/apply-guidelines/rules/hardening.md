@@ -2,9 +2,10 @@
 
 These rules come from Hardening. They apply to this project.
 
-- Each rule gives its reason, its tools, its fix and its exceptions. The key `paths` of a rule tells
-  the files that it applies to.
-- A rule with `check: []` has no tool: check it yourself when you read your diff again.
+- Each rule gives its reason, its fix and its exceptions. The key `paths` of a rule tells the files
+  that it applies to.
+- Apply each rule when you write the code, and check it when you read your diff again. Hardening
+  checks the project later with its own tools: the project does not have them.
 - When a rule leaves a doubt, ask the user.
 - Their copies are in `.claude/rules/hardening/`. Do not change a copy: `mise run
   local:hardening:update` writes them again from the source, `prompts/apply-guidelines/rules/` of

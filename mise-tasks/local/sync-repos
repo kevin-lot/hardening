@@ -15,6 +15,10 @@ sync_folder() {
   local folder_path="$2" force="$3" languages name="$1"
   languages="$(project_languages "${name}" "${folder_path}")"
   HARDENING_LANGUAGES="${languages}" write_synced_files "${folder_path}" "${force}"
+  # The tool index reads the sources of the rules and the tools, not their copies.
+  if [[ "${folder_path}" -ef "${HARDENING_PATH}" ]]; then
+    write_tool_index "${folder_path}"
+  fi
   write_local_settings "${folder_path}"
   echo "hardening: ${name:-${folder_path##*/}}: the files of Hardening are in ${folder_path} (languages: ${languages:-none}). Review them, then commit them."
 }

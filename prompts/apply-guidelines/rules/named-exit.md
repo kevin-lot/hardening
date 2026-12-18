@@ -3,7 +3,6 @@ id: named-exit
 level: HARD_STYLE
 languages: [rust]
 paths: ["Cargo.toml", "**/*.rs"]
-check: [hardening:check-code, rust:order-check]
 ---
 
 # Named exit
@@ -84,11 +83,10 @@ impl<T, E> OrError for Result<T, E> {
 
 Implement each trait for one type only: then a wrong name does not compile.
 
-`order-check` reports each `?` without its name, in the macros too. It does not
-report a `match` that only returns the error or `None`, or a chain of steps
-before one `.map_err(…)`: look for them.
+Name each `?`, in the macros too. A `match` that only returns the error or
+`None`, and a chain of steps before one `.map_err(…)`, need a name too.
 
-`hardening:check-code` reports two clippy lints that go against the rule. Set
+Two clippy lints go against the rule. Set
 them in `Cargo.toml`, in `[workspace.lints.clippy]` or `[lints.clippy]`:
 
 - `question_mark = "allow"`. It is on by default, and asks for a `?` alone.

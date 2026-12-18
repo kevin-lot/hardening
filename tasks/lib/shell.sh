@@ -3,6 +3,7 @@
 # shellcheck shell=bash
 
 # Runs shellcheck and shfmt, and checks the place of main in the shell scripts (rule shell).
+# hardening-rule: shell
 check_shell() {
   local file found
   local -a files=()

@@ -3,7 +3,6 @@ id: dependency-audit
 level: SECURITY
 languages: [repository]
 paths: ["osv-scanner.toml", "**/*.lock", "**/*.lockfile"]
-check: [hardening:audit]
 ---
 
 # Dependency audit

@@ -3,6 +3,7 @@
 # shellcheck shell=bash
 
 # Fails when a Gradle wrapper has no checksum for its distribution.
+# hardening-rule: gradle-checksum
 check_gradle_checksum() {
   local file missing=""
   for file in $(wrapper_properties); do

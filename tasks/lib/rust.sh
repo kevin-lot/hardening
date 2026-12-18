@@ -6,6 +6,10 @@ readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
 
 # Fails when a lint of clippy goes against a rule: no-unwrap, no-else, no-if-let or named-exit.
 # The lints of Cargo.toml do the check, in the CI of the project too.
+# hardening-rule: named-exit
+# hardening-rule: no-else
+# hardening-rule: no-if-let
+# hardening-rule: no-unwrap
 check_rust_lints() {
   local key level lint
   if ! is_skipped no-unwrap; then

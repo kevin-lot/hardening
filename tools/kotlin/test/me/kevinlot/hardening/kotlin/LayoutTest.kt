@@ -17,6 +17,12 @@ class LayoutTest {
     }
 
     @Test
+    fun `a directive stays on its line`() {
+        val code = "/** Checks a rule. */\n// hardening-rule: no-else\n// hardening-rule: order-kotlin\nclass A\n"
+        assertEquals(code, layout(code))
+    }
+
+    @Test
     fun `a KDoc paragraph goes on one line when it fits`() {
         val code = "/**\n * The first line\n * the second line.\n */\nfun f() = 1\n"
         assertEquals("/** The first line the second line. */\nfun f() = 1\n", layout(code))

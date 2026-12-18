@@ -5,7 +5,7 @@ Only what is not started. Remove an item when its work starts.
 ## Tool rules
 
 Write a tool rule only when the error is frequent and a tool can decide it.
-Leave the other errors to the agent, with `check: []`.
+Leave the other errors to the agent: the tool index shows `none` for their rule.
 
 Write the rule in the linter that the language already uses. One program that
 reads all the languages costs too much.

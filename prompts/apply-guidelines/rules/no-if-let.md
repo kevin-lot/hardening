@@ -3,7 +3,6 @@ id: no-if-let
 level: HARD_STYLE
 languages: [rust]
 paths: ["Cargo.toml", "**/*.rs"]
-check: [hardening:check-code, rust:order-check]
 ---
 
 # No if let
@@ -46,12 +45,11 @@ One form for all the cases: the reader sees each case and what it does. An
 
 ## Fix
 
-`order-check` reports each `if let`. Write a `match`. When the test only
+Write a `match`. When the test only
 gives a `bool`, use `matches!`, `is_some_and` or `is_ok_and`. When the
 function ends with the result, return the result.
 
-The clippy lint `single_match` asks for `if let`. `hardening:check-code`
-reports it when it is not `allow`. Set `single_match = "allow"` in
+The clippy lint `single_match` asks for `if let`. Set `single_match = "allow"` in
 `Cargo.toml`, in `[workspace.lints.clippy]` or `[lints.clippy]`.
 
 ## Exceptions

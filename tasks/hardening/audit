@@ -22,6 +22,7 @@ stale_advisories() {
   done < <(sed -n "s/^[[:space:]]*id[[:space:]]*=[[:space:]]*[\"']\([^\"']*\)[\"'].*/\1/p" "${CONFIG_PATH}")
 }
 
+# hardening-rule: dependency-audit
 main() {
   local excluded folder output stale status=0
   local -a options=()

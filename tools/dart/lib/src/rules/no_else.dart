@@ -22,6 +22,7 @@ bool leaves(Statement statement) {
 }
 
 /// No `else` after an `if` statement: the special case leaves first.
+// hardening-rule: no-else
 class NoElse extends AnalysisRule {
   NoElse()
     : super(description: 'No else after an if statement.', name: 'no_else');
