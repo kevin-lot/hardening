@@ -484,7 +484,7 @@ test_control_tower_finds_the_project_of_a_worktree() {
   fi
 }
 
-# The latest release is the highest one that is public: a higher tag can have no release.
+# Hardening has no path: the control tower takes the checkout that runs the task, also a worktree.
 test_control_tower_takes_this_checkout_for_hardening() {
   local config_path project_path
   project_path="$(new_project)"
@@ -499,6 +499,7 @@ test_control_tower_takes_this_checkout_for_hardening() {
   fi
 }
 
+# The latest release is the highest one that is public: a higher tag can have no release.
 test_create_release_chooses_the_latest() {
   local project_path
   project_path="$(new_release_project v1.9.0)"
@@ -543,7 +544,7 @@ test_create_release_needs_its_tag() {
   project_path="$(new_release_project v1.2.3)"
   mkdir "${project_path}/dist"
   touch "${project_path}/dist/a.rpm" "${project_path}/release.txt"
-  for tag in "" vtest v1.2; do
+  for tag in "" vtest v1.2 $'v1.2.3\nx'; do
     output="$(run_release_task "${project_path}" create-release "${tag}" 2>&1 || true)"
     assert_reports "${output}" "'${tag}' is not a release tag."
   done
@@ -1327,6 +1328,12 @@ test_sync_copies_the_tasks_of_the_ci() {
     echo "FAIL: the blank lines between the libraries of a copied task" >&2
     exit 1
   fi
+  # The blank lines of the task stay: a heredoc can hold two of them.
+  printf '#!/usr/bin/env bash\ncat <<EOF\na\n\n\nb\nEOF\n' >"${TESTS_PATH}/blank-task"
+  if [[ "$(run_in "${project_path}" task_copy "${TESTS_PATH}/blank-task" | sed --quiet '4,7p')" != $'a\n\n\nb' ]]; then
+    echo "FAIL: the copy of a task removes a blank line of the task" >&2
+    exit 1
+  fi
   # A library that the copy cannot hold stops the copy.
   printf '#!/usr/bin/env bash\nsource "other.sh"\n' >"${TESTS_PATH}/other-task"
   if run_in "${project_path}" task_copy "${TESTS_PATH}/other-task" >/dev/null 2>&1; then
@@ -1355,7 +1362,7 @@ test_sync_check_finds_a_change() {
   HARDENING_LANGUAGES=rust run_in "${project_path}" check_synced_files
   echo "x" >>"${rules_path}/no-else.md"
   output="$(HARDENING_LANGUAGES=rust run_in "${project_path}" check_synced_files 2>&1 || true)"
-  assert_reports "${output}" "+++ " "In Hardening, run mise run local:sync-repos --path ${project_path}."
+  assert_reports "${output}" "+++ " "In Hardening, run mise run local:sync-repos on the checkout of the project"
   # A rule that does not apply anymore: the check reports it, and the sync removes it.
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
   output="$(HARDENING_LANGUAGES=dart run_in "${project_path}" check_synced_files 2>&1 || true)"

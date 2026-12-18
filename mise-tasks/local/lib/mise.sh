@@ -1,5 +1,5 @@
 # The rules mise-lock and project-tasks.
-# A task sources it after common.sh and sync.sh.
+# A task sources it after common.sh. Its functions use sync.sh: the task sources it too.
 # shellcheck shell=bash
 
 # Fails when the tools of mise are not locked: mise.lock in git, and

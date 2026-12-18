@@ -42,7 +42,8 @@ main() {
   local -a files=()
   require_ci
   cd "${PROJECT_PATH}"
-  if ! grep --extended-regexp --quiet "${RELEASE_FORM}" <<<"${tag}"; then
+  # The whole argument must match: grep accepts a value with more than one line.
+  if [[ ! "${tag}" =~ ${RELEASE_FORM} ]]; then
     fail "'${tag}' is not a release tag. Give the output tag of generated:hardening:create-tag."
   fi
   for file in dist/*; do

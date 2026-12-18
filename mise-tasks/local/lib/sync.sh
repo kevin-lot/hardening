@@ -30,7 +30,7 @@ check_synced_files() {
   synced_differences "${expected_path}" || status=1
   rm -rf "${expected_path}"
   if ((status != 0)); then
-    fail "A file of Hardening is not as local:sync-repos writes it. In Hardening, run mise run local:sync-repos --path ${PROJECT_PATH}."
+    fail "A file of Hardening is not as local:sync-repos writes it. In Hardening, run mise run local:sync-repos on the checkout of the project, then commit the copies."
   fi
 }
 
@@ -161,9 +161,9 @@ synced_differences() {
 # A task of mise-tasks-export/ as one file, with the mark after its first line. The content of each
 # library of mise-tasks-export/generated/lib replaces the line that sources it: the project needs no
 # folder of libraries. The comments at the top of a library, to its line "shellcheck shell=bash", speak
-# about Hardening: they stay out. Two blank lines become one.
+# about Hardening: they stay out. One blank line comes before a library, and none at its top.
 task_copy() {
-  local library line
+  local library line previous=""
   while IFS= read -r line; do
     # The patterns are the text of the lines, not commands.
     # shellcheck disable=SC2016
@@ -171,14 +171,22 @@ task_copy() {
     '# shellcheck source='*) ;;
     'source "$(dirname "${BASH_SOURCE[0]}")/../lib/'*'.sh"')
       library="${line##*/}"
-      awk 'body { print; next } $0 == "# shellcheck shell=bash" { body = 1 } END { exit !body }' \
+      if [[ -n "${previous}" ]]; then
+        echo
+      fi
+      awk 'body && (code || NF) { code = 1; print; next } $0 == "# shellcheck shell=bash" { body = 1 } END { exit !body }' \
         "${HARDENING_PATH}/${SYNC_TASKS_SOURCE}/generated/lib/${library%\"}" \
         || fail "${library%\"} has no line \"# shellcheck shell=bash\" after its first comments."
+      # A library ends with a line of code, not with a blank line.
+      previous="${library}"
       ;;
     'source '*) fail "${1##*/} sources a file that local:sync-repos cannot copy: ${line}" ;;
-    *) printf '%s\n' "${line}" ;;
+    *)
+      printf '%s\n' "${line}"
+      previous="${line}"
+      ;;
     esac
-  done <"$1" | cat --squeeze-blank | MARK="${SYNC_MARK}" awk '{ print } NR == 1 { print "# " ENVIRON["MARK"] }'
+  done <"$1" | MARK="${SYNC_MARK}" awk '{ print } NR == 1 { print "# " ENVIRON["MARK"] }'
 }
 
 # The tool index of the Hardening of the folder: for each rule, the files of the code that checks
