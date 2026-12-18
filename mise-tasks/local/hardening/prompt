@@ -12,14 +12,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
 readonly PROMPTS_PATHS=("${HARDENING_PATH}/prompts" "${HARDENING_PATH}/prompts-export")
 
 # The files of the folder, then the files of its subfolders, each level in
-# the order of the names. The folder rules/ is not in the text: prompt.md tells
-# Claude to read the copies of these rules in the project.
+# the order of the names. The rules are in the text: the prompt reads nothing of the project.
 prompt_text() {
   local file prompt_path="$1"
   while IFS= read -r -d '' file; do
     cat "${file}"
     echo
-  done < <(find "${prompt_path}" -path "${prompt_path}/rules" -prune -o -type f -name '*.md' -printf '%d %p\0' \
+  done < <(find "${prompt_path}" -type f -name '*.md' -printf '%d %p\0' \
     | LC_ALL=C sort --key=1,1n --key=2 --zero-terminated \
     | cut --delimiter=' ' --fields=2- --zero-terminated)
 }

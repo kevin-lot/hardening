@@ -1045,12 +1045,9 @@ test_prompt_puts_the_goal_first() {
   done
   usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
   assert_contains "${output_path}" "# Model: the dependency agent"
-  # The project has the copies of the rules: the prompt does not hold them.
+  # The prompt holds its rules: it reads nothing of the project.
   usage_name=apply-guidelines-generated usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
-  if grep --quiet '^id: ' "${output_path}"; then
-    echo "FAIL: the prompt apply-guidelines-generated holds the rules" >&2
-    exit 1
-  fi
+  assert_contains "${output_path}" "id: no-else"
   if usage_name=missing usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt" 2>/dev/null; then
     echo "FAIL: a prompt with no folder passes" >&2
     exit 1

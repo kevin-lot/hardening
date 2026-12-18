@@ -1,8 +1,7 @@
 # Hardening
 
-The rules of Hardening are in `.claude/rules/apply-guidelines-generated/` of this project, and they
-apply to it. Read each file of this folder first: Claude Code loads a rule only when you open a file
-of its `paths`.
+The rules of Hardening come after this text, one section for each rule. They apply to this
+project. The key `paths` of a rule tells the files that it applies to.
 
 ## Goal
 
