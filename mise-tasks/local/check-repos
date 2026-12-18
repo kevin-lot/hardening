@@ -2,10 +2,10 @@
 #MISE description="Check each project of repo.toml with the rules of Hardening, or the projects of --repo"
 set -euo pipefail
 
-# shellcheck source=tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../tasks/lib/common.sh"
-# shellcheck source=tasks/lib/repos.sh
-source "${HARDENING_PATH}/tasks/lib/repos.sh"
+# shellcheck source=mise-tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+# shellcheck source=mise-tasks/lib/repos.sh
+source "${HARDENING_PATH}/mise-tasks/lib/repos.sh"
 
 # Checks a project in its folder. It runs in a subshell of an if, where set -e does not stop it:
 # each step stops it with its status. mise trusts the configuration of a clone of the cache for
@@ -19,7 +19,7 @@ check_repo() {
     trusted="${folder_path}${trusted:+:${trusted}}"
   fi
   export HARDENING_LANGUAGES="${languages}" MISE_TRUSTED_CONFIG_PATHS="${trusted}"
-  run_task "${folder_path}" "${HARDENING_PATH}/tasks/hardening/check-code"
+  run_task "${folder_path}" "${HARDENING_PATH}/mise-tasks/local/hardening/check-code"
 }
 
 main() {

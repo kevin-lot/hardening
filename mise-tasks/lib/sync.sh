@@ -22,7 +22,7 @@ readonly TOOL_MARKER_REGEX='^[[:space:]]*(//|#) hardening-rule: [a-z0-9-]+$'
 # Fails when a project that has the files of the control tower does not have them as
 # local:sync-repos writes them, or when the path of Hardening on this computer can go into git.
 check_synced_files() {
-  local expected_path status=0
+  local expected_path own status=0
   if ! is_synced "${PROJECT_PATH}"; then
     return
   fi
@@ -31,7 +31,11 @@ check_synced_files() {
   if [[ -f "${PROJECT_PATH}/.gitignore" ]]; then
     cp "${PROJECT_PATH}/.gitignore" "${expected_path}/.gitignore"
   fi
-  write_synced_files "${expected_path}" ""
+  own=""
+  if [[ "${PROJECT_PATH}" -ef "${HARDENING_PATH}" ]]; then
+    own=1
+  fi
+  write_synced_files "${expected_path}" "" "${own}"
   synced_differences "${expected_path}" || status=1
   rm -rf "${expected_path}"
   if ((status != 0)); then
@@ -41,7 +45,7 @@ check_synced_files() {
 }
 
 # Fails when git does not ignore mise.local.toml, or when a file in git holds the path of Hardening.
-# Through a git include, HARDENING_PATH is the clone of mise: HARDENING_DIR gives the checkout.
+# HARDENING_DIR, when it is set, can be another checkout of Hardening than HARDENING_PATH.
 check_local_path() {
   local checked_path found
   if ! git -C "${PROJECT_PATH}" check-ignore --quiet --no-index mise.local.toml; then
@@ -173,9 +177,9 @@ task_copy() {
   while IFS= read -r line; do
     case "${line}" in
     '# shellcheck source='*) ;;
-    'source "$(dirname "${BASH_SOURCE[0]}")/../lib/'*'.sh"' | 'source "${HARDENING_PATH}/tasks/lib/'*'.sh"')
+    'source "$(dirname "${BASH_SOURCE[0]}")/../../lib/'*'.sh"' | 'source "${HARDENING_PATH}/mise-tasks/lib/'*'.sh"')
       library="${line##*/}"
-      grep --invert-match --line-regexp '# shellcheck shell=bash' "${HARDENING_PATH}/tasks/lib/${library%\"}"
+      grep --invert-match --line-regexp '# shellcheck shell=bash' "${HARDENING_PATH}/mise-tasks/lib/${library%\"}"
       ;;
     'source '*) fail "${1##*/} sources a file that local:sync-repos cannot copy: ${line}" ;;
     *) printf '%s\n' "${line}" ;;
@@ -191,7 +195,7 @@ task_copy() {
 tool_index() {
   local files id markers root_path="$1" rule_path unknown
   markers="$(git -C "${root_path}" grep --extended-regexp --no-color "${TOOL_MARKER_REGEX}" \
-    -- tasks 'tasks-*' tools ':(exclude,glob)tools/*/test/**' \
+    -- mise-tasks tools ':(exclude,glob)tools/*/test/**' \
     | sed -E 's/^([^:]+):.* hardening-rule: ([a-z0-9-]+)$/\2 \1/' | LC_ALL=C sort -u || true)"
   unknown="$(while read -r id _; do
     if [[ -n "${id}" && ! -f "${root_path}/${SYNC_RULES_SOURCE}/${id}.md" ]]; then
@@ -201,7 +205,7 @@ tool_index() {
   if [[ -n "${unknown}" ]]; then
     fail "A marker hardening-rule names a rule that is not in ${SYNC_RULES_SOURCE}:"$'\n'"${unknown}"
   fi
-  printf '%s\n' '---' 'paths: ["prompts/**", "tasks/**", "tasks-*/**", "tools/**"]' '---' "<!-- ${SYNC_MARK} -->" '' \
+  printf '%s\n' '---' 'paths: ["mise-tasks/**", "prompts/**", "tools/**"]' '---' "<!-- ${SYNC_MARK} -->" '' \
     '# Tool index' '' \
     'The code of Hardening that checks each rule. The line `// hardening-rule: <id>` or' \
     '`# hardening-rule: <id>`, below the doc comment of a check, puts its file here. No tool checks' \
@@ -264,8 +268,9 @@ write_local_settings() {
 
 # Writes the files of the control tower in the folder: the rules for Claude and their guide, the tasks
 # of local:hardening and the block of .gitignore. With force, a copy replaces a file of the project.
+# With own, the folder is Hardening: its tasks of local:hardening are the sources, not copies.
 write_synced_files() {
-  local content folder_path="$1" force="$2" rule_path rules_path task task_path tasks_path wanted=""
+  local content folder_path="$1" force="$2" own="${3:-}" rule_path rules_path task task_path tasks_path wanted=""
   rules_path="${folder_path}/${SYNC_RULES_FOLDER}"
   for rule_path in "${HARDENING_PATH}/${SYNC_RULES_SOURCE}"/*.md; do
     # The guide has no languages: it applies to each project.
@@ -278,8 +283,11 @@ write_synced_files() {
   tasks_path="${folder_path}/${SYNC_TASKS_FOLDER}"
   place_copy "${tasks_path}/update" "$(update_task)" "${force}"
   for task in ${SYNC_TASKS}; do
+    if [[ -n "${own}" ]]; then
+      break
+    fi
     # An assignment, so that set -e stops on a library that task_copy cannot copy.
-    content="$(task_copy "${HARDENING_PATH}/tasks/hardening/${task}")"
+    content="$(task_copy "${HARDENING_PATH}/mise-tasks/local/hardening/${task}")"
     place_copy "${tasks_path}/${task}" "${content}" "${force}"
   done
   remove_old_copies "${tasks_path}" "update ${SYNC_TASKS}"

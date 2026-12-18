@@ -38,9 +38,9 @@ the strict part.
   opens a pull request.
 - Run the prompts on a project from the CI of Hardening: check out the project, run
   `local:sync-repos` on it, run Claude with the prompt, and open a pull request. Until then,
-  `hardening:prompt` works on Hardening only.
+  `local:hardening:prompt` works on Hardening only.
 
 ## The GitHub settings
 
-Run `hardening:audit-github` on a schedule. The weekly agent cannot do it: the token of the CI
+Run `local:hardening:audit-github` on a schedule. The weekly agent cannot do it: the token of the CI
 cannot read these settings.

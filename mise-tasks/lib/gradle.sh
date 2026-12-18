@@ -15,7 +15,7 @@ check_gradle_checksum() {
   if [[ -z "${missing}" ]]; then
     return
   fi
-  fail "A Gradle wrapper has no distributionSha256Sum. Run mise run hardening:fix-code:"$'\n'"${missing}"
+  fail "A Gradle wrapper has no distributionSha256Sum. Run mise run local:fix-repos in Hardening:"$'\n'"${missing}"
 }
 
 # Writes the official checksum into each Gradle wrapper that has none.

@@ -3,14 +3,13 @@
 #MISE tools={java="temurin-25", jbang="0.145.0"}
 set -euo pipefail
 
-# shellcheck source=tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/common.sh"
-# shellcheck source=tasks/lib/kotlin.sh
-source "${HARDENING_PATH}/tasks/lib/kotlin.sh"
+# shellcheck source=mise-tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../lib/common.sh"
+# shellcheck source=mise-tasks/lib/kotlin.sh
+source "${HARDENING_PATH}/mise-tasks/lib/kotlin.sh"
 
 main() {
   local -a files
-  update_clone "$@"
   cd "${PROJECT_PATH}"
   mapfile -t files < <(project_kotlin_files)
   if ((${#files[@]} == 0)); then

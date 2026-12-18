@@ -29,7 +29,7 @@ Hardening finds the languages from the files at the root of the project: `Cargo.
 | Task | What it does |
 | --- | --- |
 | `mise run local:list-repos` | Shows each project, its folder and its languages. |
-| `mise run local:check-repos [--repo NAME]...` | Runs `hardening:check-code` on each project. It changes no file. |
+| `mise run local:check-repos [--repo NAME]...` | Runs `local:hardening:check-code` of Hardening on each project. It changes no file. |
 | `mise run local:fix-repos --repo NAME... [--worktree WORKTREE]` | Applies the automatic fixes, then commits them. |
 | `mise run local:sync-repos [--repo NAME]... [--path DIR] [--force]` | Writes the files of Hardening in the checkouts. |
 
@@ -55,7 +55,7 @@ The sync writes these files in the checkout. Review them, then commit them.
 | --- | --- |
 | `.claude/rules/hardening/<rule>.md` | The rules of the languages of the project, for Claude. |
 | `.claude/rules/hardening/hardening.md` | The guide of these rules, with their levels. |
-| `mise-tasks/local/hardening/<task>` | `audit`, `create-tag` and `create-release`: copies of the tasks of Hardening for the CI. |
+| `mise-tasks/local/hardening/<task>` | `audit`, `create-tag` and `create-release`: copies of the tasks of Hardening for the CI. In Hardening, this folder holds the sources of all its tasks, so the sync writes no copy there. |
 | `mise-tasks/local/hardening/update` | The task `local:hardening:update`: it runs the sync again from the project. |
 | `.gitignore` | A block between `# >>> hardening` and `# <<< hardening`: `mise.local.toml`. |
 | `mise.local.toml` | `HARDENING_DIR`, the folder of Hardening on this computer. |
@@ -65,7 +65,7 @@ line of a task. The sync replaces a copy with the mark. A file with the same nam
 mark belongs to the project: the sync shows the diff and asks.
 `--force` replaces it without a question. Without a terminal, the sync stops.
 
-After the first sync, `hardening:check-code` fails when:
+After the first sync, `local:hardening:check-code` fails when:
 
 - a copy is not as the sync writes it, or a copy that Hardening does not give anymore stays;
 - git does not ignore `mise.local.toml`;

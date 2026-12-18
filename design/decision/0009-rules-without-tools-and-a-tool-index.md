@@ -49,8 +49,8 @@ lines of a comment, and the layout keeps it on its line.
 ### A tool index in Hardening only
 
 `mise run local:hardening:update`, in Hardening, writes `.claude/rules/tool-index.md` after the
-copies of the rules. It reads the sources, not the copies: the markers in `tasks/`, `tasks-*/`
-and `tools/`, and the rules of `prompts/apply-guidelines/rules/`. Each rule gets one line, with
+copies of the rules. It reads the sources, not the copies: the markers in `mise-tasks/` and
+`tools/`, and the rules of `prompts/apply-guidelines/rules/`. Each rule gets one line, with
 the files of its checks, or `none`.
 
 The index is outside `.claude/rules/hardening/`, so the projects do not get it. Claude reads it

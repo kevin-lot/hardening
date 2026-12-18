@@ -5,8 +5,8 @@
 #USAGE flag "--save-prompt <file>" help="Write the prompt to the file, and do not run Claude"
 set -euo pipefail
 
-# shellcheck source=tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+# shellcheck source=mise-tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 
 readonly PROMPTS_PATH="${HARDENING_PATH}/prompts"
 
@@ -28,7 +28,6 @@ main() {
   if [[ -n "${usage_model:-}" && -n "${usage_save_prompt:-}" ]]; then
     fail "Give --model or --save-prompt, not both: --save-prompt does not run Claude."
   fi
-  update_clone "$@"
   prompt_path="${PROMPTS_PATH}/${usage_name:?}"
   if [[ ! -d "${prompt_path}" ]]; then
     fail "No prompt ${usage_name}. The prompts: $(find "${PROMPTS_PATH}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | paste --serial --delimiters=' ')"

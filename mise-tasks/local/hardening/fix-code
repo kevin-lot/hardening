@@ -3,12 +3,12 @@
 #MISE tools={shfmt="3.15.0"}
 set -euo pipefail
 
-# shellcheck source=tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
-# shellcheck source=tasks/lib/gradle.sh
-source "${HARDENING_PATH}/tasks/lib/gradle.sh"
-# shellcheck source=tasks/lib/shell.sh
-source "${HARDENING_PATH}/tasks/lib/shell.sh"
+# shellcheck source=mise-tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+# shellcheck source=mise-tasks/lib/gradle.sh
+source "${HARDENING_PATH}/mise-tasks/lib/gradle.sh"
+# shellcheck source=mise-tasks/lib/shell.sh
+source "${HARDENING_PATH}/mise-tasks/lib/shell.sh"
 
 # Fixes only the files given: a change formats the files that it touches.
 # The files of a language go to the fix task of that language, when the
@@ -49,7 +49,6 @@ fix_shell() {
 
 main() {
   local language
-  update_clone "$@"
   require_local
   cd "${PROJECT_PATH}"
   if (($# > 0)); then

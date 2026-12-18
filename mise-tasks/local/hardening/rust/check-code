@@ -3,13 +3,12 @@
 #MISE tools={yq="4.54.3"}
 set -euo pipefail
 
-# shellcheck source=tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../../tasks/lib/common.sh"
-# shellcheck source=tasks/lib/rust.sh
-source "${HARDENING_PATH}/tasks/lib/rust.sh"
+# shellcheck source=mise-tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../lib/common.sh"
+# shellcheck source=mise-tasks/lib/rust.sh
+source "${HARDENING_PATH}/mise-tasks/lib/rust.sh"
 
 main() {
-  update_clone "$@"
   cd "${PROJECT_PATH}"
   check_rust_lints
   check_rust_order

@@ -11,9 +11,9 @@ These rules come from Hardening. They apply to this project.
 - Their copies are in `.claude/rules/hardening/`. Do not change a copy: `mise run
   local:hardening:update` writes them again from the source, `prompts/apply-guidelines/rules/` of
   Hardening.
-- `hardening:check-code` and `hardening:fix-code` are tasks of Hardening. Run them on a project
-  from the folder of Hardening, `HARDENING_DIR` in `mise.local.toml`:
-  `mise run local:check-repos --repo <project>` and `mise run local:fix-repos --repo <project>`.
+- Hardening checks and fixes the project from its own folder, `HARDENING_DIR` in
+  `mise.local.toml`: `mise run local:check-repos --repo <project>` and `mise run local:fix-repos
+  --repo <project>`.
 - `mise-tasks/local/hardening/` holds copies of the tasks of Hardening that the CI of a project
   runs, for example `local:hardening:audit`.
 

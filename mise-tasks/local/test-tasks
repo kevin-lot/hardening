@@ -4,7 +4,7 @@ set -euo pipefail
 
 REPO_PATH="$(pwd)"
 readonly REPO_PATH
-readonly LIB_PATH="${REPO_PATH}/tasks/lib"
+readonly LIB_PATH="${REPO_PATH}/mise-tasks/lib"
 # The temporary projects of the tests. main sets it, and removes it at the end.
 TESTS_PATH=""
 
@@ -53,16 +53,12 @@ commit_on_main() {
   git -C "${project_path}" update-ref refs/remotes/origin/main HEAD
 }
 
-# A git project with one file of each language given. Its mise.toml
-# includes the task folders of this Hardening, as a local Hardening does.
+# A git project with an empty mise.toml, and one file of each language given.
 new_project() {
-  local includes="\"${REPO_PATH}/tasks\"" project_path language
+  local project_path language
   project_path="$(mktemp -d "${TESTS_PATH}/project.XXXXXX")"
   git -C "${project_path}" init --quiet
-  for language in "$@"; do
-    includes="${includes}, \"${REPO_PATH}/tasks-${language}\""
-  done
-  printf '[task_config]\nincludes = [%s]\n' "${includes}" >"${project_path}/mise.toml"
+  : >"${project_path}/mise.toml"
   for language in "$@"; do
     case "${language}" in
     dart) printf 'name: p\n' >"${project_path}/pubspec.yaml" ;;
@@ -108,7 +104,7 @@ new_tower() {
 
 # Runs the audit in the project, with the false osv-scanner of its folder bin.
 run_audit() {
-  MISE_PROJECT_ROOT="$1" PATH="$1/bin:${PATH}" "${REPO_PATH}/tasks/hardening/audit"
+  MISE_PROJECT_ROOT="$1" PATH="$1/bin:${PATH}" "${REPO_PATH}/mise-tasks/local/hardening/audit"
 }
 
 # Runs a function of the libraries in the project, in a subshell.
@@ -127,7 +123,7 @@ run_in() {
 run_release_task() {
   local project_path="$1" task="$2"
   CI=true GITHUB_OUTPUT="${project_path}/outputs.txt" MISE_PROJECT_ROOT="${project_path}" \
-    PATH="${project_path}/bin:${PATH}" "${REPO_PATH}/tasks/hardening/${task}"
+    PATH="${project_path}/bin:${PATH}" "${REPO_PATH}/mise-tasks/local/hardening/${task}"
 }
 
 # Runs a task of the control tower with the list of projects of the folder, as on a computer, but
@@ -140,7 +136,7 @@ run_tower() {
     "${REPO_PATH}/mise-tasks/local/${task}" "$@" </dev/null
 }
 
-# Sources all the files of tasks/lib. common.sh is the first one.
+# Sources all the files of mise-tasks/lib. common.sh is the first one.
 source_libraries() {
   local library_path
   # shellcheck source=/dev/null
@@ -569,7 +565,7 @@ test_create_tag_reads_all_the_commits() {
 test_create_tag_stops() {
   local output project_path
   project_path="$(new_release_project v1.2.3)"
-  output="$(CI="" MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/tasks/hardening/create-tag" 2>&1 || true)"
+  output="$(CI="" MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/create-tag" 2>&1 || true)"
   assert_reports "${output}" "This task runs only in the CI"
   commit_on_main "${project_path}" "fix: a"
   commit_on_main "${project_path}" "fix: b"
@@ -602,7 +598,7 @@ test_dart_block_is_there_only_while_the_check_runs() {
   chmod 644 "${options_path}"
   before="$(cat "${options_path}")"
   if MISE_PROJECT_ROOT="${project_path}" PATH="${project_path}/bin:${PATH}" \
-    "${REPO_PATH}/tasks-dart/hardening/dart/check-code" >/dev/null 2>&1; then
+    "${REPO_PATH}/mise-tasks/local/hardening/dart/check-code" >/dev/null 2>&1; then
     echo "FAIL: the check passes when the analyzer fails" >&2
     exit 1
   fi
@@ -707,72 +703,18 @@ test_gradle_checksum_is_needed() {
   run_in "${project_path}" check_gradle_checksum
 }
 
-# mise installs the tools of each task that a project includes, and mise
-# lock locks them: Java and jbang stay in the Kotlin folder only.
+# run_task installs the tools of the header of each task: Java and jbang stay in the Kotlin tasks only.
 test_language_tools_stay_in_their_folder() {
   local header
-  for header in "${REPO_PATH}"/tasks/hardening/* "${REPO_PATH}"/tasks-dart/hardening/*/* "${REPO_PATH}"/tasks-rust/hardening/*/*; do
+  for header in "${REPO_PATH}"/mise-tasks/local/hardening/* "${REPO_PATH}"/mise-tasks/local/hardening/{dart,rust}/*; do
+    if [[ -d "${header}" ]]; then
+      continue
+    fi
     if grep --quiet --extended-regexp '^#MISE tools=.*(java|jbang)' "${header}"; then
       echo "FAIL: ${header} needs Java or jbang" >&2
       exit 1
     fi
   done
-}
-
-test_languages_from_git_includes() {
-  local languages project_path
-  project_path="$(new_project)"
-  printf '%s\n' '[task_config]' 'includes = [' '  "mise-tasks",' \
-    '  "git::https://github.com/kevin-lot/hardening.git//tasks",' \
-    '  "git::https://github.com/kevin-lot/hardening.git//tasks-dart",' \
-    '  "git::https://github.com/kevin-lot/hardening.git//tasks-kotlin?ref=feat/test",' \
-    '  "git::https://github.com/other/hardening.git//tasks-rust",' ']' >"${project_path}/mise.toml"
-  languages="$(run_in "${project_path}" languages)"
-  if [[ "${languages}" == "dart kotlin" ]]; then
-    return
-  fi
-  echo "FAIL: languages of the git includes: ${languages}" >&2
-  exit 1
-}
-
-test_languages_from_includes() {
-  local languages project_path
-  project_path="$(new_project dart rust)"
-  printf 'val x = 1\n' >"${project_path}/A.kt"
-  git -C "${project_path}" add A.kt
-  languages="$(run_in "${project_path}" languages)"
-  if [[ "${languages}" == "dart rust" ]]; then
-    return
-  fi
-  echo "FAIL: languages: ${languages}" >&2
-  exit 1
-}
-
-# The includes of mise.local.toml replace the ones of mise.toml: a local
-# Hardening for a test.
-test_languages_from_mise_local() {
-  local languages project_path
-  project_path="$(new_project)"
-  printf '[task_config]\nincludes = ["git::https://github.com/kevin-lot/hardening.git//tasks-dart"]\n' >"${project_path}/mise.toml"
-  printf '[task_config]\nincludes = ["%s/tasks-kotlin"]\n' "${REPO_PATH}" >"${project_path}/mise.local.toml"
-  languages="$(run_in "${project_path}" languages)"
-  if [[ "${languages}" == "kotlin" ]]; then
-    return
-  fi
-  echo "FAIL: languages with mise.local.toml: ${languages}" >&2
-  exit 1
-}
-
-test_languages_none_without_includes() {
-  local languages project_path
-  project_path="$(new_project)"
-  rm "${project_path}/mise.toml"
-  languages="$(run_in "${project_path}" languages)"
-  if [[ -z "${languages}" ]]; then
-    return
-  fi
-  echo "FAIL: languages without mise.toml: ${languages}" >&2
-  exit 1
 }
 
 # A task that calls a function of a file that it does not source fails only when it runs.
@@ -782,7 +724,10 @@ test_libraries_are_sourced() {
   functions="$(source_libraries && declare -F | awk '{ print $3 }')"
   # The functions of the tests are not in the libraries.
   functions="$(comm -23 <(sort <<<"${functions}") <(declare -F | awk '{ print $3 }' | sort))"
-  for task_path in "${REPO_PATH}"/tasks/hardening/* "${REPO_PATH}"/tasks-*/hardening/*/* "${REPO_PATH}/mise-tasks/local/check" "${REPO_PATH}"/mise-tasks/local/*-repos; do
+  for task_path in "${REPO_PATH}"/mise-tasks/local/hardening/* "${REPO_PATH}"/mise-tasks/local/hardening/*/* "${REPO_PATH}/mise-tasks/local/check" "${REPO_PATH}"/mise-tasks/local/*-repos; do
+    if [[ -d "${task_path}" ]]; then
+      continue
+    fi
     sources=("${task_path}")
     while IFS= read -r name; do
       sources+=("${LIB_PATH}/${name}")
@@ -917,7 +862,7 @@ test_models_of_a_project_that_signs_follow_the_workflow_rules() {
 test_project_tasks_are_in_local() {
   local output project_path
   project_path="$(new_project)"
-  printf '[task_config]\nincludes = ["mise-tasks", "%s/tasks"]\n' "${REPO_PATH}" >"${project_path}/mise.toml"
+  printf '[task_config]\nincludes = ["mise-tasks"]\n' >"${project_path}/mise.toml"
   mkdir -p "${project_path}/mise-tasks/lib" "${project_path}/mise-tasks/local"
   printf '#!/usr/bin/env bash\n' >"${project_path}/mise-tasks/local/check"
   chmod +x "${project_path}/mise-tasks/local/check"
@@ -972,13 +917,13 @@ test_project_tasks_take_the_task_of_the_tower() {
 test_prompt_needs_a_model_or_a_file() {
   local output project_path
   project_path="$(new_project)"
-  output="$(mise --cd "${project_path}" run hardening:prompt align-workflows 2>&1 || true)"
+  output="$(mise --cd "${REPO_PATH}" run local:hardening:prompt align-workflows 2>&1 || true)"
   assert_reports "${output}" "Missing required flag: --model"
-  output="$(mise --cd "${project_path}" run hardening:prompt align-workflows --model opus \
+  output="$(mise --cd "${REPO_PATH}" run local:hardening:prompt align-workflows --model opus \
     --save-prompt "${project_path}/prompt.md" 2>&1 || true)"
   assert_reports "${output}" "Give --model or --save-prompt, not both"
   assert_missing "${project_path}/prompt.md"
-  mise --cd "${project_path}" run hardening:prompt align-workflows --save-prompt "${project_path}/prompt.md"
+  mise --cd "${REPO_PATH}" run local:hardening:prompt align-workflows --save-prompt "${project_path}/prompt.md"
   assert_contains "${project_path}/prompt.md" "# Align the workflows"
 }
 
@@ -986,7 +931,7 @@ test_prompt_puts_the_goal_first() {
   local name output_path="${TESTS_PATH}/prompt.md" prompt_path
   for prompt_path in "${REPO_PATH}"/prompts/*/; do
     name="$(basename "${prompt_path}")"
-    usage_name="${name}" usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
+    usage_name="${name}" usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
     if [[ "$(head -n 1 "${output_path}")" != "$(head -n 1 "${prompt_path}/prompt.md")" ]]; then
       echo "FAIL: the prompt ${name} does not start with prompt.md" >&2
       exit 1
@@ -994,12 +939,12 @@ test_prompt_puts_the_goal_first() {
     assert_contains "${output_path}" "## Goal"
   done
   # The prompt holds the rules: it needs no copy in the project.
-  usage_name=apply-guidelines usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
+  usage_name=apply-guidelines usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
   assert_contains "${output_path}" "## Levels of the rules"
   assert_contains "${output_path}" "# No else"
-  usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
+  usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
   assert_contains "${output_path}" "# Model: the dependency agent"
-  if usage_name=missing usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt" 2>/dev/null; then
+  if usage_name=missing usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt" 2>/dev/null; then
     echo "FAIL: a prompt with no folder passes" >&2
     exit 1
   fi
@@ -1008,7 +953,7 @@ test_prompt_puts_the_goal_first() {
 # A false claude writes its arguments, one after the other.
 test_prompt_starts_claude() {
   local arguments_path="${TESTS_PATH}/arguments" bin_path="${TESTS_PATH}/bin" task_path
-  task_path="${REPO_PATH}/tasks/hardening/prompt"
+  task_path="${REPO_PATH}/mise-tasks/local/hardening/prompt"
   mkdir -p "${bin_path}"
   # The false claude expands its arguments, not this script.
   # shellcheck disable=SC2016
@@ -1024,26 +969,6 @@ test_prompt_starts_claude() {
     python3 -c 'import pty, sys; pty.spawn(sys.argv[1])' "${task_path}" </dev/null
   if [[ "$(head -n 3 "${arguments_path}")" != $'--model\nopus\n# Align the workflows' ]]; then
     echo "FAIL: the prompt is not the first message of an interactive session" >&2
-    exit 1
-  fi
-}
-
-test_pull_clone_moves_to_the_last_commit() {
-  local clone_path origin_path project_path
-  project_path="$(new_project)"
-  origin_path="${TESTS_PATH}/origin"
-  clone_path="${TESTS_PATH}/clone"
-  git init --quiet --initial-branch=main "${origin_path}"
-  git -C "${origin_path}" -c user.email=test@example.com -c user.name=test commit --allow-empty --message=first --quiet
-  git clone --quiet "${origin_path}" "${clone_path}"
-  if run_in "${project_path}" pull_clone "${clone_path}"; then
-    echo "FAIL: a clone that is up to date moves" >&2
-    exit 1
-  fi
-  git -C "${origin_path}" -c user.email=test@example.com -c user.name=test commit --allow-empty --message=second --quiet
-  run_in "${project_path}" pull_clone "${clone_path}"
-  if [[ "$(git -C "${clone_path}" rev-parse HEAD)" != "$(git -C "${origin_path}" rev-parse HEAD)" ]]; then
-    echo "FAIL: the clone is not at the last commit" >&2
     exit 1
   fi
 }
@@ -1400,7 +1325,7 @@ test_sync_keeps_the_gitignore_of_the_project() {
 
 test_task_tools_come_from_the_header() {
   local tools
-  tools="$(source_libraries && task_tools "${REPO_PATH}/tasks-kotlin/hardening/kotlin/fix-code")"
+  tools="$(source_libraries && task_tools "${REPO_PATH}/mise-tasks/local/hardening/kotlin/fix-code")"
   if [[ "${tools}" == "java@temurin-25 jbang@0.145.0" ]]; then
     return
   fi
@@ -1473,7 +1398,7 @@ new_tool_index_tower() {
 
 test_tool_index_fails_on_an_unknown_rule() {
   local output root_path
-  root_path="$(new_tool_index_tower tasks/lib/a.sh=three)"
+  root_path="$(new_tool_index_tower mise-tasks/lib/a.sh=three)"
   if output="$(run_in "${root_path}" tool_index "${root_path}" 2>&1)"; then
     echo "FAIL: a marker of an unknown rule passes" >&2
     exit 1
@@ -1485,9 +1410,9 @@ test_tool_index_fails_on_an_unknown_rule() {
 # shellcheck disable=SC2016
 test_tool_index_lists_the_markers() {
   local root_path
-  root_path="$(new_tool_index_tower tasks/lib/a.sh=one tools/a/src/A.kt=one tools/a/test/T.kt=two)"
+  root_path="$(new_tool_index_tower mise-tasks/lib/a.sh=one tools/a/src/A.kt=one tools/a/test/T.kt=two)"
   run_in "${root_path}" tool_index "${root_path}" >"${root_path}/index.md"
-  assert_contains "${root_path}/index.md" '| `one` | `tasks/lib/a.sh`, `tools/a/src/A.kt` |'
+  assert_contains "${root_path}/index.md" '| `one` | `mise-tasks/lib/a.sh`, `tools/a/src/A.kt` |'
   assert_contains "${root_path}/index.md" '| `two` | none |'
   assert_not_contains "${root_path}/index.md" '`hardening`'
   # The order of LC_ALL=C, in each locale: "-" comes before ".".

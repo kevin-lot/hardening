@@ -59,7 +59,7 @@ fun run(paths: List<String>, write: Boolean): Int {
         if (fixed != code && write) file.writeText(fixed)
         if (fixed != code && !write) {
             problems++
-            println("$path: not in the layout of Hardening: run hardening:fix-code")
+            println("$path: not in the layout of Hardening: run local:fix-repos in Hardening")
         }
         val text = if (write) fixed else code
         for (finding in findings(file.name, text).filter { !write || !it.fixable }) {
