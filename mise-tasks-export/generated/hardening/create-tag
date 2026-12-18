@@ -7,6 +7,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/base.sh"
 # shellcheck source=mise-tasks-export/generated/lib/release.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/release.sh"
 
+# The highest release tag, or nothing. The arguments are options of git tag.
+highest_release_tag() {
+  local tags
+  tags="$(git tag --sort=version:refname "$@")" || return
+  # Another tag, such as vtest, is not a release. grep fails when there is no release.
+  { grep --extended-regexp "${RELEASE_FORM}" <<<"${tags}" || true; } | tail --lines=1
+}
+
 # The tag that comes after the last release tag.
 next_tag() {
   local last level major minor patch
