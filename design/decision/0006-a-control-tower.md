@@ -52,7 +52,7 @@ languages = ["dart"]
 | Key | Meaning |
 |---|---|
 | `url` | The repository to clone when the project has no `path`. |
-| `path` | The checkout of the project on this computer. |
+| `path` | The checkout of the project on this computer. Hardening has no `path`: it is the checkout that runs the task, so a worktree syncs itself. |
 | `languages` | The languages to check. Without this key, Hardening finds them. |
 | `check` | `false` keeps the project out of `local:check-repos`. |
 

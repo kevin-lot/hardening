@@ -2,6 +2,8 @@
 # (decision 0006). A task sources it after common.sh.
 # shellcheck shell=bash
 
+# The name of Hardening in repo.toml.
+readonly HARDENING_REPO="hardening"
 # The folder of repo.toml and repo.local.toml. The tests give another folder.
 readonly REPOS_CONFIG_PATH="${HARDENING_REPOS_CONFIG:-${HARDENING_PATH}}"
 # The clones of the projects that have no path on this computer.
@@ -69,9 +71,14 @@ project_languages() {
   detect_languages "${folder_path}"
 }
 
-# The folder of the checkout of a project, from the key path. Empty without the key.
+# The folder of the checkout of a project, from the key path. Empty without the key. Hardening is
+# the checkout that runs the task, so that a worktree of Hardening syncs itself.
 repo_checkout() {
   local path
+  if [[ "$1" == "${HARDENING_REPO}" ]]; then
+    echo "${HARDENING_PATH}"
+    return
+  fi
   path="$(repo_value "$1" path)"
   if [[ -z "${path}" ]]; then
     return

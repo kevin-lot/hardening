@@ -30,7 +30,7 @@ check_synced_files() {
   synced_differences "${expected_path}" || status=1
   rm -rf "${expected_path}"
   if ((status != 0)); then
-    fail "A file of Hardening is not as local:sync-repos writes it. Run mise run local:sync-repos in Hardening."
+    fail "A file of Hardening is not as local:sync-repos writes it. Run mise run local:sync-repos --repo hardening."
   fi
 }
 

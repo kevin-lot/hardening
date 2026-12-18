@@ -484,6 +484,20 @@ test_control_tower_finds_the_project_of_a_worktree() {
 }
 
 # The latest release is the highest one that is public: a higher tag can have no release.
+test_control_tower_takes_this_checkout_for_hardening() {
+  local config_path project_path
+  project_path="$(new_project)"
+  config_path="$(new_tower "hardening=${project_path}")"
+  if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" repo_checkout hardening)" != "${REPO_PATH}" ]]; then
+    echo "FAIL: the checkout of Hardening is not the checkout that runs the task" >&2
+    exit 1
+  fi
+  if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" repo_checkout other)" != "" ]]; then
+    echo "FAIL: a project without a path has a checkout" >&2
+    exit 1
+  fi
+}
+
 test_create_release_chooses_the_latest() {
   local project_path
   project_path="$(new_release_project v1.9.0)"
@@ -1331,7 +1345,7 @@ test_sync_check_finds_a_change() {
   HARDENING_LANGUAGES=rust run_in "${project_path}" check_synced_files
   echo "x" >>"${rules_path}/no-else.md"
   output="$(HARDENING_LANGUAGES=rust run_in "${project_path}" check_synced_files 2>&1 || true)"
-  assert_reports "${output}" "+++ " "Run mise run local:sync-repos in Hardening."
+  assert_reports "${output}" "+++ " "Run mise run local:sync-repos --repo hardening."
   # A rule that does not apply anymore: the check reports it, and the sync removes it.
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
   output="$(HARDENING_LANGUAGES=dart run_in "${project_path}" check_synced_files 2>&1 || true)"
