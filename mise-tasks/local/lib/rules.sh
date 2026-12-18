@@ -67,7 +67,7 @@ has_reason() {
 kotlin_rule_ids() {
   grep --extended-regexp --only-matching --no-filename --recursive \
     'HardeningRule\(id = "hardening:[a-z-]+"|RuleName\("[a-z_]+"\)' "${HARDENING_PATH}/tools/kotlin/src" \
-    | sed -E 's/.*"(hardening:)?([a-z_-]+)".*/\2/' | tr '-' '_' | sort -u | paste -sd'|' -
+    | sed --regexp-extended 's/.*"(hardening:)?([a-z_-]+)".*/\2/' | tr '-' '_' | sort --unique | paste --delimiters='|' --serial -
 }
 
 # Each line that turns a rule of Hardening off, as file:line:text.

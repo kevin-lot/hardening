@@ -34,7 +34,7 @@ is_shell_script() {
   case "$1" in
   *.bash | *.sh) return 0 ;;
   esac
-  head -n 1 "$1" | grep --extended-regexp --quiet '^#!.*[/ ](ba)?sh([[:space:]]|$)'
+  head --lines=1 "$1" | grep --extended-regexp --quiet '^#!.*[/ ](ba)?sh([[:space:]]|$)'
 }
 
 # shfmt with the format of the shell scripts (rule shell). With options, shfmt

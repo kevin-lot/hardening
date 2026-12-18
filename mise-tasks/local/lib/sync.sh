@@ -25,7 +25,7 @@ check_synced_files() {
   if ! is_synced "${PROJECT_PATH}"; then
     return
   fi
-  expected_path="$(mktemp -d)"
+  expected_path="$(mktemp --directory)"
   write_synced_files "${expected_path}" ""
   synced_differences "${expected_path}" || status=1
   rm -rf "${expected_path}"
@@ -191,7 +191,7 @@ tool_index() {
   local file files id markers root_path="$1" rule_path unknown
   markers="$(git -C "${root_path}" grep --extended-regexp --no-color "${TOOL_MARKER_REGEX}" \
     -- "${SYNC_TASKS_SOURCE}" mise-tasks tools ':(exclude,glob)tools/*/test/**' \
-    | sed -E 's/^([^:]+):.* hardening-rule: ([a-z0-9-]+)$/\2 \1/' | LC_ALL=C sort -u || true)"
+    | sed --regexp-extended 's/^([^:]+):.* hardening-rule: ([a-z0-9-]+)$/\2 \1/' | LC_ALL=C sort --unique || true)"
   markers="$(while read -r id file; do
     if [[ -n "${id}" ]] && ! has_sync_mark "${root_path}/${file}"; then
       echo "${id} ${file}"

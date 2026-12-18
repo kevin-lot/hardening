@@ -57,7 +57,7 @@ commit_on_main() {
 # A git project with an empty mise.toml, and one file of each language given.
 new_project() {
   local project_path language
-  project_path="$(mktemp -d "${TESTS_PATH}/project.XXXXXX")"
+  project_path="$(mktemp --directory "${TESTS_PATH}/project.XXXXXX")"
   git -C "${project_path}" init --quiet
   : >"${project_path}/mise.toml"
   for language in "$@"; do
@@ -95,7 +95,7 @@ new_release_project() {
 # name=path. The tasks read it from HARDENING_REPOS_CONFIG.
 new_tower() {
   local config_path entry
-  config_path="$(mktemp -d "${TESTS_PATH}/tower.XXXXXX")"
+  config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
   for entry in "$@"; do
     printf '[repos.%s]\nurl = "https://example.invalid/%s.git"\n' "${entry%%=*}" "${entry%%=*}" >>"${config_path}/repo.toml"
     printf '[repos.%s]\npath = "%s"\n' "${entry%%=*}" "${entry#*=}" >>"${config_path}/repo.local.toml"
@@ -168,7 +168,7 @@ write_workflow_models() {
   for name in ci release; do
     # The backticks are the marks of the code block, not commands.
     # shellcheck disable=SC2016
-    sed -n '/^```yaml$/,/^```$/{//!p;}' "${REPO_PATH}/prompts/align-workflows/models/${name}.md" \
+    sed --quiet '/^```yaml$/,/^```$/{//!p;}' "${REPO_PATH}/prompts/align-workflows/models/${name}.md" \
       >"${workflows_path}/${name}.yml"
   done
 }
@@ -383,7 +383,7 @@ test_control_tower_checks_a_clone() {
   printf '#!/usr/bin/env bash\necho a\n' >"${project_path}/run.sh"
   git -C "${project_path}" add .
   commit_on_main "${project_path}" "chore: first commit"
-  config_path="$(mktemp -d "${TESTS_PATH}/tower.XXXXXX")"
+  config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
   printf '[repos.remote]\nurl = "file://%s"\n' "${project_path}" >"${config_path}/repo.toml"
   run_tower "${config_path}" check-repos --repo remote >/dev/null
   assert_contains "${TESTS_PATH}/cache/hardening/repos/remote/run.sh" "echo a"
@@ -412,7 +412,7 @@ test_control_tower_checks_a_clone() {
 # A list of projects that yq cannot read, or with no project, stops each task.
 test_control_tower_fails_without_a_list() {
   local config_path content output task
-  config_path="$(mktemp -d "${TESTS_PATH}/tower.XXXXXX")"
+  config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
   for content in '[repos.demo\n' '# No project.\n'; do
     # The content is a format of printf.
     # shellcheck disable=SC2059
@@ -882,20 +882,22 @@ test_models_of_a_project_that_signs_follow_the_workflow_rules() {
   project_path="$(new_project)"
   workflows_path="${project_path}/.github/workflows"
   write_workflow_models "${project_path}"
-  added_path="$(mktemp -d "${TESTS_PATH}/added.XXXXXX")"
+  added_path="$(mktemp --directory "${TESTS_PATH}/added.XXXXXX")"
   for name in ci release; do
     # The backticks are the marks of the code block, not commands.
     # shellcheck disable=SC2016
-    sed -n '/^ *```diff$/,/^ *```$/s/^ *+//p' "${REPO_PATH}/prompts/align-workflows/models/${name}.md" \
+    sed --quiet '/^ *```diff$/,/^ *```$/s/^ *+//p' "${REPO_PATH}/prompts/align-workflows/models/${name}.md" \
       | sed 's/sign-<what>/sign-apk/g' >"${added_path}/${name}"
   done
   # ci.md adds the input, then the job, which starts at its comment.
   sed '/^  # Only this job can read/,$d' "${added_path}/ci" >"${added_path}/input"
-  sed -n '/^  # Only this job can read/,$p' "${added_path}/ci" >"${added_path}/job"
-  sed -i -e "/^  workflow_call:$/r ${added_path}/input" -e "/^    timeout-minutes: 30$/r ${added_path}/job" \
-    -e 's/needs: \[audit, check, package\]/needs: [audit, check, package, sign-apk]/' "${workflows_path}/ci.yml"
-  sed -i -e "/^    uses: .*ci.yml/r ${added_path}/release" -e '/ignore\[self-repository\]/d' \
-    "${workflows_path}/release.yml"
+  sed --quiet '/^  # Only this job can read/,$p' "${added_path}/ci" >"${added_path}/job"
+  sed --expression="/^  workflow_call:$/r ${added_path}/input" \
+    --expression="/^    timeout-minutes: 30$/r ${added_path}/job" \
+    --expression='s/needs: \[audit, check, package\]/needs: [audit, check, package, sign-apk]/' \
+    --in-place "${workflows_path}/ci.yml"
+  sed --expression="/^    uses: .*ci.yml/r ${added_path}/release" \
+    --expression='/ignore\[self-repository\]/d' --in-place "${workflows_path}/release.yml"
   assert_contains "${workflows_path}/ci.yml" "  sign-apk:"
   assert_contains "${workflows_path}/ci.yml" "check, package, sign-apk]"
   assert_contains "${workflows_path}/release.yml" "secrets: inherit"
@@ -991,7 +993,7 @@ test_prompt_puts_the_goal_first() {
   for prompt_path in "${REPO_PATH}"/prompts/*/ "${REPO_PATH}"/prompts-export/*/; do
     name="$(basename "${prompt_path}")"
     usage_name="${name}" usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
-    if [[ "$(head -n 1 "${output_path}")" != "$(head -n 1 "${prompt_path}/prompt.md")" ]]; then
+    if [[ "$(head --lines=1 "${output_path}")" != "$(head --lines=1 "${prompt_path}/prompt.md")" ]]; then
       echo "FAIL: the prompt ${name} does not start with prompt.md" >&2
       exit 1
     fi
@@ -1028,7 +1030,7 @@ test_prompt_starts_claude() {
   # Python gives a terminal to the task: the CI has none.
   PATH="${bin_path}:${PATH}" usage_name=align-workflows usage_model=opus \
     python3 -c 'import pty, sys; pty.spawn(sys.argv[1])' "${task_path}" </dev/null
-  if [[ "$(head -n 3 "${arguments_path}")" != $'--model\nopus\n# Align the workflows' ]]; then
+  if [[ "$(head --lines=3 "${arguments_path}")" != $'--model\nopus\n# Align the workflows' ]]; then
     echo "FAIL: the prompt is not the first message of an interactive session" >&2
     exit 1
   fi
@@ -1194,19 +1196,19 @@ test_kotlin_files_skip_the_excluded_paths() {
   printf 'val e = 1\n' >"${project_path}/E.kt"
   printf 'E.kt\n' >"${project_path}/.gitignore"
   printf 'val f = 1\n' >"${project_path}/F.kt"
-  found="$(run_in "${project_path}" project_kotlin_files | sort | paste -sd' ' -)"
+  found="$(run_in "${project_path}" project_kotlin_files | sort | paste --delimiters=' ' --serial -)"
   if [[ "${found}" != "A.kt F.kt m/src/upstream/B.kt m/testData/C.kts" ]]; then
     echo "FAIL: project_kotlin_files gives: ${found}" >&2
     exit 1
   fi
   printf '%s\n' '[env]' '# Copied code and test data.' 'HARDENING_KOTLIN_EXCLUDE = "*/upstream/* */testData/*"' \
     >>"${project_path}/mise.toml"
-  found="$(run_in "${project_path}" project_kotlin_files | sort | paste -sd' ' -)"
+  found="$(run_in "${project_path}" project_kotlin_files | sort | paste --delimiters=' ' --serial -)"
   if [[ "${found}" != "A.kt F.kt" ]]; then
     echo "FAIL: project_kotlin_files with excluded paths gives: ${found}" >&2
     exit 1
   fi
-  found="$(run_in "${project_path}" project_kotlin_files m/src/upstream/B.kt D.txt | paste -sd' ' -)"
+  found="$(run_in "${project_path}" project_kotlin_files m/src/upstream/B.kt D.txt | paste --delimiters=' ' --serial -)"
   if [[ -n "${found}" ]]; then
     echo "FAIL: project_kotlin_files keeps a file given that is excluded or not Kotlin: ${found}" >&2
     exit 1
@@ -1253,7 +1255,7 @@ test_sync_asks_before_it_replaces_a_file() {
   # A copy with the mark is replaced without a question.
   echo "x" >>"${rule_path}"
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
-  if [[ "$(tail -n 1 "${rule_path}")" == x ]]; then
+  if [[ "$(tail --lines=1 "${rule_path}")" == x ]]; then
     echo "FAIL: the sync keeps a change in a copy" >&2
     exit 1
   fi
@@ -1312,7 +1314,7 @@ test_sync_copies_the_tasks_of_the_ci() {
   fi
   # The comments after the top stay, and a blank line comes between two libraries.
   assert_contains "${tasks_path}/audit" "# The folder of the project."
-  if [[ "$(grep --before-context=1 '^# Without leading zeros' "${tasks_path}/create-tag" | head -n 1)" != "" ]] \
+  if [[ "$(grep --before-context=1 '^# Without leading zeros' "${tasks_path}/create-tag" | head --lines=1)" != "" ]] \
     || awk 'FNR == 1 { blank = 0 } blank && !NF { found = 1 } { blank = !NF } END { exit !found }' "${tasks_path}"/*; then
     echo "FAIL: the blank lines between the libraries of a copied task" >&2
     exit 1
@@ -1355,13 +1357,13 @@ test_sync_check_finds_a_change() {
   assert_missing "${rules_path}/order-rust.md"
   assert_contains "${rules_path}/order-dart.md" "GENERATED by the Hardening project"
   # Claude Code reads the front matter: it stays first, and the mark comes after it.
-  if [[ "$(head -n 1 "${rules_path}/order-dart.md")" != "---" ]] \
+  if [[ "$(head --lines=1 "${rules_path}/order-dart.md")" != "---" ]] \
     || ! run_in "${project_path}" has_sync_mark "${rules_path}/order-dart.md"; then
     echo "FAIL: the mark of a rule with a long front matter" >&2
     exit 1
   fi
   # Claude Code does not read the key level: the copy tells it after the title.
-  if [[ "$(grep --after-context=2 '^# ' "${rules_path}/order-dart.md" | head -n 3)" != "# "*$'\n\nLevel HARD_STYLE: obey this rule.'* ]]; then
+  if [[ "$(grep --after-context=2 '^# ' "${rules_path}/order-dart.md" | head --lines=3)" != "# "*$'\n\nLevel HARD_STYLE: obey this rule.'* ]]; then
     echo "FAIL: the level of a rule after its title" >&2
     exit 1
   fi
@@ -1467,7 +1469,7 @@ test_zizmor_config_keeps_the_project() {
 # <file>=<rule>.
 new_tool_index_tower() {
   local entry root_path
-  root_path="$(mktemp -d "${TESTS_PATH}/tower.XXXXXX")"
+  root_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
   mkdir -p "${root_path}/prompts-export/apply-guidelines-generated/rules"
   touch "${root_path}/prompts-export/apply-guidelines-generated/rules/"{one,one-a,two}.md
   for entry in "$@"; do
@@ -1503,7 +1505,7 @@ test_tool_index_lists_the_markers() {
   assert_contains "${root_path}/index.md" '| `one` | `mise-tasks/local/lib/a.sh`, `tools/a/src/A.kt` |'
   assert_contains "${root_path}/index.md" '| `two` | none |'
   # The order of LC_ALL=C, in each locale: "-" comes before ".".
-  if [[ "$(grep --only-matching '^| `[a-z-]*`' "${root_path}/index.md" | tr -d '|` ' | paste --serial --delimiters=' ')" != "one-a one two" ]]; then
+  if [[ "$(grep --only-matching '^| `[a-z-]*`' "${root_path}/index.md" | tr --delete '|` ' | paste --serial --delimiters=' ')" != "one-a one two" ]]; then
     echo "FAIL: the rules of the tool index are not in the order of LC_ALL=C" >&2
     cat "${root_path}/index.md" >&2
     exit 1
@@ -1512,7 +1514,7 @@ test_tool_index_lists_the_markers() {
 
 main() {
   local test_name
-  TESTS_PATH="$(mktemp -d)"
+  TESTS_PATH="$(mktemp --directory)"
   # mise reads the mise.local.toml of a test project only when it trusts it.
   export MISE_TRUSTED_CONFIG_PATHS="${TESTS_PATH}"
   trap 'rm -rf "${TESTS_PATH}"' EXIT

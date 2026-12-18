@@ -25,7 +25,7 @@ fix_gradle_checksum() {
     if grep --quiet '^distributionSha256Sum=' "${PROJECT_PATH}/${file}"; then
       continue
     fi
-    url="$(sed -n 's/\\//g; s/^distributionUrl=//p' "${PROJECT_PATH}/${file}")"
+    url="$(sed --quiet 's/\\//g; s/^distributionUrl=//p' "${PROJECT_PATH}/${file}")"
     sum="$(curl --fail --location --show-error --silent "${url}.sha256")"
     echo "distributionSha256Sum=${sum}" >>"${PROJECT_PATH}/${file}"
     echo "hardening: ${file}: distributionSha256Sum=${sum}"
