@@ -64,17 +64,19 @@ mise_lock_findings() {
 # Hardening in its folder of copies is not a finding: check_synced_files checks this folder. mise
 # gives the list: a sourced file that is not executable is not a task.
 project_task_findings() {
-  local file_path found name source tasks
+  local file_path found name root_path source tasks
+  # mise gives the real path of a task, also when the path of the project has a link.
+  root_path="$(realpath "${PROJECT_PATH}")"
   tasks="$(mise --cd "${PROJECT_PATH}" tasks ls --hidden --json --no-global)" || fail "mise does not list the tasks of the project."
   found="$(yq --input-format=json --output-format=tsv \
     '[.[] | select(.name | test("^local:") | not) | [.source, .name]]' <<<"${tasks}")" || fail "yq does not read the tasks of the project."
   while IFS=$'\t' read -r source name; do
-    file_path="${source#"${PROJECT_PATH}/"}"
+    file_path="${source#"${root_path}/"}"
     if [[ "${file_path%/*}" == "${SYNC_TASKS_FOLDER}" ]] && has_sync_mark "${source}"; then
       continue
     fi
     if [[ -n "${source}" ]] && git -C "${PROJECT_PATH}" ls-files --error-unmatch -- "${source}" >/dev/null 2>&1; then
-      echo "  ${source#"${PROJECT_PATH}/"}: ${name}"
+      echo "  ${file_path}: ${name}"
     fi
   done <<<"${found}"
 }

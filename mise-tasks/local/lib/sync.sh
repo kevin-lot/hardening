@@ -21,17 +21,19 @@ readonly TOOL_MARKER_REGEX='^[[:space:]]*(//|#) hardening-rule: [a-z0-9-]+$'
 # Fails when a project that has the files of the control tower does not have them as
 # local:sync-repos writes them.
 check_synced_files() {
-  local expected_path status=0
+  local expected_path
   if ! is_synced "${PROJECT_PATH}"; then
     return
   fi
   expected_path="$(mktemp --directory)"
-  write_synced_files "${expected_path}" ""
-  synced_differences "${expected_path}" || status=1
-  rm -rf "${expected_path}"
-  if ((status != 0)); then
-    fail "A file of Hardening is not as local:sync-repos writes it. In Hardening, run mise run local:sync-repos on the checkout of the project, then commit the copies."
-  fi
+  # A subshell: its trap removes the folder also when a bad source of Hardening stops the copy.
+  (
+    trap 'rm -rf "${expected_path}"' EXIT
+    write_synced_files "${expected_path}" ""
+    if ! synced_differences "${expected_path}"; then
+      fail "A file of Hardening is not as local:sync-repos writes it. In Hardening, run mise run local:sync-repos on the checkout of the project, then commit the copies."
+    fi
+  )
 }
 
 # Fails when the tool index of Hardening is not as tool_index writes it.

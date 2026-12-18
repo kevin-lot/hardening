@@ -12,9 +12,11 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/sync.sh"
 
 # Writes the files of Hardening in a checkout. The user reviews them, then commits them.
 # Another checkout of Hardening can have other rules: its copies and its tool index come from it.
+# An old branch of Hardening can have another layout, so the name of the project counts too.
 sync_folder() {
   local folder_path="$2" force="$3" languages name="$1"
-  if is_hardening "${folder_path}" && [[ "$(realpath "${folder_path}")" != "$(realpath "${HARDENING_PATH}")" ]]; then
+  if { [[ "${name}" == "${HARDENING_REPO}" ]] || is_hardening "${folder_path}"; } \
+    && [[ "$(realpath "${folder_path}")" != "$(realpath "${HARDENING_PATH}")" ]]; then
     fail "${folder_path} is another checkout of Hardening. In this checkout, run mise run local:sync-repos --repo hardening."
   fi
   languages="$(project_languages "${name}" "${folder_path}")"
