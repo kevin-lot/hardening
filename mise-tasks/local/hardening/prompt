@@ -3,7 +3,7 @@
 #USAGE arg "<name>" help="The prompt folder, for example apply-guidelines-generated"
 #USAGE flag "--model <model>" help="The model of Claude, for example opus" required_unless="--save-prompt"
 #USAGE flag "--save-prompt <file>" help="Write the prompt to the file, and do not run Claude"
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"

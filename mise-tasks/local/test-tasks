@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Test the hardening tasks on temporary projects"
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
 REPO_PATH="$(pwd)"
 readonly REPO_PATH
@@ -1140,7 +1140,7 @@ test_shell_layout_is_checked() {
 test_shell_scripts_are_checked() {
   local project_path
   project_path="$(new_project)"
-  printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail' '' 'main() {' '  if true \' '    && true; then' \
+  printf '%s\n' '#!/usr/bin/env bash' 'set -o errexit -o nounset -o pipefail' '' 'main() {' '  if true \' '    && true; then' \
     '    echo ok' '  fi' '}' '' 'main "$@"' >"${project_path}/run"
   git -C "${project_path}" add run
   run_in "${project_path}" check_shell

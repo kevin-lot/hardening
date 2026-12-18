@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Check the code as the CI does: workflows, repository rules, tasks, then each language"
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
 DART_PATH="tools/dart"
 KOTLIN_PATH="tools/kotlin"

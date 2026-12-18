@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Check the Dart code with the analyzer plugin of Hardening"
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"

@@ -10,11 +10,3 @@ fail() {
   echo "hardening: $1" >&2
   exit 1
 }
-
-# Stops on a computer: GitHub makes each release.
-require_ci() {
-  if [[ "${CI:-}" == "true" ]]; then
-    return
-  fi
-  fail "This task runs only in the CI, not on a computer."
-}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Fix the Kotlin code with the Kotlin tool of Hardening, the files given or all the Kotlin files"
 #MISE tools={java="temurin-25", jbang="0.145.0"}
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"

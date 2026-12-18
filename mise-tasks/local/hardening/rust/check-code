@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Check the Rust code: the clippy lints of Hardening, and the order with order-check"
 #MISE tools={yq="4.54.3"}
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"

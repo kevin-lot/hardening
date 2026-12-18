@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Apply the automatic fixes of Hardening, to the files given or to all the project, with each language of HARDENING_LANGUAGES"
 #MISE tools={shfmt="3.15.0"}
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"

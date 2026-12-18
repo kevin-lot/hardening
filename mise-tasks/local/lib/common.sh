@@ -8,7 +8,7 @@ readonly END_MARK="<<< hardening"
 # The real folder of Hardening: the parent of mise-tasks/local/lib.
 HARDENING_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 readonly HARDENING_PATH
-# PROJECT_PATH, fail and require_ci: the copied tasks need them too.
+# PROJECT_PATH and fail: the copied tasks need them too.
 # shellcheck source=mise-tasks-export/generated/lib/base.sh
 source "${HARDENING_PATH}/mise-tasks-export/generated/lib/base.sh"
 # A mark line: a comment of the format around the mark, with any indent.

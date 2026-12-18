@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Look for the OSV advisories of the dependencies in the lock files of the project"
 #MISE tools={osv-scanner="2.7.1"}
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks-export/generated/lib/base.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/base.sh"
@@ -19,7 +19,7 @@ stale_advisories() {
     if ! grep --extended-regexp --quiet "^${id} .*filtered out" <<<"${output}"; then
       echo "  ${id}"
     fi
-  done < <(sed -n "s/^[[:space:]]*id[[:space:]]*=[[:space:]]*[\"']\([^\"']*\)[\"'].*/\1/p" "${CONFIG_PATH}")
+  done < <(sed --quiet "s/^[[:space:]]*id[[:space:]]*=[[:space:]]*[\"']\([^\"']*\)[\"'].*/\1/p" "${CONFIG_PATH}")
 }
 
 # hardening-rule: dependency-audit

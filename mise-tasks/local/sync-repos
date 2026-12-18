@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Write the rules and the tasks of Hardening in each project of repo.toml, in the projects of --repo, or in the checkout of --path"
 #MISE raw=true
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"

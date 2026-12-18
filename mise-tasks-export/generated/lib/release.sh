@@ -10,5 +10,13 @@ highest_release_tag() {
   local tags
   tags="$(git tag --sort=version:refname "$@")" || return
   # Another tag, such as vtest, is not a release. grep fails when there is no release.
-  { grep --extended-regexp "${RELEASE_FORM}" <<<"${tags}" || true; } | tail -n 1
+  { grep --extended-regexp "${RELEASE_FORM}" <<<"${tags}" || true; } | tail --lines=1
+}
+
+# Stops on a computer: GitHub makes each release.
+require_ci() {
+  if [[ "${CI:-}" == "true" ]]; then
+    return
+  fi
+  fail "This task runs only in the CI, not on a computer."
 }
