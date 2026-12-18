@@ -11,6 +11,13 @@ class NoElseTest {
     private val message = "No `else` after an `if` statement: leave early in the `if` branch, then the main path"
 
     @Test
+    fun `a comment between the branches stays`() {
+        val code =
+            "fun f(a: Boolean) {\n    if (a) {\n        return\n    } // a is the fast path\n    else {\n        print(1)\n    }\n}\n"
+        assertEquals("fun f(a: Boolean) {\n    if (a) {\n        return\n    }\n    // a is the fast path\n    print(1)\n}\n", fixed(code))
+    }
+
+    @Test
     fun `a comment on the line of the brace keeps the indent`() {
         val code = "fun f(a: Boolean) {\n    if (a) return else { // why\n        print(1)\n    }\n}\n"
         assertEquals("fun f(a: Boolean) {\n    if (a) return\n    // why\n    print(1)\n}\n", fixed(code))
@@ -26,6 +33,13 @@ class NoElseTest {
                 "    if (b) {\n        return\n    }\n    print(1)\n}\n"
         assertEquals(2, lint(code).size)
         assertEquals(formatted, fixed(code))
+    }
+
+    @Test
+    fun `a raw string in the else keeps its text`() {
+        val code = "fun f(a: Boolean) {\n    if (a) return else {\n        val s = \"\"\"\n    keep  \n\"\"\"\n        print(s)\n    }\n}\n"
+        val fixed = fixed(code)!!
+        assertEquals(true, "\n    keep  \n" in fixed, fixed)
     }
 
     @Test

@@ -3,6 +3,8 @@ package me.kevinlot.hardening.kotlin.rules
 import me.kevinlot.hardening.kotlin.Finding
 import me.kevinlot.hardening.kotlin.RuleName
 import me.kevinlot.hardening.kotlin.isSuppressed
+import org.jetbrains.kotlin.com.intellij.psi.PsiComment
+import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtBreakExpression
 import org.jetbrains.kotlin.psi.KtCatchClause
@@ -62,8 +64,17 @@ class NoElse : KtTreeVisitorVoid() {
         val fixable = leaves && then != null && otherwise != null
         findings += Finding(fixable = fixable, message = message, offset = elseKeyword.textOffset, rule = ruleName.value)
         if (!fixable) return
+        // The comments between the two branches, as `} // why` before `else`: the fix keeps them.
+        val comments =
+            PsiTreeUtil.collectElementsOfType(expression, PsiComment::class.java)
+                .filter {
+                    it.textRange.startOffset >= then.textRange.endOffset && it.textRange.endOffset <= otherwise.textRange.startOffset
+                }
+                .sortedBy { it.textRange.startOffset }
+                .map { it.text }
         fixes.add(
             Fix(
+                comments = comments,
                 end = expression.textRange.endOffset,
                 isBlock = otherwise is KtBlockExpression,
                 otherwise = otherwise.textRange.startOffset,
@@ -73,11 +84,14 @@ class NoElse : KtTreeVisitorVoid() {
         )
     }
 
-    /** The lines of a block one indent out: its first line takes the indent of the `if`, the blank lines at the ends go. */
+    /**
+     * The lines of a block one indent out: its first line takes the indent of the `if`, the blank lines at the ends go. A block with a raw
+     * string keeps its lines as they are: a change of them would change the string. The layout gives their indent after the fix.
+     */
     private fun blockLines(body: String, indent: String): List<String> {
         val lines = body.lines()
         val first = lines.first().trim()
-        val rest = lines.drop(1).map { it.trimEnd().removePrefix("    ") }
+        val rest = if ("\"\"\"" in body) lines.drop(1) else lines.drop(1).map { it.trimEnd().removePrefix("    ") }
         val all = if (first.isEmpty()) rest else listOf(indent + first) + rest
         return all.dropWhile { it.isBlank() }.dropLastWhile { it.isBlank() }
     }
@@ -88,8 +102,9 @@ class NoElse : KtTreeVisitorVoid() {
         val otherwise = text.substring(fix.otherwise, fix.end)
         val lines = if (fix.isBlock) blockLines(otherwise.removePrefix("{").removeSuffix("}"), indent) else listOf(indent + otherwise)
         val head = text.substring(fix.start, fix.thenEnd)
-        if (lines.isEmpty()) return head
-        return head + "\n" + lines.joinToString("\n")
+        val all = fix.comments.map { indent + it } + lines
+        if (all.isEmpty()) return head
+        return head + "\n" + all.joinToString("\n")
     }
 
     /** The statement is the last one of a block whose value is used: a lambda, or a branch of an `if`, a `when` or a `try`. */
@@ -128,11 +143,25 @@ class NoElse : KtTreeVisitorVoid() {
     }
 
     /** The offsets of an `if` to fix, in the text before the fix. */
-    private class Fix(val end: Int, val isBlock: Boolean, val otherwise: Int, val start: Int, val thenEnd: Int) {
+    private class Fix(
+        val comments: List<String>,
+        val end: Int,
+        val isBlock: Boolean,
+        val otherwise: Int,
+        val start: Int,
+        val thenEnd: Int,
+    ) {
         /** The offsets after the changes inside the `if`: each change gives its end and the change of length. */
         fun moved(changes: List<Pair<Int, Int>>): Fix {
             fun at(offset: Int): Int = offset + changes.filter { it.first <= offset }.sumOf { it.second }
-            return Fix(end = at(end), isBlock = isBlock, otherwise = at(otherwise), start = start, thenEnd = at(thenEnd))
+            return Fix(
+                comments = comments,
+                end = at(end),
+                isBlock = isBlock,
+                otherwise = at(otherwise),
+                start = start,
+                thenEnd = at(thenEnd),
+            )
         }
     }
 }
