@@ -364,7 +364,8 @@ test_code_tasks_need_the_languages() {
   local output project_path task
   project_path="$(new_project)"
   for task in check-code fix-code; do
-    if output="$(MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/${task}" 2>&1)"; then
+    # CI=false: in the CI, fix-code stops first because only a person runs it.
+    if output="$(CI=false MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/${task}" 2>&1)"; then
       echo "FAIL: ${task} runs without HARDENING_LANGUAGES" >&2
       exit 1
     fi
