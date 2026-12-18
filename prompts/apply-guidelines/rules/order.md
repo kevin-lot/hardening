@@ -3,9 +3,6 @@ id: order
 level: HARD_STYLE
 languages: [all]
 paths: ["**/*"]
-# The tools of each language are in order-dart.md, order-kotlin.md and
-# order-rust.md. An agent checks the order of the other files.
-check: []
 ---
 
 # Order
@@ -43,8 +40,7 @@ diff shows only real changes.
 
 ## Fix
 
-Sort the items. The file of the language tells which tool checks the order
-and what it fixes. Apply the rule to new files and to the lines that you
+Sort the items. The file of the language gives the order of its items. Apply the rule to new files and to the lines that you
 change. Do not sort a full file when the user did not ask for it.
 
 ## Exceptions

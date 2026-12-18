@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+#MISE description="Apply the automatic fixes of Hardening, to the files given or to all the project, with each language of HARDENING_LANGUAGES"
+#MISE tools={shfmt="3.15.0"}
+set -euo pipefail
+
+# shellcheck source=mise-tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+# shellcheck source=mise-tasks/lib/gradle.sh
+source "${HARDENING_PATH}/mise-tasks/lib/gradle.sh"
+# shellcheck source=mise-tasks/lib/shell.sh
+source "${HARDENING_PATH}/mise-tasks/lib/shell.sh"
+
+# Fixes only the files given: a change formats the files that it touches.
+# The files of a language go to the fix task of that language, when the
+# project has it in HARDENING_LANGUAGES.
+fix_files() {
+  local file
+  local -a dart_files=() kotlin_files=() shell_files=()
+  for file in "$@"; do
+    case "${file}" in
+    *.dart) dart_files+=("${file}") ;;
+    *.kt | *.kts) kotlin_files+=("${file}") ;;
+    esac
+    if is_shell_script "${file}"; then
+      shell_files+=("${file}")
+    fi
+  done
+  if ((${#dart_files[@]} > 0)) && has_language dart; then
+    run_language_task dart fix-code "${dart_files[@]}"
+  fi
+  if ((${#kotlin_files[@]} > 0)) && has_language kotlin; then
+    run_language_task kotlin fix-code "${kotlin_files[@]}"
+  fi
+  if ((${#shell_files[@]} > 0)) && ! is_skipped shell; then
+    run_shfmt --write "${shell_files[@]}"
+  fi
+}
+
+fix_shell() {
+  local file
+  local -a files=()
+  while IFS= read -r -d '' file; do
+    files+=("${file}")
+  done < <(shell_scripts)
+  if ((${#files[@]} > 0)); then
+    run_shfmt --write "${files[@]}"
+  fi
+}
+
+main() {
+  local language
+  require_local
+  require_languages
+  cd "${PROJECT_PATH}"
+  if (($# > 0)); then
+    fix_files "$@"
+    return
+  fi
+  if ! is_skipped gradle-checksum; then
+    fix_gradle_checksum
+  fi
+  # Rust has no automatic fix: order-check only reports.
+  for language in $(languages); do
+    if [[ "${language}" != rust ]]; then
+      run_language_task "${language}" fix-code
+    fi
+  done
+  if ! is_skipped shell; then
+    fix_shell
+  fi
+}
+
+main "$@"

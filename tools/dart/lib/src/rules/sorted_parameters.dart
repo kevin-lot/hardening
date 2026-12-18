@@ -30,6 +30,7 @@ Key _key(FormalParameter parameter) {
 
 /// The named parameters of a declaration: `super.key`, the `required` ones,
 /// then the optional ones, each group by name.
+// hardening-rule: order-dart
 class SortedParameters extends AnalysisRule {
   SortedParameters()
     : super(

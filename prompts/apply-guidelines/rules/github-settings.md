@@ -3,7 +3,6 @@ id: github-settings
 level: SECURITY
 languages: [repository]
 paths: [".github/**"]
-check: [hardening:audit-github]
 ---
 
 # GitHub settings
@@ -28,13 +27,12 @@ the workflows of a pull request.
 
 ## Fix
 
-Run `mise run hardening:audit-github` on a computer. Then change the settings in
-GitHub: Settings, Actions, General. Only a person changes these settings.
+Ask the user to change the settings in GitHub: Settings, Actions, General.
+Only a person changes these settings.
 
 ## Exceptions
 
-None. The audit runs only on a computer: the token of the CI cannot read
-these settings.
+None.
 
 ## When in doubt
 

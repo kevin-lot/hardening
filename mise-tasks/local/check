@@ -12,24 +12,25 @@ RUST_PATH="tools/rust"
 check_repository_rules() {
   MISE_PROJECT_ROOT="$(pwd)"
   export MISE_PROJECT_ROOT
-  # shellcheck source=tasks/lib/common.sh
-  source tasks/lib/common.sh
-  # shellcheck source=tasks/lib/github-actions.sh
-  source tasks/lib/github-actions.sh
-  # shellcheck source=tasks/lib/gradle.sh
-  source tasks/lib/gradle.sh
-  # shellcheck source=tasks/lib/mise.sh
-  source tasks/lib/mise.sh
-  # shellcheck source=tasks/lib/rules.sh
-  source tasks/lib/rules.sh
-  # shellcheck source=tasks/lib/shell.sh
-  source tasks/lib/shell.sh
-  # shellcheck source=tasks/lib/repos.sh
-  source tasks/lib/repos.sh
-  # shellcheck source=tasks/lib/sync.sh
-  source tasks/lib/sync.sh
+  # shellcheck source=mise-tasks/lib/common.sh
+  source mise-tasks/lib/common.sh
+  # shellcheck source=mise-tasks/lib/github-actions.sh
+  source mise-tasks/lib/github-actions.sh
+  # shellcheck source=mise-tasks/lib/gradle.sh
+  source mise-tasks/lib/gradle.sh
+  # shellcheck source=mise-tasks/lib/mise.sh
+  source mise-tasks/lib/mise.sh
+  # shellcheck source=mise-tasks/lib/rules.sh
+  source mise-tasks/lib/rules.sh
+  # shellcheck source=mise-tasks/lib/shell.sh
+  source mise-tasks/lib/shell.sh
+  # shellcheck source=mise-tasks/lib/repos.sh
+  source mise-tasks/lib/repos.sh
+  # shellcheck source=mise-tasks/lib/sync.sh
+  source mise-tasks/lib/sync.sh
   check_repository
   HARDENING_LANGUAGES="$(project_languages hardening .)" check_synced_files
+  check_tool_index
 }
 
 check_tasks() {
@@ -46,9 +47,9 @@ check_dart() {
 
 check_kotlin() {
   cd "${KOTLIN_PATH}"
-  ./gradlew --quiet test jar
-  # The rule set checks its own code, with the standard rules of ktlint.
-  ktlint --relative --ruleset=build/libs/hardening-ktlint.jar 'src/**/*.kt' '*.kts'
+  jbang --quiet test.kt
+  # The tool checks its own code, as check-code checks a project.
+  git ls-files -z -- '*.kt' | xargs -0 jbang --quiet hardening-kotlin.kt check
 }
 
 check_rust() {

@@ -1,0 +1,167 @@
+package me.kevinlot.hardening.kotlin.rules
+
+import me.kevinlot.hardening.kotlin.Finding
+import me.kevinlot.hardening.kotlin.RuleName
+import me.kevinlot.hardening.kotlin.isSuppressed
+import org.jetbrains.kotlin.com.intellij.psi.PsiComment
+import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
+import org.jetbrains.kotlin.psi.KtBlockExpression
+import org.jetbrains.kotlin.psi.KtBreakExpression
+import org.jetbrains.kotlin.psi.KtCatchClause
+import org.jetbrains.kotlin.psi.KtContainerNodeForControlStructureBody
+import org.jetbrains.kotlin.psi.KtContinueExpression
+import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtFile
+import org.jetbrains.kotlin.psi.KtFunctionLiteral
+import org.jetbrains.kotlin.psi.KtIfExpression
+import org.jetbrains.kotlin.psi.KtReturnExpression
+import org.jetbrains.kotlin.psi.KtThrowExpression
+import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
+import org.jetbrains.kotlin.psi.KtTryExpression
+import org.jetbrains.kotlin.psi.KtWhenEntry
+
+/**
+ * No `else` after an `if` statement (rule no-else). The fix removes it when the `if` branch leaves (`return`, `continue`, `break`,
+ * `throw`). An `if` whose value is used keeps its `else`. Checks the rule prompts/apply-guidelines/rules/no-else.md.
+ */
+// hardening-rule: no-else
+class NoElse : KtTreeVisitorVoid() {
+    // The ids of Hardening are the same in each language, as `no_else` in Dart.
+    private val ruleName = RuleName("no_else")
+
+    // The fix changes the text after the visit: a change of the tree would move the offsets of the next `if`.
+    private val fixes = mutableListOf<Fix>()
+
+    /** The findings of the last [run]. */
+    val findings = mutableListOf<Finding>()
+
+    /** Checks [file], and gives its text: fixed when [fix] is true. */
+    fun run(file: KtFile, fix: Boolean): String {
+        fixes.clear()
+        findings.clear()
+        file.accept(this)
+        if (!fix || fixes.isEmpty()) return file.text
+        var text = file.text
+        // The inner statement first: its change moves the offsets of the outer one.
+        val changes = mutableListOf<Pair<Int, Int>>()
+        for (each in fixes.sortedByDescending { it.start }) {
+            val moved = each.moved(changes)
+            val replacement = dropElse(text, moved)
+            text = text.substring(0, moved.start) + replacement + text.substring(moved.end)
+            changes.add(each.end to replacement.length - (moved.end - moved.start))
+        }
+        return text
+    }
+
+    override fun visitIfExpression(expression: KtIfExpression) {
+        super.visitIfExpression(expression)
+        val elseKeyword = expression.elseKeyword ?: return
+        if (expression.parent !is KtBlockExpression || givesValue(expression) || expression.isSuppressed(ruleName)) return
+        val then = expression.then
+        val otherwise = expression.`else`
+        val leaves = leaves(then)
+        val message = if (leaves) MESSAGE else "$MESSAGE (the `if` branch does not leave: restructure it)"
+        val fixable = leaves && then != null && otherwise != null
+        findings += Finding(fixable = fixable, message = message, offset = elseKeyword.textOffset, rule = ruleName.value)
+        if (!fixable) return
+        // The comments between the two branches, as `} // why` before `else`: the fix keeps them.
+        val comments =
+            PsiTreeUtil.collectElementsOfType(expression, PsiComment::class.java)
+                .filter {
+                    it.textRange.startOffset >= then.textRange.endOffset && it.textRange.endOffset <= otherwise.textRange.startOffset
+                }
+                .sortedBy { it.textRange.startOffset }
+                .map { it.text }
+        fixes.add(
+            Fix(
+                comments = comments,
+                end = expression.textRange.endOffset,
+                isBlock = otherwise is KtBlockExpression,
+                otherwise = otherwise.textRange.startOffset,
+                start = expression.textRange.startOffset,
+                thenEnd = then.textRange.endOffset,
+            )
+        )
+    }
+
+    /**
+     * The lines of a block one indent out: its first line takes the indent of the `if`, the blank lines at the ends go. A block with a raw
+     * string keeps its lines as they are: a change of them would change the string. The layout gives their indent after the fix.
+     */
+    private fun blockLines(body: String, indent: String): List<String> {
+        val lines = body.lines()
+        val first = lines.first().trim()
+        val rest = if ("\"\"\"" in body) lines.drop(1) else lines.drop(1).map { it.trimEnd().removePrefix("    ") }
+        val all = if (first.isEmpty()) rest else listOf(indent + first) + rest
+        return all.dropWhile { it.isBlank() }.dropLastWhile { it.isBlank() }
+    }
+
+    /** `if (a) { … return } else { b }` → `if (a) { … return }` / `b`, the `else` block's lines one indent out. */
+    private fun dropElse(text: String, fix: Fix): String {
+        val indent = text.substring(text.lastIndexOf('\n', fix.start - 1) + 1).takeWhile { it == ' ' || it == '\t' }
+        val otherwise = text.substring(fix.otherwise, fix.end)
+        val lines = if (fix.isBlock) blockLines(otherwise.removePrefix("{").removeSuffix("}"), indent) else listOf(indent + otherwise)
+        val head = text.substring(fix.start, fix.thenEnd)
+        val all = fix.comments.map { indent + it } + lines
+        if (all.isEmpty()) return head
+        return head + "\n" + all.joinToString("\n")
+    }
+
+    /** The statement is the last one of a block whose value is used: a lambda, or a branch of an `if`, a `when` or a `try`. */
+    private fun givesValue(statement: KtExpression): Boolean {
+        val block = statement.parent as? KtBlockExpression ?: return false
+        if (block.statements.lastOrNull() != statement) return false
+        return when (val owner = block.parent) {
+            is KtCatchClause -> isUsed(owner.parent as? KtExpression)
+            is KtContainerNodeForControlStructureBody -> isUsed(owner.parent as? KtIfExpression)
+            is KtFunctionLiteral -> true
+            is KtTryExpression -> isUsed(owner)
+            is KtWhenEntry -> isUsed(owner.parent as? KtExpression)
+            else -> false
+        }
+    }
+
+    /** The value of the expression is used: it is not a statement, or it is the last statement of a block that gives a value. */
+    private fun isUsed(expression: KtExpression?): Boolean {
+        if (expression == null) return false
+        return when (val parent = expression.parent) {
+            is KtBlockExpression -> givesValue(expression)
+            is KtContainerNodeForControlStructureBody -> isUsed(parent.parent as? KtIfExpression)
+            is KtWhenEntry -> isUsed(parent.parent as? KtExpression)
+            else -> true
+        }
+    }
+
+    /** The branch ends with a `return`, `continue`, `break` or `throw`. */
+    private fun leaves(branch: KtExpression?): Boolean {
+        val last = (branch as? KtBlockExpression)?.statements?.lastOrNull() ?: branch
+        return last is KtReturnExpression || last is KtContinueExpression || last is KtBreakExpression || last is KtThrowExpression
+    }
+
+    private companion object {
+        const val MESSAGE = "No `else` after an `if` statement: leave early in the `if` branch, then the main path"
+    }
+
+    /** The offsets of an `if` to fix, in the text before the fix. */
+    private class Fix(
+        val comments: List<String>,
+        val end: Int,
+        val isBlock: Boolean,
+        val otherwise: Int,
+        val start: Int,
+        val thenEnd: Int,
+    ) {
+        /** The offsets after the changes inside the `if`: each change gives its end and the change of length. */
+        fun moved(changes: List<Pair<Int, Int>>): Fix {
+            fun at(offset: Int): Int = offset + changes.filter { it.first <= offset }.sumOf { it.second }
+            return Fix(
+                comments = comments,
+                end = at(end),
+                isBlock = isBlock,
+                otherwise = at(otherwise),
+                start = start,
+                thenEnd = at(thenEnd),
+            )
+        }
+    }
+}

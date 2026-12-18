@@ -4,7 +4,7 @@ set -euo pipefail
 
 REPO_PATH="$(pwd)"
 readonly REPO_PATH
-readonly LIB_PATH="${REPO_PATH}/tasks/lib"
+readonly LIB_PATH="${REPO_PATH}/mise-tasks/lib"
 # The temporary projects of the tests. main sets it, and removes it at the end.
 TESTS_PATH=""
 
@@ -53,16 +53,12 @@ commit_on_main() {
   git -C "${project_path}" update-ref refs/remotes/origin/main HEAD
 }
 
-# A git project with one file of each language given. Its mise.toml
-# includes the task folders of this Hardening, as a local Hardening does.
+# A git project with an empty mise.toml, and one file of each language given.
 new_project() {
-  local includes="\"${REPO_PATH}/tasks\"" project_path language
+  local project_path language
   project_path="$(mktemp -d "${TESTS_PATH}/project.XXXXXX")"
   git -C "${project_path}" init --quiet
-  for language in "$@"; do
-    includes="${includes}, \"${REPO_PATH}/tasks-${language}\""
-  done
-  printf '[task_config]\nincludes = [%s]\n' "${includes}" >"${project_path}/mise.toml"
+  : >"${project_path}/mise.toml"
   for language in "$@"; do
     case "${language}" in
     dart) printf 'name: p\n' >"${project_path}/pubspec.yaml" ;;
@@ -108,7 +104,7 @@ new_tower() {
 
 # Runs the audit in the project, with the false osv-scanner of its folder bin.
 run_audit() {
-  MISE_PROJECT_ROOT="$1" PATH="$1/bin:${PATH}" "${REPO_PATH}/tasks/hardening/audit"
+  MISE_PROJECT_ROOT="$1" PATH="$1/bin:${PATH}" "${REPO_PATH}/mise-tasks/local/hardening/audit"
 }
 
 # Runs a function of the libraries in the project, in a subshell.
@@ -127,7 +123,7 @@ run_in() {
 run_release_task() {
   local project_path="$1" task="$2"
   CI=true GITHUB_OUTPUT="${project_path}/outputs.txt" MISE_PROJECT_ROOT="${project_path}" \
-    PATH="${project_path}/bin:${PATH}" "${REPO_PATH}/tasks/hardening/${task}"
+    PATH="${project_path}/bin:${PATH}" "${REPO_PATH}/mise-tasks/local/hardening/${task}"
 }
 
 # Runs a task of the control tower with the list of projects of the folder, as on a computer, but
@@ -140,7 +136,7 @@ run_tower() {
     "${REPO_PATH}/mise-tasks/local/${task}" "$@" </dev/null
 }
 
-# Sources all the files of tasks/lib. common.sh is the first one.
+# Sources all the files of mise-tasks/lib. common.sh is the first one.
 source_libraries() {
   local library_path
   # shellcheck source=/dev/null
@@ -248,79 +244,6 @@ test_audit_looks_for_the_advisories() {
   fi
 }
 
-test_block_goes_before_the_sections() {
-  local begin_line project_path section_line
-  project_path="$(new_project kotlin)"
-  printf '%s\n' 'root = true' '' '# One object in each file.' '[*Format.kt]' 'ktlint_standard_filename = disabled' \
-    >"${project_path}/.editorconfig"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ "$(head -n 1 "${project_path}/.editorconfig")" != "root = true" ]]; then
-    echo "FAIL: root = true is not on the first line" >&2
-    exit 1
-  fi
-  begin_line="$(grep --line-number --fixed-strings -- '# >>> hardening' "${project_path}/.editorconfig" | cut -d: -f1)"
-  section_line="$(grep --line-number --fixed-strings -- '[*Format.kt]' "${project_path}/.editorconfig" | cut -d: -f1)"
-  if ((begin_line > section_line)); then
-    echo "FAIL: the block comes after the section of the project" >&2
-    exit 1
-  fi
-  if [[ "$(sed -n "$((section_line - 1))p" "${project_path}/.editorconfig")" != "# One object in each file." ]]; then
-    echo "FAIL: the block comes between the section and its comment" >&2
-    cat "${project_path}/.editorconfig" >&2
-    exit 1
-  fi
-  run_in "${project_path}" check_managed_files >/dev/null
-}
-
-test_block_without_its_end_changes_nothing() {
-  local before editorconfig_path project_path
-  project_path="$(new_project kotlin)"
-  editorconfig_path="${project_path}/.editorconfig"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  printf '%s\n' '' '[*.md]' 'indent_size = 4' >>"${editorconfig_path}"
-  sed -i.bak '/# <<< hardening/d' "${editorconfig_path}"
-  before="$(cat "${editorconfig_path}")"
-  if run_in "${project_path}" write_managed_files "${project_path}" 2>/dev/null; then
-    echo "FAIL: a block without its end mark passes" >&2
-    exit 1
-  fi
-  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
-    echo "FAIL: check passes with a block without its end mark" >&2
-    exit 1
-  fi
-  if [[ "$(cat "${editorconfig_path}")" != "${before}" ]]; then
-    echo "FAIL: .editorconfig changed" >&2
-    exit 1
-  fi
-}
-
-test_check_fails_on_a_block_after_a_section() {
-  local project_path
-  project_path="$(new_project kotlin)"
-  printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  printf '%s\n' 'root = true' '' '# One object in each file.' '[*Format.kt]' 'ktlint_standard_filename = disabled' '' \
-    >"${project_path}/.editorconfig.new"
-  tail -n +2 "${project_path}/.editorconfig" >>"${project_path}/.editorconfig.new"
-  mv "${project_path}/.editorconfig.new" "${project_path}/.editorconfig"
-  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
-    echo "FAIL: a block after a section passes" >&2
-    exit 1
-  fi
-}
-
-test_check_fails_on_a_changed_block() {
-  local project_path
-  project_path="$(new_project kotlin)"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  run_in "${project_path}" check_managed_files >/dev/null
-  sed -i.bak 's/max_line_length = 140/max_line_length = 200/' "${project_path}/.editorconfig"
-  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
-    echo "FAIL: a changed block passes" >&2
-    exit 1
-  fi
-}
-
 test_check_needs_a_reason() {
   local project_path
   project_path="$(new_project dart)"
@@ -339,6 +262,23 @@ test_check_needs_a_reason() {
     exit 1
   fi
   printf '%s\n' '// The guard drops before the data.' '// order-check: keep' 'struct S {}' >"${project_path}/a.rs"
+  run_in "${project_path}" check_reasons
+}
+
+# The Kotlin tool takes a rule id with or without its rule set, and "all" for all the rules.
+test_check_needs_a_reason_for_each_form_of_suppression() {
+  local form project_path
+  project_path="$(new_project kotlin)"
+  for form in '@Suppress("no_else")' '@SuppressWarnings("hardening.no_else")' '@Suppress("all")' \
+    '@file:Suppress("hardening:declaration_order")'; do
+    printf '%s\n' "${form}" 'fun f() = 1' >"${project_path}/A.kt"
+    git -C "${project_path}" add A.kt
+    if run_in "${project_path}" check_reasons 2>/dev/null; then
+      echo "FAIL: ${form} without a reason passes" >&2
+      exit 1
+    fi
+  done
+  printf '%s\n' '@Suppress("UNUSED")' 'fun f() = 1' >"${project_path}/A.kt"
   run_in "${project_path}" check_reasons
 }
 
@@ -361,20 +301,6 @@ test_check_skips_a_generated_file_with_long_lines() {
   } >"${project_path}/w.yml"
   git -C "${project_path}" add w.yml
   run_in "${project_path}" check_reasons
-}
-
-test_check_takes_the_reason_above_a_section() {
-  local project_path
-  project_path="$(new_project)"
-  printf '%s\n' '# Imported code: never edited by hand.' '[upstream/**]' 'ktlint_standard = disabled' \
-    'ktlint_hardening = disabled' >"${project_path}/.editorconfig"
-  git -C "${project_path}" add .editorconfig
-  run_in "${project_path}" check_reasons
-  printf '%s\n' '[upstream/**]' 'ktlint_hardening = disabled' >"${project_path}/.editorconfig"
-  if run_in "${project_path}" check_reasons 2>/dev/null; then
-    echo "FAIL: a section without a reason passes" >&2
-    exit 1
-  fi
 }
 
 # The $ and the backticks are text of the workflows and of the messages, not commands.
@@ -428,6 +354,23 @@ test_ci_timeouts_in_all_workflows() {
     echo "FAIL: check_ci reports a generated workflow" >&2
     exit 1
   fi
+}
+
+# The CI of a project runs the copies of the tasks of Hardening: each one is one file that works
+# alone.
+# The code tasks of Hardening need the languages: without them, the copies of the language rules
+# would look like files that Hardening does not give anymore.
+test_code_tasks_need_the_languages() {
+  local output project_path task
+  project_path="$(new_project)"
+  for task in check-code fix-code; do
+    # CI=false: in the CI, fix-code stops first because only a person runs it.
+    if output="$(CI=false MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/${task}" 2>&1)"; then
+      echo "FAIL: ${task} runs without HARDENING_LANGUAGES" >&2
+      exit 1
+    fi
+    assert_reports "${output}" "HARDENING_LANGUAGES is not set"
+  done
 }
 
 # A project without a path: the check clones it in the cache, and the clone follows its remote.
@@ -639,7 +582,7 @@ test_create_tag_reads_all_the_commits() {
 test_create_tag_stops() {
   local output project_path
   project_path="$(new_release_project v1.2.3)"
-  output="$(CI="" MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/tasks/hardening/create-tag" 2>&1 || true)"
+  output="$(CI="" MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/create-tag" 2>&1 || true)"
   assert_reports "${output}" "This task runs only in the CI"
   commit_on_main "${project_path}" "fix: a"
   commit_on_main "${project_path}" "fix: b"
@@ -672,7 +615,7 @@ test_dart_block_is_there_only_while_the_check_runs() {
   chmod 644 "${options_path}"
   before="$(cat "${options_path}")"
   if MISE_PROJECT_ROOT="${project_path}" PATH="${project_path}/bin:${PATH}" \
-    "${REPO_PATH}/tasks-dart/hardening/dart/check-code" >/dev/null 2>&1; then
+    "${REPO_PATH}/mise-tasks/local/hardening/dart/check-code" >/dev/null 2>&1; then
     echo "FAIL: the check passes when the analyzer fails" >&2
     exit 1
   fi
@@ -730,16 +673,6 @@ test_dart_block_stays_with_the_other_plugins() {
   fi
 }
 
-test_fix_is_stable() {
-  local project_path
-  project_path="$(new_project dart kotlin)"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  assert_contains "${project_path}/.editorconfig" "ktlint_code_style = ktlint_official"
-  run_in "${project_path}" check_managed_files >/dev/null
-  run_in "${project_path}" write_managed_files "${project_path}"
-  run_in "${project_path}" check_managed_files >/dev/null
-}
-
 # The fix goes on the current branch, in a commit of its own. The work of the user stays out of it.
 test_fix_repos_commits_only_its_files() {
   local config_path output project_path
@@ -772,19 +705,6 @@ test_fix_repos_commits_only_its_files() {
   assert_reports "${output}" "is on no branch"
 }
 
-test_gitignore_stays() {
-  local project_path
-  project_path="$(new_project dart kotlin)"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  assert_missing "${project_path}/.gitignore"
-  printf '%s\n' 'build/' >"${project_path}/.gitignore"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ "$(cat "${project_path}/.gitignore")" != "build/" ]]; then
-    echo "FAIL: .gitignore changed" >&2
-    exit 1
-  fi
-}
-
 test_gradle_checksum_is_needed() {
   local project_path properties_path
   project_path="$(new_project)"
@@ -800,105 +720,18 @@ test_gradle_checksum_is_needed() {
   run_in "${project_path}" check_gradle_checksum
 }
 
-# The languages come from the task folders that mise.toml includes, not
-# from the files: a Flutter app has Kotlin files that it does not check.
-# A project that stops including Kotlin loses its block of .editorconfig,
-# and keeps its own sections.
-test_language_out_loses_its_block() {
-  local project_path
-  project_path="$(new_project kotlin)"
-  printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  printf '%s\n' '' '[*.sh]' 'indent_size = 2' >>"${project_path}/.editorconfig"
-  printf '[task_config]\nincludes = ["%s/tasks"]\n' "${REPO_PATH}" >"${project_path}/mise.toml"
-  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
-    echo "FAIL: check passes with the block of a language that is out" >&2
-    exit 1
-  fi
-  run_in "${project_path}" write_managed_files "${project_path}"
-  assert_not_contains "${project_path}/.editorconfig" '>>> hardening'
-  assert_contains "${project_path}/.editorconfig" '[*.sh]'
-  run_in "${project_path}" check_managed_files >/dev/null
-}
-
-# An .editorconfig with only the block goes away with it: check sees it.
-test_language_out_removes_an_empty_file() {
-  local project_path
-  project_path="$(new_project kotlin)"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  printf '[task_config]\nincludes = ["%s/tasks"]\n' "${REPO_PATH}" >"${project_path}/mise.toml"
-  if run_in "${project_path}" check_managed_files >/dev/null 2>&1; then
-    echo "FAIL: check passes with an .editorconfig that the update removes" >&2
-    exit 1
-  fi
-}
-
-# mise installs the tools of each task that a project includes, and mise
-# lock locks them: Java and ktlint stay in the Kotlin folder only.
+# run_task installs the tools of the header of each task: Java and jbang stay in the Kotlin tasks only.
 test_language_tools_stay_in_their_folder() {
   local header
-  for header in "${REPO_PATH}"/tasks/hardening/* "${REPO_PATH}"/tasks-dart/hardening/*/* "${REPO_PATH}"/tasks-rust/hardening/*/*; do
-    if grep --quiet --extended-regexp '^#MISE tools=.*(java|ktlint)' "${header}"; then
-      echo "FAIL: ${header} needs Java or ktlint" >&2
+  for header in "${REPO_PATH}"/mise-tasks/local/hardening/* "${REPO_PATH}"/mise-tasks/local/hardening/{dart,rust}/*; do
+    if [[ -d "${header}" ]]; then
+      continue
+    fi
+    if grep --quiet --extended-regexp '^#MISE tools=.*(java|jbang)' "${header}"; then
+      echo "FAIL: ${header} needs Java or jbang" >&2
       exit 1
     fi
   done
-}
-
-test_languages_from_git_includes() {
-  local languages project_path
-  project_path="$(new_project)"
-  printf '%s\n' '[task_config]' 'includes = [' '  "mise-tasks",' \
-    '  "git::https://github.com/kevin-lot/hardening.git//tasks",' \
-    '  "git::https://github.com/kevin-lot/hardening.git//tasks-dart",' \
-    '  "git::https://github.com/kevin-lot/hardening.git//tasks-kotlin?ref=feat/test",' \
-    '  "git::https://github.com/other/hardening.git//tasks-rust",' ']' >"${project_path}/mise.toml"
-  languages="$(run_in "${project_path}" languages)"
-  if [[ "${languages}" == "dart kotlin" ]]; then
-    return
-  fi
-  echo "FAIL: languages of the git includes: ${languages}" >&2
-  exit 1
-}
-
-test_languages_from_includes() {
-  local languages project_path
-  project_path="$(new_project dart rust)"
-  printf 'val x = 1\n' >"${project_path}/A.kt"
-  git -C "${project_path}" add A.kt
-  languages="$(run_in "${project_path}" languages)"
-  if [[ "${languages}" == "dart rust" ]]; then
-    return
-  fi
-  echo "FAIL: languages: ${languages}" >&2
-  exit 1
-}
-
-# The includes of mise.local.toml replace the ones of mise.toml: a local
-# Hardening for a test.
-test_languages_from_mise_local() {
-  local languages project_path
-  project_path="$(new_project)"
-  printf '[task_config]\nincludes = ["git::https://github.com/kevin-lot/hardening.git//tasks-dart"]\n' >"${project_path}/mise.toml"
-  printf '[task_config]\nincludes = ["%s/tasks-kotlin"]\n' "${REPO_PATH}" >"${project_path}/mise.local.toml"
-  languages="$(run_in "${project_path}" languages)"
-  if [[ "${languages}" == "kotlin" ]]; then
-    return
-  fi
-  echo "FAIL: languages with mise.local.toml: ${languages}" >&2
-  exit 1
-}
-
-test_languages_none_without_includes() {
-  local languages project_path
-  project_path="$(new_project)"
-  rm "${project_path}/mise.toml"
-  languages="$(run_in "${project_path}" languages)"
-  if [[ -z "${languages}" ]]; then
-    return
-  fi
-  echo "FAIL: languages without mise.toml: ${languages}" >&2
-  exit 1
 }
 
 # A task that calls a function of a file that it does not source fails only when it runs.
@@ -908,7 +741,10 @@ test_libraries_are_sourced() {
   functions="$(source_libraries && declare -F | awk '{ print $3 }')"
   # The functions of the tests are not in the libraries.
   functions="$(comm -23 <(sort <<<"${functions}") <(declare -F | awk '{ print $3 }' | sort))"
-  for task_path in "${REPO_PATH}"/tasks/hardening/* "${REPO_PATH}"/tasks-*/hardening/*/* "${REPO_PATH}/mise-tasks/local/check" "${REPO_PATH}"/mise-tasks/local/*-repos; do
+  for task_path in "${REPO_PATH}"/mise-tasks/local/hardening/* "${REPO_PATH}"/mise-tasks/local/hardening/*/* "${REPO_PATH}/mise-tasks/local/check" "${REPO_PATH}"/mise-tasks/local/*-repos; do
+    if [[ -d "${task_path}" ]]; then
+      continue
+    fi
     sources=("${task_path}")
     while IFS= read -r name; do
       sources+=("${LIB_PATH}/${name}")
@@ -921,21 +757,6 @@ test_libraries_are_sourced() {
       fi
     done
   done
-}
-
-test_managed_files_keep_their_mode() {
-  local editorconfig_path project_path
-  project_path="$(new_project kotlin)"
-  editorconfig_path="${project_path}/.editorconfig"
-  printf '%s\n' '# A file of the project.' >"${editorconfig_path}"
-  chmod 644 "${editorconfig_path}"
-  # The second run replaces the block that the first one wrote.
-  run_in "${project_path}" write_managed_files "${project_path}"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  if [[ -z "$(find "${editorconfig_path}" -perm 644)" ]]; then
-    echo "FAIL: .editorconfig does not keep its mode" >&2
-    exit 1
-  fi
 }
 
 test_mise_lock_is_needed() {
@@ -1058,7 +879,7 @@ test_models_of_a_project_that_signs_follow_the_workflow_rules() {
 test_project_tasks_are_in_local() {
   local output project_path
   project_path="$(new_project)"
-  printf '[task_config]\nincludes = ["mise-tasks", "%s/tasks"]\n' "${REPO_PATH}" >"${project_path}/mise.toml"
+  printf '[task_config]\nincludes = ["mise-tasks"]\n' >"${project_path}/mise.toml"
   mkdir -p "${project_path}/mise-tasks/lib" "${project_path}/mise-tasks/local"
   printf '#!/usr/bin/env bash\n' >"${project_path}/mise-tasks/local/check"
   chmod +x "${project_path}/mise-tasks/local/check"
@@ -1100,7 +921,7 @@ test_project_tasks_take_the_task_of_the_tower() {
     echo "FAIL: shellcheck reports a problem in the task of the tower" >&2
     exit 1
   fi
-  # A generated task of the group hardening hides a task of Hardening.
+  # A task out of the group local is a finding, also a generated one.
   mkdir -p "${project_path}/mise-tasks/hardening"
   printf '#!/usr/bin/env bash\n# GENERATED by hardening.\nexit 0\n' >"${project_path}/mise-tasks/hardening/check-code"
   chmod +x "${project_path}/mise-tasks/hardening/check-code"
@@ -1113,13 +934,13 @@ test_project_tasks_take_the_task_of_the_tower() {
 test_prompt_needs_a_model_or_a_file() {
   local output project_path
   project_path="$(new_project)"
-  output="$(mise --cd "${project_path}" run hardening:prompt align-workflows 2>&1 || true)"
+  output="$(mise --cd "${REPO_PATH}" run local:hardening:prompt align-workflows 2>&1 || true)"
   assert_reports "${output}" "Missing required flag: --model"
-  output="$(mise --cd "${project_path}" run hardening:prompt align-workflows --model opus \
+  output="$(mise --cd "${REPO_PATH}" run local:hardening:prompt align-workflows --model opus \
     --save-prompt "${project_path}/prompt.md" 2>&1 || true)"
   assert_reports "${output}" "Give --model or --save-prompt, not both"
   assert_missing "${project_path}/prompt.md"
-  mise --cd "${project_path}" run hardening:prompt align-workflows --save-prompt "${project_path}/prompt.md"
+  mise --cd "${REPO_PATH}" run local:hardening:prompt align-workflows --save-prompt "${project_path}/prompt.md"
   assert_contains "${project_path}/prompt.md" "# Align the workflows"
 }
 
@@ -1127,7 +948,7 @@ test_prompt_puts_the_goal_first() {
   local name output_path="${TESTS_PATH}/prompt.md" prompt_path
   for prompt_path in "${REPO_PATH}"/prompts/*/; do
     name="$(basename "${prompt_path}")"
-    usage_name="${name}" usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
+    usage_name="${name}" usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
     if [[ "$(head -n 1 "${output_path}")" != "$(head -n 1 "${prompt_path}/prompt.md")" ]]; then
       echo "FAIL: the prompt ${name} does not start with prompt.md" >&2
       exit 1
@@ -1135,12 +956,12 @@ test_prompt_puts_the_goal_first() {
     assert_contains "${output_path}" "## Goal"
   done
   # The prompt holds the rules: it needs no copy in the project.
-  usage_name=apply-guidelines usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
+  usage_name=apply-guidelines usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
   assert_contains "${output_path}" "## Levels of the rules"
   assert_contains "${output_path}" "# No else"
-  usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt"
+  usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
   assert_contains "${output_path}" "# Model: the dependency agent"
-  if usage_name=missing usage_save_prompt="${output_path}" "${REPO_PATH}/tasks/hardening/prompt" 2>/dev/null; then
+  if usage_name=missing usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt" 2>/dev/null; then
     echo "FAIL: a prompt with no folder passes" >&2
     exit 1
   fi
@@ -1149,7 +970,7 @@ test_prompt_puts_the_goal_first() {
 # A false claude writes its arguments, one after the other.
 test_prompt_starts_claude() {
   local arguments_path="${TESTS_PATH}/arguments" bin_path="${TESTS_PATH}/bin" task_path
-  task_path="${REPO_PATH}/tasks/hardening/prompt"
+  task_path="${REPO_PATH}/mise-tasks/local/hardening/prompt"
   mkdir -p "${bin_path}"
   # The false claude expands its arguments, not this script.
   # shellcheck disable=SC2016
@@ -1169,43 +990,6 @@ test_prompt_starts_claude() {
   fi
 }
 
-test_pull_clone_moves_to_the_last_commit() {
-  local clone_path origin_path project_path
-  project_path="$(new_project)"
-  origin_path="${TESTS_PATH}/origin"
-  clone_path="${TESTS_PATH}/clone"
-  git init --quiet --initial-branch=main "${origin_path}"
-  git -C "${origin_path}" -c user.email=test@example.com -c user.name=test commit --allow-empty --message=first --quiet
-  git clone --quiet "${origin_path}" "${clone_path}"
-  if run_in "${project_path}" pull_clone "${clone_path}"; then
-    echo "FAIL: a clone that is up to date moves" >&2
-    exit 1
-  fi
-  git -C "${origin_path}" -c user.email=test@example.com -c user.name=test commit --allow-empty --message=second --quiet
-  run_in "${project_path}" pull_clone "${clone_path}"
-  if [[ "$(git -C "${clone_path}" rev-parse HEAD)" != "$(git -C "${origin_path}" rev-parse HEAD)" ]]; then
-    echo "FAIL: the clone is not at the last commit" >&2
-    exit 1
-  fi
-}
-
-test_removal_keeps_the_exceptions() {
-  local project_path
-  project_path="$(new_project dart kotlin)"
-  printf '%s\n' 'root = true' >"${project_path}/.editorconfig"
-  run_in "${project_path}" write_managed_files "${project_path}"
-  printf '%s\n' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled' >>"${project_path}/.editorconfig"
-  run_in "${project_path}" remove_block "${project_path}/.editorconfig"
-  assert_not_contains "${project_path}/.editorconfig" "# >>> hardening"
-  assert_contains "${project_path}/.editorconfig" "ktlint_hardening_no-else = disabled"
-  assert_missing "${project_path}/analysis_options.yaml"
-  if [[ "$(cat "${project_path}/.editorconfig")" != "$(printf '%s\n' 'root = true' '' '[*.{kt,kts}]' '# The DSL needs it.' 'ktlint_hardening_no-else = disabled')" ]]; then
-    echo "FAIL: .editorconfig is not as before" >&2
-    cat "${project_path}/.editorconfig" >&2
-    exit 1
-  fi
-}
-
 test_rust_lints_are_needed() {
   local project_path
   project_path="$(new_project rust)"
@@ -1221,6 +1005,11 @@ test_rust_lints_are_needed() {
     exit 1
   fi
   printf '%s\n' 'manual_let_else = "allow"' >>"${project_path}/Cargo.toml"
+  if run_in "${project_path}" check_rust_lints 2>/dev/null; then
+    echo "FAIL: a Cargo.toml without needless_return = \"allow\" passes" >&2
+    exit 1
+  fi
+  printf '%s\n' 'needless_return = "allow"' >>"${project_path}/Cargo.toml"
   if run_in "${project_path}" check_rust_lints 2>/dev/null; then
     echo "FAIL: a Cargo.toml without single_match = \"allow\" passes" >&2
     exit 1
@@ -1245,7 +1034,7 @@ test_rust_lints_can_be_skipped() {
   local project_path
   project_path="$(new_project rust)"
   printf '%s\n' '[env]' '# This tool stops on the first error.' 'HARDENING_SKIP = "no-unwrap"' >"${project_path}/mise.toml"
-  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' 'question_mark = "allow"' 'single_match = "allow"' >"${project_path}/Cargo.toml"
+  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' 'needless_return = "allow"' 'question_mark = "allow"' 'single_match = "allow"' >"${project_path}/Cargo.toml"
   run_in "${project_path}" check_rust_lints
 }
 
@@ -1347,6 +1136,39 @@ test_shell_scripts_are_found() {
   fi
 }
 
+# The Kotlin tool reads the Kotlin files that git does not ignore, also a new one, without the
+# excluded paths.
+test_kotlin_files_skip_the_excluded_paths() {
+  local found project_path
+  project_path="$(new_project kotlin)"
+  mkdir -p "${project_path}/m/src/upstream" "${project_path}/m/testData"
+  printf 'val a = 1\n' >"${project_path}/A.kt"
+  printf 'val b = 1\n' >"${project_path}/m/src/upstream/B.kt"
+  printf 'val c = 1\n' >"${project_path}/m/testData/C.kts"
+  printf 'd\n' >"${project_path}/D.txt"
+  git -C "${project_path}" add A.kt m D.txt
+  printf 'val e = 1\n' >"${project_path}/E.kt"
+  printf 'E.kt\n' >"${project_path}/.gitignore"
+  printf 'val f = 1\n' >"${project_path}/F.kt"
+  found="$(run_in "${project_path}" project_kotlin_files | sort | paste -sd' ' -)"
+  if [[ "${found}" != "A.kt F.kt m/src/upstream/B.kt m/testData/C.kts" ]]; then
+    echo "FAIL: project_kotlin_files gives: ${found}" >&2
+    exit 1
+  fi
+  printf '%s\n' '[env]' '# Copied code and test data.' 'HARDENING_KOTLIN_EXCLUDE = "*/upstream/* */testData/*"' \
+    >>"${project_path}/mise.toml"
+  found="$(run_in "${project_path}" project_kotlin_files | sort | paste -sd' ' -)"
+  if [[ "${found}" != "A.kt F.kt" ]]; then
+    echo "FAIL: project_kotlin_files with excluded paths gives: ${found}" >&2
+    exit 1
+  fi
+  found="$(run_in "${project_path}" project_kotlin_files m/src/upstream/B.kt D.txt | paste -sd' ' -)"
+  if [[ -n "${found}" ]]; then
+    echo "FAIL: project_kotlin_files keeps a file given that is excluded or not Kotlin: ${found}" >&2
+    exit 1
+  fi
+}
+
 test_skip_needs_a_reason() {
   local project_path
   project_path="$(new_project)"
@@ -1362,6 +1184,11 @@ test_skip_needs_a_reason() {
   printf '[env]\nHARDENING_AUDIT_EXCLUDE = "playground"\n' >"${project_path}/mise.toml"
   if run_in "${project_path}" check_reasons 2>/dev/null; then
     echo "FAIL: an excluded folder without a reason passes" >&2
+    exit 1
+  fi
+  printf '[env]\nHARDENING_KOTLIN_EXCLUDE = "*/upstream/*"\n' >"${project_path}/mise.toml"
+  if run_in "${project_path}" check_reasons 2>/dev/null; then
+    echo "FAIL: an excluded Kotlin path without a reason passes" >&2
     exit 1
   fi
 }
@@ -1388,8 +1215,6 @@ test_sync_asks_before_it_replaces_a_file() {
   fi
 }
 
-# The CI of a project runs the copies of the tasks of Hardening: each one is one file that works
-# alone.
 test_sync_copies_the_tasks_of_the_ci() {
   local config_path project_path task tasks_path
   project_path="$(new_release_project v1.2.3)"
@@ -1513,10 +1338,28 @@ test_sync_keeps_the_gitignore_of_the_project() {
   done
 }
 
+# In a checkout of Hardening, the tasks of local:hardening are the sources: the sync writes no copy
+# over them, and its check finds no difference.
+test_sync_keeps_the_tasks_of_a_hardening() {
+  local config_path project_path
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/prompts/apply-guidelines/rules" "${project_path}/mise-tasks/lib" \
+    "${project_path}/mise-tasks/local/hardening"
+  touch "${project_path}/prompts/apply-guidelines/rules/hardening.md" "${project_path}/mise-tasks/lib/sync.sh"
+  printf '#!/usr/bin/env bash\necho source\n' >"${project_path}/mise-tasks/local/hardening/audit"
+  git -C "${project_path}" add .
+  config_path="$(new_tower "demo=${project_path}")"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  assert_contains "${project_path}/mise-tasks/local/hardening/audit" "echo source"
+  assert_missing "${project_path}/mise-tasks/local/hardening/create-tag"
+  assert_contains "${project_path}/.claude/rules/tool-index.md" "# Tool index"
+  HARDENING_LANGUAGES="" run_in "${project_path}" check_synced_files
+}
+
 test_task_tools_come_from_the_header() {
   local tools
-  tools="$(source_libraries && task_tools "${REPO_PATH}/tasks-kotlin/hardening/kotlin/fix-code")"
-  if [[ "${tools}" == "java@temurin-25 ktlint@1.8.0" ]]; then
+  tools="$(source_libraries && task_tools "${REPO_PATH}/mise-tasks/local/hardening/kotlin/fix-code")"
+  if [[ "${tools}" == "java@temurin-25 jbang@0.145.0" ]]; then
     return
   fi
   echo "FAIL: the tools of the header: ${tools}" >&2
@@ -1568,6 +1411,49 @@ test_zizmor_config_keeps_the_project() {
   run_in "${project_path}" write_zizmor_config "${config_path}"
   assert_contains "${config_path}" "- ci.yml"
   assert_contains "${config_path}" '"*": hash-pin'
+}
+
+# A Hardening with the rules one, one-a and two, and a marker in the code of each check given as
+# <file>=<rule>.
+new_tool_index_tower() {
+  local entry root_path
+  root_path="$(mktemp -d "${TESTS_PATH}/tower.XXXXXX")"
+  mkdir -p "${root_path}/prompts/apply-guidelines/rules"
+  touch "${root_path}/prompts/apply-guidelines/rules/"{hardening,one,one-a,two}.md
+  for entry in "$@"; do
+    mkdir -p "$(dirname "${root_path}/${entry%%=*}")"
+    printf '%s\n' '// Checks the rule.' "// hardening-rule: ${entry#*=}" 'class A' >"${root_path}/${entry%%=*}"
+  done
+  git -C "${root_path}" init --quiet
+  git -C "${root_path}" add .
+  echo "${root_path}"
+}
+
+test_tool_index_fails_on_an_unknown_rule() {
+  local output root_path
+  root_path="$(new_tool_index_tower mise-tasks/lib/a.sh=three)"
+  if output="$(run_in "${root_path}" tool_index "${root_path}" 2>&1)"; then
+    echo "FAIL: a marker of an unknown rule passes" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "three"
+}
+
+# The backticks are text of the index, not commands.
+# shellcheck disable=SC2016
+test_tool_index_lists_the_markers() {
+  local root_path
+  root_path="$(new_tool_index_tower mise-tasks/lib/a.sh=one tools/a/src/A.kt=one tools/a/test/T.kt=two)"
+  run_in "${root_path}" tool_index "${root_path}" >"${root_path}/index.md"
+  assert_contains "${root_path}/index.md" '| `one` | `mise-tasks/lib/a.sh`, `tools/a/src/A.kt` |'
+  assert_contains "${root_path}/index.md" '| `two` | none |'
+  assert_not_contains "${root_path}/index.md" '`hardening`'
+  # The order of LC_ALL=C, in each locale: "-" comes before ".".
+  if [[ "$(grep --only-matching '^| `[a-z-]*`' "${root_path}/index.md" | tr -d '|` ' | paste --serial --delimiters=' ')" != "one-a one two" ]]; then
+    echo "FAIL: the rules of the tool index are not in the order of LC_ALL=C" >&2
+    cat "${root_path}/index.md" >&2
+    exit 1
+  fi
 }
 
 main() {

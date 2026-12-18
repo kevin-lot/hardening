@@ -164,6 +164,7 @@ String _typeOf(ExtensionDeclaration extension) =>
     extension.onClause?.extendedType.toSource() ?? '';
 
 /// The order of the declarations of a file and of a class: rules/order-dart.md.
+// hardening-rule: order-dart
 class DeclarationOrder extends AnalysisRule {
   DeclarationOrder()
     : super(

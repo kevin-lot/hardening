@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+#MISE description="Fix the Kotlin code with the Kotlin tool of Hardening, the files given or all the Kotlin files"
+#MISE tools={java="temurin-25", jbang="0.145.0"}
+set -euo pipefail
+
+# shellcheck source=mise-tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../lib/common.sh"
+# shellcheck source=mise-tasks/lib/kotlin.sh
+source "${HARDENING_PATH}/mise-tasks/lib/kotlin.sh"
+
+main() {
+  local -a files
+  require_local
+  cd "${PROJECT_PATH}"
+  mapfile -t files < <(project_kotlin_files "$@")
+  if ((${#files[@]} == 0)); then
+    return
+  fi
+  run_kotlin_tool fix "${files[@]}"
+}
+
+main "$@"

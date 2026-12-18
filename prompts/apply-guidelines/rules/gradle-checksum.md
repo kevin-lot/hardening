@@ -3,7 +3,6 @@ id: gradle-checksum
 level: SECURITY
 languages: [repository]
 paths: ["**/gradle/wrapper/gradle-wrapper.properties"]
-check: [hardening:check-code]
 ---
 
 # Gradle checksum
@@ -18,8 +17,8 @@ changed distribution runs code on each computer and in the CI.
 
 ## Fix
 
-Run `mise run hardening:fix-code`. It gets the official checksum from
-`<distributionUrl>.sha256` and writes it.
+Get the official checksum from `<distributionUrl>.sha256`, and write it in
+`distributionSha256Sum`.
 
 ## Exceptions
 

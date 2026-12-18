@@ -87,6 +87,15 @@ void f() {}
 ''');
   }
 
+  void test_marker_of_the_tool_index_does_not_count() async {
+    await assertNoDiagnostics(r'''
+// One.
+// Two.
+// hardening-rule: no-else
+void f() {}
+''');
+  }
+
   void test_two_lines() async {
     await assertNoDiagnostics(r'''
 /// One.

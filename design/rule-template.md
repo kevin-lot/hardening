@@ -8,10 +8,6 @@ level: HARD_STYLE
 languages: [dart, kotlin]
 # The files that the rule applies to.
 paths: ["**/*.dart", "**/*.kt"]
-# The tool checks of the rule, as `<tool>:<rule id of the tool>`, or the
-# task that checks it, for example `hardening:check-code`. Use an empty list when
-# no tool can check the rule: then an agent checks it.
-check: [dart:hardening/rule_id, ktlint:hardening:rule-id]
 ---
 
 # Rule name
@@ -25,7 +21,9 @@ Tell why the rule is necessary. Give the risk or the cost that it prevents.
 
 ## Fix
 
-Tell how to fix the code. If a tool has an automatic fix, give the command.
+Tell how to fix the code. Do not name a tool of Hardening: the project does not
+have it. The code of a tool names the rule that it checks, with a line
+`// hardening-rule: <id>` or `# hardening-rule: <id>`.
 
 ## Exceptions
 

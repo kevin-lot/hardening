@@ -3,7 +3,6 @@ id: no-infix
 level: HARD_STYLE
 languages: [kotlin]
 paths: ["**/*.kt", "**/*.kts"]
-check: [ktlint:hardening:no-infix-declaration]
 ---
 
 # No infix
@@ -18,13 +17,12 @@ cannot stay `infix`. Then each call `a f b` must change to `a.f(b)`.
 
 ## Fix
 
-Remove `infix`, and write each call as `a.f(b)`. The tool has no automatic
-fix, because the fix must also change the calls.
+Remove `infix`, and write each call as `a.f(b)`.
 
 ## Exceptions
 
 None. To turn the check off for one function, write
-`@Suppress("ktlint:hardening:no-infix-declaration")`, with the reason on the
+`@Suppress("hardening:no_infix_declaration")`, with the reason on the
 line above.
 
 ## When in doubt

@@ -3,13 +3,12 @@ id: order-rust
 level: HARD_STYLE
 languages: [rust]
 paths: ["**/*.rs"]
-check: [rust:order-check]
 ---
 
 # Rust order
 
 The items of a Rust file have one strict order. The general rule is in
-[order.md](order.md). `order-check` checks the order.
+[order.md](order.md).
 
 | Item | Order |
 |---|---|
@@ -28,15 +27,14 @@ diff shows only real changes.
 
 ## Fix
 
-`order-check` reports the items out of order. It has no automatic fix: a
-move of fields, variants or arms can change the behaviour. Move the items
-by hand. `mise run hardening:check-code` runs it.
+Move the items by hand. A move of fields, variants or arms can change the
+behaviour: read the code first.
 
 ## Exceptions
 
 A different order needs one of the reasons of [order.md](order.md).
-`order-check` keeps the order of the fields and of the variants of a type
-with one of these attributes:
+The fields and the variants of a type keep their order when the type has one
+of these attributes:
 
 - `#[repr(…)]`: the order gives the layout in memory.
 - `#[derive(PartialOrd)]` or `#[derive(Ord)]`: the comparison uses the
@@ -49,8 +47,7 @@ A `#[cfg_attr(…)]` that gives one of them counts too.
 
 For another case, for example the order of `drop`, write
 `// order-check: keep` just above the type, the `match` or the struct
-literal. Write the reason on the line above it. `mise run hardening:check-code`
-fails when the reason is missing.
+literal. Write the reason on the line above it.
 
 ```rust
 // The guard drops before the data.
@@ -61,7 +58,7 @@ struct Locked {
 }
 ```
 
-A `macro_rules!` comes before its first use: `order-check` accepts it.
+A `macro_rules!` comes before its first use: Rust needs it.
 
 ## When in doubt
 

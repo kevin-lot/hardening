@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+#MISE description="Run Claude with a prompt of Hardening, or save this prompt in a file"
+#USAGE arg "<name>" help="The prompt folder, for example apply-guidelines"
+#USAGE flag "--model <model>" help="The model of Claude, for example opus" required_unless="--save-prompt"
+#USAGE flag "--save-prompt <file>" help="Write the prompt to the file, and do not run Claude"
+set -euo pipefail
+
+# shellcheck source=mise-tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+
+readonly PROMPTS_PATH="${HARDENING_PATH}/prompts"
+
+# The files of the folder, then the files of its subfolders, each level in
+# the order of the names: prompt.md comes before the rules.
+prompt_text() {
+  local file prompt_path="$1"
+  while IFS= read -r -d '' file; do
+    cat "${file}"
+    echo
+  done < <(find "${prompt_path}" -type f -name '*.md' -printf '%d %p\0' \
+    | LC_ALL=C sort --key=1,1n --key=2 --zero-terminated \
+    | cut --delimiter=' ' --fields=2- --zero-terminated)
+}
+
+main() {
+  local prompt_path text
+  # mise has no option for two flags that exclude each other.
+  if [[ -n "${usage_model:-}" && -n "${usage_save_prompt:-}" ]]; then
+    fail "Give --model or --save-prompt, not both: --save-prompt does not run Claude."
+  fi
+  prompt_path="${PROMPTS_PATH}/${usage_name:?}"
+  if [[ ! -d "${prompt_path}" ]]; then
+    fail "No prompt ${usage_name}. The prompts: $(find "${PROMPTS_PATH}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | paste --serial --delimiters=' ')"
+  fi
+  text="$(prompt_text "${prompt_path}")"
+  if [[ -n "${usage_save_prompt:-}" ]]; then
+    printf '%s\n' "${text}" >"${usage_save_prompt}"
+    return
+  fi
+  # Without a terminal, Claude does not ask to trust the folder, and the user cannot answer.
+  if [[ ! -t 0 || ! -t 1 ]]; then
+    fail "Run Claude in a terminal. In a script or in the CI, use --save-prompt."
+  fi
+  # The prompt is the first message: Claude starts at once, and the user can answer its questions.
+  exec claude --model "${usage_model:?}" "${text}"
+}
+
+main "$@"

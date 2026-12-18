@@ -3,11 +3,6 @@ id: order-dart
 level: HARD_STYLE
 languages: [dart]
 paths: ["**/*.dart"]
-check:
-  - dart:hardening/declaration_order
-  - dart:hardening/sorted_arguments
-  - dart:hardening/sorted_functions
-  - dart:hardening/sorted_parameters
 ---
 
 # Dart order
@@ -79,7 +74,7 @@ The same rules apply to the body of a `class`, a `mixin`, an `enum`, an
 
 A `static` field and a `late` field get their value when the code reads them
 first. An initializer of an instance field can call code that has an
-effect. The tool cannot see the effect, so these fields do not move.
+effect. A sort cannot see the effect, so these fields keep their order.
 
 ## Getters and setters
 
@@ -123,10 +118,9 @@ before the others.
 The named arguments of a call are in alphabetical order, without case.
 `child` and `children` come last: Flutter asks for it
 (`sort_child_properties_last`). The positional arguments stay in their
-places. The tool sorts a call only when no named value runs code: a
-literal, a name, a function or a reference. When a value runs code, the
-tool reports nothing, because Dart runs the arguments in the order of the
-text.
+places. Sort a call only when no named value runs code: a literal, a name,
+a function or a reference. When a value runs code, the arguments keep their
+order, because Dart runs the arguments in the order of the text.
 
 ## Parameters
 
@@ -141,9 +135,8 @@ not change the behaviour. The positional parameters keep their order.
 
 ## Comments
 
-The fix moves a declaration with its doc comment and its annotations. A
-comment apart from a declaration, like a section title, is not permitted.
-The tool reports it and does not apply the fix.
+A declaration moves with its doc comment and its annotations. A comment
+apart from a declaration, like a section title, is not permitted.
 
 ## Example
 
@@ -215,7 +208,7 @@ Kotlin:
 
 | Other option | Why it is not the rule |
 |---|---|
-| The `static` members first, like the companion object of Kotlin | Dart puts the constructors first: the lint `sort_constructors_first` asks for it. |
+| The `static` members first | Dart puts the constructors first: the lint `sort_constructors_first` asks for it. |
 | Sort all the fields | An initializer can call code that has an effect. The order of the effects can then change. |
 | The getters with the methods | In Kotlin, a getter is a property. Dart follows the same idea. |
 | The operators with the public methods | An operator has no name. Its symbol would come before all the names. |
@@ -223,21 +216,15 @@ Kotlin:
 
 ## Fix
 
-`mise run hardening:fix-code -- <file>` moves what cannot change the behaviour.
-
-- `hardening/declaration_order` checks the order of the file, of the types,
-  of the class bodies, of the fields and of the getters.
-- `hardening/sorted_functions` checks the groups of the methods and of the
-  functions.
-- `hardening/sorted_arguments` sorts the named arguments without case. It
-  reports nothing when a named value runs code.
-- `hardening/sorted_parameters` checks the order of the named parameters.
+Move the declarations and the named arguments by hand. Do not move what can
+change the behaviour: see the fields and the arguments above.
 
 ## Exceptions
 
 A different order needs one of the reasons of [order.md](order.md), and an
-`ignore` comment with the name of the rule. A comment on the line above
-gives the reason.
+`ignore` comment with the name of the rule: `hardening/declaration_order`,
+`hardening/sorted_functions`, `hardening/sorted_arguments` or
+`hardening/sorted_parameters`. A comment on the line above gives the reason.
 
 ```dart
 // The steps run in the order of the list.

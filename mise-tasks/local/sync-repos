@@ -3,18 +3,25 @@
 #MISE raw=true
 set -euo pipefail
 
-# shellcheck source=tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../tasks/lib/common.sh"
-# shellcheck source=tasks/lib/repos.sh
-source "${HARDENING_PATH}/tasks/lib/repos.sh"
-# shellcheck source=tasks/lib/sync.sh
-source "${HARDENING_PATH}/tasks/lib/sync.sh"
+# shellcheck source=mise-tasks/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+# shellcheck source=mise-tasks/lib/repos.sh
+source "${HARDENING_PATH}/mise-tasks/lib/repos.sh"
+# shellcheck source=mise-tasks/lib/sync.sh
+source "${HARDENING_PATH}/mise-tasks/lib/sync.sh"
 
 # Writes the files of Hardening in a checkout. The user reviews them, then commits them.
 sync_folder() {
-  local folder_path="$2" force="$3" languages name="$1"
+  local folder_path="$2" force="$3" languages name="$1" own=""
   languages="$(project_languages "${name}" "${folder_path}")"
-  HARDENING_LANGUAGES="${languages}" write_synced_files "${folder_path}" "${force}"
+  if is_hardening "${folder_path}"; then
+    own=1
+  fi
+  HARDENING_LANGUAGES="${languages}" write_synced_files "${folder_path}" "${force}" "${own}"
+  # The tool index reads the sources of the rules and the tools, not their copies.
+  if [[ -n "${own}" ]]; then
+    write_tool_index "${folder_path}"
+  fi
   write_local_settings "${folder_path}"
   echo "hardening: ${name:-${folder_path##*/}}: the files of Hardening are in ${folder_path} (languages: ${languages:-none}). Review them, then commit them."
 }

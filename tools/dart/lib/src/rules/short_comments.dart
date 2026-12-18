@@ -17,7 +17,7 @@ const maxCommentLines = 2;
 
 /// Directives for the tools, not text for the reader: they do not count.
 final _directive = RegExp(
-  r'^//\s*(coverage:|dart format|ignore:|ignore_for_file:)',
+  r'^//\s*(coverage:|dart format|hardening-rule:|ignore:|ignore_for_file:)',
 );
 
 /// The comments of the file, in blocks: `//` lines that follow each other,
@@ -77,6 +77,7 @@ bool _isDoc(Token comment) => comment.lexeme.startsWith('///');
 bool _isLine(Token comment) => comment.lexeme.startsWith('//');
 
 /// A comment has 1 or 2 lines. Code blocks of doc comments do not count.
+// hardening-rule: short-comments
 class ShortComments extends AnalysisRule {
   ShortComments()
     : super(
