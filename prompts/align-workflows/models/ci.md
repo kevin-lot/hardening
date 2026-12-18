@@ -81,6 +81,12 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
+      # A release without the version of create-tag would publish files of version 0.0.0.
+      - if: github.event_name != 'pull_request' && inputs.version == ''
+        name: Stop a release without its version
+        run: |
+          echo "::error::No version: see the outputs of the job create-tag in release.yml."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -135,6 +141,8 @@ jobs:
 - `RELEASE_VERSION` gives the version of a release to `local:package`, and to each task that needs
   it. The task looks for no tag. When it is empty or not set, in a pull request or on a computer,
   the version is `0.0.0`.
+- The first step of `package` stops a release that has no version: a mapping error in
+  `release.yml` would publish files of version `0.0.0`.
 - The version of each action, with its SHA. Keep the newer one: if the project is ahead, the model
   is behind.
 
