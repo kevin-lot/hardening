@@ -8,6 +8,8 @@ paths: ["**/*"]
 
 # No else
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 Do not write `else` after an `if` statement. Leave early in the `if`
 branch, then write the main path. Use guard clauses and early returns.
 

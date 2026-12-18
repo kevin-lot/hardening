@@ -8,6 +8,8 @@ paths: ["**/gradle/wrapper/gradle-wrapper.properties"]
 
 # Gradle checksum
 
+Level SECURITY: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 Each `gradle-wrapper.properties` has a `distributionSha256Sum`. The value is
 the official checksum of the distribution in `distributionUrl`.
 

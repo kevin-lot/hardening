@@ -1,7 +1,7 @@
 # Hardening
 
-The rules of Hardening come after this text. They apply to this project. `hardening.md`, one of
-them, tells how to read them and what their levels mean.
+The rules of Hardening come after this text. They apply to this project. `level_text`, in
+`mise-tasks/lib/sync.sh`, tells what the level of a rule means.
 
 ## Goal
 

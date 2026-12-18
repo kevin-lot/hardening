@@ -8,6 +8,8 @@ paths: ["**/*.kt", "**/*.kts"]
 
 # Kotlin order
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 This rule gives a strict order to the declarations and the named arguments.
 An item keeps its place only when a move can change the behaviour. The
 general rule is in [order.md](order.md).

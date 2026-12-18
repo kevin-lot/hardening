@@ -8,6 +8,8 @@ paths: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
 
 # GitHub Actions CI
 
+Level SOFT_STYLE: obey this rule. The CLAUDE.md of the project can change it.
+
 The checks of a change are in one workflow: `.github/workflows/ci.yml`.
 
 - `audit`, `check` and `package` are jobs of `ci.yml`. They are not separate workflows.

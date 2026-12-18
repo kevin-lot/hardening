@@ -8,6 +8,8 @@ paths: ["**/*.dart"]
 
 # Dart order
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 The declarations of a Dart file have one strict order, from the
 [Kotlin order](order-kotlin.md). An item keeps its place only when a move
 can change the behaviour. The general rule is in [order.md](order.md).

@@ -8,6 +8,8 @@ paths: ["**/*"]
 
 # Order
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 Sort alphabetically everything that has an order: lists, keys, files,
 imports, named arguments, and items in a file. The alphabetical order needs no
 reason.

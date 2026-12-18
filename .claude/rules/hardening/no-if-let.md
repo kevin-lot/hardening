@@ -8,6 +8,8 @@ paths: ["Cargo.toml", "**/*.rs"]
 
 # No if let
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 Do not write `if let`, in an `if`, after `&&` or in the guard of a `match`.
 Write a `match` that names each case. Rule `no-else` refuses `let … else` for
 the same reason.

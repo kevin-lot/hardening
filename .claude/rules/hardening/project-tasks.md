@@ -8,6 +8,8 @@ paths: ["mise-tasks/**", "mise.toml"]
 
 # Project tasks
 
+Level SOFT_STYLE: obey this rule. The CLAUDE.md of the project can change it.
+
 The mise tasks of a project are in `mise-tasks/local/`, so their names start
 with `local:`. For example, `mise-tasks/local/check` is `mise run local:check`.
 Each project has these tasks:

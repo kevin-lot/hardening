@@ -8,6 +8,8 @@ paths: ["osv-scanner.toml", "**/*.lock", "**/*.lockfile"]
 
 # Dependency audit
 
+Level SECURITY: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 The dependencies in the lock files have no known advisory.
 `mise run local:hardening:audit` runs osv-scanner on each lock file of the project.
 The CI runs it for each pull request and for each release.

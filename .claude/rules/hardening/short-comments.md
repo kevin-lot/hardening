@@ -8,6 +8,8 @@ paths: ["**/*"]
 
 # Short comments
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 This rule applies to the comments in the code. Write them in English.
 A comment has 1 or 2 lines. It tells why, not what the code does. It
 follows ASD-STE100: 20 words or fewer in a sentence, one idea in each

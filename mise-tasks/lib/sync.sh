@@ -62,12 +62,12 @@ has_sync_mark() {
 # Whether the folder is a checkout of Hardening, this one or another: its tasks of local:hardening
 # are the sources, and the sync writes no copy over them.
 is_hardening() {
-  [[ -f "$1/${SYNC_RULES_SOURCE}/hardening.md" && -f "$1/mise-tasks/lib/sync.sh" ]]
+  [[ -d "$1/${SYNC_RULES_SOURCE}" && -f "$1/mise-tasks/lib/sync.sh" ]]
 }
 
 # Whether the folder has the files of the control tower.
 is_synced() {
-  [[ -f "$1/${SYNC_RULES_FOLDER}/hardening.md" || -d "$1/${SYNC_TASKS_FOLDER}" ]]
+  [[ -d "$1/${SYNC_RULES_FOLDER}" || -d "$1/${SYNC_TASKS_FOLDER}" ]]
 }
 
 # Writes a copy, and keeps its mode. A file with the same name and without the mark belongs to the
@@ -114,14 +114,25 @@ remove_old_copies() {
   done < <(find "${folder_path}" -maxdepth 1 -type f -print0 2>/dev/null)
 }
 
-# A rule with the mark after its front matter, or first without one: Claude Code reads the front
-# matter, and its docs give no rule for a comment in it.
+# What the level of a rule permits. Claude Code reads only the key paths of the front matter, so the
+# copy tells the level in its text. design/rule-template.md tells the levels to the authors.
+level_text() {
+  case "$1" in
+  SECURITY | HARD_STYLE) echo "Level $1: obey this rule. Only the native configuration of the project can turn it off, with a reason." ;;
+  SOFT_STYLE) echo "Level $1: obey this rule. The CLAUDE.md of the project can change it." ;;
+  *) fail "${2##*/} has the level \"$1\". Give SECURITY, HARD_STYLE or SOFT_STYLE." ;;
+  esac
+}
+
+# The copy of a rule: the mark after the front matter, and the text of its level after its title.
 rule_copy() {
-  MARK="${SYNC_MARK}" awk '
-    NR == 1 && $0 != "---" { print "<!-- " ENVIRON["MARK"] " -->" }
+  local level
+  level="$(level_text "$(yq --front-matter=extract '.level // ""' "$1")" "$1")"
+  MARK="${SYNC_MARK}" LEVEL="${level}" awk '
     { print }
     NR == 1 && $0 == "---" { front = 1; next }
-    front && $0 == "---" { front = 0; print "<!-- " ENVIRON["MARK"] " -->" }
+    front && $0 == "---" { front = 0; print "<!-- " ENVIRON["MARK"] " -->"; next }
+    !front && !titled && /^# / { titled = 1; print ""; print ENVIRON["LEVEL"] }
   ' "$1"
 }
 
@@ -211,9 +222,10 @@ write_synced_files() {
   local content folder_path="$1" force="$2" own="${3:-}" rule_path rules_path task task_path tasks_path wanted=""
   rules_path="${folder_path}/${SYNC_RULES_FOLDER}"
   for rule_path in "${HARDENING_PATH}/${SYNC_RULES_SOURCE}"/*.md; do
-    # The guide has no languages: it applies to each project.
-    if [[ "${rule_path##*/}" == hardening.md ]] || rule_applies "${rule_path}"; then
-      place_copy "${rules_path}/${rule_path##*/}" "$(rule_copy "${rule_path}")" "${force}"
+    if rule_applies "${rule_path}"; then
+      # An assignment, so that set -e stops on a rule without a valid level.
+      content="$(rule_copy "${rule_path}")"
+      place_copy "${rules_path}/${rule_path##*/}" "${content}" "${force}"
       wanted="${wanted} ${rule_path##*/}"
     fi
   done

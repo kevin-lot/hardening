@@ -8,6 +8,8 @@ paths: ["**/*.rs"]
 
 # Rust order
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 The items of a Rust file have one strict order. The general rule is in
 [order.md](order.md).
 

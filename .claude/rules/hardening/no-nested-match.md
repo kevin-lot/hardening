@@ -8,6 +8,8 @@ paths: ["**/*.rs"]
 
 # No nested match
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 Do not end the arm of a `match` with a second `match`. Write a function for
 the second one.
 

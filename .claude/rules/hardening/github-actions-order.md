@@ -8,6 +8,8 @@ paths: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
 
 # GitHub Actions order
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 The keys of each map of a workflow are in alphabetical order, without case.
 Two exceptions:
 

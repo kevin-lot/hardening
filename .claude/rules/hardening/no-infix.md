@@ -8,6 +8,8 @@ paths: ["**/*.kt", "**/*.kts"]
 
 # No infix
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 Do not declare an `infix` function. You can call the `infix` functions of a
 library, for example `to` or `shouldBe`.
 

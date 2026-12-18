@@ -8,6 +8,8 @@ paths: ["Cargo.toml", "**/*.rs"]
 
 # Named exit
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 Write the name of what leaves the function before each `?`: `.or_error()` on a
 `Result`, `.or_none()` on an `Option`. Do not write a `?` alone.
 

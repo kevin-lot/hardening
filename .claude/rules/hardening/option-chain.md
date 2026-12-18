@@ -8,6 +8,8 @@ paths: ["**/*.rs"]
 
 # Option chain
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 When `None` stays `None`, write `and_then`. Do not write a `match` with the arm
 `None => None`.
 

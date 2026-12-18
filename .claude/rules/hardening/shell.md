@@ -8,6 +8,8 @@ paths: ["**/*.sh", "**/*.bash"]
 
 # Shell
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 The rule applies to the shell scripts, to the steps of the CI and to the
 commands in the docs. A shell script has the extension `.sh` or `.bash`, or
 a shebang of bash or sh.

@@ -8,6 +8,8 @@ paths: ["Cargo.toml", "**/*.rs"]
 
 # Typed errors
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 Give each error a type of the project, with `thiserror`. The error of a
 `Result` is never a `String`, a `&str`, a `Box<dyn Error>` or an
 `anyhow::Error`: in a return type, in a field, or in a message between threads.

@@ -8,6 +8,8 @@ paths: ["mise.toml", "mise.lock"]
 
 # mise lock
 
+Level SECURITY: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 Take the tool versions from `mise.toml` only, on the computer and in the
 CI. A project with a `mise.toml` has a `mise.lock` in git. The CI installs the
 tools with the lock: each step of `jdx/mise-action` gets `MISE_LOCKED: "1"`

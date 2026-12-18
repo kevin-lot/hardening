@@ -8,6 +8,8 @@ paths: [".github/**"]
 
 # GitHub settings
 
+Level SECURITY: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 The settings of GitHub Actions in the repository are strict:
 
 - `sha_pinning_required` is `true`: GitHub runs only actions pinned to a

@@ -8,6 +8,8 @@ paths: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
 
 # GitHub Actions security
 
+Level SECURITY: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 zizmor finds no problem in the workflows. Each action is pinned to a full
 commit SHA, also the actions of GitHub. A comment after the SHA gives the
 tag.

@@ -101,8 +101,8 @@ its parts one at a time.
      `git merge origin/main`. You add your commits to this pull request.
    - If there is none, run `git checkout -B deps/github-agentic-workflow origin/main`.
 
-   Before you change code, read the coding rules in `.claude/rules/hardening/`, `hardening.md`
-   first, and follow them. Fix each finding of `mise run local:check` yourself.
+   Before you change code, read the coding rules in `.claude/rules/hardening/`, and follow them.
+   Fix each finding of `mise run local:check` yourself.
 2. For each tool in the [tools] of mise.toml, run `mise latest <tool>`. If this version is newer
    than the version in mise.toml, change it there (for rust, also `rust-version` in Cargo.toml:
    major.minor only). Run `mise lock --platform linux-x64` (the checksums of mise.lock), then

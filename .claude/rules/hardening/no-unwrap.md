@@ -8,6 +8,8 @@ paths: ["Cargo.toml", "clippy.toml", "**/*.rs"]
 
 # No unwrap
 
+Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
+
 Do not call `unwrap()` or `expect()` outside the tests. Return an error
 (see [named-exit.md](named-exit.md)), use a value by default, or write a
 `match`. For a lock, use
