@@ -19,7 +19,7 @@ project_kotlin_files() {
     pathspecs+=(":(exclude)${pattern}")
   done
   set +o noglob
-  git -C "${PROJECT_PATH}" ls-files --cached --others --exclude-standard -- "${pathspecs[@]}" | grep --extended-regexp '\.kts?$' || true
+  git -C "${PROJECT_PATH}" ls-files --cached --exclude-standard --others -- "${pathspecs[@]}" | grep --extended-regexp '\.kts?$' || true
 }
 
 # Runs the Kotlin tool from its sources: jbang builds it again only after a change. The arguments

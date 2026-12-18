@@ -472,7 +472,7 @@ test_control_tower_finds_the_project_of_a_worktree() {
   local config_path project_path
   project_path="$(new_project)"
   commit_on_main "${project_path}" "chore: first commit"
-  git -C "${project_path}" worktree add --quiet -b feat/x "${project_path}-x"
+  git -C "${project_path}" worktree add -b feat/x --quiet "${project_path}-x"
   config_path="$(new_tower "demo=${project_path}")"
   if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" repo_of_folder "${project_path}-x")" != demo ]]; then
     echo "FAIL: the project of a worktree" >&2
@@ -725,7 +725,7 @@ test_fix_repos_commits_only_its_files() {
   cp "${project_path}/a.sh" "${project_path}/b.sh"
   git -C "${project_path}" add .
   commit_on_main "${project_path}" "chore: first commit"
-  git -C "${project_path}" switch --quiet --create feat/work
+  git -C "${project_path}" switch --create feat/work --quiet
   echo '# work' >>"${project_path}/b.sh"
   config_path="$(new_tower "demo=${project_path}")"
   output="$(run_tower "${config_path}" fix-repos --repo demo 2>&1)"
@@ -743,7 +743,7 @@ test_fix_repos_commits_only_its_files() {
     echo "FAIL: a fix without --repo passes" >&2
     exit 1
   fi
-  git -C "${project_path}" switch --quiet --detach
+  git -C "${project_path}" switch --detach --quiet
   output="$(run_tower "${config_path}" fix-repos --repo demo 2>&1 || true)"
   assert_reports "${output}" "is on no branch"
 }
@@ -770,7 +770,7 @@ test_language_tools_stay_in_their_folder() {
     if [[ -d "${header}" ]]; then
       continue
     fi
-    if grep --quiet --extended-regexp '^#MISE tools=.*(java|jbang)' "${header}"; then
+    if grep --extended-regexp --quiet '^#MISE tools=.*(java|jbang)' "${header}"; then
       echo "FAIL: ${header} needs Java or jbang" >&2
       exit 1
     fi
@@ -907,7 +907,7 @@ test_models_follow_the_workflow_rules() {
     assert_contains "${models_path}/dependencies-agent.md" "${setting}"
   done
   # A project does not include the tasks of Hardening: it runs their copies.
-  if grep --quiet --fixed-strings 'mise run hardening:' "${models_path}"/*.md; then
+  if grep --fixed-strings --quiet 'mise run hardening:' "${models_path}"/*.md; then
     echo "FAIL: a model runs a task of Hardening" >&2
     exit 1
   fi
@@ -1333,6 +1333,22 @@ test_sync_tells_the_level_of_a_rule() {
     exit 1
   }
   assert_reports "${output}" "rule.md has no title"
+  # A rule without languages, or with a front matter that yq cannot read, stops the sync: else it
+  # goes out of each project without a word.
+  printf -- '---\nlevel: SECURITY\n---\n\n# A rule\n' >"${rule_path}"
+  if output="$(HARDENING_LANGUAGES=rust run_in "${project_path}" rule_applies "${rule_path}" 2>&1)"; then
+    echo "FAIL: a rule without languages passes" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "rule.md has no languages in its front matter."
+  printf -- '---\nlanguages: [rust\n---\n\n# A rule\n' >"${rule_path}"
+  if output="$(HARDENING_LANGUAGES=rust run_in "${project_path}" rule_applies "${rule_path}" 2>&1)"; then
+    echo "FAIL: a rule with a bad front matter passes" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "yq cannot read the front matter of rule.md."
+  printf -- '---\nlanguages: [rust]\n---\n\n# A rule\n' >"${rule_path}"
+  HARDENING_LANGUAGES=rust run_in "${project_path}" rule_applies "${rule_path}"
 }
 
 test_sync_copies_the_tasks_of_the_ci() {
@@ -1352,7 +1368,7 @@ test_sync_copies_the_tasks_of_the_ci() {
     exit 1
   fi
   # The comments at the top of a library speak about Hardening: a copy names only the project.
-  if grep --quiet --extended-regexp 'mise-tasks-export|common\.sh|is not executable' "${tasks_path}"/*; then
+  if grep --extended-regexp --quiet 'mise-tasks-export|common\.sh|is not executable' "${tasks_path}"/*; then
     echo "FAIL: a copied task has the comments at the top of a library" >&2
     exit 1
   fi

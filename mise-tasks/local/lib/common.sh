@@ -103,7 +103,7 @@ run_task() {
 task_tools() {
   sed --quiet 's/^#MISE tools={\(.*\)}$/\1/p' "$1" \
     | grep --extended-regexp --only-matching '[a-z0-9_-]+="[^"]*"' \
-    | sed 's/="/@/; s/"$//' | paste --serial --delimiters=' '
+    | sed 's/="/@/; s/"$//' | paste --delimiters=' ' --serial
 }
 
 # The workflows in git. The names end with a NUL.

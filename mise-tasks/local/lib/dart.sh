@@ -83,5 +83,5 @@ remove_dart_block() {
 
 # Whether the Dart package at the root of the project uses Flutter.
 uses_flutter() {
-  grep --quiet --extended-regexp '^[[:space:]]+sdk:[[:space:]]*flutter' "${PROJECT_PATH}/pubspec.yaml" 2>/dev/null
+  grep --extended-regexp --quiet '^[[:space:]]+sdk:[[:space:]]*flutter' "${PROJECT_PATH}/pubspec.yaml" 2>/dev/null
 }

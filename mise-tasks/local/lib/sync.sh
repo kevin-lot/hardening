@@ -77,7 +77,7 @@ place_copy() {
     if [[ ! -t 0 ]]; then
       fail "${file_path} belongs to the project: it has no mark of Hardening. Run the task in a terminal, or give --force."
     fi
-    diff --unified --label "${file_path} (project)" --label "${file_path} (Hardening)" \
+    diff --label "${file_path} (project)" --label "${file_path} (Hardening)" --unified \
       "${file_path}" <(printf '%s\n' "${content}") >&2 || true
     read -r -p "hardening: ${file_path} belongs to the project. Replace it? [y/N] " answer
     if [[ "${answer}" != y ]]; then
@@ -90,10 +90,14 @@ place_copy() {
 }
 
 # Whether a rule applies to the project: a rule of all the code, of the repository, or of one of
-# its languages.
+# its languages. A rule without languages fails: else it goes out of each project without a word.
 rule_applies() {
-  local language
-  for language in $(yq --front-matter=extract '.languages[]' "$1"); do
+  local language languages
+  languages="$(yq --front-matter=extract '.languages[]' "$1")" || fail "yq cannot read the front matter of ${1##*/}."
+  if [[ -z "${languages}" ]]; then
+    fail "${1##*/} has no languages in its front matter."
+  fi
+  for language in ${languages}; do
     if in_list "${language}" "all repository $(languages)"; then
       return 0
     fi

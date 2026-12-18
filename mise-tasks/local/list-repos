@@ -30,7 +30,7 @@ main() {
     for name in ${names}; do
       repo_line "${name}"
     done
-  } | column --table --separator $'\t'
+  } | column --separator $'\t' --table
 }
 
 main "$@"

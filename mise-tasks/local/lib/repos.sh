@@ -25,9 +25,9 @@ cached_clone() {
   git -C "${clone_path}" remote set-url origin "${url}"
   git -C "${clone_path}" fetch --quiet origin || fail "$1: git cannot fetch ${url}."
   # check-repos runs this function where set -e does not stop it.
-  git -C "${clone_path}" checkout --quiet --force --detach origin/HEAD \
+  git -C "${clone_path}" checkout --detach --force --quiet origin/HEAD \
     || fail "$1: git cannot move ${clone_path} to origin/HEAD."
-  git -C "${clone_path}" clean --quiet --force -d || fail "$1: git cannot clean ${clone_path}."
+  git -C "${clone_path}" clean -d --force --quiet || fail "$1: git cannot clean ${clone_path}."
   echo "${clone_path}"
 }
 
@@ -48,7 +48,7 @@ detect_languages() {
       break
     fi
   done
-  printf '%s\n' "${found[@]}" | grep --invert-match '^$' | sort | paste --serial --delimiters=' ' || true
+  printf '%s\n' "${found[@]}" | grep --invert-match '^$' | sort | paste --delimiters=' ' --serial || true
 }
 
 # A path with ~ at its start, as a path of this computer.
@@ -159,7 +159,7 @@ require_repo() {
   if in_list "$1" "$(repo_names)"; then
     return
   fi
-  fail "No project $1 in repo.toml. The projects: $(repo_names | paste --serial --delimiters=' ')."
+  fail "No project $1 in repo.toml. The projects: $(repo_names | paste --delimiters=' ' --serial)."
 }
 
 # The folder of a worktree of the checkout: the worktree with this path, folder name or branch.
