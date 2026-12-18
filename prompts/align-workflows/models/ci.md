@@ -140,7 +140,7 @@ jobs:
   git ignores this folder. Each artifact of the release has a name that starts with `dist-`.
 - `RELEASE_VERSION` gives the version of a release to `local:package`, and to each task that needs
   it. The task looks for no tag. When it is empty or not set, in a pull request or on a computer,
-  the version is `0.0.0`.
+  the version is `0.0.0`, with a build suffix or not.
 - The first step of `package` stops a release that has no version: a mapping error in
   `release.yml` would publish files of version `0.0.0`.
 - The version of each action, with its SHA. Keep the newer one: if the project is ahead, the model
