@@ -119,7 +119,8 @@ level_text() {
   esac
 }
 
-# The copy of a rule: the mark after the front matter, and the text of its level after its title.
+# The copy of a rule: the mark after the front matter, and the text of its level after its title. A
+# rule without a title fails: its copy would not tell its level.
 rule_copy() {
   local level
   # Bash turns off set -e in a command substitution, so the copy stops here on a bad level.
@@ -129,7 +130,8 @@ rule_copy() {
     NR == 1 && $0 == "---" { front = 1; next }
     front && $0 == "---" { front = 0; print "<!-- " ENVIRON["MARK"] " -->"; next }
     !front && !titled && /^# / { titled = 1; print ""; print ENVIRON["LEVEL"] }
-  ' "$1"
+    END { exit !titled }
+  ' "$1" || fail "${1##*/} has no title: a line that starts with \"# \"."
 }
 
 # Shows each difference between the files of the project and the expected files. Fails when there
@@ -158,7 +160,8 @@ synced_differences() {
 
 # A task of mise-tasks-export/ as one file, with the mark after its first line. The content of each
 # library of mise-tasks-export/generated/lib replaces the line that sources it: the project needs no
-# folder of libraries. The comments at the top of a library speak about Hardening: they stay out.
+# folder of libraries. The comments at the top of a library, to its line "shellcheck shell=bash", speak
+# about Hardening: they stay out. Two blank lines become one.
 task_copy() {
   local library line
   while IFS= read -r line; do
@@ -168,12 +171,14 @@ task_copy() {
     '# shellcheck source='*) ;;
     'source "$(dirname "${BASH_SOURCE[0]}")/../lib/'*'.sh"')
       library="${line##*/}"
-      awk 'body { print; next } /^#/ { next } { body = 1 } NF { print }' "${HARDENING_PATH}/${SYNC_TASKS_SOURCE}/generated/lib/${library%\"}"
+      awk 'body { print; next } $0 == "# shellcheck shell=bash" { body = 1 } END { exit !body }' \
+        "${HARDENING_PATH}/${SYNC_TASKS_SOURCE}/generated/lib/${library%\"}" \
+        || fail "${library%\"} has no line \"# shellcheck shell=bash\" after its first comments."
       ;;
     'source '*) fail "${1##*/} sources a file that local:sync-repos cannot copy: ${line}" ;;
     *) printf '%s\n' "${line}" ;;
     esac
-  done <"$1" | MARK="${SYNC_MARK}" awk '{ print } NR == 1 { print "# " ENVIRON["MARK"] }'
+  done <"$1" | cat --squeeze-blank | MARK="${SYNC_MARK}" awk '{ print } NR == 1 { print "# " ENVIRON["MARK"] }'
 }
 
 # The tool index of the Hardening of the folder: for each rule, the files of the code that checks
@@ -206,6 +211,10 @@ tool_index() {
     '`# hardening-rule: <id>`, below the doc comment of a check, puts its file here. No tool checks' \
     'a rule with `none`: read the diff for it.' '' '| Rule | Code |' '|---|---|'
   while IFS= read -r rule_path; do
+    # Without a rule, the pattern stays as it is.
+    if [[ ! -f "${rule_path}" ]]; then
+      continue
+    fi
     id="${rule_path##*/}"
     id="${id%.md}"
     files="$(awk -v id="${id}" '$1 == id { printf "%s`%s`", (n++ ? ", " : ""), $2 }' <<<"${markers}")"

@@ -17,23 +17,6 @@ readonly BEGIN_REGEX="^[[:space:]]*(#|<!--) ${BEGIN_MARK}( -->)?[[:space:]]*\$"
 # shellcheck disable=SC2034
 readonly END_REGEX="^[[:space:]]*(#|<!--) ${END_MARK}( -->)?[[:space:]]*\$"
 
-# Fails when the marks of the managed block of the file are not in pairs: the write of the block
-# would remove the lines of the project after it. A missing file passes.
-check_block_pairs() {
-  local file_path="$1"
-  if [[ ! -f "${file_path}" ]]; then
-    return
-  fi
-  if awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
-    $0 ~ begin { if (on) bad = 1; on = 1 }
-    $0 ~ end { if (!on) bad = 1; on = 0 }
-    END { exit (bad || on) }
-  ' "${file_path}"; then
-    return
-  fi
-  fail "The marks of the managed block of ${file_path##*/} are not in pairs. Each \"${BEGIN_MARK}\" needs its \"${END_MARK}\"."
-}
-
 # Whether the file has a managed block.
 has_block() {
   grep --extended-regexp --quiet -- "${BEGIN_REGEX}" "$1" 2>/dev/null
