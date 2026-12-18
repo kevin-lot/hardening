@@ -1,7 +1,8 @@
 # Hardening
 
 The rules of Hardening are in `.claude/rules/apply-guidelines-generated/` of this project, and they
-apply to it. Claude Code loads them.
+apply to it. Read each file of this folder first: Claude Code loads a rule only when you open a file
+of its `paths`.
 
 ## Goal
 
@@ -23,9 +24,9 @@ If it already failed before your change, add no new finding.
 
 Read the rules, then look at the project. Start with what protects it the most, and with what no
 tool finds: the rules without a tool in `.claude/rules/tool-index.md` of Hardening, and the parts of
-the other rules that need to understand the code. In the folder of Hardening, `mise run local:fix-repos --repo <project>` does the
-automatic fixes, and `mise run local:check-repos --repo <project>` checks the rules that a tool can
-check.
+the other rules that need to understand the code. In the folder of Hardening, `mise run
+local:fix-repos --repo <project>` does the automatic fixes, and `mise run local:check-repos --repo
+<project>` checks the rules that a tool can check.
 
 Before you finish, read your diff again like a reviewer. Is each comment short, in English, and does
 it tell why? Does each order that is not alphabetical have a reason?

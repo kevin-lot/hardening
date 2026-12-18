@@ -205,7 +205,8 @@ A scheduled workflow of Hardening does the strict level on each project of `repo
   projects are different, and Claude chooses how to work. The user reviews the pull request.
 - `local:hardening:prompt <name>` joins the `*.md` files of the folder: first the files of the
   folder, then the files of its subfolders, each level in the order of the names. It does not read
-  `rules/`: Claude Code loads the copies of the project.
+  `rules/`: the prompt tells Claude to read the copies of the project. Claude Code loads a rule
+  with `paths` only when a file of its `paths` is open.
   - `--model <model>`: an interactive session of Claude, that starts with the prompt. Outside a
     terminal, the task fails: Claude does not ask to trust the folder there.
   - `--save-prompt <file>`: the task writes the prompt to the file, and does not run Claude. In a
