@@ -29,8 +29,8 @@ The control tower is in [doc/DOC.md](doc/DOC.md).
 
 ## Use it with Claude
 
-`local:hardening:prompt` works on the checkout where it runs: for now, on Hardening only. A project does
-not include Hardening anymore, so the prompts reach it later, from the CI of Hardening.
+The agents of the control tower use these prompts on the projects. On a computer,
+`local:hardening:prompt` works on the checkout where it runs.
 
 ```bash
 # Bring the project closer to the rules, in a pull request.

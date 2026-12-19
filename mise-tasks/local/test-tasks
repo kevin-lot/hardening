@@ -188,6 +188,20 @@ write_workflow_models() {
   done
 }
 
+# gh aw is not in the CI, so nothing compiles the agents here. The test reads the lock files: they are
+# what runs.
+test_agents_keep_their_settings() {
+  local setting workflow
+  for workflow in apply-guidelines update-dependencies; do
+    # The $ names are expressions of GitHub Actions, not variables.
+    # shellcheck disable=SC2016
+    for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' \
+      'repositories: ${{ inputs.project }}' "local:hardening:prompt ${workflow}"; do
+      assert_contains "${REPO_PATH}/.github/workflows/${workflow}.lock.yml" "${setting}"
+    done
+  done
+}
+
 # The GitHub keys that actionlint does not know yet pass, and the generated files are not checked.
 test_actionlint_checks_the_workflows() {
   local output project_path workflows_path
@@ -383,8 +397,7 @@ test_code_tasks_need_the_languages() {
   local output project_path task
   project_path="$(new_project)"
   for task in check-code fix-code; do
-    # CI=false: in the CI, fix-code stops first because only a person runs it.
-    if output="$(CI=false MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/${task}" 2>&1)"; then
+    if output="$(MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/${task}" 2>&1)"; then
       echo "FAIL: ${task} runs without HARDENING_LANGUAGES" >&2
       exit 1
     fi
@@ -893,7 +906,7 @@ test_mise_locked_on_each_step() {
 
 # The projects copy the models: a model that breaks a rule breaks each project.
 test_models_follow_the_workflow_rules() {
-  local models_path="${REPO_PATH}/prompts/align-workflows/models" project_path setting workflows_path
+  local models_path="${REPO_PATH}/prompts/align-workflows/models" project_path workflows_path
   project_path="$(new_project)"
   workflows_path="${project_path}/.github/workflows"
   write_workflow_models "${project_path}"
@@ -903,11 +916,6 @@ test_models_follow_the_workflow_rules() {
   assert_contains "${workflows_path}/release.yml" "mise run generated:hardening:create-tag"
   assert_contains "${workflows_path}/release.yml" "mise run generated:hardening:create-release"
   check_workflows "${project_path}"
-  # gh aw is not in the CI, so nothing compiles the model of the agent here.
-  for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' '  timeout: 1800' \
-    'read the coding rules in'; do
-    assert_contains "${models_path}/dependencies-agent.md" "${setting}"
-  done
   # A project does not include the tasks of Hardening: it runs their copies.
   if grep --fixed-strings --quiet 'mise run hardening:' "${models_path}"/*.md; then
     echo "FAIL: a model runs a task of Hardening" >&2
@@ -1046,7 +1054,7 @@ test_prompt_puts_the_goal_first() {
     assert_contains "${output_path}" "## Goal"
   done
   usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
-  assert_contains "${output_path}" "# Model: the dependency agent"
+  assert_contains "${output_path}" "check-all-jobs:"
   # The prompt holds its rules: it reads nothing of the project.
   usage_name=apply-guidelines-generated usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
   assert_contains "${output_path}" "id: no-else"
@@ -1077,6 +1085,20 @@ test_prompt_starts_claude() {
     echo "FAIL: the prompt is not the first message of an interactive session" >&2
     exit 1
   fi
+}
+
+# The agents of the control tower set MISE_LOCKED, and the lock file of a project does not have the
+# tools of Hardening.
+test_run_task_finds_its_tools_with_the_lock_of_a_project() {
+  local output project_path task_path
+  project_path="$(new_project)"
+  printf '[tools]\njq = "1.8.1"\n' >"${project_path}/mise.toml"
+  touch "${project_path}/mise.lock"
+  task_path="${project_path}/task"
+  printf '%s\n' '#!/usr/bin/env bash' '#MISE tools={yq="4.54.3"}' 'yq --version' >"${task_path}"
+  chmod +x "${task_path}"
+  output="$(MISE_LOCKED=1 run_in "${project_path}" run_task "${project_path}" "${task_path}" 2>&1 || true)"
+  assert_reports "${output}" "version v4.54.3"
 }
 
 test_rust_lints_are_needed() {
@@ -1283,6 +1305,41 @@ test_skip_needs_a_reason() {
 }
 
 # A file with the name of a copy and without the mark belongs to the project.
+# A false gh in the PATH writes its arguments: the test starts no workflow.
+test_start_agents_takes_the_projects_with_agents() {
+  local bin_path config_path output
+  bin_path="$(mktemp --directory "${TESTS_PATH}/bin.XXXXXX")"
+  printf '%s\n' '#!/usr/bin/env bash' 'echo "gh $*"' >"${bin_path}/gh"
+  chmod +x "${bin_path}/gh"
+  config_path="$(new_tower one=/one two=/two)"
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"; then
+    echo "FAIL: start-agents passes with no project" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "No project has agents = true"
+  sed '/^\[repos.two\]$/a agents = true' "${config_path}/repo.toml" >"${config_path}/repo.toml.new"
+  mv "${config_path}/repo.toml.new" "${config_path}/repo.toml"
+  output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"
+  assert_reports "${output}" "gh workflow run apply-guidelines.lock.yml --raw-field project=two"
+  assert_reports "${output}" "gh workflow run update-dependencies.lock.yml --raw-field project=two"
+  if grep --quiet "project=one" <<<"${output}"; then
+    echo "FAIL: start-agents starts a project without agents = true" >&2
+    exit 1
+  fi
+  output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --repo one 2>&1)"
+  assert_reports "${output}" "project=one"
+}
+
+test_start_agents_refuses_hardening() {
+  local config_path output
+  config_path="$(new_tower "hardening=${REPO_PATH}")"
+  if output="$(run_tower "${config_path}" start-agents --repo hardening 2>&1)"; then
+    echo "FAIL: start-agents works on Hardening" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "The agents do not work on hardening"
+}
+
 test_sync_asks_before_it_replaces_a_file() {
   local config_path output project_path rule_path
   project_path="$(new_project)"

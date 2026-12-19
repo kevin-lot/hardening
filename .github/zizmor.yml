@@ -1,0 +1,6 @@
+rules:
+  # gh aw generates these files and their pinned `npm install` of Claude Code.
+  adhoc-packages:
+    ignore:
+      - apply-guidelines.lock.yml
+      - update-dependencies.lock.yml

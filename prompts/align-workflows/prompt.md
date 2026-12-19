@@ -12,10 +12,10 @@ Hardening, which come after this text, and keeps what is its own.
   in the `CLAUDE.md` or in a decision of the project.
 - The other workflows, and the jobs that only this project has, keep their content. Their actions are
   not older than in the models.
+- The project has no agent: no gh aw workflow, and nothing that only serves one.
 - The tasks of the project are in `mise-tasks/local/`, and no task of the project does only the work
   of a task of Hardening.
 - Each call to a task works, in the workflows and in the other files of the project.
-- Each `.lock.yml` file comes from `gh aw compile`, not from an edit.
 - `mise run local:check` passes.
 
 ## How to work
@@ -31,10 +31,6 @@ remove the worktree and its branch.
 
 Ask the user before you remove a job, a permission, a protection or a comment that gives a reason,
 and when you do not find the reason of a difference.
-
-Only a real run shows that the agent works, and it starts from `main`. After the merge, offer to the
-user to start it once: a run costs money. Then read its log: a green run is not enough, the agent
-must wait for the end of each check.
 
 ## Limits
 

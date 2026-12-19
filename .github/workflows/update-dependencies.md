@@ -1,0 +1,67 @@
+---
+# Updates the tools and the dependencies of a project. The workflow control-tower.yml starts it.
+# Compile with `gh aw compile update-dependencies`.
+concurrency:
+  group: update-dependencies-${{ inputs.project }}
+  job-discriminator: ${{ inputs.project }}
+engine:
+  # Claude Code's own flag: the schema has no effort key.
+  args: ["--effort", "low"]
+  id: claude
+  model: claude-sonnet-5-5
+imports:
+  - uses: shared/project-agent.md
+    with:
+      branch: hardening/update-dependencies
+max-turns: 80
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: The name of the project in repo.toml
+        required: true
+        type: string
+permissions:
+  # No checkout of Hardening at the root: project/ would be in it. The repositories are public.
+  contents: none
+run-name: "Update the dependencies: ${{ inputs.project }}"
+safe-outputs:
+  create-pull-request:
+    if-no-changes: ignore
+    preserve-branch-name: true
+    # The Cargo files are the subject of the pull request. The other protected files (.github/,
+    # CLAUDE.md) stay blocked.
+    protected-files:
+      exclude: [Cargo.lock, Cargo.toml]
+      policy: blocked
+    # The branch of a closed pull request is made again from main.
+    recreate-ref: true
+    target-repo: ${{ github.repository_owner }}/${{ inputs.project }}
+    title-prefix: "build(deps): "
+steps:
+  - env:
+      # mise run would install all the tools of Hardening: the prompt needs none.
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    name: Write the prompt in one file
+    run: >-
+      mise --cd hardening run local:hardening:prompt update-dependencies
+      --save-prompt "${GITHUB_WORKSPACE}/prompt.md"
+timeout-minutes: 120
+tools:
+  # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.
+  bash:
+    - "cargo check:*"
+    - "cargo update:*"
+    - "cd project"
+    - "mise install"
+    - "mise latest:*"
+    - "mise lock --platform linux-x64"
+    - "mise run generated:hardening:audit"
+    - "mise run local:check"
+---
+
+# Update the dependencies
+
+Read the whole file `prompt.md`, next to `project/`, and follow it.
+
+Title of the pull request: "update the dependencies".

@@ -55,6 +55,7 @@ languages = ["dart"]
 | `path` | The checkout of the project on this computer. Hardening has no `path`: it is the checkout that runs the task, so a worktree syncs itself. |
 | `languages` | The languages to check. Without this key, Hardening finds them. |
 | `check` | `false` keeps the project out of `local:check-repos`. |
+| `agents` | `true` lets the agents of the control tower open pull requests in the project, each week. |
 
 - `repo.toml` is configuration, not a doc: it names the projects. They are public.
 - The tasks read the two files with yq, which reads TOML.
@@ -85,6 +86,7 @@ All the tasks of Hardening are in `mise-tasks/local/`, and their libraries in
 | `local:list-repos` | It shows each project, its folder and its languages. |
 | `local:check-repos` | It runs `local:hardening:check-code` on each project, or on the projects of `--repo`. |
 | `local:fix-repos` | It runs `local:hardening:fix-code` on the projects of `--repo`, then makes a commit. |
+| `local:start-agents` | It starts the agents on GitHub, on the projects with `agents = true`, or on the projects of `--repo`. |
 | `local:sync-repos` | It writes the copies of Hardening in each project, or in the projects of `--repo`. |
 | `local:hardening:check-code`, `local:hardening:fix-code` | The check and the fix of a project: the copies, the repository, then the task of each language. |
 | `local:hardening:<language>:check-code`, `local:hardening:<language>:fix-code` | The check and the fix of one language. |
@@ -163,6 +165,7 @@ Two folders of Hardening hold only what the sync copies into the projects. A pro
 | Simple | The CI of the project | The native tools: the compiler, the tests, and the linter or the formatter that the project chooses | yes |
 | Strict | The control tower | The tools of Hardening, with its rules, and an agent | no: it opens a pull request |
 
+- The project has no agent: the agents of Hardening work on it.
 - The CI of the project does not need Hardening. A clone of the project alone passes its check.
 - The CI of a project never runs a tool of Hardening: no `order-check`, no shellcheck, shfmt,
   actionlint or zizmor, no check of the copies.
@@ -173,21 +176,28 @@ Two folders of Hardening hold only what the sync copies into the projects. A pro
 
 ### The control tower in the CI of Hardening
 
-A scheduled workflow of Hardening does the strict level on each project of `repo.toml`:
+Each Monday, `control-tower.yml` runs `local:start-agents`. It starts two gh aw workflows for each
+project with `agents = true`. Each one takes the project as an input, so all the projects share it.
 
-1. It checks out the project.
-2. `local:sync-repos` writes the new copies.
-3. `local:fix-repos` applies the fixes of the tools of Hardening.
-4. An agent of gh aw, with the prompt `apply-guidelines-generated`, does what no tool does.
-5. `mise run local:check` of the project must pass. When it fails, the control tower opens no pull
-   request.
-6. It opens a pull request in the project. When its pull request is still open, it updates the same
-   branch.
+| Workflow | What it does | Branch in the project |
+|---|---|---|
+| `apply-guidelines` | The sync, the automatic fixes, then the agent with the prompt `apply-guidelines-generated`. | `hardening/apply-guidelines` |
+| `update-dependencies` | The agent with the prompt `update-dependencies`. | `hardening/update-dependencies` |
 
-- The token can write in each project: `contents: write` and `pull-requests: write`. A GitHub App
-  is preferred to a personal access token: its tokens are short, and each repository gives its
-  access. The user creates it.
-- On this computer, `mise run local:check-repos` and `mise run local:fix-repos` do the same work.
+- `shared/project-agent.md` holds what the two workflows share: the checkouts, the network, the
+  token.
+- Hardening and the project are side by side, in `hardening/` and `project/`. mise reads the files
+  of the parent folders: a project in the folder of Hardening would get its tools and its tasks.
+- The agent runs the commands of the project (`mise run local:check`). It does not know what they
+  do: the project owns them.
+- The job of the agent runs the code of the project, and can only read. Another job opens the pull
+  request, with a token of a GitHub App. The token lasts one hour at most, and works on the project
+  of the run only.
+- Each run starts from `main` and replaces its branch, and the open pull request stays. A commit
+  that a person adds to this branch is lost at the next run.
+- A pull request of the GitHub App starts the CI of the project. One of `GITHUB_TOKEN` waits for an
+  approval.
+- The agent cannot change `.github/` or `CLAUDE.md`: gh aw refuses the pull request.
 
 ### The prompts
 
@@ -197,23 +207,22 @@ A scheduled workflow of Hardening does the strict level on each project of `repo
 
   | Folder | What Claude does |
   |---|---|
-  | `prompts/align-design-and-doc` | It makes `design/` and `doc/` true, then opens a pull request. |
-  | `prompts/align-workflows` | It makes the GitHub Actions workflows follow the models of Hardening, then opens a pull request. |
-  | `prompts-export/apply-guidelines-generated` | It brings the project closer to the rules, then opens a pull request. With another task, it applies the rules only to the code of this task. |
+  | `prompts/align-design-and-doc` | It makes `design/` and `doc/` true. |
+  | `prompts/align-workflows` | It makes the GitHub Actions workflows follow the models of Hardening. |
+  | `prompts/update-dependencies` | It updates the tools and the dependencies. `languages/` has one file for each language. |
+  | `prompts-export/apply-guidelines-generated` | It brings the project closer to the rules. With another task, it applies the rules only to the code of this task. |
 
-- `prompt.md` gives the goal, the result and the limits. It does not give a list of steps: the
-  projects are different, and Claude chooses how to work. The user reviews the pull request.
-- `local:hardening:prompt <name>` joins the `*.md` files of the folder: first the files of the
-  folder, then the files of its subfolders, each level in the order of the names. `rules/` is in
-  the text: a prompt reads nothing of the project, the same for each prompt.
-- The copies of `rules/` in `.claude/rules/apply-guidelines-generated/` are only for the context of
-  Claude Code in the project. No prompt reads them.
-  - `--model <model>`: an interactive session of Claude, that starts with the prompt. Outside a
-    terminal, the task fails: Claude does not ask to trust the folder there.
-  - `--save-prompt <file>`: the task writes the prompt to the file, and does not run Claude. In a
-    gh aw workflow, the workflow gives the model.
-  - `--model` and `--save-prompt` exclude each other, and one of them is required: without
-    `--model`, Claude takes the model of the settings of each person.
+- `prompt.md` gives the goal, the result and the limits. It gives steps only where the order counts,
+  as in an update: the projects are different, and Claude chooses how to work.
+- `local:hardening:prompt <name>` joins the `*.md` files of the folder in one text: first the files
+  of the folder, then the files of its subfolders, each level in the order of the names.
+  - `--model <model>` starts an interactive session of Claude with the text. Outside a terminal, the
+    task fails: Claude does not ask to trust the folder there.
+  - `--save-prompt <file>` writes the text to the file, and does not run Claude.
+  - One of the two is required, and they exclude each other.
+- A gh aw workflow runs the task with `--save-prompt` just before the agent, and tells the agent to
+  read the file. One read gives all the rules, and a change of a rule needs no `gh aw compile`.
+- The copies of the rules in a project are only for the sessions of Claude Code in this project.
 
 ### The plugin of Dart
 
@@ -249,12 +258,21 @@ write the plugin only while they run:
   tasks.
 - `exported` in place of `generated`: the mark of a copy already says `GENERATED`, and the sync
   changes the files, it does not only copy them.
+- An agent in each project: five copies of the same workflow to keep in step, and a secret in each
+  project.
+- One workflow in Hardening for each project: the same copies, in one place.
+- The import of the prompt by gh aw (`imports:`, `{{#runtime-import}}`): it reads only `.github/` and
+  `.agents/`, takes no folder, and refuses the `${{ }}` of the examples of the rules.
+- A personal access token: it lasts for months, and the same token writes in all the projects.
 - YAML for the list of the projects: it has traps (`no` and `on` are booleans), and the projects
   already use TOML for mise and Cargo.
 
 ## Consequences
 
-- To add a project, add its URL to `repo.toml`, and its `path` to `repo.local.toml`.
+- To add a project, add its URL to `repo.toml`, and its `path` to `repo.local.toml`. For the agents,
+  add `agents = true`, and install the GitHub App on the project.
+- A project of a new language needs a file in `prompts/update-dependencies/languages/`, its commands
+  and its hosts in the workflows, and its build files in `protected-files`.
 - A stricter rule runs on all the projects with `mise run local:check-repos`, before its merge.
 - A new task to copy into the projects goes in `mise-tasks-export/generated/hardening/`, and its
   library in `mise-tasks-export/generated/lib/`.

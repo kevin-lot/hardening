@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+#MISE description="Start the agents of the control tower on the projects with agents = true, or on those of --repo"
+set -o errexit -o nounset -o pipefail
+
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/repos.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
+
+# The gh aw workflows that take a project. Each one opens its own pull request.
+readonly AGENT_WORKFLOWS=(apply-guidelines update-dependencies)
+
+# The projects with agents = true, one on each line.
+agent_names() {
+  repos_config '.repos // {} | to_entries | .[] | select(.value.agents == true) | .key' | LC_ALL=C sort
+}
+
+main() {
+  local found name workflow
+  local -a names=()
+  while (($# > 0)); do
+    case "$1" in
+    --repo)
+      require_repo "${2:-}"
+      names+=("$2")
+      shift 2
+      ;;
+    *) fail "Unknown argument $1. Give --repo <name>, or nothing for the projects with agents = true." ;;
+    esac
+  done
+  if ((${#names[@]} == 0)); then
+    found="$(agent_names)"
+    if [[ -z "${found}" ]]; then
+      fail "No project has agents = true in ${REPOS_CONFIG_PATH}/repo.toml."
+    fi
+    mapfile -t names <<<"${found}"
+  fi
+  for name in "${names[@]}"; do
+    # An agent works in a checkout next to Hardening: it cannot be Hardening itself.
+    if [[ "${name}" == "${HARDENING_REPO}" ]]; then
+      fail "The agents do not work on ${HARDENING_REPO}."
+    fi
+    for workflow in "${AGENT_WORKFLOWS[@]}"; do
+      echo "hardening: ${name}: start ${workflow}"
+      (cd "${HARDENING_PATH}" && gh workflow run "${workflow}.lock.yml" --raw-field "project=${name}")
+    done
+  done
+}
+
+main "$@"

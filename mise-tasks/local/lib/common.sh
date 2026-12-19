@@ -73,7 +73,7 @@ require_languages() {
   fail "HARDENING_LANGUAGES is not set. Run the task on a project from Hardening: mise run local:check-repos or local:fix-repos."
 }
 
-# Stops in the CI: the task changes files, and only a person runs it.
+# Stops in the CI: only a person runs the task.
 require_local() {
   if [[ "${CI:-}" != "true" ]]; then
     return
@@ -96,7 +96,9 @@ run_task() {
   local -a tools=()
   shift 2
   read -r -a tools <<<"$(task_tools "${task_path}")"
-  MISE_PROJECT_ROOT="${project_path}" mise --cd "${project_path}" exec "${tools[@]}" -- "${task_path}" "$@"
+  # The lock file of the project does not have the tools of Hardening: with MISE_LOCKED, mise does not
+  # find them. The header gives their exact versions.
+  MISE_LOCKED=0 MISE_PROJECT_ROOT="${project_path}" mise --cd "${project_path}" exec "${tools[@]}" -- "${task_path}" "$@"
 }
 
 # The tools of the #MISE tools= header of a task, as tool@version.

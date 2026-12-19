@@ -31,7 +31,6 @@ sync_folder() {
 main() {
   local all_names checkout_path force="" folder_path="" name
   local -a names=()
-  require_local
   while (($# > 0)); do
     case "$1" in
     --force)

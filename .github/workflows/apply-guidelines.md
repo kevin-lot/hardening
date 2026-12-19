@@ -1,0 +1,74 @@
+---
+# Brings a project closer to the rules of Hardening: the sync, the automatic fixes, then the agent.
+# The workflow control-tower.yml starts it. Compile with `gh aw compile apply-guidelines`.
+concurrency:
+  group: apply-guidelines-${{ inputs.project }}
+  job-discriminator: ${{ inputs.project }}
+engine:
+  id: claude
+  model: claude-opus-5-5
+imports:
+  - uses: shared/project-agent.md
+    with:
+      branch: hardening/apply-guidelines
+max-turns: 150
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: The name of the project in repo.toml
+        required: true
+        type: string
+permissions:
+  # No checkout of Hardening at the root: project/ would be in it. The repositories are public.
+  contents: none
+run-name: "Apply the guidelines: ${{ inputs.project }}"
+safe-outputs:
+  create-pull-request:
+    if-no-changes: ignore
+    preserve-branch-name: true
+    # The sync writes the rules in .claude/. The Cargo files follow a rule too. The other protected
+    # files (.github/, CLAUDE.md) stay blocked.
+    protected-files:
+      exclude: [.claude/, Cargo.lock, Cargo.toml]
+      policy: blocked
+    # The branch of a closed pull request is made again from main.
+    recreate-ref: true
+    target-repo: ${{ github.repository_owner }}/${{ inputs.project }}
+    title-prefix: "style: "
+steps:
+  - env:
+      PROJECT: ${{ inputs.project }}
+    name: Sync and fix the project
+    run: |
+      mise --cd hardening install
+      printf '[repos.%s]\npath = "%s"\n' "${PROJECT}" "${GITHUB_WORKSPACE}/project" >hardening/repo.local.toml
+      mise --cd hardening run local:sync-repos --repo "${PROJECT}"
+      git -C project add --all
+      if ! git -C project diff --cached --quiet; then
+        git -C project commit --message="build: sync the copies of Hardening" --quiet
+      fi
+      mise --cd hardening run local:fix-repos --repo "${PROJECT}"
+  - name: Write the prompt in one file
+    run: >-
+      mise --cd hardening run local:hardening:prompt apply-guidelines-generated
+      --save-prompt "${GITHUB_WORKSPACE}/prompt.md"
+timeout-minutes: 120
+tools:
+  # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.
+  bash:
+    - "cd project"
+    - "mise --cd ../hardening run local:check-repos:*"
+    - "mise run local:check"
+---
+
+# Apply the guidelines
+
+Read the whole file `prompt.md`, next to `project/`, and follow it. You have no other task.
+
+- The copies of the rules are up to date, and the automatic fixes are done: their commits are on the
+  branch.
+- `mise --cd ../hardening run local:check-repos --repo ${{ inputs.project }}` checks the rules that a
+  tool can check. `mise run local:check` runs the checks and the tests of the project.
+- Make one commit for each rule, in the Conventional Commits format.
+- Title of the pull request: "apply the rules of Hardening".
