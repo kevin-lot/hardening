@@ -25,6 +25,7 @@ permissions:
 run-name: "Apply the guidelines: ${{ inputs.project }}"
 safe-outputs:
   create-pull-request:
+    fallback-as-issue: false
     if-no-changes: ignore
     preserve-branch-name: true
     # The sync writes the rules in .claude/. The Cargo files follow a rule too. The other protected

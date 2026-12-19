@@ -27,6 +27,7 @@ permissions:
 run-name: "Update the dependencies: ${{ inputs.project }}"
 safe-outputs:
   create-pull-request:
+    fallback-as-issue: false
     if-no-changes: ignore
     preserve-branch-name: true
     # The Cargo files are the subject of the pull request. The other protected files (.github/,

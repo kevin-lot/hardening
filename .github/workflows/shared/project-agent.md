@@ -36,11 +36,21 @@ network:
     - github
     - rust
 safe-outputs:
+  # No report in an issue: the token is for the project, not for Hardening. A failed run is red.
   github-app:
     client-id: ${{ vars.CONTROL_TOWER_CLIENT_ID }}
     owner: ${{ github.repository_owner }}
     private-key: ${{ secrets.CONTROL_TOWER_PRIVATE_KEY }}
     repositories: ["${{ inputs.project }}"]
+  missing-data:
+    create-issue: false
+  missing-tool:
+    create-issue: false
+  noop:
+    report-as-issue: false
+  report-failure-as-issue: false
+  report-incomplete:
+    create-issue: false
 steps:
   # The action exports the tools of its folder: the agent gets those of the project.
   - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
