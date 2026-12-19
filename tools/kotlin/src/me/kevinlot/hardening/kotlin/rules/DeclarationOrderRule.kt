@@ -32,8 +32,8 @@ private const val CLASS_ORDER = "properties, constructors, functions, companion 
 private const val FILE_ORDER = "properties, type aliases, functions, classes with their extensions, other extensions"
 
 /**
- * Checks the rule prompts/apply-guidelines/rules/order-kotlin.md for the declarations of a file and of a class. The functions keep their
- * order here: [SortedFunctionsRule] sorts them.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/order-kotlin.md for the declarations of a file and of a class. The
+ * functions keep their order here: [SortedFunctionsRule] sorts them.
  */
 // hardening-rule: order-kotlin
 class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {

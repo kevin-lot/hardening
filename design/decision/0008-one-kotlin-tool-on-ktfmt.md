@@ -4,8 +4,8 @@
 
 ## Context
 
-Decision 0007 put the Kotlin rules of Hardening in a plugin of detekt, with the format rules of
-detekt and a managed file `detekt-hardening.yml` in each project. This had problems:
+Before this decision, the Kotlin rules of Hardening were a plugin of detekt, with the format rules
+of detekt and a managed file `detekt-hardening.yml` in each project. This had problems:
 
 - Two tools in one: the format rules of detekt (a format engine that corrects the code) and the
   rules of Hardening. They do not agree: the plugin replaced 6 format rules, and the managed file
@@ -78,7 +78,7 @@ The tool ran on a copy of a project of 389 Kotlin files.
 
 ## Other options
 
-- detekt with its format rules, as decision 0007: two tools in one, a file of Hardening in each
+- detekt with its format rules, as before: two tools in one, a file of Hardening in each
   project, and the choices of the author stay.
 - ktlint with a rule set of Hardening: the same engine as the format rules of detekt, so the same
   problems, and it needs a compiled rule set too.
@@ -90,8 +90,9 @@ The tool ran on a copy of a project of 389 Kotlin files.
 
 ## Consequences
 
-- `hardening:check-code` and `hardening:fix-code` run `jbang hardening-kotlin.kt check` and `fix`
-  on the Kotlin files of the project. The project needs Java and jbang, in the tools of the task.
+- `local:hardening:kotlin:check-code` and `local:hardening:kotlin:fix-code` run
+  `jbang hardening-kotlin.kt check` and `fix` on the Kotlin files of the project. The project needs
+  no Java and no jbang: the tools of the task give them.
 - A Kotlin project holds no file of Hardening for Kotlin. It can remove `detekt-hardening.yml`.
 - The layout of a Kotlin project changes once: the layout of ktfmt replaces the layout of detekt.
 - A jbang script keeps its layout: ktfmt puts a space after the `//` of its directives, and jbang

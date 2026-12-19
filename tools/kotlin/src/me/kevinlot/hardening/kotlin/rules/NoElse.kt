@@ -22,7 +22,7 @@ import org.jetbrains.kotlin.psi.KtWhenEntry
 
 /**
  * No `else` after an `if` statement (rule no-else). The fix removes it when the `if` branch leaves (`return`, `continue`, `break`,
- * `throw`). An `if` whose value is used keeps its `else`. Checks the rule prompts/apply-guidelines/rules/no-else.md.
+ * `throw`). An `if` whose value is used keeps its `else`. Checks the rule prompts-export/apply-guidelines-generated/rules/no-else.md.
  */
 // hardening-rule: no-else
 class NoElse : KtTreeVisitorVoid() {

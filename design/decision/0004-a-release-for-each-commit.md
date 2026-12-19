@@ -19,8 +19,8 @@ compiles, signs and publishes. A computer makes no release.
 
 ### The version
 
-`hardening:create-tag` reads the Conventional Commits since the last release tag. The highest level
-wins:
+`generated:hardening:create-tag` reads the Conventional Commits since the last release tag. The
+highest level wins:
 
 | Commit | Level |
 |---|---|
@@ -34,6 +34,9 @@ wins:
 - The first tag is put by hand: it gives the start of the versions.
 - A commit that has a release tag keeps it: a build that runs again makes the same version.
 - A commit that is older than the last release tag gets no tag: a release never goes back.
+- Only this task chooses the tag. `release.yml` gives its outputs to the other jobs: the version to
+  `local:package` in `RELEASE_VERSION`, and the tag to `generated:hardening:create-release`. No
+  other task looks for the tag: two searches can give two versions.
 
 ### One workflow
 
@@ -43,12 +46,12 @@ workflow, so one workflow does all. Its group has `queue: max`: two close merges
 
 ### The commands
 
-- `hardening:<task>` comes from Hardening and is the same in each project: `audit`, `check-code`,
-  `create-tag`, `create-release`.
+- `generated:hardening:<task>` is a copy of a task of Hardening, the same in each project: `audit`,
+  `create-tag`, `create-release` (decision 0006).
 - `local:<task>` comes from the project: `check`, `package` and its other tasks. The rule
   `project-tasks` checks their place, `mise-tasks/local/`.
-- `local:package` writes the files of the release in `dist/`, and `hardening:create-release` takes
-  all of them.
+- `local:package` writes the files of the release in `dist/`, and
+  `generated:hardening:create-release` takes all of them.
 - The keys, GitHub Pages and the tests on more than one system stay in the workflow of the project.
 
 ## Other options
@@ -71,5 +74,5 @@ workflow, so one workflow does all. Its group has `queue: max`: two close merges
 - A `feat:` that the same pull request removes still gives a minor version.
 - The ruleset of the tags `v*` must permit the creation. The docs of GitHub do not tell if the token
   of a workflow can be in its bypass list, and we did not test it.
-- actionlint 1.7.12 does not know the key `queue`. `hardening:check-code` runs actionlint with
-  `-ignore` for this key only.
+- actionlint 1.7.12 does not know the key `queue`. `local:hardening:check-code` runs actionlint
+  with `-ignore` for this key only.

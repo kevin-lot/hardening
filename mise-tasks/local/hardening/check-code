@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 #MISE description="Check the managed files, the files of the control tower and the repository with the rules of Hardening, then each language of the project"
 #MISE tools={actionlint="1.7.12", shellcheck="0.11.0", shfmt="3.15.0", yq="4.54.3", zizmor="1.33.1"}
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
-# shellcheck source=mise-tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
-# shellcheck source=mise-tasks/lib/dart.sh
-source "${HARDENING_PATH}/mise-tasks/lib/dart.sh"
-# shellcheck source=mise-tasks/lib/github-actions.sh
-source "${HARDENING_PATH}/mise-tasks/lib/github-actions.sh"
-# shellcheck source=mise-tasks/lib/gradle.sh
-source "${HARDENING_PATH}/mise-tasks/lib/gradle.sh"
-# shellcheck source=mise-tasks/lib/mise.sh
-source "${HARDENING_PATH}/mise-tasks/lib/mise.sh"
-# shellcheck source=mise-tasks/lib/rules.sh
-source "${HARDENING_PATH}/mise-tasks/lib/rules.sh"
-# shellcheck source=mise-tasks/lib/shell.sh
-source "${HARDENING_PATH}/mise-tasks/lib/shell.sh"
-# shellcheck source=mise-tasks/lib/sync.sh
-source "${HARDENING_PATH}/mise-tasks/lib/sync.sh"
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/dart.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/dart.sh"
+# shellcheck source=mise-tasks/local/lib/github-actions.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/github-actions.sh"
+# shellcheck source=mise-tasks/local/lib/gradle.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/gradle.sh"
+# shellcheck source=mise-tasks/local/lib/mise.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/mise.sh"
+# shellcheck source=mise-tasks/local/lib/rules.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/rules.sh"
+# shellcheck source=mise-tasks/local/lib/shell.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/shell.sh"
+# shellcheck source=mise-tasks/local/lib/sync.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/sync.sh"
 
 # The check of each language is a task of its own folder, mise-tasks/local/hardening/<language>/:
 # run_task installs its tools only when it runs.

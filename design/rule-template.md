@@ -1,7 +1,8 @@
 ---
 # The name of the file, without `.md`. Use lowercase words and hyphens.
 id: rule-id
-# SECURITY, HARD_STYLE or SOFT_STYLE. hardening.md, in this folder, tells what each level means.
+# SECURITY, HARD_STYLE or SOFT_STYLE. level_text, in mise-tasks/local/lib/sync.sh, tells what each
+# level means, and writes it in each copy of the rule.
 level: HARD_STYLE
 # The languages that the rule applies to. Use `repository` for a rule of
 # the repository, for example a rule of the CI.

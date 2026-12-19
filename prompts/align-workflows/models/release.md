@@ -56,7 +56,7 @@ jobs:
           MISE_TASK_RUN_AUTO_INSTALL: false
         id: tag
         name: Create the tag
-        run: mise run local:hardening:create-tag
+        run: mise run generated:hardening:create-tag
     timeout-minutes: 5
 
   # The same checks and packages as in the pull request, on the tagged commit.
@@ -64,16 +64,18 @@ jobs:
     needs: create-tag
     # actionlint does not know the form `$/` yet, and this call is always in this repository.
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+    # Only create-tag chooses the version: the packages get it from here.
+    with:
+      version: ${{ needs.create-tag.outputs.version }}
 
   create-release:
-    needs: ci
+    needs: [ci, create-tag]
     permissions:
       contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
@@ -87,8 +89,9 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           MISE_TASK_RUN_AUTO_INSTALL: false
+          TAG: ${{ needs.create-tag.outputs.tag }}
         name: Create the release
-        run: mise run local:hardening:create-release
+        run: mise run generated:hardening:create-release "${TAG}"
     timeout-minutes: 10
 ```
 
@@ -96,8 +99,10 @@ jobs:
 
 - The top of the file: the trigger, `concurrency` with its queue, `MISE_LOCKED` and `permissions`.
 - The jobs `create-tag`, `ci` and `create-release`, with these names.
-- The release has all the files of the artifacts `dist-*`. `local:hardening:create-release` writes its
-  notes and chooses the latest release.
+- Only `create-tag` chooses the tag. `ci` gets its `version`, and `create-release` gets its `tag`:
+  no other task looks for the tag again.
+- The release has all the files of the artifacts `dist-*`. `generated:hardening:create-release`
+  writes its notes and chooses the latest release.
 
 ## Different in each project
 
@@ -111,13 +116,12 @@ jobs:
        # actionlint does not know the form `$/` yet, and this call is always in this repository.
   -    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
   +    uses: ./.github/workflows/ci.yml # zizmor: ignore[secrets-inherit,self-repository]
-  +    with:
+       with:
   +      release: true
+         version: ${{ needs.create-tag.outputs.version }}
   ```
 - The jobs that publish somewhere else, for example on GitHub Pages: they come after
   `create-release`.
-- `create-tag` has two outputs, `tag` and `version`, for the jobs that need them. A task of the
-  project reads the version from the tag of the commit.
 
 ## Before the first release
 

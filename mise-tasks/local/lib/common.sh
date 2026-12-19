@@ -1,0 +1,128 @@
+# The code that more than one subject uses. Each task of mise-tasks sources this file first, then
+# the files of mise-tasks/local/lib that it needs. They are not executable: mise shows no task for
+# them.
+# shellcheck shell=bash
+
+readonly BEGIN_MARK=">>> hardening"
+readonly END_MARK="<<< hardening"
+# The real folder of Hardening: the parent of mise-tasks/local/lib.
+HARDENING_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+readonly HARDENING_PATH
+# PROJECT_PATH and fail: the copied tasks need them too.
+# shellcheck source=mise-tasks-export/generated/lib/base.sh
+source "${HARDENING_PATH}/mise-tasks-export/generated/lib/base.sh"
+# A mark line: a comment of the format around the mark, with any indent.
+readonly BEGIN_REGEX="^[[:space:]]*(#|<!--) ${BEGIN_MARK}( -->)?[[:space:]]*\$"
+# dart.sh and kotlin.sh use it.
+# shellcheck disable=SC2034
+readonly END_REGEX="^[[:space:]]*(#|<!--) ${END_MARK}( -->)?[[:space:]]*\$"
+
+# Whether the file has a managed block.
+has_block() {
+  grep --extended-regexp --quiet -- "${BEGIN_REGEX}" "$1" 2>/dev/null
+}
+
+# Whether the language is in the languages of the project.
+has_language() {
+  in_list "$1" "$(languages)"
+}
+
+in_list() {
+  local item
+  for item in $2; do
+    if [[ "${item}" == "$1" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Whether a tool wrote the file: a mark in its first 10 lines, as the
+# rules of the tools find it. Not a pipe: grep stops at the mark, and pipefail
+# would give the SIGPIPE of head when the 10 lines are long.
+is_generated() {
+  grep --extended-regexp --quiet '(//|#).*(GENERATED|DO NOT (EDIT|MODIFY))' <(head --lines=10 "$1")
+}
+
+# Whether HARDENING_SKIP, in the [env] of mise.toml, has the rule. The
+# file is read, not the environment.
+is_skipped() {
+  in_list "$1" "$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true)"
+}
+
+# The languages of the project: the tasks of the control tower give them in HARDENING_LANGUAGES.
+# Without it, the project has no language.
+languages() {
+  echo "${HARDENING_LANGUAGES:-}"
+}
+
+# Gives a file the content of a temporary file, and removes this one. The file
+# keeps its mode: mktemp makes a file that only its owner can read.
+replace_content() {
+  local file_path="$1" tmp_path="$2"
+  cat "${tmp_path}" >"${file_path}"
+  rm -f "${tmp_path}"
+}
+
+# Stops when the languages of the project are not known: the tasks of the control tower give them in
+# HARDENING_LANGUAGES, also when it is empty.
+require_languages() {
+  if [[ -n "${HARDENING_LANGUAGES+set}" ]]; then
+    return
+  fi
+  fail "HARDENING_LANGUAGES is not set. Run the task on a project from Hardening: mise run local:check-repos or local:fix-repos."
+}
+
+# Stops in the CI: the task changes files, and only a person runs it.
+require_local() {
+  if [[ "${CI:-}" != "true" ]]; then
+    return
+  fi
+  fail "This task runs only on a computer, not in the CI."
+}
+
+# Runs a task of a language from its file, in the folder of the project. The files are the files to
+# fix, when there are some.
+run_language_task() {
+  local language="$1" task="$2"
+  shift 2
+  run_task "${PROJECT_PATH}" "${HARDENING_PATH}/mise-tasks/local/hardening/${language}/${task}" "$@"
+}
+
+# Runs a task of Hardening from its file in the folder of a project, with the tools of its
+# #MISE tools= header and the tools of the project. The project does not need to include its folder.
+run_task() {
+  local project_path="$1" task_path="$2"
+  local -a tools=()
+  shift 2
+  read -r -a tools <<<"$(task_tools "${task_path}")"
+  MISE_PROJECT_ROOT="${project_path}" mise --cd "${project_path}" exec "${tools[@]}" -- "${task_path}" "$@"
+}
+
+# The tools of the #MISE tools= header of a task, as tool@version.
+task_tools() {
+  sed --quiet 's/^#MISE tools={\(.*\)}$/\1/p' "$1" \
+    | grep --extended-regexp --only-matching '[a-z0-9_-]+="[^"]*"' \
+    | sed 's/="/@/; s/"$//' | paste --delimiters=' ' --serial
+}
+
+# The workflows in git. The names end with a NUL.
+workflow_files() {
+  git -C "${PROJECT_PATH}" ls-files -z -- '.github/workflows/*.yml' '.github/workflows/*.yaml'
+}
+
+# The file to change for a workflow file: itself, or the source of a gh aw
+# lock file. Nothing for another generated file. The source must be in git,
+# as in the CI.
+workflow_source() {
+  local file="$1"
+  local source="${file%.lock.yml}.md"
+  if [[ "${file}" == *.lock.yml ]] \
+    && git -C "${PROJECT_PATH}" ls-files --error-unmatch -- ":(literal)${source}" >/dev/null 2>&1; then
+    echo "${source}"
+    return
+  fi
+  if ! is_generated "${PROJECT_PATH}/${file}"; then
+    echo "${file}"
+  fi
+}

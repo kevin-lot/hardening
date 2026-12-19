@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #MISE description="Show each project of repo.toml, its folder and its languages"
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
-# shellcheck source=mise-tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
-# shellcheck source=mise-tasks/lib/repos.sh
-source "${HARDENING_PATH}/mise-tasks/lib/repos.sh"
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/repos.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
 
 # One line of the table: the name, the folder and the languages. A project that is not on this
 # computer yet gets its languages at its first check.
@@ -30,7 +30,7 @@ main() {
     for name in ${names}; do
       repo_line "${name}"
     done
-  } | column --table --separator $'\t'
+  } | column --separator $'\t' --table
 }
 
 main "$@"

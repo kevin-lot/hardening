@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #MISE description="Check each project of repo.toml with the rules of Hardening, or the projects of --repo"
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
-# shellcheck source=mise-tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
-# shellcheck source=mise-tasks/lib/repos.sh
-source "${HARDENING_PATH}/mise-tasks/lib/repos.sh"
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/repos.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
 
 # Checks a project in its folder. It runs in a subshell of an if, where set -e does not stop it:
 # each step stops it with its status. mise trusts the configuration of a clone of the cache for

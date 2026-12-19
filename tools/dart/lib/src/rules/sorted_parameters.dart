@@ -1,5 +1,5 @@
-/// Checks the rule prompts/apply-guidelines/rules/order-dart.md of Hardening for named
-/// parameters.
+/// Checks the rule prompts-export/apply-guidelines-generated/rules/order-dart.md of Hardening for
+/// named parameters.
 library;
 
 import 'package:analyzer/analysis_rule/analysis_rule.dart';

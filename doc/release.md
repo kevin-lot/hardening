@@ -5,8 +5,8 @@ model is `prompts/align-workflows/models/release.md`.
 
 ## The version
 
-`local:hardening:create-tag` reads the Conventional Commits since the last tag: the title of each squash
-commit, and the commits that its body lists. The highest level wins.
+`generated:hardening:create-tag` reads the Conventional Commits since the last tag: the title of
+each squash commit, and the commits that its body lists. The highest level wins.
 
 | Commit | `v1.2.3` becomes |
 |---|---|
@@ -14,10 +14,15 @@ commit, and the commits that its body lists. The highest level wins.
 | `feat: …` | `v1.3.0` |
 | all the others, for example `fix: …` or `docs: …` | `v1.2.4` |
 
+Only this task chooses the tag. `release.yml` gives the version to `local:package` in
+`RELEASE_VERSION`, and the tag to `generated:hardening:create-release`. In a pull request,
+`RELEASE_VERSION` is empty.
+
 ## The files
 
 `local:package`, a task of the project, writes the files in `dist/`.
-`local:hardening:create-release` puts all of them in the release. It fails when `dist/` is empty.
+`generated:hardening:create-release` puts all of them in the release. It fails when `dist/` is
+empty, or when the tag does not name the commit of the build.
 
 ## The first release
 

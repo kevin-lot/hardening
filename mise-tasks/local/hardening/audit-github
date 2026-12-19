@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #MISE description="Read the GitHub settings of the repository. It changes nothing."
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
-# shellcheck source=mise-tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
-# shellcheck source=mise-tasks/lib/github-actions.sh
-source "${HARDENING_PATH}/mise-tasks/lib/github-actions.sh"
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/github-actions.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/github-actions.sh"
 
 # Global: the findings of the audit, one on each line. Each check adds to it.
 findings=""
@@ -37,7 +37,7 @@ main() {
     echo "hardening: ${repo}: the GitHub settings are hardened."
     return
   fi
-  fail "${repo}: change these settings in GitHub (prompts/apply-guidelines/rules/github-settings.md):"$'\n'"${findings}"
+  fail "${repo}: change these settings in GitHub (prompts-export/apply-guidelines-generated/rules/github-settings.md):"$'\n'"${findings}"
 }
 
 main "$@"

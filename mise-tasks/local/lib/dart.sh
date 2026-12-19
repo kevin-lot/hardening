@@ -1,0 +1,87 @@
+# The plugin of Dart in analysis_options.yaml, only while a task runs.
+# A task sources it after common.sh.
+# shellcheck shell=bash
+
+# The known error of check_dart_canary: the analyzer needs it in the project.
+readonly DART_CANARY_PATH="${PROJECT_PATH}/hardening_canary_$$.dart"
+readonly DART_OPTIONS_PATH="${PROJECT_PATH}/analysis_options.yaml"
+
+# Adds the Dart plugin to analysis_options.yaml, only while a task runs:
+# remove_dart_block removes it. Without a plugins key, the block has this key.
+add_dart_block() {
+  local tmp_path
+  tmp_path="$(mktemp)"
+  touch "${DART_OPTIONS_PATH}"
+  BLOCK="$(dart_block)" awk -v begin="${BEGIN_MARK}" -v end="${END_MARK}" '
+    { print }
+    !done && /^plugins:[[:space:]]*(#.*)?$/ { print_block("  "); done = 1 }
+    END { if (!done) print_block("") }
+    function print_block(indent) {
+      print indent "# " begin
+      if (indent == "") print "plugins:"
+      print ENVIRON["BLOCK"]
+      print indent "# " end
+    }
+  ' "${DART_OPTIONS_PATH}" >"${tmp_path}"
+  replace_content "${DART_OPTIONS_PATH}" "${tmp_path}"
+}
+
+# Fails when analysis_options.yaml has a block of Hardening: a task that
+# stopped left it, or an old version wrote it. It must not go into a commit.
+check_dart_block_removed() {
+  if ! has_block "${DART_OPTIONS_PATH}"; then
+    return
+  fi
+  fail "analysis_options.yaml has a block of Hardening. Remove the lines from \"${BEGIN_MARK}\" to \"${END_MARK}\": a task writes them only while it runs."
+}
+
+# Fails when the Dart plugin does not find a known error.
+check_dart_canary() {
+  local output
+  printf '%s\n' 'void f(bool a) {' '  if (a) {' '    return;' '  } else {' \
+    '    f(a);' '  }' '}' >"${DART_CANARY_PATH}"
+  output="$(dart analyze --format=machine "${DART_CANARY_PATH}" 2>&1 || true)"
+  rm -f "${DART_CANARY_PATH}"
+  if grep --quiet 'NO_ELSE' <<<"${output}"; then
+    return
+  fi
+  fail "The Dart plugin of Hardening does not run: ${HARDENING_PATH}/tools/dart."
+}
+
+# The Dart plugin in the clone, with all its rules on.
+dart_block() {
+  local rule
+  printf '%s\n' "  hardening:" "    path: ${HARDENING_PATH}/tools/dart" "    diagnostics:"
+  for rule in $(dart_rules); do
+    printf '      %s: true\n' "${rule}"
+  done
+}
+
+# The ids of the rules of the Dart plugin: one file in rules/ for each.
+dart_rules() {
+  local rule_path
+  for rule_path in "${HARDENING_PATH}"/tools/dart/lib/src/rules/*.dart; do
+    basename "${rule_path}" .dart
+  done
+}
+
+# Removes the block that add_dart_block added, and the file when it has no
+# other line.
+remove_dart_block() {
+  local tmp_path
+  tmp_path="$(mktemp)"
+  awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
+    $0 ~ begin { skip = 1 }
+    !skip { print }
+    $0 ~ end { skip = 0 }
+  ' "${DART_OPTIONS_PATH}" >"${tmp_path}"
+  replace_content "${DART_OPTIONS_PATH}" "${tmp_path}"
+  if [[ ! -s "${DART_OPTIONS_PATH}" ]]; then
+    rm -f "${DART_OPTIONS_PATH}"
+  fi
+}
+
+# Whether the Dart package at the root of the project uses Flutter.
+uses_flutter() {
+  grep --extended-regexp --quiet '^[[:space:]]+sdk:[[:space:]]*flutter' "${PROJECT_PATH}/pubspec.yaml" 2>/dev/null
+}

@@ -1,28 +1,30 @@
 #!/usr/bin/env bash
 #MISE description="Write the rules and the tasks of Hardening in each project of repo.toml, in the projects of --repo, or in the checkout of --path"
 #MISE raw=true
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
-# shellcheck source=mise-tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
-# shellcheck source=mise-tasks/lib/repos.sh
-source "${HARDENING_PATH}/mise-tasks/lib/repos.sh"
-# shellcheck source=mise-tasks/lib/sync.sh
-source "${HARDENING_PATH}/mise-tasks/lib/sync.sh"
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/repos.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
+# shellcheck source=mise-tasks/local/lib/sync.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/sync.sh"
 
 # Writes the files of Hardening in a checkout. The user reviews them, then commits them.
+# Another checkout of Hardening can have other rules: its copies and its tool index come from it.
+# An old branch of Hardening can have another layout, so the name of the project counts too.
 sync_folder() {
-  local folder_path="$2" force="$3" languages name="$1" own=""
-  languages="$(project_languages "${name}" "${folder_path}")"
-  if is_hardening "${folder_path}"; then
-    own=1
+  local folder_path="$2" force="$3" languages name="$1"
+  if { [[ "${name}" == "${HARDENING_REPO}" ]] || is_hardening "${folder_path}"; } \
+    && [[ "$(realpath "${folder_path}")" != "$(realpath "${HARDENING_PATH}")" ]]; then
+    fail "${folder_path} is another checkout of Hardening. In this checkout, run mise run local:sync-repos --repo hardening."
   fi
-  HARDENING_LANGUAGES="${languages}" write_synced_files "${folder_path}" "${force}" "${own}"
+  languages="$(project_languages "${name}" "${folder_path}")"
+  HARDENING_LANGUAGES="${languages}" write_synced_files "${folder_path}" "${force}"
   # The tool index reads the sources of the rules and the tools, not their copies.
-  if [[ -n "${own}" ]]; then
+  if is_hardening "${folder_path}"; then
     write_tool_index "${folder_path}"
   fi
-  write_local_settings "${folder_path}"
   echo "hardening: ${name:-${folder_path##*/}}: the files of Hardening are in ${folder_path} (languages: ${languages:-none}). Review them, then commit them."
 }
 

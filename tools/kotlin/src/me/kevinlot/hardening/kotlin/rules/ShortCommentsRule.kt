@@ -31,7 +31,7 @@ fun countedLines(block: List<PsiComment>): Int {
     return count
 }
 
-/** Checks the rule prompts/apply-guidelines/rules/short-comments.md of Hardening. Code blocks do not count. */
+/** Checks the rule prompts-export/apply-guidelines-generated/rules/short-comments.md of Hardening. Code blocks do not count. */
 // hardening-rule: short-comments
 class ShortCommentsRule : HardeningRule(id = "hardening:short-comments") {
     override fun before(node: ASTNode, emit: Emit) {

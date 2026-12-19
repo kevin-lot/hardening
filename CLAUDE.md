@@ -1,19 +1,22 @@
 # Hardening
 
 The design docs are listed in `design/INDEX.md`. Read the decisions there before you change the
-managed blocks or the prompts, and the roadmap before you add a tool rule.
+sync, the copies or the prompts, and the roadmap before you add a tool rule.
 
-- A new rule is a new file in `prompts/apply-guidelines/rules/`, from `design/rule-template.md`.
-  Do not list the rules in another file.
-- The tasks are in `mise-tasks/local/` and their libraries in `mise-tasks/lib/`. The tasks that
-  Hardening runs on the projects are in `mise-tasks/local/hardening/`: the sync copies some of them
-  into the projects, in the same folder.
-- After a change of a rule or of a copied task, run `mise run local:hardening:update`: it writes the
-  copies of the rules in `.claude/rules/hardening/` and the tool index.
+- A new rule is a new file in `prompts-export/apply-guidelines-generated/rules/`, from
+  `design/rule-template.md`. Do not list the rules in another file.
+- The tasks of Hardening are in `mise-tasks/local/` and their libraries in `mise-tasks/local/lib/`.
+- `prompts-export/` and `mise-tasks-export/` hold only what the sync copies into the projects, and
+  the `prompt.md` of a prompt whose `rules/` the sync copies. The name of a folder that ends with
+  `generated` is its name in a project too. Hardening is a project too: it gets the same copies.
+- After a change in `prompts-export/` or `mise-tasks-export/`, run `mise run local:sync-repos --repo
+  hardening`: it writes the copies in Hardening and the tool index.
 - A rule names no tool of Hardening: its copies go to projects that do not have these tools.
+- A copy in a project says only that it comes from the Hardening project. It names no task, command
+  or path of Hardening.
 - The code that checks a rule has the line `// hardening-rule: <id>` (`#` in shell), below its doc
-  comment. `mise run local:hardening:update` writes from these lines `.claude/rules/tool-index.md`:
-  the tools of each rule.
+  comment. `mise run local:sync-repos --repo hardening` writes from these lines
+  `.claude/rules/tool-index.md`: the tools of each rule.
 - Each tool rule has tests: one good and one bad example at least, and one for each exception.
 - Before the merge of a stricter tool rule, run `mise run local:check-repos` on the projects of
   `repo.toml`. Give the user the number of findings for each one.

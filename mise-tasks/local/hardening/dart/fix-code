@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #MISE description="Apply the fixes of the Dart plugin of Hardening, to the files given or to all the Dart files"
-set -euo pipefail
+set -o errexit -o nounset -o pipefail
 
-# shellcheck source=mise-tasks/lib/common.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../../lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 
 # dart fix does not apply the fixes of a plugin: the fix tool does it.
 main() {
