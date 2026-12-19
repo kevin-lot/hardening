@@ -244,13 +244,15 @@ test_audit_looks_for_the_advisories() {
   echo 0 >"${project_path}/status.txt"
   output="$(run_audit "${project_path}")"
   assert_reports "${output}" "arguments: scan source --recursive ."
-  printf '%s\n' '[env]' '# Test projects.' 'HARDENING_AUDIT_EXCLUDE = "playground samples"' >"${project_path}/mise.toml"
+  # A pattern goes to osv-scanner as it is, also when it names a folder of the project.
+  mkdir -p "${project_path}/samples/one"
+  printf '%s\n' '[env]' '# Test projects.' 'HARDENING_AUDIT_EXCLUDE = "playground samples/*"' >"${project_path}/mise.toml"
   printf '%s\n' '[[IgnoredVulns]]' 'id = "GHSA-1"' '[[IgnoredVulns]]' "id = 'GHSA-2'" >"${project_path}/osv-scanner.toml"
   printf '%s\n' 'GHSA-1 has been filtered out because: a' 'GHSA-2 and 1 alias have been filtered out because: b' \
     >"${project_path}/osv.txt"
   output="$(run_audit "${project_path}")"
   assert_reports "${output}" \
-    "arguments: scan source --config=osv-scanner.toml --recursive --x-exclude=playground --x-exclude=samples ."
+    "arguments: scan source --config=osv-scanner.toml --recursive --x-exclude=playground --x-exclude=samples/* ."
   echo "GHSA-1 has been filtered out because: a" >"${project_path}/osv.txt"
   output="$(run_audit "${project_path}" 2>&1 || true)"
   assert_reports "${output}" "An accepted advisory does not apply anymore" "  GHSA-2"
