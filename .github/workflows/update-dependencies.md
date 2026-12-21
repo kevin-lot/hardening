@@ -47,6 +47,11 @@ safe-outputs:
     # gh aw gives no owner to its safe-outputs container: an owner expression breaks the patch.
     target-repo: kevin-lot/${{ inputs.project }}
     title-prefix: "build(deps): "
+# The default of AWF is 6g: the daemons of Gradle and of Kotlin take 3g each, and the kernel kills
+# one. A runner of a public repository has 16 GB. gh aw ignores this key in an import.
+sandbox:
+  agent:
+    memory: 12g
 steps:
   - env:
       # mise run would install all the tools of Hardening: the prompt needs none.
