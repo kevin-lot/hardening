@@ -162,6 +162,15 @@ require_repo() {
   fail "No project $1 in repo.toml. The projects: $(repo_names | paste --delimiters=' ' --serial)."
 }
 
+# Fails when a project for the agents has no key system-packages. An empty list says that the
+# check of the project needs no system package: a forgotten key does not look like this.
+require_system_packages() {
+  if [[ "$(NAME="$1" repos_config '.repos[strenv(NAME)] | has("system-packages")')" == true ]]; then
+    return
+  fi
+  fail "$1: no key system-packages in repo.toml. Give the Ubuntu packages of its check, or []."
+}
+
 # The folder of a worktree of the checkout: the worktree with this path, folder name or branch.
 worktree_folder() {
   local branch="" checkout_path="$1" line path="" wanted="$2" wanted_path="$2"

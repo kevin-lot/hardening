@@ -57,6 +57,15 @@ steps:
   - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
     with:
       working_directory: project
+  # The libraries that the check of the project builds, as in the CI of the project.
+  - env:
+      # mise run would install all the tools of Hardening: the task needs only yq.
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      PROJECT: ${{ inputs.project }}
+    name: System packages
+    run: |
+      mise --cd hardening install yq
+      mise --cd hardening run local:install-system-packages --repo "${PROJECT}"
   - env:
       BRANCH: ${{ github.aw.import-inputs.branch }}
     name: Make the branch

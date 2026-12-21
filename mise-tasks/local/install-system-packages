@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#MISE description="Install with apt-get the system packages of a project: its key system-packages in repo.toml"
+set -o errexit -o nounset -o pipefail
+
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/repos.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
+
+main() {
+  local found name
+  local -a packages=()
+  if (($# != 2)) || [[ "$1" != --repo ]]; then
+    fail "Give --repo <name>."
+  fi
+  name="$2"
+  require_repo "${name}"
+  require_system_packages "${name}"
+  found="$(NAME="${name}" repos_config '.repos[strenv(NAME)]["system-packages"] | .[]')"
+  if [[ -z "${found}" ]]; then
+    echo "hardening: ${name}: no system package"
+    return
+  fi
+  mapfile -t packages <<<"${found}"
+  echo "hardening: ${name}: install ${packages[*]}"
+  sudo apt-get --quiet=2 update
+  sudo apt-get --quiet=2 install --yes -- "${packages[@]}"
+}
+
+main "$@"
