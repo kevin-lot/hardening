@@ -37,7 +37,8 @@ safe-outputs:
       policy: blocked
     # The branch of a closed pull request is made again from main.
     recreate-ref: true
-    target-repo: ${{ github.repository_owner }}/${{ inputs.project }}
+    # gh aw gives no owner to its safe-outputs container: an owner expression breaks the patch.
+    target-repo: kevin-lot/${{ inputs.project }}
     title-prefix: "build(deps): "
 steps:
   - env:
