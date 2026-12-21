@@ -86,6 +86,7 @@ All the tasks of Hardening are in `mise-tasks/local/`, and their libraries in
 | `local:list-repos` | It shows each project, its folder and its languages. |
 | `local:check-repos` | It runs `local:hardening:check-code` on each project, or on the projects of `--repo`. |
 | `local:fix-repos` | It runs `local:hardening:fix-code` on the projects of `--repo`, then makes a commit. |
+| `local:install-system-packages` | It installs with `apt-get` the packages of the key `system-packages` of a project, before its agents. |
 | `local:start-agents` | It starts the agents on GitHub, on the projects with `agents = true`, or on the projects of `--repo`. |
 | `local:sync-repos` | It writes the copies of Hardening in each project, or in the projects of `--repo`. |
 | `local:hardening:check-code`, `local:hardening:fix-code` | The check and the fix of a project: the copies, the repository, then the task of each language. |
@@ -270,7 +271,8 @@ write the plugin only while they run:
 ## Consequences
 
 - To add a project, add its URL to `repo.toml`, and its `path` to `repo.local.toml`. For the agents,
-  add `agents = true`, and install the GitHub App on the project.
+  add `agents = true`, and install the GitHub App on the project. A project whose check builds
+  with system libraries also gets `system-packages`, with their Ubuntu names.
 - A project of a new language needs a file in `prompts/update-dependencies/languages/`, its commands
   and its hosts in the workflows, and its build files in `protected-files`.
 - A stricter rule runs on all the projects with `mise run local:check-repos`, before its merge.

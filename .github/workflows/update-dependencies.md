@@ -60,6 +60,8 @@ tools:
     - "mise latest:*"
     - "mise lock --platform linux-x64"
     - "mise run generated:hardening:audit"
+    # The RustSec advisories of a project that has this task.
+    - "mise run local:audit"
     - "mise run local:check"
 ---
 

@@ -15,6 +15,7 @@ path = "~/dev/my-app"      # The checkout of the project on this computer.
 languages = ["dart"]       # Optional: replaces the languages that Hardening finds.
 check = false              # Optional: local:check-repos skips the project.
 agents = true              # Optional, in repo.toml: the agents work on the project each week.
+system-packages = ["libgtk-4-dev"]  # Optional, in repo.toml: Ubuntu packages for the agents.
 ```
 
 Hardening is in the list too. The sync writes its copies of the rules and of the tasks, as in the

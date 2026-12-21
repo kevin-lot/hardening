@@ -1304,6 +1304,31 @@ test_start_agents_takes_the_projects_with_agents() {
   assert_reports "${output}" "project=one"
 }
 
+# A false sudo in the PATH writes its arguments: the test installs no package.
+test_install_system_packages_takes_the_key_of_the_project() {
+  local bin_path config_path output
+  bin_path="$(mktemp --directory "${TESTS_PATH}/bin.XXXXXX")"
+  printf '%s\n' '#!/usr/bin/env bash' 'echo "sudo $*"' >"${bin_path}/sudo"
+  chmod +x "${bin_path}/sudo"
+  config_path="$(new_tower one=/one two=/two)"
+  sed '/^\[repos.two\]$/a system-packages = ["libgtk-4-dev", "libadwaita-1-dev"]' "${config_path}/repo.toml" \
+    >"${config_path}/repo.toml.new"
+  mv "${config_path}/repo.toml.new" "${config_path}/repo.toml"
+  output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages --repo two 2>&1)"
+  assert_reports "${output}" "sudo apt-get --quiet=2 install --yes -- libgtk-4-dev libadwaita-1-dev"
+  output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages --repo one 2>&1)"
+  assert_reports "${output}" "one: no system package"
+  if grep --quiet "sudo" <<<"${output}"; then
+    echo "FAIL: install-system-packages runs sudo for a project without the key" >&2
+    exit 1
+  fi
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages --repo three 2>&1)"; then
+    echo "FAIL: install-system-packages passes for a project that repo.toml does not know" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "No project three in repo.toml"
+}
+
 test_start_agents_refuses_hardening() {
   local config_path output
   config_path="$(new_tower "hardening=${REPO_PATH}")"
