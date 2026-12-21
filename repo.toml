@@ -23,7 +23,3 @@ url = "https://github.com/kevin-lot/lokal-drive.git"
 
 [repos.mobile-apps]
 url = "https://github.com/kevin-lot/mobile-apps.git"
-
-[repos.zed-lite-lsp]
-url = "https://github.com/kevin-lot/zed-lite-lsp.git"
-agents = true
