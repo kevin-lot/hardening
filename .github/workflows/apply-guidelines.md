@@ -30,10 +30,10 @@ safe-outputs:
     fallback-as-issue: false
     if-no-changes: ignore
     preserve-branch-name: true
-    # The sync writes the rules in .claude/. The Cargo files follow a rule too. The other protected
-    # files (.github/, CLAUDE.md) stay blocked.
+    # The sync writes the rules in .claude/. The build files of Cargo and pub follow a rule too. The
+    # other protected files (.github/, CLAUDE.md) stay blocked.
     protected-files:
-      exclude: [.claude/, Cargo.lock, Cargo.toml]
+      exclude: [.claude/, Cargo.lock, Cargo.toml, pubspec.lock, pubspec.yaml]
       policy: blocked
     # The branch of a closed pull request is made again from main.
     recreate-ref: true
@@ -61,7 +61,9 @@ timeout-minutes: 120
 tools:
   # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.
   bash:
+    - "cargo fmt:*"
     - "cd project"
+    - "dart format:*"
     - "mise --cd ../hardening run local:check-repos:*"
     - "mise run local:check"
 ---

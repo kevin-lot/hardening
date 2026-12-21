@@ -18,9 +18,11 @@ Read the coding rules in `.claude/rules/apply-guidelines-generated/` before you 
 update breaks the code, read the changes of the dependency in its source, fix the code, and add a
 test when the behaviour can change.
 
-1. The tools. For each tool in the `[tools]` of `mise.toml`, run `mise latest <tool>`. If this
-   version is newer, write it in `mise.toml`, then run `mise lock --platform linux-x64` (the checksums
-   of `mise.lock`), `mise install` and the check. The message is `build(deps): <tool> <version>`.
+1. The tools. For each tool in the `[tools]` of `mise.toml`, run `mise latest <tool>`. A version
+   with a vendor or a major line keeps it: `mise latest java@temurin-25` for `temurin-25.0.5`. A
+   version keeps its channel: skip a `beta` or `pre` version of a `stable` tool. If this version is
+   newer, write it in `mise.toml`, then run `mise lock --platform linux-x64` (the checksums of
+   `mise.lock`), `mise install` and the check. The message is `build(deps): <tool> <version>`.
 2. The dependencies: the section below for the language of the project.
 3. The advisories. Run `mise run generated:hardening:audit`. For each vulnerability that has a fixed
    version, update the dependency. The message is `fix(deps): <name> <version> (<advisory ID>)`. If an
