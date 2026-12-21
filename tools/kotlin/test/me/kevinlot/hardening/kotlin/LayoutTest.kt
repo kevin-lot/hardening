@@ -42,6 +42,12 @@ class LayoutTest {
     }
 
     @Test
+    fun `a property accessor stays on its line`() {
+        val code = "class K {\n    var value: Int? = null\n        private set\n\n    val size: Int\n        get() = 1\n}\n"
+        assertEquals(code, layout(code))
+    }
+
+    @Test
     fun `the lines of one sentence in comments are joined`() {
         val code = "fun f() {\n    // The first part\n    // and the second part.\n    print(1)\n}\n"
         assertEquals("fun f() {\n    // The first part and the second part.\n    print(1)\n}\n", layout(code))

@@ -51,6 +51,8 @@ private fun flatten(code: String): String {
         leaves(parse("layout.kts", code))
             .filter { it is PsiWhiteSpace && '\n' in it.text }
             .filter { it.parent?.node?.elementType?.toString() !in KEEP }
+            // Kotlin needs the line break before `get` or `set`: on one line, the accessor does not parse.
+            .filter { it.nextSibling?.node?.elementType?.toString() != "PROPERTY_ACCESSOR" }
             .filter { !inComment(it) && !inComment(PsiTreeUtil.prevLeaf(it)) && !inComment(PsiTreeUtil.nextLeaf(it)) }
             .map { it.textRange.startOffset until it.textRange.endOffset to " " }
             .toList()
