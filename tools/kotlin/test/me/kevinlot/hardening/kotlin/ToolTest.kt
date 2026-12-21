@@ -33,10 +33,21 @@ class ToolTest {
     }
 
     @Test
+    fun `the check fails on a problem`() {
+        assertEquals(1, exitCode(problems = 1, write = false))
+        assertEquals(0, exitCode(problems = 0, write = false))
+    }
+
+    @Test
     fun `the check reports a file that the fix would change`() {
         val path = file("fun f(\n    a: Int,\n) = a\n")
         assertEquals(1, run(listOf(path), write = false))
         assertEquals("fun f(\n    a: Int,\n) = a\n", Files.readString(Path.of(path)))
+    }
+
+    @Test
+    fun `the fix does not fail on a finding that it cannot fix`() {
+        assertEquals(0, exitCode(problems = 1, write = true))
     }
 
     @Test

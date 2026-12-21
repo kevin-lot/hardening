@@ -9,6 +9,7 @@
 // The parser of ktfmt is KotlinCoreEnvironment, whose API is marked K1. Usage: fix|check <files…>
 
 import kotlin.system.exitProcess
+import me.kevinlot.hardening.kotlin.exitCode
 import me.kevinlot.hardening.kotlin.run
 
 fun main(args: Array<String>) {
@@ -17,6 +18,7 @@ fun main(args: Array<String>) {
         System.err.println("usage: hardening-kotlin.kt fix|check <files…>")
         exitProcess(2)
     }
-    val problems = run(args.drop(1), write = mode == "fix")
-    if (problems > 0) exitProcess(1)
+    val write = mode == "fix"
+    val code = exitCode(problems = run(args.drop(1), write = write), write = write)
+    if (code != 0) exitProcess(code)
 }

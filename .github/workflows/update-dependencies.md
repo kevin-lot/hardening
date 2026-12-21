@@ -59,12 +59,13 @@ timeout-minutes: 120
 tools:
   # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.
   bash:
-    # The versions of Gradle, of its plugins, of Maven Central and of IntelliJ IDEA.
+    # The versions of Gradle, of its plugins, of Maven Central and of IntelliJ IDEA. A `*` next to
+    # the prefix takes the rest of the URL: `:*` needs a space after the prefix.
     # The URL of the JetBrains releases has `&`: the shell needs it in quotes.
     - 'curl --fail --location --show-error --silent "https://data.services.jetbrains.com/products/releases?code=IIU&latest=true&type=release"'
-    - "curl --fail --location --show-error --silent https://plugins.gradle.org/m2/:*"
-    - "curl --fail --location --show-error --silent https://repo.maven.apache.org/maven2/:*"
-    - "curl --fail --location --show-error --silent https://services.gradle.org/:*"
+    - "curl --fail --location --show-error --silent https://plugins.gradle.org/m2/*"
+    - "curl --fail --location --show-error --silent https://repo.maven.apache.org/maven2/*"
+    - "curl --fail --location --show-error --silent https://services.gradle.org/*"
     - "./gradlew:*"
     - "cargo check:*"
     - "cargo fmt:*"

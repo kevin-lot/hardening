@@ -17,6 +17,15 @@ private val FIX_RULES: List<() -> HardeningRule> = listOf(::DeclarationOrderRule
 /** The rules that report: those of the fix, then those without a fix. */
 private val CHECK_RULES: List<() -> HardeningRule> = FIX_RULES + listOf(::NoInfixDeclarationRule, ::ShortCommentsRule)
 
+/**
+ * The exit code of the tool. The fix fails on no finding: it gives what it cannot fix, and the caller commits what it fixed. The check
+ * fails on each problem.
+ */
+fun exitCode(problems: Int, write: Boolean): Int {
+    if (write || problems == 0) return 0
+    return 1
+}
+
 /** The findings of all the rules on [code]. */
 fun findings(name: String, code: String): List<Finding> {
     val file = parse(name, code)
