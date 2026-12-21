@@ -37,6 +37,8 @@ network:
     - defaults
     # The downloads of the mise tools.
     - github
+    # The list of the Java versions (mise latest java).
+    - mise-java.jdx.dev
     - rust
 safe-outputs:
   # No report in an issue: the token is for the project, not for Hardening. A failed run is red.
