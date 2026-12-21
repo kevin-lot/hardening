@@ -26,6 +26,7 @@ permissions:
 run-name: "Apply the guidelines: ${{ inputs.project }}"
 safe-outputs:
   create-pull-request:
+    draft: false
     fallback-as-issue: false
     if-no-changes: ignore
     preserve-branch-name: true
