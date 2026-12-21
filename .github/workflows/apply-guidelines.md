@@ -30,10 +30,17 @@ safe-outputs:
     fallback-as-issue: false
     if-no-changes: ignore
     preserve-branch-name: true
-    # The sync writes the rules in .claude/. The build files of Cargo and pub follow a rule too. The
-    # other protected files (.github/, CLAUDE.md) stay blocked.
+    # The sync writes the rules in .claude/. The build files of Cargo, Gradle and pub follow a rule
+    # too. The other protected files (.github/, CLAUDE.md) stay blocked.
     protected-files:
-      exclude: [.claude/, Cargo.lock, Cargo.toml, pubspec.lock, pubspec.yaml]
+      exclude:
+        - .claude/
+        - build.gradle.kts
+        - Cargo.lock
+        - Cargo.toml
+        - gradle.properties
+        - pubspec.lock
+        - pubspec.yaml
       policy: blocked
     # The branch of a closed pull request is made again from main.
     recreate-ref: true
@@ -66,6 +73,8 @@ tools:
     - "dart format:*"
     - "mise --cd ../hardening run local:check-repos:*"
     - "mise run local:check"
+    # The check of a project whose tests open windows, as in its CI.
+    - "xvfb-run --auto-servernum mise run local:check"
 ---
 
 # Apply the guidelines
