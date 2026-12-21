@@ -32,14 +32,30 @@ network:
     - api.github.com
     # The OSV advisories (mise run generated:hardening:audit).
     - api.osv.dev
+    # cache-redirector.jetbrains.com redirects there.
+    - artifacts-caching-proxy.aws.intellij.net
+    # The IntelliJ IDEA of an IntelliJ plugin, its test framework and its modules, and the list of
+    # its releases. The other hosts of JetBrains are in `kotlin`.
+    - cache-redirector.jetbrains.com
+    # The IntelliJ repository (www.jetbrains.com) redirects there. The exact names: anyone can have
+    # a host on cloudfront.net.
+    - d2cico3c979uwg.cloudfront.net
+    - d2s4y8xcwt8bet.cloudfront.net
     # The Dart packages (pub.dev), and the files of the Flutter SDK that its first command gets.
     - dart
+    - data.services.jetbrains.com
     - defaults
-    # The downloads of the mise tools.
+    - download-cdn.jetbrains.com
+    # The downloads of the mise tools, and of Gradle: services.gradle.org redirects to a release.
     - github
+    # Gradle, its plugins and Maven Central.
+    - java
+    - kotlin
     # The list of the Java versions (mise latest java).
     - mise-java.jdx.dev
+    - plugins.jetbrains.com
     - rust
+    - www.jetbrains.com
 safe-outputs:
   # No report in an issue: the token is for the project, not for Hardening. A failed run is red.
   github-app:
@@ -56,7 +72,18 @@ safe-outputs:
   report-failure-as-issue: false
   report-incomplete:
     create-issue: false
+sandbox:
+  agent:
+    # Gradle, and jbang for the Kotlin tool of Hardening, write their caches there: the home of the
+    # sandbox is read-only.
+    mounts:
+      - /home/runner/.gradle:/home/runner/.gradle:rw
+      - /home/runner/.jbang:/home/runner/.jbang:rw
+      - /home/runner/.m2:/home/runner/.m2:rw
 steps:
+  # A bind mount needs its folder: Docker creates a missing one for root only.
+  - name: Cache folders
+    run: mkdir --parents /home/runner/.gradle /home/runner/.jbang /home/runner/.m2
   # The action exports the tools of its folder: the agent gets those of the project.
   - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
     with:
@@ -95,8 +122,11 @@ tools:
   one at a time.
 - No user can answer you. When you have a doubt, leave the code as it is, and tell it in the pull
   request.
-- Format each file that you change, with `cargo fmt` or `dart format <file>`: the check refuses a
-  file that is not formatted.
+- The check is `mise run local:check`. Run it as the CI of the project runs it: with
+  `xvfb-run --auto-servernum` before it when the CI has it.
+- Format each file that you change, with `cargo fmt`, `dart format <file>`, or for Kotlin the
+  automatic fixes of Hardening when the workflow has them: the check refuses a file that is not
+  formatted.
 - Do not change `.github/` or `CLAUDE.md`: the pull request would be refused. Tell in its text what
   they need.
 - When the work is done, make a pull request from this branch if it has a commit that `origin/main`

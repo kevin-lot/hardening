@@ -31,10 +31,16 @@ safe-outputs:
     fallback-as-issue: false
     if-no-changes: ignore
     preserve-branch-name: true
-    # The build files of Cargo and pub are the subject of the pull request. The other protected
-    # files (.github/, CLAUDE.md) stay blocked.
+    # The build files of Cargo, Gradle and pub are the subject of the pull request. The other
+    # protected files (.github/, CLAUDE.md) stay blocked.
     protected-files:
-      exclude: [Cargo.lock, Cargo.toml, pubspec.lock, pubspec.yaml]
+      exclude:
+        - build.gradle.kts
+        - Cargo.lock
+        - Cargo.toml
+        - gradle.properties
+        - pubspec.lock
+        - pubspec.yaml
       policy: blocked
     # The branch of a closed pull request is made again from main.
     recreate-ref: true
@@ -53,6 +59,13 @@ timeout-minutes: 120
 tools:
   # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.
   bash:
+    # The versions of Gradle, of its plugins, of Maven Central and of IntelliJ IDEA.
+    # The URL of the JetBrains releases has `&`: the shell needs it in quotes.
+    - 'curl --fail --location --show-error --silent "https://data.services.jetbrains.com/products/releases?code=IIU&latest=true&type=release"'
+    - "curl --fail --location --show-error --silent https://plugins.gradle.org/m2/:*"
+    - "curl --fail --location --show-error --silent https://repo.maven.apache.org/maven2/:*"
+    - "curl --fail --location --show-error --silent https://services.gradle.org/:*"
+    - "./gradlew:*"
     - "cargo check:*"
     - "cargo fmt:*"
     - "cargo update:*"
@@ -68,6 +81,8 @@ tools:
     # The RustSec advisories of a project that has this task.
     - "mise run local:audit"
     - "mise run local:check"
+    # The check of a project whose tests open windows, as in its CI.
+    - "xvfb-run --auto-servernum mise run local:check"
 ---
 
 # Update the dependencies
