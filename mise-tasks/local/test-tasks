@@ -1293,6 +1293,18 @@ test_start_agents_takes_the_projects_with_agents() {
   assert_reports "${output}" "No project has agents = true"
   sed '/^\[repos.two\]$/a agents = true' "${config_path}/repo.toml" >"${config_path}/repo.toml.new"
   mv "${config_path}/repo.toml.new" "${config_path}/repo.toml"
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"; then
+    echo "FAIL: start-agents passes for a project without the key system-packages" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "two: no key system-packages"
+  if grep --quiet "gh workflow run" <<<"${output}"; then
+    echo "FAIL: start-agents starts a workflow before it checks the key system-packages" >&2
+    exit 1
+  fi
+  sed --expression='/^\[repos.one\]$/a system-packages = []' \
+    --expression='/^\[repos.two\]$/a system-packages = []' "${config_path}/repo.toml" >"${config_path}/repo.toml.new"
+  mv "${config_path}/repo.toml.new" "${config_path}/repo.toml"
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"
   assert_reports "${output}" "gh workflow run apply-guidelines.lock.yml --raw-field project=two"
   assert_reports "${output}" "gh workflow run update-dependencies.lock.yml --raw-field project=two"
@@ -1310,19 +1322,27 @@ test_install_system_packages_takes_the_key_of_the_project() {
   bin_path="$(mktemp --directory "${TESTS_PATH}/bin.XXXXXX")"
   printf '%s\n' '#!/usr/bin/env bash' 'echo "sudo $*"' >"${bin_path}/sudo"
   chmod +x "${bin_path}/sudo"
-  config_path="$(new_tower one=/one two=/two)"
-  sed '/^\[repos.two\]$/a system-packages = ["libgtk-4-dev", "libadwaita-1-dev"]' "${config_path}/repo.toml" \
-    >"${config_path}/repo.toml.new"
+  config_path="$(new_tower one=/one two=/two four=/four)"
+  sed --expression='/^\[repos.one\]$/a system-packages = []' \
+    --expression='/^\[repos.two\]$/a system-packages = ["libgtk-4-dev", "libadwaita-1-dev"]' \
+    "${config_path}/repo.toml" >"${config_path}/repo.toml.new"
   mv "${config_path}/repo.toml.new" "${config_path}/repo.toml"
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages --repo two 2>&1)"
   assert_reports "${output}" "sudo apt-get --quiet=2 install --yes -- libgtk-4-dev libadwaita-1-dev"
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages --repo one 2>&1)"
   assert_reports "${output}" "one: no system package"
   if grep --quiet "sudo" <<<"${output}"; then
-    echo "FAIL: install-system-packages runs sudo for a project without the key" >&2
+    echo "FAIL: install-system-packages runs sudo for an empty list" >&2
     exit 1
   fi
-  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages --repo three 2>&1)"; then
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages \
+    --repo four 2>&1)"; then
+    echo "FAIL: install-system-packages passes for a project without the key" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "four: no key system-packages"
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages \
+    --repo three 2>&1)"; then
     echo "FAIL: install-system-packages passes for a project that repo.toml does not know" >&2
     exit 1
   fi

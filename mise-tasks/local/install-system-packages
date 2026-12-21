@@ -15,7 +15,8 @@ main() {
   fi
   name="$2"
   require_repo "${name}"
-  found="$(NAME="${name}" repos_config '.repos[strenv(NAME)]["system-packages"] // [] | .[]')"
+  require_system_packages "${name}"
+  found="$(NAME="${name}" repos_config '.repos[strenv(NAME)]["system-packages"] | .[]')"
   if [[ -z "${found}" ]]; then
     echo "hardening: ${name}: no system package"
     return

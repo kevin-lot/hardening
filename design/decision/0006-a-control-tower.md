@@ -271,8 +271,8 @@ write the plugin only while they run:
 ## Consequences
 
 - To add a project, add its URL to `repo.toml`, and its `path` to `repo.local.toml`. For the agents,
-  add `agents = true`, and install the GitHub App on the project. A project whose check builds
-  with system libraries also gets `system-packages`, with their Ubuntu names.
+  add `agents = true` and `system-packages`, and install the GitHub App on the project.
+  `system-packages` gives the Ubuntu packages that the check builds with, or `[]` for none.
 - A project of a new language needs a file in `prompts/update-dependencies/languages/`, its commands
   and its hosts in the workflows, and its build files in `protected-files`.
 - A stricter rule runs on all the projects with `mise run local:check-repos`, before its merge.

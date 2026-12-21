@@ -35,11 +35,15 @@ main() {
     fi
     mapfile -t names <<<"${found}"
   fi
+  # All the projects are checked before the first workflow starts.
   for name in "${names[@]}"; do
     # An agent works in a checkout next to Hardening: it cannot be Hardening itself.
     if [[ "${name}" == "${HARDENING_REPO}" ]]; then
       fail "The agents do not work on ${HARDENING_REPO}."
     fi
+    require_system_packages "${name}"
+  done
+  for name in "${names[@]}"; do
     for workflow in "${AGENT_WORKFLOWS[@]}"; do
       echo "hardening: ${name}: start ${workflow}"
       (cd "${HARDENING_PATH}" && gh workflow run "${workflow}.lock.yml" --raw-field "project=${name}")
