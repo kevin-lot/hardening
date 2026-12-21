@@ -1,0 +1,41 @@
+# Starts the agents on each project with `agents = true` in repo.toml (decision 0006).
+
+concurrency:
+  cancel-in-progress: false
+  group: ${{ github.workflow }}
+
+name: Control tower
+
+on:
+  schedule:
+    # Each Monday, not at the start of an hour: GitHub delays the runs of these minutes.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  start-agents:
+    name: Start the agents
+    permissions:
+      # gh starts the workflows of the agents.
+      actions: write
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          MISE_LOCKED: "1"
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          # The only tool that the task needs.
+          install_args: yq
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          # mise run would install all the tools of Hardening.
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+        name: Start the agents
+        run: mise run local:start-agents
+    timeout-minutes: 10

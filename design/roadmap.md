@@ -4,12 +4,8 @@ Only what is not started. Remove an item when its work starts.
 
 ## The control tower in the CI of Hardening
 
-The scheduled workflow of decision 0006: for each project of `repo.toml`, the sync, the fixes of
-the tools, the agent with the prompt `apply-guidelines-generated`, `local:check` of the project,
-then one pull request.
-
-- The token: a GitHub App, or a personal access token, that writes in each project.
-- One pull request for each project: the next pass updates its branch while it is open.
+- The other projects, one at a time: `agents = true`, then the commands, the hosts and the system
+  packages of their language.
 - The agent reads the repeated review findings and proposes a new rule with its tests.
 - `local:hardening:audit-github` on a schedule, with a token that reads the settings of each
   repository.

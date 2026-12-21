@@ -49,7 +49,6 @@ fix_shell() {
 
 main() {
   local language
-  require_local
   require_languages
   cd "${PROJECT_PATH}"
   if (($# > 0)); then

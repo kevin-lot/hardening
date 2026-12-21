@@ -14,6 +14,7 @@ only: git ignores it. A key of `repo.local.toml` replaces the same key of `repo.
 path = "~/dev/my-app"      # The checkout of the project on this computer.
 languages = ["dart"]       # Optional: replaces the languages that Hardening finds.
 check = false              # Optional: local:check-repos skips the project.
+agents = true              # Optional, in repo.toml: the agents work on the project each week.
 ```
 
 Hardening is in the list too. The sync writes its copies of the rules and of the tasks, as in the
@@ -32,6 +33,7 @@ Hardening finds the languages from the files at the root of the project: `Cargo.
 | `mise run local:list-repos` | Shows each project, its folder and its languages. |
 | `mise run local:check-repos [--repo NAME]...` | Runs `local:hardening:check-code` of Hardening on each project. It changes no file. |
 | `mise run local:fix-repos --repo NAME... [--worktree WORKTREE]` | Applies the automatic fixes, then commits them. |
+| `mise run local:start-agents [--repo NAME]...` | Starts the agents on GitHub. |
 | `mise run local:sync-repos [--repo NAME]... [--path DIR] [--force]` | Writes the files of Hardening in the checkouts. |
 
 ### Check
@@ -47,6 +49,17 @@ commit of its default branch. The task trusts the `mise.toml` of this clone for 
 - A file that had a change before the fix is not in the commit. The task names it: the fix and
   the work of the user are both in it.
 - A project without `path` cannot be fixed.
+
+### Agents
+
+Each Monday, two agents work on each project with `agents = true`. Each one opens its own pull
+request in the project, or replaces the commits of its open one.
+
+- `apply-guidelines`: the sync, the automatic fixes, then the rules that no tool checks.
+- `update-dependencies`: the tools, the dependencies and the known vulnerabilities.
+
+Do not add a commit to these branches: the next run replaces them. After a change in the first part
+(the front matter) of a workflow of `.github/workflows/*.md`, run `gh aw compile`.
 
 ### Sync
 
