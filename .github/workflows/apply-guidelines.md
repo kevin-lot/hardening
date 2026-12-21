@@ -61,7 +61,9 @@ timeout-minutes: 120
 tools:
   # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.
   bash:
+    - "cargo fmt:*"
     - "cd project"
+    - "dart format:*"
     - "mise --cd ../hardening run local:check-repos:*"
     - "mise run local:check"
 ---

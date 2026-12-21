@@ -54,8 +54,10 @@ tools:
   # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.
   bash:
     - "cargo check:*"
+    - "cargo fmt:*"
     - "cargo update:*"
     - "cd project"
+    - "dart format:*"
     # The code that a Dart package generates, after its update.
     - "dart run build_runner:*"
     - "flutter pub:*"

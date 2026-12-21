@@ -93,6 +93,8 @@ tools:
   one at a time.
 - No user can answer you. When you have a doubt, leave the code as it is, and tell it in the pull
   request.
+- Format each file that you change, with `cargo fmt` or `dart format <file>`: the check refuses a
+  file that is not formatted.
 - Do not change `.github/` or `CLAUDE.md`: the pull request would be refused. Tell in its text what
   they need.
 - When the work is done, make a pull request from this branch if it has a commit that `origin/main`
