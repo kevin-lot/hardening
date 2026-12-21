@@ -9,8 +9,9 @@ order. After each change of a version, if the project has `gradle.lockfile` file
    run two times `./gradlew wrapper --gradle-distribution-sha256-sum=<checksum>
    --gradle-version=<version>`: the second run updates the wrapper jar. The message is
    `build(deps): gradle <version>`.
-2. The Gradle plugins and the libraries of the build files. The latest version is the `<release>`
-   of `maven-metadata.xml`:
+2. The Gradle plugins and the libraries of the build files. The latest version is the newest of the
+   `<versions>` of `maven-metadata.xml` without a pre-release suffix (`-RC`, `-Beta`, `-M1`,
+   `-alpha`): its `<release>` can be a pre-release. The file is in:
    - a Gradle plugin: `https://plugins.gradle.org/m2/<group as a path>/<artifact>/`;
    - a library: `https://repo.maven.apache.org/maven2/<group as a path>/<artifact>/`.
 

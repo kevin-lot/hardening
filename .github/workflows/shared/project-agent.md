@@ -74,13 +74,16 @@ safe-outputs:
     create-issue: false
 sandbox:
   agent:
-    # Gradle writes its distributions and its caches there: the home of the sandbox is read-only.
+    # Gradle, and jbang for the Kotlin tool of Hardening, write their caches there: the home of the
+    # sandbox is read-only.
     mounts:
       - /home/runner/.gradle:/home/runner/.gradle:rw
+      - /home/runner/.jbang:/home/runner/.jbang:rw
+      - /home/runner/.m2:/home/runner/.m2:rw
 steps:
   # A bind mount needs its folder: Docker creates a missing one for root only.
-  - name: Gradle home
-    run: mkdir --parents /home/runner/.gradle
+  - name: Cache folders
+    run: mkdir --parents /home/runner/.gradle /home/runner/.jbang /home/runner/.m2
   # The action exports the tools of its folder: the agent gets those of the project.
   - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
     with:
@@ -121,8 +124,9 @@ tools:
   request.
 - The check is `mise run local:check`. Run it as the CI of the project runs it: with
   `xvfb-run --auto-servernum` before it when the CI has it.
-- Format each file that you change, with `cargo fmt` or `dart format <file>`: the check refuses a
-  file that is not formatted.
+- Format each file that you change, with `cargo fmt`, `dart format <file>`, or for Kotlin the
+  automatic fixes of Hardening when the workflow has them: the check refuses a file that is not
+  formatted.
 - Do not change `.github/` or `CLAUDE.md`: the pull request would be refused. Tell in its text what
   they need.
 - When the work is done, make a pull request from this branch if it has a commit that `origin/main`
