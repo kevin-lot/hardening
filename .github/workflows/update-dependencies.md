@@ -31,10 +31,10 @@ safe-outputs:
     fallback-as-issue: false
     if-no-changes: ignore
     preserve-branch-name: true
-    # The Cargo files are the subject of the pull request. The other protected files (.github/,
-    # CLAUDE.md) stay blocked.
+    # The build files of Cargo and pub are the subject of the pull request. The other protected
+    # files (.github/, CLAUDE.md) stay blocked.
     protected-files:
-      exclude: [Cargo.lock, Cargo.toml]
+      exclude: [Cargo.lock, Cargo.toml, pubspec.lock, pubspec.yaml]
       policy: blocked
     # The branch of a closed pull request is made again from main.
     recreate-ref: true
@@ -56,6 +56,9 @@ tools:
     - "cargo check:*"
     - "cargo update:*"
     - "cd project"
+    # The code that a Dart package generates, after its update.
+    - "dart run build_runner:*"
+    - "flutter pub:*"
     - "mise install"
     - "mise latest:*"
     - "mise lock --platform linux-x64"

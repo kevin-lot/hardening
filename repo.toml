@@ -27,4 +27,6 @@ system-packages = ["libadwaita-1-dev", "libgtk-4-dev"]
 url = "https://github.com/kevin-lot/lokal-drive.git"
 
 [repos.mobile-apps]
+agents = true
+system-packages = []
 url = "https://github.com/kevin-lot/mobile-apps.git"

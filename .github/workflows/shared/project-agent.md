@@ -32,6 +32,8 @@ network:
     - api.github.com
     # The OSV advisories (mise run generated:hardening:audit).
     - api.osv.dev
+    # The Dart packages (pub.dev), and the files of the Flutter SDK that its first command gets.
+    - dart
     - defaults
     # The downloads of the mise tools.
     - github
