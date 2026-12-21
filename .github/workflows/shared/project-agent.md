@@ -10,7 +10,8 @@ checkout:
   - current: true
     fetch-depth: 0
     path: project
-    repository: ${{ github.repository_owner }}/${{ inputs.project }}
+    # gh aw gives no owner to its safe-outputs container: an owner expression breaks the patch.
+    repository: kevin-lot/${{ inputs.project }}
 env:
   # A long check stays in the foreground: the agent waits for its result.
   CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
