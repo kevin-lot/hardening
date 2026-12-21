@@ -82,7 +82,8 @@ inline fun AutocorrectDecision.ifAutocorrectAllowed(fix: () -> Unit) {
 data class Finding(val fixable: Boolean, val message: String, val offset: Int, val rule: String)
 
 /** The id of a rule, as a `@Suppress` names it. */
-@JvmInline value class RuleName(val value: String)
+@JvmInline
+value class RuleName(val value: String)
 
 /** The element types that the rules read. */
 object ElementType {

@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
 class ToolTest {
-    @TempDir lateinit var dir: Path
+    @TempDir
+    lateinit var dir: Path
 
     @Test
     fun `a file in the layout and without finding has no problem`() {

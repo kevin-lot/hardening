@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
 class GeneratedTest {
-    @TempDir lateinit var dir: Path
+    @TempDir
+    lateinit var dir: Path
 
     // A finding of a tree rule and a finding of no_else.
     private val unsorted = "val x = f(b = 1, a = 2)\n\nfun g(a: Boolean) {\n    if (a) return else print(1)\n}\n"

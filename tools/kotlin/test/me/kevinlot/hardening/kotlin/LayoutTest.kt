@@ -17,6 +17,13 @@ class LayoutTest {
     }
 
     @Test
+    fun `a declaration annotation goes on its own line`() {
+        val expected = "class A {\n    @Test\n    fun a() = 1\n\n    @Volatile\n    @JvmField\n    private var b = 2\n}\n"
+        assertEquals(expected, layout("class A {\n    @Test fun a() = 1\n\n    @Volatile @JvmField private var b = 2\n}\n"))
+        assertEquals(expected, layout(expected))
+    }
+
+    @Test
     fun `a directive stays on its line`() {
         val code = "/** Checks a rule. */\n// hardening-rule: no-else\n// hardening-rule: order-kotlin\nclass A\n"
         assertEquals(code, layout(code))
@@ -42,8 +49,21 @@ class LayoutTest {
     }
 
     @Test
+    fun `a parameter annotation goes on its own line`() {
+        val expected = "class A(\n    @Inject\n    val b: Int,\n    c: Int,\n)\n\nfun f(\n    @Suppress(\"x\")\n    a: Int,\n) = a\n"
+        assertEquals(expected, layout("class A(@Inject val b: Int, c: Int)\n\nfun f(@Suppress(\"x\") a: Int) = a\n"))
+        assertEquals(expected, layout(expected))
+    }
+
+    @Test
     fun `a property accessor stays on its line`() {
         val code = "class K {\n    var value: Int? = null\n        private set\n\n    val size: Int\n        get() = 1\n}\n"
+        assertEquals(code, layout(code))
+    }
+
+    @Test
+    fun `a type annotation stays in its line`() {
+        val code = "val f: @Composable () -> Unit = {}\n"
         assertEquals(code, layout(code))
     }
 

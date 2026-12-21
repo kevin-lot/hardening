@@ -10,8 +10,9 @@ paths: ["**/*.kt", "**/*.kts"]
 
 Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
 
-The layout of Kotlin is the layout of ktfmt, in the style of kotlinlang.org, at 140 columns.
-Hardening writes it again in the project: do not spend time on the layout.
+The layout of Kotlin is the layout of ktfmt, in the style of kotlinlang.org, at 140 columns. Each
+annotation of a declaration or of a parameter is on its own line. Hardening writes this layout
+again in the project: do not spend time on the layout.
 
 ## Reason
 

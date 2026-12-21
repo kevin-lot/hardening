@@ -32,7 +32,10 @@ ktfmt rebuilds the layout from the tree, as `dart format` and `rustfmt` do.
 3. ktfmt, as a library: the style of kotlinlang.org, 140 columns. Two options of the library are
    not in its CLI: ktfmt adds and removes the trailing commas (`COMPLETE`), and it cuts the
    lambdas itself (`preserveLambdaBreaks = false`).
-4. Again from step 1, until the file does not change, 5 times at most.
+4. A pass after ktfmt: each annotation of a declaration or of a parameter goes on its own line,
+   and a parameter list with an annotation gets one parameter on each line. ktfmt joins an
+   annotation to its declaration when the line fits, and it has no option for this.
+5. Again from step 1, until the file does not change, 5 times at most.
 
 Then the rules that only report run: `no_infix_declaration`, `short_comments`, and each finding
 that has no fix.
@@ -95,6 +98,8 @@ The tool ran on a copy of a project of 389 Kotlin files.
   no Java and no jbang: the tools of the task give them.
 - A Kotlin project holds no file of Hardening for Kotlin. It can remove `detekt-hardening.yml`.
 - The layout of a Kotlin project changes once: the layout of ktfmt replaces the layout of detekt.
+- The layout is not the layout of ktfmt alone: the pass after ktfmt puts the annotations on their
+  own lines. An annotation of a type or of an expression stays in its line.
 - A jbang script keeps its layout: ktfmt puts a space after the `//` of its directives, and jbang
   does not read them then. The rules of Hardening still apply to it.
 - The rule `expression_body` is not in the tool. A new rule can give it back, as a rule that
