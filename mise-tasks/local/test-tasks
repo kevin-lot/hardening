@@ -706,6 +706,28 @@ test_dart_block_stays_with_the_other_plugins() {
   fi
 }
 
+# A tracked file of an ignored folder is in the commit. An untracked file of this folder is not.
+test_fix_repos_commits_a_tracked_file_of_an_ignored_folder() {
+  local config_path project_path
+  project_path="$(new_project)"
+  rm "${project_path}/mise.toml"
+  mkdir -p "${project_path}/src/build"
+  printf 'build/\n' >"${project_path}/.gitignore"
+  printf '#!/usr/bin/env bash\nif true;then\necho a\nfi\n' >"${project_path}/src/build/a.sh"
+  git -C "${project_path}" add .gitignore
+  git -C "${project_path}" add --force src/build/a.sh
+  commit_on_main "${project_path}" "chore: first commit"
+  git -C "${project_path}" switch --create feat/work --quiet
+  cp "${project_path}/src/build/a.sh" "${project_path}/src/build/b.sh"
+  config_path="$(new_tower "demo=${project_path}")"
+  run_tower "${config_path}" fix-repos --repo demo >/dev/null 2>&1
+  if [[ "$(git -C "${project_path}" log -1 --format='%s' --name-only)" != $'style: apply the automatic fixes of Hardening\n\nsrc/build/a.sh' ]]; then
+    echo "FAIL: the commit of the fix" >&2
+    git -C "${project_path}" log -1 --stat >&2
+    exit 1
+  fi
+}
+
 # The fix goes on the current branch, in a commit of its own. The work of the user stays out of it.
 test_fix_repos_commits_only_its_files() {
   local config_path output project_path

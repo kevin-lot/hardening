@@ -34,7 +34,9 @@ commit_fixes() {
     echo "hardening: ${folder_path}: no fix to commit."
     return
   fi
-  git -C "${folder_path}" add -- "${fixed[@]}"
+  # --force: git refuses a tracked file of an ignored folder, for example a source package named
+  # build. The list comes from ls-files --exclude-standard: it has no untracked ignored file.
+  git -C "${folder_path}" add --force -- "${fixed[@]}"
   git -C "${folder_path}" commit --message="${COMMIT_MESSAGE}" --quiet -- "${fixed[@]}"
   echo "hardening: ${folder_path}: $(git -C "${folder_path}" log -1 --format='%h %s')"
 }
