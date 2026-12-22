@@ -89,6 +89,11 @@ class SortedFunctionsRuleTest {
     }
 
     @Test
+    fun `functions on the same line are not moved`() {
+        assertThatRule("interface F { fun h(); fun g() }\n").hasLintViolationWithoutAutoCorrect(1, 19, message("h"))
+    }
+
+    @Test
     fun `internal comes between public and protected`() {
         val code =
             "open class C {\n    private fun a() = 1\n\n    protected fun b() = 2\n\n    internal fun c() = 3\n\n    fun d() = 4\n}\n"

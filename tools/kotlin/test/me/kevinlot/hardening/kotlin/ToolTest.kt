@@ -31,6 +31,23 @@ class ToolTest {
     }
 
     @Test
+    fun `a removed else gives its lines the indentation of the if`() {
+        val code = "fun f(a: Boolean): Int {\n  if (a) {\n    return 1\n  } else {\n    if (b) {\n      c()\n    }\n    return 2\n  }\n}\n"
+        val fixed = "fun f(a: Boolean): Int {\n  if (a) {\n    return 1\n  }\n  if (b) {\n    c()\n  }\n  return 2\n}\n"
+        assertEquals(fixed, fix("A.kt", code))
+        val tabs = code.replace("  ", "\t")
+        assertEquals(fixed.replace("  ", "    "), fix("A.kt", tabs))
+    }
+
+    @Test
+    fun `a removed else keeps the lines of a raw string`() {
+        val start = "fun f(a: Boolean): String {\n    if (a) {\n        return \"b\"\n    }"
+        val code = "$start else {\n        val c = \"\"\"\n            d\n        \"\"\"\n        return c\n    }\n}\n"
+        val fixed = "$start\n    val c = \"\"\"\n            d\n        \"\"\"\n    return c\n}\n"
+        assertEquals(fixed, fix("A.kt", code))
+    }
+
+    @Test
     fun `a rule turned off with Suppress does not report`() {
         val code = "@Suppress(\"no_else\")\nfun f(a: Boolean) {\n    if (a) print(1) else print(2)\n}\n"
         assertEquals(emptyList<Finding>(), findings("T.kt", code))

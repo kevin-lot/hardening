@@ -3,6 +3,7 @@ package me.kevinlot.hardening.kotlin.rules
 import me.kevinlot.hardening.kotlin.Finding
 import me.kevinlot.hardening.kotlin.RuleName
 import me.kevinlot.hardening.kotlin.isSuppressed
+import me.kevinlot.hardening.kotlin.parse
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.psi.KtBlockExpression
@@ -14,6 +15,7 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
 import org.jetbrains.kotlin.psi.KtIfExpression
+import org.jetbrains.kotlin.psi.KtLiteralStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.KtThrowExpression
 import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
@@ -90,18 +92,33 @@ class NoElse : KtTreeVisitorVoid() {
     }
 
     /**
-     * The lines of a block one indent out: its first line takes the indent of the `if`, the blank lines at the ends go. A block with a raw
-     * string keeps its lines as they are: a change of them would change the string. The layout gives their indent after the fix.
+     * The lines of a block at the indent of its `if`: its first line takes this indent, the blank lines at the ends go. A line that starts in
+     * a raw string stays: a change of it would change the string.
      */
     private fun blockLines(
         body: String,
         indent: String,
     ): List<String> {
         val lines = body.lines()
+        val file = parse("block.kts", body)
+        val starts = lines.runningFold(0) { start, line -> start + line.length + 1 }
+        val moved = lines.drop(1).firstOrNull { it.isNotBlank() }.orEmpty().takeWhile { it.isWhitespace() }.length - indent.length
+        val rest = lines
+            .indices
+            .drop(1)
+            .map { index ->
+                val line = lines[index]
+                if (file.findElementAt(starts[index])?.parent is KtLiteralStringTemplateEntry) return@map line
+                val spaces = line
+                    .takeWhile { it.isWhitespace() }
+                    .length
+                line
+                    .trimEnd()
+                    .drop(minOf(maxOf(moved, 0), spaces))
+            }
         val first = lines
             .first()
             .trim()
-        val rest = if ("\"\"\"" in body) lines.drop(1) else lines.drop(1).map { it.trimEnd().removePrefix("    ") }
         val all = if (first.isEmpty()) rest else listOf(indent + first) + rest
         return all
             .dropWhile { it.isBlank() }

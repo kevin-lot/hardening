@@ -7,8 +7,12 @@ import org.jetbrains.kotlin.com.intellij.psi.impl.source.tree.LeafElement
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 
-/** Whether the fix can move [items]: no comment apart from an item, like a section title, which would stay in its place. */
+/**
+ * Whether the fix can move [items]: each one starts a line, and no comment is apart from an item, like a section title, which would stay in
+ * its place.
+ */
 fun canReorder(items: List<ASTNode>): Boolean {
+    if (items.drop(1).any { lineBreaksBefore(leadingComments(it).firstOrNull() ?: it) == 0 }) return false
     return items.none { item ->
         val first = leadingComments(item).firstOrNull() ?: item
         var previous = first.treePrev
