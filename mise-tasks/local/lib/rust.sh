@@ -4,10 +4,11 @@
 
 readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
 
-# Fails when a Rust file is not as cargo fmt writes it.
+# Fails when a Rust file is not as format_rust writes it.
+# hardening-rule: rust-layout
 check_rust_format() {
-  if ! cargo fmt --all --check; then
-    fail "This Rust code is not in the format of cargo fmt."
+  if ! format_rust --check; then
+    fail "This Rust code is not in the format of cargo fmt, with one import on each line (rule rust-layout)."
   fi
 }
 
@@ -85,4 +86,11 @@ clippy_level() {
   yq --input-format=toml --output-format=yaml \
     "(.workspace.lints.clippy.$1 // .lints.clippy.$1 // \"\") | (.level // .) | ... comments = \"\"" \
     "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
+}
+
+# Formats all the packages of the folder, with one import on each line. cargo fmt takes no file: it
+# reads the edition of each package. A stable rustfmt accepts imports_layout only on the command line,
+# not in rustfmt.toml.
+format_rust() {
+  cargo fmt --all "$@" -- --config imports_layout=Vertical
 }

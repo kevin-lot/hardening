@@ -1130,6 +1130,23 @@ test_rust_format_is_fixed_and_checked() {
   run_in "${project_path}" check_rust_format
 }
 
+# A new version of Rust can refuse the option of the imports: this test finds it.
+test_rust_imports_are_vertical() {
+  local output project_path
+  project_path="$(new_project rust)"
+  printf '[package]\nedition = "2024"\nname = "p"\n\n[lib]\npath = "lib.rs"\n' >"${project_path}/Cargo.toml"
+  printf 'use std::fs;\nuse std::path::{Path, PathBuf};\n' >"${project_path}/lib.rs"
+  output="$(run_in "${project_path}" check_rust_format 2>&1 || true)"
+  assert_reports "${output}" "rule rust-layout"
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/rust/fix-code"
+  if [[ "$(cat "${project_path}/lib.rs")" != $'use std::fs;\nuse std::path::{\n    Path,\n    PathBuf,\n};' ]]; then
+    echo "FAIL: the imports are not vertical" >&2
+    cat "${project_path}/lib.rs" >&2
+    exit 1
+  fi
+  run_in "${project_path}" check_rust_format
+}
+
 test_rust_lints_are_needed() {
   local project_path
   project_path="$(new_project rust)"

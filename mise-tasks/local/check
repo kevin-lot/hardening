@@ -54,7 +54,7 @@ check_kotlin() {
 
 check_rust() {
   cd "${RUST_PATH}"
-  cargo fmt --check
+  cargo fmt --check -- --config imports_layout=Vertical
   cargo clippy --all-targets --locked --quiet -- --deny warnings
   cargo test --locked --quiet
   # The tool checks the order of its own code.
