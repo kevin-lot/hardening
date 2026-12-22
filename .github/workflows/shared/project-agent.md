@@ -81,6 +81,10 @@ sandbox:
       - /home/runner/.jbang:/home/runner/.jbang:rw
       - /home/runner/.m2:/home/runner/.m2:rw
 steps:
+  # The sandbox gives LD_LIBRARY_PATH to Java. With it, java starts itself again with its whole
+  # classpath as one argument, which is too long for the tests of an IntelliJ plugin.
+  - name: Remove the library path of the sandbox
+    run: printf '[env]\nLD_LIBRARY_PATH = false\n' >mise.toml
   # A bind mount needs its folder: Docker creates a missing one for root only.
   - name: Cache folders
     run: mkdir --parents /home/runner/.gradle /home/runner/.jbang /home/runner/.m2
@@ -99,11 +103,16 @@ steps:
       mise --cd hardening run local:install-system-packages --repo "${PROJECT}"
   - env:
       BRANCH: ${{ github.aw.import-inputs.branch }}
+      GH_TOKEN: ${{ github.token }}
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      PROJECT: ${{ inputs.project }}
+      PULL_REQUEST: ${{ inputs.pull-request }}
     name: Make the branch
     run: |
-      git -C project switch --create "${BRANCH}"
       git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
       git config --global user.name "github-actions[bot]"
+      mise --cd hardening run local:make-agent-branch --branch "${BRANCH}" \
+        --path "${GITHUB_WORKSPACE}/project" --pull-request "${PULL_REQUEST}" --repo "${PROJECT}"
 tools:
   edit:
   # The agent reads the files of the checkout only.
@@ -129,5 +138,11 @@ tools:
   the project does not look at the format: only Hardening does.
 - Do not change `.github/` or `CLAUDE.md`: the pull request would be refused. Tell in its text what
   they need.
-- When the work is done, make a pull request from this branch if it has a commit that `origin/main`
-  does not have. Else, stop: propose nothing.
+- The open pull request of this branch: "${{ inputs.pull-request }}".
+  - With no number, the branch starts from `main`. When the work is done, make a pull request if the
+    branch has a commit that `origin/main` does not have.
+  - With a number, the branch has the commits of this pull request, and `main` is merged in it. A
+    person can have added commits: keep them, and do not undo their choices. When the work is done,
+    push to this pull request if the branch has a commit that `origin/${{ github.aw.import-inputs.branch }}`
+    does not have. Do not make another pull request.
+  - Else, stop: propose nothing.

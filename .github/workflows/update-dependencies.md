@@ -21,6 +21,10 @@ on:
         description: The name of the project in repo.toml
         required: true
         type: string
+      pull-request:
+        default: ""
+        description: The number of the open pull request of this agent, or nothing. local:start-agents gives it
+        type: string
 permissions:
   # No checkout of Hardening at the root: project/ would be in it. The repositories are public.
   contents: none
@@ -44,9 +48,29 @@ safe-outputs:
       policy: blocked
     # The branch of a closed pull request is made again from main.
     recreate-ref: true
+    # With an open pull request, its branch must stay: this output then writes nothing on GitHub.
+    staged: ${{ inputs.pull-request != '' }}
     # gh aw gives no owner to its safe-outputs container: an owner expression breaks the patch.
     target-repo: kevin-lot/${{ inputs.project }}
     title-prefix: "build(deps): "
+  push-to-pull-request-branch:
+    fallback-as-pull-request: false
+    if-no-changes: ignore
+    protected-files:
+      exclude:
+        - build.gradle.kts
+        - Cargo.lock
+        - Cargo.toml
+        - gradle.properties
+        - pubspec.lock
+        - pubspec.yaml
+      policy: blocked
+    # The signed commits of gh aw cannot hold the merge of main.
+    signed-commits: false
+    staged: ${{ inputs.pull-request == '' }}
+    # The agent cannot choose another pull request.
+    target: ${{ inputs.pull-request }}
+    target-repo: kevin-lot/${{ inputs.project }}
 # The default of AWF is 6g: the daemons of Gradle and of Kotlin take 3g each, and the kernel kills
 # one. A runner of a public repository has 16 GB. gh aw ignores this key in an import.
 sandbox:

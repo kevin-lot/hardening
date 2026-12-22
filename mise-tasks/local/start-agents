@@ -7,7 +7,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 # shellcheck source=mise-tasks/local/lib/repos.sh
 source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
 
-# The gh aw workflows that take a project. Each one opens its own pull request.
+# The gh aw workflows that take a project. Each one has its own pull request, from its branch
+# hardening/<workflow>.
 readonly AGENT_WORKFLOWS=(apply-guidelines update-dependencies)
 
 # The projects with agents = true, one on each line.
@@ -16,7 +17,7 @@ agent_names() {
 }
 
 main() {
-  local found name workflow
+  local found name pull_request workflow
   local -a names=()
   while (($# > 0)); do
     case "$1" in
@@ -45,8 +46,10 @@ main() {
   done
   for name in "${names[@]}"; do
     for workflow in "${AGENT_WORKFLOWS[@]}"; do
-      echo "hardening: ${name}: start ${workflow}"
-      (cd "${HARDENING_PATH}" && gh workflow run "${workflow}.lock.yml" --raw-field "project=${name}")
+      pull_request="$(open_pull_request "${name}" "hardening/${workflow}")"
+      echo "hardening: ${name}: start ${workflow}${pull_request:+ on the pull request ${pull_request}}"
+      (cd "${HARDENING_PATH}" && gh workflow run "${workflow}.lock.yml" \
+        --raw-field "project=${name}" --raw-field "pull-request=${pull_request}")
     done
   done
 }

@@ -60,6 +60,13 @@ expand_home() {
   echo "$1"
 }
 
+# The number of the open pull request of a branch in a project. Empty without one. A fork can have a
+# branch with the same name: its pull request does not count.
+open_pull_request() {
+  gh pr list --head "$2" --json isCrossRepository,number --repo "$(repo_value "$1" url)" --state open \
+    --jq '[.[] | select(.isCrossRepository | not)][0].number // empty'
+}
+
 # The languages of a project: the key languages, else the files of its folder. Without a name, the
 # folder of a checkout that repo.toml does not know.
 project_languages() {

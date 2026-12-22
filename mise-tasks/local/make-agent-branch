@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+#MISE description="Put the checkout of a project on the branch of an agent: the one of its open pull request, or a new one"
+set -o errexit -o nounset -o pipefail
+
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/repos.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
+
+main() {
+  local branch="" name="" path="" pull_request=""
+  while (($# > 0)); do
+    case "$1" in
+    --branch) branch="${2:?--branch needs a name}" ;;
+    --path) path="${2:?--path needs the folder of the checkout}" ;;
+    --pull-request) pull_request="${2?--pull-request needs a number, or an empty text}" ;;
+    --repo)
+      require_repo "${2:-}"
+      name="$2"
+      ;;
+    *) fail "Unknown argument $1. Give --branch, --path, --pull-request and --repo." ;;
+    esac
+    shift 2
+  done
+  if [[ -z "${branch}" || -z "${name}" || -z "${path}" ]]; then
+    fail "Give --branch <name>, --path <folder> and --repo <name>."
+  fi
+  # A new branch replaces the one of GitHub, and closes its pull request with the work of the user.
+  if [[ "$(open_pull_request "${name}" "${branch}")" != "${pull_request}" ]]; then
+    fail "${name}: the open pull request of ${branch} is not \"${pull_request}\". Start the agent with local:start-agents: it gives the number."
+  fi
+  if [[ -z "${pull_request}" ]]; then
+    git -C "${path}" switch --create "${branch}" --no-track origin/main
+    return
+  fi
+  git -C "${path}" switch --create "${branch}" "origin/${branch}"
+  if ! git -C "${path}" merge --no-edit origin/main; then
+    git -C "${path}" merge --abort
+    fail "${name}: the pull request ${pull_request} has a conflict with main. Solve it, or close the pull request: the agent then starts again from main."
+  fi
+}
+
+main "$@"
