@@ -13,7 +13,10 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
  */
 // hardening-rule: no-infix
 class NoInfixDeclarationRule : HardeningRule(id = "hardening:no-infix-declaration") {
-    override fun before(node: ASTNode, emit: Emit) {
+    override fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {
         if (node.elementType != ElementType.FUN) return
         val function = node.psi as? KtNamedFunction ?: return
         val infix = function.modifierList?.getModifier(KtTokens.INFIX_KEYWORD) ?: return

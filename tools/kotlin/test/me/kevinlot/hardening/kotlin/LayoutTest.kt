@@ -5,79 +5,94 @@ import org.junit.jupiter.api.Test
 
 class LayoutTest {
     @Test
-    fun `a blank line between statements stays`() {
-        val code = "fun f() {\n    val a = 1\n\n    print(a)\n}\n"
-        assertEquals(code, layout(code))
+    fun `a comment in a parameter list stays`() {
+        val expected = "fun f(\n    a: Int, // the first\n    // the second\n    b: Int, // the end\n) = a\n"
+        assertLayout(expected, "fun f(a: Int, // the first\n    // the second\n    b: Int // the end\n) = a\n")
     }
 
     @Test
-    fun `a comment line that ends a sentence stays apart`() {
-        val code = "fun f() {\n    // The first step.\n    // The second step\n    print(1)\n}\n"
-        assertEquals(code, layout(code))
+    fun `a constructor with two parameters has one on each line`() {
+        assertLayout("class A(\n    val b: Int,\n    c: Int,\n) : B()\n", "class A(val b: Int, c: Int) : B()\n")
+        val secondary = "class A {\n    constructor(\n        b: Int,\n        c: Int,\n    ) : this()\n}\n"
+        assertLayout(secondary, "class A {\n    constructor(b: Int, c: Int) : this()\n}\n")
     }
 
     @Test
     fun `a declaration annotation goes on its own line`() {
         val expected = "class A {\n    @Test\n    fun a() = 1\n\n    @Volatile\n    @JvmField\n    private var b = 2\n}\n"
-        assertEquals(expected, layout("class A {\n    @Test fun a() = 1\n\n    @Volatile @JvmField private var b = 2\n}\n"))
-        assertEquals(expected, layout(expected))
+        assertLayout(expected, "class A {\n    @Test fun a() = 1\n\n    @Volatile @JvmField private var b = 2\n}\n")
     }
 
     @Test
-    fun `a directive stays on its line`() {
-        val code = "/** Checks a rule. */\n// hardening-rule: no-else\n// hardening-rule: order-kotlin\nclass A\n"
-        assertEquals(code, layout(code))
+    fun `a function with one parameter stays`() {
+        assertStays("fun f(a: Int) = a\n")
+        assertStays("fun f() = 1\n")
     }
 
     @Test
-    fun `a KDoc paragraph goes on one line when it fits`() {
-        val code = "/**\n * The first line\n * the second line.\n */\nfun f() = 1\n"
-        assertEquals("/** The first line the second line. */\nfun f() = 1\n", layout(code))
+    fun `a function with two parameters has one on each line`() {
+        val expected = "class A {\n    override fun f(\n        a: Int,\n        b: Int,\n    ) = a\n}\n"
+        assertLayout(expected, "class A {\n    override fun f(a: Int, b: Int) = a\n}\n")
+        assertLayout(expected, "class A {\n    override fun f(a: Int,\n                   b: Int) = a\n}\n")
+        assertLayout(expected, "class A {\n    override fun f( a: Int, b: Int, ) = a\n}\n")
     }
 
     @Test
-    fun `a list on more lines goes on one line when it fits`() {
-        val code = "fun f() {\n    g(\n        1,\n        2,\n    )\n}\n"
-        assertEquals("fun f() {\n    g(1, 2)\n}\n", layout(code))
+    fun `a lambda and a function type stay on one line`() {
+        assertStays("val f: (Int, Int) -> Int = { a, b -> a + b }\n")
     }
 
     @Test
-    fun `a list that does not fit is cut with a trailing comma`() {
-        val name = "a".repeat(70)
-        val code = "fun f() {\n    g($name, $name)\n}\n"
-        assertEquals("fun f() {\n    g(\n        $name,\n        $name,\n    )\n}\n", layout(code))
+    fun `a list on more lines ends with a comma`() {
+        assertLayout("val a = f(\n    1,\n    2,\n)\n", "val a = f(\n    1,\n    2\n)\n")
+        assertLayout("val a = f(\n    1, // one\n)\n", "val a = f(\n    1 // one\n)\n")
+        assertLayout("val a = b[\n    1,\n]\n", "val a = b[\n    1\n]\n")
+        assertLayout("val a: Map<\n    Int,\n    Int,\n> = b\n", "val a: Map<\n    Int,\n    Int\n> = b\n")
+        assertLayout("enum class A {\n    B,\n    C,\n}\n", "enum class A {\n    B,\n    C\n}\n")
     }
 
     @Test
-    fun `a parameter annotation goes on its own line`() {
-        val expected = "class A(\n    @Inject\n    val b: Int,\n    c: Int,\n)\n\nfun f(\n    @Suppress(\"x\")\n    a: Int,\n) = a\n"
-        assertEquals(expected, layout("class A(@Inject val b: Int, c: Int)\n\nfun f(@Suppress(\"x\") a: Int) = a\n"))
-        assertEquals(expected, layout(expected))
+    fun `a list on one line stays`() {
+        assertStays("val a = f(1, 2)\n")
+        assertStays("enum class A { B, C }\n")
+        assertStays("val a = f(\n)\n")
+    }
+
+    @Test
+    fun `a parameter annotation stays in its line`() {
+        assertStays("fun f(@Suppress(\"x\") a: Int) = a\n")
+        assertLayout("fun f(\n    @Suppress(\"x\") a: Int,\n    b: Int,\n) = a\n", "fun f(@Suppress(\"x\") a: Int, b: Int) = a\n")
+    }
+
+    @Test
+    fun `a parenthesis of an expression has no comma`() {
+        assertStays("val a = (\n    1 + 2\n)\n")
+        assertStays("fun f() {\n    if (\n        a\n    ) b()\n}\n")
     }
 
     @Test
     fun `a property accessor stays on its line`() {
-        val code = "class K {\n    var value: Int? = null\n        private set\n\n    val size: Int\n        get() = 1\n}\n"
-        assertEquals(code, layout(code))
+        assertStays("class K {\n    var value: Int? = null\n        private set\n\n    val size: Int\n        get() = 1\n}\n")
     }
 
     @Test
     fun `a type annotation stays in its line`() {
-        val code = "val f: @Composable () -> Unit = {}\n"
-        assertEquals(code, layout(code))
+        assertStays("val f: @Composable () -> Unit = {}\n")
     }
 
     @Test
-    fun `the lines of one sentence in comments are joined`() {
-        val code = "fun f() {\n    // The first part\n    // and the second part.\n    print(1)\n}\n"
-        assertEquals("fun f() {\n    // The first part and the second part.\n    print(1)\n}\n", layout(code))
+    fun `the layout of the author stays where no rule applies`() {
+        assertStays("fun f() {\n    // The first part\n    // and the second part.\n    a\n        .b()\n        .c { it + 1 }\n}\n")
     }
 
-    @Test
-    fun `two layouts of the same code give the same text`() {
-        val one = "class A {\n    fun f(a: Int, b: Int) = listOf(a, b).map { it + 1 }.filter { it > 2 }\n}\n"
-        val two =
-            "class A {\n    fun f(\n        a: Int,\n        b: Int,\n    ) =\n        listOf(a, b)\n            .map {\n                it + 1\n            }\n            .filter { it > 2 }\n}\n"
-        assertEquals(layout(one), layout(two))
+    /** The layout of [code] is [expected], and a second run changes nothing. */
+    private fun assertLayout(
+        expected: String,
+        code: String,
+    ) {
+        assertEquals(expected, layout(code))
+        assertEquals(expected, layout(expected))
     }
+
+    private fun assertStays(code: String) = assertLayout(code = code, expected = code)
 }

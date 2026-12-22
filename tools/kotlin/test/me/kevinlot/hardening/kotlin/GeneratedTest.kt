@@ -51,7 +51,10 @@ class GeneratedTest {
     }
 
     /** The rules that the check reports on a file at [path], or none when it skips the file. */
-    private fun errors(content: String, path: String): List<String> {
+    private fun errors(
+        content: String,
+        path: String,
+    ): List<String> {
         val file = dir.resolve(path)
         Files.createDirectories(file.parent)
         Files.writeString(file, content)

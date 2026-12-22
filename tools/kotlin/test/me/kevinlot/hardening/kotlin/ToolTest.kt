@@ -17,7 +17,7 @@ class ToolTest {
     }
 
     @Test
-    fun `a jbang script keeps its layout`() {
+    fun `a jbang script keeps its directives`() {
         val code = "///usr/bin/env jbang \"$0\"\n//DEPS a:b:1\n\nfun f(\n    a: Int,\n) = a\n"
         assertEquals(code, fix("A.kt", code))
     }
@@ -41,9 +41,9 @@ class ToolTest {
 
     @Test
     fun `the check reports a file that the fix would change`() {
-        val path = file("fun f(\n    a: Int,\n) = a\n")
+        val path = file("fun f(a: Int, b: Int) = a\n")
         assertEquals(1, run(listOf(path), write = false))
-        assertEquals("fun f(\n    a: Int,\n) = a\n", Files.readString(Path.of(path)))
+        assertEquals("fun f(a: Int, b: Int) = a\n", Files.readString(Path.of(path)))
     }
 
     @Test
@@ -58,7 +58,7 @@ class ToolTest {
                 "            return 2\n        }\n    }\n\n    val z = 1\n    fun a() = listOf(\n        1,\n        2\n    )\n}\n"
         val fixed = fix("A.kt", code)
         val expected =
-            "class A {\n    val z = 1\n\n    fun a() = listOf(1, 2)\n\n    fun b(a: Boolean): Int {\n" +
+            "class A {\n    val z = 1\n\n    fun a() = listOf(\n        1,\n        2,\n    )\n\n    fun b(a: Boolean): Int {\n" +
                 "        if (a) {\n            return 1\n        }\n        return 2\n    }\n}\n"
         assertEquals(expected, fixed)
         assertEquals(fixed, fix("A.kt", fixed))
@@ -72,9 +72,9 @@ class ToolTest {
 
     @Test
     fun `the fix writes the file`() {
-        val path = file("fun f(\n    a: Int,\n) = a\n")
+        val path = file("fun f(a: Int, b: Int) = a\n")
         assertEquals(0, run(listOf(path), write = true))
-        assertEquals("fun f(a: Int) = a\n", Files.readString(Path.of(path)))
+        assertEquals("fun f(\n    a: Int,\n    b: Int,\n) = a\n", Files.readString(Path.of(path)))
     }
 
     private fun file(code: String): String {

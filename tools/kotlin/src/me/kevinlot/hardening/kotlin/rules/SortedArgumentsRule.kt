@@ -29,7 +29,10 @@ import org.jetbrains.kotlin.psi.KtValueArgumentList
  */
 // hardening-rule: order-kotlin
 class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {
-    override fun before(node: ASTNode, emit: Emit) {
+    override fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {
         if (node.elementType != ElementType.VALUE_ARGUMENT_LIST) return
         val list = node.psi as? KtValueArgumentList ?: return
         val named = list.arguments.filter { it.isNamed() }
@@ -71,7 +74,11 @@ class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {
         }
 
     /** Puts a copy of each sorted argument in the place of the argument at its index. */
-    private fun sort(list: KtValueArgumentList, named: List<KtValueArgument>, sorted: List<KtValueArgument>) {
+    private fun sort(
+        list: KtValueArgumentList,
+        named: List<KtValueArgument>,
+        sorted: List<KtValueArgument>,
+    ) {
         val copies = sorted.map { it.node.clone() as ASTNode }
         named.forEachIndexed { index, argument -> list.node.replaceChild(argument.node, copies[index]) }
     }

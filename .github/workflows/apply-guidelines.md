@@ -77,7 +77,7 @@ tools:
     - "cd project"
     - "dart format:*"
     - "mise --cd ../hardening run local:check-repos:*"
-    # The layout of ktfmt and the other automatic fixes, after an edit of the agent.
+    # The Kotlin layout and the other automatic fixes, after an edit of the agent.
     - "mise --cd ../hardening run local:fix-repos:*"
     - "mise run local:check"
     # The check of a project whose tests open windows, as in its CI.

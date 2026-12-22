@@ -10,9 +10,25 @@ paths: ["**/*.kt", "**/*.kts"]
 
 Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
 
-The layout of Kotlin is the layout of ktfmt, in the style of kotlinlang.org, at 140 columns. Each
-annotation of a declaration or of a parameter is on its own line. Hardening writes this layout
-again in the project: do not spend time on the layout.
+- A list on more lines ends with a comma: parameters, arguments, type parameters, indices, the
+  entries of an enum.
+- A function or a constructor with 2 parameters or more has one parameter on each line.
+- Each annotation of a declaration is on its own line. The annotation of a parameter or of a type
+  stays in its line.
+
+```kotlin
+// Not good
+@Test fun find(type: Type, scope: Scope) = 1
+
+// Good
+@Test
+fun find(
+    type: Type,
+    scope: Scope,
+) = 1
+```
+
+Follow the layout of the code around for the rest.
 
 ## Reason
 
@@ -20,15 +36,14 @@ One layout for each construct: the reader and the diff see only the real changes
 
 ## Fix
 
-None: Hardening writes the layout.
+Hardening applies these rules again in the project.
 
 ## Exceptions
 
 - A generated file.
-- A jbang script, which starts with `///usr/bin/env jbang`: it keeps its layout.
 - Copied code and test data: their paths go in `HARDENING_KOTLIN_EXCLUDE`, in the `[env]` of
   `mise.toml`, with a reason on the line above, as `"*/upstream/* */testData/*"`.
 
 ## When in doubt
 
-Ask the user when the layout of ktfmt makes the code harder to read.
+Ask the user when the layout makes the code harder to read.

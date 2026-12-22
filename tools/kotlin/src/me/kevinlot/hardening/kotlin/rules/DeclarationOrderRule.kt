@@ -37,7 +37,10 @@ private const val FILE_ORDER = "properties, type aliases, functions, classes wit
  */
 // hardening-rule: order-kotlin
 class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {
-    override fun before(node: ASTNode, emit: Emit) {
+    override fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {
         val inFile = node.elementType == ElementType.FILE
         if (!inFile && node.elementType != ElementType.CLASS_BODY) return
         val items = node.getChildren(null).filter { it.psi is KtDeclaration && it.elementType != ElementType.ENUM_ENTRY }
@@ -94,7 +97,10 @@ class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {
     }
 
     /** The key of [item] in a file. An extension of a class of the file comes just after that class. */
-    private fun fileKey(item: ASTNode, classes: Map<String, KtClassOrObject>): List<Comparable<*>> {
+    private fun fileKey(
+        item: ASTNode,
+        classes: Map<String, KtClassOrObject>,
+    ): List<Comparable<*>> {
         val psi = item.psi
         if (psi is KtTypeAlias) return listOf(1, visibilityRank(psi)) + nameKey(psi.name.orEmpty())
         if (psi is KtCallableDeclaration && psi.receiverTypeReference != null) {

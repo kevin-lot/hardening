@@ -27,7 +27,10 @@ private val ORDER = GROUPS.joinToString(", ")
  */
 // hardening-rule: order-kotlin
 class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {
-    override fun before(node: ASTNode, emit: Emit) {
+    override fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {
         if (node.elementType != ElementType.FILE && node.elementType != ElementType.CLASS_BODY) return
         // A member extension is sorted with the functions of its class.
         val inClass = node.elementType == ElementType.CLASS_BODY

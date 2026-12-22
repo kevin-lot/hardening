@@ -7,7 +7,10 @@ import org.jetbrains.kotlin.psi.KtModifierListOwner
 private val VISIBILITIES = listOf(KtTokens.INTERNAL_KEYWORD, KtTokens.PROTECTED_KEYWORD, KtTokens.PRIVATE_KEYWORD)
 
 /** Compares two keys part by part: a number or a text. A shorter key that is a start of the other comes first. */
-fun compareKeys(a: List<Comparable<*>>, b: List<Comparable<*>>): Int {
+fun compareKeys(
+    a: List<Comparable<*>>,
+    b: List<Comparable<*>>,
+): Int {
     for (index in 0 until minOf(a.size, b.size)) {
         @Suppress("UNCHECKED_CAST")
         val order = (a[index] as Comparable<Any>).compareTo(b[index])

@@ -43,7 +43,12 @@ fun leadingComments(node: ASTNode): List<ASTNode> {
  * Puts a copy of each of [sorted], with its comment lines, in the place of the item of [items] at its index. A blank line separates the
  * groups. In a [group], short properties stay together, and former neighbours keep their gap.
  */
-fun reorder(parent: ASTNode, items: List<ASTNode>, sorted: List<ASTNode>, group: (ASTNode) -> Any = { 0 }) {
+fun reorder(
+    parent: ASTNode,
+    items: List<ASTNode>,
+    sorted: List<ASTNode>,
+    group: (ASTNode) -> Any = { 0 },
+) {
     val leadings = items.associateWith { leadingComments(it) }
     val close =
         items.zipWithNext().filter { (_, b) -> lineBreaksBefore(leadings.getValue(b).firstOrNull() ?: b) < 2 }.map { it.toList().toSet() }

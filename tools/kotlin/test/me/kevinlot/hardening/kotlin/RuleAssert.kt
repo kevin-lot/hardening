@@ -6,21 +6,35 @@ import org.junit.jupiter.api.Assertions.assertEquals
 fun assertThatRule(create: () -> HardeningRule): (String) -> RuleAssert = { code -> RuleAssert(code, create) }
 
 /** The line and the column of [offset] in [code], from 1. */
-fun linePosition(code: String, offset: Int): Pair<Int, Int> {
+fun linePosition(
+    code: String,
+    offset: Int,
+): Pair<Int, Int> {
     val before = code.substring(0, offset)
     return before.count { it == '\n' } + 1 to offset - before.lastIndexOf('\n')
 }
 
 /** The checks of a rule on a code, in the form of the tests of ktlint. */
-class RuleAssert(private val code: String, private val create: () -> HardeningRule) {
+class RuleAssert(
+    private val code: String,
+    private val create: () -> HardeningRule,
+) {
     /** The only finding is at [line] and [column], with [message], and the fix corrects it. */
-    fun hasLintViolation(line: Int, column: Int, message: String): RuleAssert {
+    fun hasLintViolation(
+        line: Int,
+        column: Int,
+        message: String,
+    ): RuleAssert {
         assertEquals(listOf(Violation(column, true, line, message)), violations())
         return this
     }
 
     /** The only finding is at [line] and [column], with [message], and the fix leaves the code as it is. */
-    fun hasLintViolationWithoutAutoCorrect(line: Int, column: Int, message: String) {
+    fun hasLintViolationWithoutAutoCorrect(
+        line: Int,
+        column: Int,
+        message: String,
+    ) {
         assertEquals(listOf(Violation(column, false, line, message)), violations())
         assertEquals(code, fixed())
     }
@@ -51,5 +65,10 @@ class RuleAssert(private val code: String, private val create: () -> HardeningRu
         }
     }
 
-    private data class Violation(val column: Int, val fixable: Boolean, val line: Int, val message: String)
+    private data class Violation(
+        val column: Int,
+        val fixable: Boolean,
+        val line: Int,
+        val message: String,
+    )
 }

@@ -29,5 +29,4 @@ reads all the languages costs too much.
   exceptions: that needs a plugin.
 - Kotlin: the Analysis API of Kotlin in `tools/kotlin`, only for a rule that needs the types, as a
   `when` without `else` on an enum or a sealed class.
-- Kotlin: `expression_body` in `tools/kotlin` again: a block with one `return` becomes `= x`,
-  before ktfmt.
+- Kotlin: `expression_body` in `tools/kotlin` again: a block with one `return` becomes `= x`.

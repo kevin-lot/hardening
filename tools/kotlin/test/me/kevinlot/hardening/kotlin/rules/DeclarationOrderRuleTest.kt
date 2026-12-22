@@ -131,6 +131,9 @@ class DeclarationOrderRuleTest {
         const val CLASS_ORDER = "properties, constructors, functions, companion object, classes"
         const val FILE_ORDER = "properties, type aliases, functions, classes with their extensions, other extensions"
 
-        fun message(name: String, order: String): String = "The declaration '$name' is not in its place: $order"
+        fun message(
+            name: String,
+            order: String,
+        ): String = "The declaration '$name' is not in its place: $order"
     }
 }

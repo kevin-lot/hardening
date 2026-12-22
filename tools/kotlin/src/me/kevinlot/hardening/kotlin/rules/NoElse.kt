@@ -36,7 +36,10 @@ class NoElse : KtTreeVisitorVoid() {
     val findings = mutableListOf<Finding>()
 
     /** Checks [file], and gives its text: fixed when [fix] is true. */
-    fun run(file: KtFile, fix: Boolean): String {
+    fun run(
+        file: KtFile,
+        fix: Boolean,
+    ): String {
         fixes.clear()
         findings.clear()
         file.accept(this)
@@ -80,7 +83,7 @@ class NoElse : KtTreeVisitorVoid() {
                 otherwise = otherwise.textRange.startOffset,
                 start = expression.textRange.startOffset,
                 thenEnd = then.textRange.endOffset,
-            )
+            ),
         )
     }
 
@@ -88,7 +91,10 @@ class NoElse : KtTreeVisitorVoid() {
      * The lines of a block one indent out: its first line takes the indent of the `if`, the blank lines at the ends go. A block with a raw
      * string keeps its lines as they are: a change of them would change the string. The layout gives their indent after the fix.
      */
-    private fun blockLines(body: String, indent: String): List<String> {
+    private fun blockLines(
+        body: String,
+        indent: String,
+    ): List<String> {
         val lines = body.lines()
         val first = lines.first().trim()
         val rest = if ("\"\"\"" in body) lines.drop(1) else lines.drop(1).map { it.trimEnd().removePrefix("    ") }
@@ -97,7 +103,10 @@ class NoElse : KtTreeVisitorVoid() {
     }
 
     /** `if (a) { … return } else { b }` → `if (a) { … return }` / `b`, the `else` block's lines one indent out. */
-    private fun dropElse(text: String, fix: Fix): String {
+    private fun dropElse(
+        text: String,
+        fix: Fix,
+    ): String {
         val indent = text.substring(text.lastIndexOf('\n', fix.start - 1) + 1).takeWhile { it == ' ' || it == '\t' }
         val otherwise = text.substring(fix.otherwise, fix.end)
         val lines = if (fix.isBlock) blockLines(otherwise.removePrefix("{").removeSuffix("}"), indent) else listOf(indent + otherwise)
