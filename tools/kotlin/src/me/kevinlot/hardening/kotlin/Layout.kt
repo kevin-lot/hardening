@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.psi.KtEnumEntry
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
+import org.jetbrains.kotlin.psi.KtIfExpression
 import org.jetbrains.kotlin.psi.KtLiteralStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtModifierList
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
@@ -306,7 +307,9 @@ private fun expressionBody(
     val isLong = lineLength(code, function.containingFile, lineStart, function.textRange.endOffset) > MAX_WIDTH
     // Kotlin reads the annotation in `return @Suppress("x") a` as a label.
     val isAnnotated = code[body.textRange.startOffset] == '@'
-    if (isLong && word != null && !isAnnotated) return blockBody(body, code, start, word)
+    // Without a `return`, the `if` is a statement, and the rule no_else refuses its `else`.
+    val isElse = word == "" && (body as? KtIfExpression)?.`else` != null
+    if (isLong && word != null && !isAnnotated && !isElse) return blockBody(body, code, start, word)
     return valueLine(code, equals, body)
 }
 

@@ -181,6 +181,16 @@ class LayoutTest {
     }
 
     @Test
+    fun `a function body without value that has an else has no block`() {
+        val name = "a".repeat(70)
+        assertStays("fun f(b: Boolean): Unit = if (b) $name() else $name()\n")
+        assertLayout(
+            "fun f(b: Boolean): Int {\n    return if (b) $name() else $name()\n}\n",
+            "fun f(b: Boolean): Int = if (b) $name() else $name()\n",
+        )
+    }
+
+    @Test
     fun `a function with one parameter stays`() {
         assertStays("fun f(a: Int) = a\n")
         assertStays("fun f() = 1\n")
