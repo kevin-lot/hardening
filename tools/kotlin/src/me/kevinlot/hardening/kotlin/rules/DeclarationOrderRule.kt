@@ -37,7 +37,9 @@ private const val FILE_ORDER = "properties, type aliases, functions, classes wit
  * functions keep their order here: [SortedFunctionsRule] sorts them.
  */
 // hardening-rule: order-kotlin
-class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {
+class DeclarationOrderRule : HardeningRule(
+    id = "hardening:declaration-order",
+) {
     override fun before(
         node: ASTNode,
         emit: Emit,

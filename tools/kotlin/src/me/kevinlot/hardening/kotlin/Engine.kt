@@ -42,7 +42,9 @@ fun parse(
 ): KtFile = KtPsiFactory(PROJECT, markGenerated = false).createPhysicalFile(name, code)
 
 /** A rule that visits each node of a file, before and after its children. */
-abstract class HardeningRule(id: String) {
+abstract class HardeningRule(
+    id: String,
+) {
     // `hardening:sorted-arguments` → `sorted_arguments`: the ids of Hardening are the same in each language.
     val ruleName = RuleName(id.substringAfter(':').replace('-', '_'))
 
@@ -104,7 +106,9 @@ data class Finding(
 
 /** The id of a rule, as a `@Suppress` names it. */
 @JvmInline
-value class RuleName(val value: String)
+value class RuleName(
+    val value: String,
+)
 
 /** The element types that the rules read. */
 object ElementType {

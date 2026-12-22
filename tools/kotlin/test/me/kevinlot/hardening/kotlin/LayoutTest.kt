@@ -29,6 +29,23 @@ class LayoutTest {
     }
 
     @Test
+    fun `a class has its parameters and the arguments of its parent on their own lines`() {
+        assertLayout("class A(\n    b: Int,\n) : B(\n    b,\n)\n", "class A(b: Int) : B(b)\n")
+        assertLayout("@JvmInline\nvalue class A(\n    val b: Int,\n)\n", "@JvmInline\nvalue class A(val b: Int)\n")
+        assertLayout("object A : B(\n    1,\n)\n", "object A : B(1)\n")
+        assertLayout(
+            "class A {\n    constructor(\n        b: Int,\n    ) : this(b, 0)\n}\n",
+            "class A {\n    constructor(b: Int) : this(b, 0)\n}\n",
+        )
+    }
+
+    @Test
+    fun `a class without parameters stays`() {
+        assertStays("class A() : B()\n")
+        assertStays("class A : B, C {\n    val d = 1\n}\n")
+    }
+
+    @Test
     fun `a comment in a parameter list stays`() {
         val expected = "fun f(\n    a: Int, // the first\n    // the second\n    b: Int, // the end\n) = a\n"
         assertLayout(expected, "fun f(a: Int, // the first\n    // the second\n    b: Int // the end\n) = a\n")
@@ -137,6 +154,21 @@ class LayoutTest {
     @Test
     fun `a type annotation stays in its line`() {
         assertStays("val f: @Composable () -> Unit = {}\n")
+    }
+
+    @Test
+    fun `the arguments of an anonymous object and of an enum entry stay`() {
+        assertStays("val a = object : B(1) {}\n")
+        assertStays("enum class A(\n    val b: Int,\n) {\n    C(1),\n    D(2),\n}\n")
+    }
+
+    @Test
+    fun `the interfaces follow the parent`() {
+        val expected = "class A(\n    b: Int,\n) : B(\n    b,\n), C, D {\n    val e = 1\n}\n"
+        assertLayout(expected, "class A(b: Int) : B(b), C, D {\n    val e = 1\n}\n")
+        assertLayout(expected, "class A(b: Int) :\n    B(\n        b,\n    ),\n    C,\n    D {\n    val e = 1\n}\n")
+        val name = "I".repeat(100)
+        assertStays("class A :\n    $name,\n    $name\n")
     }
 
     @Test

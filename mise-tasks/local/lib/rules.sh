@@ -66,7 +66,7 @@ has_reason() {
 # sources is `sorted_arguments`.
 kotlin_rule_ids() {
   grep --extended-regexp --no-filename --only-matching --recursive \
-    'HardeningRule\(id = "hardening:[a-z-]+"|RuleName\("[a-z_]+"\)' "${HARDENING_PATH}/tools/kotlin/src" \
+    'id = "hardening:[a-z-]+"|RuleName\("[a-z_]+"\)' "${HARDENING_PATH}/tools/kotlin/src" \
     | sed --regexp-extended 's/.*"(hardening:)?([a-z_-]+)".*/\2/' | tr '-' '_' | sort --unique | paste --delimiters='|' --serial -
 }
 

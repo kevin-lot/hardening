@@ -28,7 +28,9 @@ import org.jetbrains.kotlin.psi.KtValueArgumentList
  * without case. Kotlin runs the arguments in the order of the source: a call with a value that runs code is not checked.
  */
 // hardening-rule: order-kotlin
-class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {
+class SortedArgumentsRule : HardeningRule(
+    id = "hardening:sorted-arguments",
+) {
     override fun before(
         node: ASTNode,
         emit: Emit,

@@ -27,7 +27,9 @@ private val ORDER = GROUPS.joinToString(", ")
  * of [GROUPS], each group by name. The fix moves each function with its comments; [DeclarationOrderRule] orders the extensions of a file.
  */
 // hardening-rule: order-kotlin
-class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {
+class SortedFunctionsRule : HardeningRule(
+    id = "hardening:sorted-functions",
+) {
     override fun before(
         node: ASTNode,
         emit: Emit,

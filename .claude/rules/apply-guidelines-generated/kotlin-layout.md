@@ -12,7 +12,10 @@ Level HARD_STYLE: obey this rule. Only the native configuration of the project c
 
 - A list on more lines ends with a comma: parameters, arguments, type parameters, indices, the
   entries of an enum.
-- A function or a constructor with 2 parameters or more has one parameter on each line.
+- A function with 2 parameters or more has one parameter on each line.
+- A constructor has one parameter on each line, also when it has only one.
+- In the declaration of a class, the arguments of the parent are on their own lines too. The
+  interfaces follow it on the same line: `), PsiReference {`.
 - A call with 2 arguments or more that is over 140 characters on one line has one argument on each
   line. The callback after the parentheses counts as an argument, in the number and in the length.
 - A call that fits on one line, at 140 characters, is on one line.
@@ -31,6 +34,13 @@ fun find(
     type: Type,
     scope: Scope,
 ) = 1
+
+// Good
+class ModuleReference(
+    element: ModuleSpecifier,
+) : ReferenceBase<ModuleSpecifier>(
+    element,
+), PolyVariantReference
 
 // Good: the call and its callback are over 140 characters.
 return cached(

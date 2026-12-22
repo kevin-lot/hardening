@@ -12,7 +12,9 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
  * call. A call of an `infix` function of a library stays possible.
  */
 // hardening-rule: no-infix
-class NoInfixDeclarationRule : HardeningRule(id = "hardening:no-infix-declaration") {
+class NoInfixDeclarationRule : HardeningRule(
+    id = "hardening:no-infix-declaration",
+) {
     override fun before(
         node: ASTNode,
         emit: Emit,

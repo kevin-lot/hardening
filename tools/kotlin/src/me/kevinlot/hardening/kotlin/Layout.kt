@@ -9,15 +9,18 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallElement
 import org.jetbrains.kotlin.psi.KtClassBody
+import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtConstructor
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtEnumEntry
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtModifierList
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtParameterList
 import org.jetbrains.kotlin.psi.KtStringTemplateEntry
+import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
 import org.jetbrains.kotlin.psi.KtThrowExpression
 import org.jetbrains.kotlin.psi.KtTypeParameter
 import org.jetbrains.kotlin.psi.KtValueArgumentList
@@ -140,7 +143,7 @@ private fun callLines(
     var end = 0
     for (call in PsiTreeUtil.findChildrenOfType(file, KtCallElement::class.java)) {
         if (call.textRange.startOffset < end) continue
-        val lines = if (isTooLong(code, call)) argumentLines(code, call) else joinedArguments(code, call)
+        val lines = if (isParent(call) || isTooLong(code, call)) argumentLines(code, call) else joinedArguments(code, call)
         if (lines.isEmpty()) continue
         edits += lines
         end = call.textRange.endOffset
@@ -155,6 +158,8 @@ private fun edits(code: String): List<Edit> {
     // The commas come last: at the same offset, the last edit goes before the line break.
     val edits = annotationLines(code, file) + vertical.flatMap { parameterLines(code, it) } + trailingCommas(code, file, vertical)
     if (edits.isNotEmpty()) return edits
+    val parents = PsiTreeUtil.findChildrenOfType(file, KtClassOrObject::class.java).flatMap { parentLine(code, it) }
+    if (parents.isNotEmpty()) return parents
     val bodies = blockBodies(code, file)
     if (bodies.isNotEmpty()) return bodies
     return callLines(code, file)
@@ -168,6 +173,12 @@ private fun indent(
     offset: Int,
 ): String = code.substring(code.lastIndexOf('\n', offset - 1) + 1).takeWhile { it == ' ' }
 
+/** A class or an object with a name. An `object : A(b) {}` in the code is an expression, and an entry of an enum is a value. */
+private fun isDeclared(owner: KtClassOrObject?): Boolean {
+    if (owner == null || owner is KtEnumEntry) return false
+    return (owner as? KtObjectDeclaration)?.isObjectLiteral() != true
+}
+
 private fun isJoinable(list: KtValueArgumentList): Boolean {
     return list.arguments.isNotEmpty() && list.arguments.none { '\n' in it.text } && leaves(list, list.textRange.endOffset).none { inComment(it) }
 }
@@ -175,6 +186,12 @@ private fun isJoinable(list: KtValueArgumentList): Boolean {
 private fun isOnDeclaration(entry: KtAnnotationEntry): Boolean {
     val owner = (entry.parent as? KtModifierList)?.parent
     return owner is KtDeclaration && owner !is KtParameter && owner !is KtTypeParameter
+}
+
+/** The call of the parent in the declaration of a class: its arguments are always on their own lines. */
+private fun isParent(call: KtCallElement): Boolean {
+    val owner = call.parent?.parent as? KtClassOrObject
+    return call is KtSuperTypeCallEntry && isDeclared(owner) && call.valueArguments.isNotEmpty()
 }
 
 /** A call with 2 arguments or more, the callback too, that is over [MAX_WIDTH] when it is on one line. A string stays on its line. */
@@ -187,9 +204,10 @@ private fun isTooLong(
     return lineLength(code, call.containingFile, call.textRange.startOffset, call.textRange.endOffset) > MAX_WIDTH
 }
 
-/** A function or a constructor with 2 parameters or more has one parameter on each line. */
+/** A constructor with a parameter, and a function with 2 parameters or more, have one parameter on each line. */
 private fun isVertical(list: KtParameterList): Boolean {
-    return (list.parent is KtConstructor<*> || list.parent is KtNamedFunction) && list.parameters.size > 1
+    if (list.parent is KtConstructor<*>) return list.parameters.isNotEmpty()
+    return list.parent is KtNamedFunction && list.parameters.size > 1
 }
 
 /** The arguments of [call] on one line, when the full line fits. An argument on more lines and a comment keep the list as it is. */
@@ -264,6 +282,30 @@ private fun parameterLines(
     val commas = list.node.getChildren(null).filter { it.elementType == KtTokens.COMMA }.map { it.psi }
     val lines = (listOf(open) + commas).filter { it != last }.mapNotNull { lineBreak(after = it, text = "$outer    ") }
     return lines + listOfNotNull(lineBreak(after = last, text = outer))
+}
+
+/** The parents of [owner] follow each other on the line of the colon, when the lines fit. */
+private fun parentLine(
+    code: String,
+    owner: KtClassOrObject,
+): List<Edit> {
+    val list = owner.getSuperTypeList() ?: return emptyList()
+    val colon = owner.getColon() ?: return emptyList()
+    if (!isDeclared(owner) || leaves(list, list.textRange.endOffset).any { inComment(it) }) return emptyList()
+    val outer = indent(code, colon.textRange.startOffset).length
+    val edits =
+        list.entries.flatMap { entry ->
+            val space = PsiTreeUtil.prevLeaf(entry) as? PsiWhiteSpace
+            if (space == null || '\n' !in space.text) return@flatMap emptyList()
+            val moved = outer - indent(code, entry.textRange.startOffset).length
+            listOf(Edit(end = space.textRange.endOffset, start = space.textRange.startOffset, text = " ")) + shift(entry, moved)
+        }
+    val start = code.lastIndexOf('\n', colon.textRange.startOffset) + 1
+    val end = list.textRange.endOffset
+    val rest = code.substring(end).substringBefore('\n')
+    val header = apply(code.substring(start, end) + rest, edits.map { it.copy(end = it.end - start, start = it.start - start) })
+    if (header.lines().any { it.length > MAX_WIDTH }) return emptyList()
+    return edits
 }
 
 private fun previousCode(leaf: PsiElement): PsiElement {
