@@ -28,20 +28,33 @@ import org.jetbrains.kotlin.psi.KtValueArgumentList
  * without case. Kotlin runs the arguments in the order of the source: a call with a value that runs code is not checked.
  */
 // hardening-rule: order-kotlin
-class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {
-    override fun before(node: ASTNode, emit: Emit) {
+class SortedArgumentsRule : HardeningRule(
+    id = "hardening:sorted-arguments",
+) {
+    override fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {
         if (node.elementType != ElementType.VALUE_ARGUMENT_LIST) return
         val list = node.psi as? KtValueArgumentList ?: return
-        val named = list.arguments.filter { it.isNamed() }
+        val named = list
+            .arguments
+            .filter { it.isNamed() }
         if (named.size < 2) return
         // A positional argument after a named one: the names keep the positions, so the list stays as it is.
         if (list.arguments.takeLast(named.size) != named) return
         // A value that runs code keeps its place: Kotlin runs the arguments in the order of the source.
         if (!named.all { runsNoCode(it.getArgumentExpression()) }) return
         val sorted = named.sortedWith { a, b -> compareKeys(nameKey(name(a)), nameKey(name(b))) }
-        val first = named.indices.firstOrNull { named[it] != sorted[it] } ?: return
+        val first = named
+            .indices
+            .firstOrNull { named[it] != sorted[it] }
+            ?: return
         val argument = named[first]
-        val offset = argument.getArgumentName()?.textOffset ?: argument.textOffset
+        val offset = argument
+            .getArgumentName()
+            ?.textOffset
+            ?: argument.textOffset
         emit(offset, "The named argument '${name(argument)}' is not in alphabetical order", fixable(list)).ifAutocorrectAllowed {
             sort(list, named, sorted)
         }
@@ -53,8 +66,8 @@ class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {
     private fun name(argument: KtValueArgument): String = argument.getArgumentName()?.asName?.asString().orEmpty()
 
     /** A value whose place in the list does not matter: a literal, a name, a lambda or a reference. */
-    private fun runsNoCode(expression: KtExpression?): Boolean =
-        when (expression) {
+    private fun runsNoCode(expression: KtExpression?): Boolean {
+        return when (expression) {
             is KtCallableReferenceExpression,
             is KtClassLiteralExpression,
             is KtConstantExpression -> true
@@ -69,9 +82,14 @@ class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {
             is KtStringTemplateExpression -> expression.entries.all { it.expression == null || runsNoCode(it.expression) }
             else -> false
         }
+    }
 
     /** Puts a copy of each sorted argument in the place of the argument at its index. */
-    private fun sort(list: KtValueArgumentList, named: List<KtValueArgument>, sorted: List<KtValueArgument>) {
+    private fun sort(
+        list: KtValueArgumentList,
+        named: List<KtValueArgument>,
+        sorted: List<KtValueArgument>,
+    ) {
         val copies = sorted.map { it.node.clone() as ASTNode }
         named.forEachIndexed { index, argument -> list.node.replaceChild(argument.node, copies[index]) }
     }

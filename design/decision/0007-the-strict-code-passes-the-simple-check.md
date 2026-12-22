@@ -37,7 +37,7 @@ Code that the simple check accepts
 |---|---|---|---|
 | Rust | rustfmt, clippy | `order-check` reports the order and `else`. It has no fix. | Only with the `allow` of clippy |
 | Dart | `dart format`, `dart analyze` | The plugin sorts and removes `else`. | Yes, with no configuration |
-| Kotlin | the native check of the project | The Kotlin tool gives the layout of ktfmt (decision 0008). | Open |
+| Kotlin | the native check of the project | The Kotlin tool gives the layout of Hardening (decision 0008). | Open |
 
 ### The measure for Rust
 

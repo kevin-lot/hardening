@@ -12,11 +12,19 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
  * call. A call of an `infix` function of a library stays possible.
  */
 // hardening-rule: no-infix
-class NoInfixDeclarationRule : HardeningRule(id = "hardening:no-infix-declaration") {
-    override fun before(node: ASTNode, emit: Emit) {
+class NoInfixDeclarationRule : HardeningRule(
+    id = "hardening:no-infix-declaration",
+) {
+    override fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {
         if (node.elementType != ElementType.FUN) return
         val function = node.psi as? KtNamedFunction ?: return
-        val infix = function.modifierList?.getModifier(KtTokens.INFIX_KEYWORD) ?: return
+        val infix = function
+            .modifierList
+            ?.getModifier(KtTokens.INFIX_KEYWORD)
+            ?: return
         emit(infix.textOffset, "No `infix` function: write a plain function, called as `a.f(b)`", false)
     }
 }

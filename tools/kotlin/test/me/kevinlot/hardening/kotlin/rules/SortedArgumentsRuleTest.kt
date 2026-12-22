@@ -63,7 +63,9 @@ class SortedArgumentsRuleTest {
         val code = "val x =\n    f(\n        c = Color.Red,\n        b = \"\$name px\",\n        a = { g() },\n        d = -1,\n    )\n"
         val formatted =
             "val x =\n    f(\n        a = { g() },\n        b = \"\$name px\",\n        c = Color.Red,\n        d = -1,\n    )\n"
-        assertThatRule(code).hasLintViolation(3, 9, message("c")).isFormattedAs(formatted)
+        assertThatRule(code)
+            .hasLintViolation(3, 9, message("c"))
+            .isFormattedAs(formatted)
     }
 
     private fun message(name: String) = "The named argument '$name' is not in alphabetical order"

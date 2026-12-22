@@ -25,12 +25,14 @@ class NoElseTest {
 
     @Test
     fun `a nested else is dropped with the outer one`() {
-        val code =
-            "fun f(a: Boolean, b: Boolean) {\n    if (a) {\n        return\n    } else {\n" +
-                "        if (b) {\n            return\n        } else {\n            print(1)\n        }\n    }\n}\n"
-        val formatted =
-            "fun f(a: Boolean, b: Boolean) {\n    if (a) {\n        return\n    }\n" +
-                "    if (b) {\n        return\n    }\n    print(1)\n}\n"
+        val code = (
+            "fun f(a: Boolean, b: Boolean) {\n    if (a) {\n        return\n    } else {\n"
+            + "        if (b) {\n            return\n        } else {\n            print(1)\n        }\n    }\n}\n"
+        )
+        val formatted = (
+            "fun f(a: Boolean, b: Boolean) {\n    if (a) {\n        return\n    }\n"
+            + "    if (b) {\n        return\n    }\n    print(1)\n}\n"
+        )
         assertEquals(2, lint(code).size)
         assertEquals(formatted, fixed(code))
     }
@@ -53,9 +55,10 @@ class NoElseTest {
 
     @Test
     fun `an else after a branch that returns is dropped`() {
-        val code =
-            "fun f(a: Boolean) {\n    if (a) {\n        print(1)\n        return\n" +
-                "    } else {\n        print(2)\n        print(3)\n    }\n}\n"
+        val code = (
+            "fun f(a: Boolean) {\n    if (a) {\n        print(1)\n        return\n"
+            + "    } else {\n        print(2)\n        print(3)\n    }\n}\n"
+        )
         val formatted = "fun f(a: Boolean) {\n    if (a) {\n        print(1)\n        return\n    }\n    print(2)\n    print(3)\n}\n"
         val findings = lint(code)
         assertEquals(listOf(message), findings.map { it.message })
@@ -79,9 +82,10 @@ class NoElseTest {
 
     @Test
     fun `an if at the end of a statement branch is reported`() {
-        val code =
-            "fun f(a: Boolean, b: Int) {\n    when (b) {\n        1 -> {\n" +
-                "            if (a) return else print(1)\n        }\n    }\n}\n"
+        val code = (
+            "fun f(a: Boolean, b: Int) {\n    when (b) {\n        1 -> {\n"
+            + "            if (a) return else print(1)\n        }\n    }\n}\n"
+        )
         assertEquals(1, lint(code).size)
     }
 
@@ -93,9 +97,10 @@ class NoElseTest {
 
     @Test
     fun `an if that gives the value of a branch keeps its else`() {
-        val tryCode =
-            "fun f(a: Boolean) {\n    val x = try {\n        if (a) 1 else 2\n" +
-                "    } catch (e: Exception) {\n        0\n    }\n    print(x)\n}\n"
+        val tryCode = (
+            "fun f(a: Boolean) {\n    val x = try {\n        if (a) 1 else 2\n"
+            + "    } catch (e: Exception) {\n        0\n    }\n    print(x)\n}\n"
+        )
         val whenCode = "fun f(a: Boolean, b: Int) = when (b) {\n    1 -> {\n        if (a) 1 else 2\n    }\n    else -> 0\n}\n"
         val ifCode = "fun f(a: Boolean, b: Boolean) {\n    val x = if (b) {\n        if (a) 1 else 2\n    } else 3\n    print(x)\n}\n"
         assertEquals(0, lint(tryCode).size)

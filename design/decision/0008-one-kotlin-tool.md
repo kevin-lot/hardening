@@ -1,0 +1,89 @@
+# 0008. One Kotlin tool: the rules and the layout of Hardening
+- Date: 2026-12-22
+- Status: draft
+
+## Context
+
+Before this decision, the Kotlin rules of Hardening were a plugin of detekt, with the format rules
+of detekt and a managed file `detekt-hardening.yml` in each project. This had problems:
+
+- Two tools in one: the format rules of detekt (a format engine that corrects the code) and the
+  rules of Hardening. They do not agree: the plugin replaced 6 format rules, and the managed file
+  turned off 5 more and 2 other rules of detekt.
+- A project held a file of Hardening (`detekt-hardening.yml`), and Hardening wrote it.
+- The plugin was a Gradle build: 1 min 40 s in the CI of Hardening, and a jar in `build/`.
+
+The other languages of Hardening use the official formatter, plus the extensions of Hardening:
+`dart format` and `tools/dart`, `rustfmt` and `tools/rust`. Kotlin has no official formatter.
+
+The first form of the tool used ktfmt. ktfmt has almost no option: it needed code of Hardening
+before it, to remove the choices of the author, and after it, to correct its own choices.
+
+## Decision
+
+### One tool
+
+`tools/kotlin` is one program, `hardening-kotlin.kt`. It runs on a file in this order:
+
+1. The rules of Hardening that change the code: `declaration_order`, `sorted_functions`,
+   `sorted_arguments`, then `no_else`.
+2. The layout, in `Layout.kt`: each round edits the outer code first, until no rule changes the code.
+3. Again from step 1, until the file does not change, 5 times at most.
+
+Then the rules that only report run: `no_infix_declaration`, `short_comments`, and each finding
+that has no fix.
+
+### The layout grows rule by rule
+
+- The layout has only the rules that the user asked for. The rule `kotlin-layout` lists them.
+- What no rule names stays as the author wrote it. A line over 140 characters stays when no rule
+  tells where to cut it, for example a raw string.
+- The user reads the code of a project, and asks for a new rule when a layout is not good.
+
+### The rules use the parser of the Kotlin compiler
+
+- The rules read the tree of `kotlin-compiler-embeddable`.
+- The fix refuses a file that does not parse.
+- A small engine replaces the API of ktlint and detekt: a rule visits each node, and reports a
+  finding with its fix.
+- The tree changes only with a model, as in ktlint. The engine gives it.
+- No configuration: the rules are on. A project turns a rule off in the code, with
+  `@Suppress("hardening:<rule>")` and a reason.
+
+### Built from the sources by jbang
+
+- jbang compiles the tool from its sources at the first run after a change, about 9 s, and keeps
+  the result in its cache. A run on 389 files takes 10 to 14 s.
+- No jar to publish, no Gradle. The sources are in Hardening, as for `dart run`.
+- The parser and JUnit come from Maven Central, at the versions of the `//DEPS` lines.
+- The tests run with `jbang test.kt`.
+
+### What goes away
+
+- The plugin of detekt, its Gradle build and its configuration.
+- `detekt-hardening.yml` in the projects, and `detekt.yml` as the place of the exceptions.
+- The layout rules of Hardening: `argument_list`, `binary_expression`, `chain_wrapping`,
+  `expression_body`, `standard_argument_list_wrapping`, `when_entry`.
+
+## Other options
+
+- detekt with its format rules, as before: two tools in one, a file of Hardening in each
+  project, and the choices of the author stay.
+- ktlint with a rule set of Hardening: the same engine as the format rules of detekt, so the same
+  problems, and it needs a compiled rule set too.
+- ktfmt as a library, with code of Hardening before it and after it: hard to understand, and each new
+  wish of the user goes against ktfmt.
+- A rule that needs the types (a `when` without `else` on an enum or a sealed class): the Analysis
+  API of Kotlin, later, in the same tool.
+
+## Consequences
+
+- `local:hardening:kotlin:check-code` and `local:hardening:kotlin:fix-code` run
+  `jbang hardening-kotlin.kt check` and `fix` on the Kotlin files of the project. The project needs
+  no Java and no jbang: the tools of the task give them.
+- A Kotlin project holds no file of Hardening for Kotlin. It can remove `detekt-hardening.yml`.
+- Two layouts of the same code can stay different, where no rule applies.
+- The simple check of a project (decision 0007) has no tool for this layout. It is open.
+- jbang has no lock file. The versions of the dependencies of the parser come from its
+  POM, and osv-scanner does not see them, as it saw the `gradle.lockfile` of the plugin. jbang gets the
+  Kotlin compiler of `//KOTLIN` with no checksum. It is open.

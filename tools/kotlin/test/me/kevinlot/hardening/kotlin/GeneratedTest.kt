@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
 class GeneratedTest {
-    @TempDir lateinit var dir: Path
+    @TempDir
+    lateinit var dir: Path
 
     // A finding of a tree rule and a finding of no_else.
     private val unsorted = "val x = f(b = 1, a = 2)\n\nfun g(a: Boolean) {\n    if (a) return else print(1)\n}\n"
@@ -50,11 +51,17 @@ class GeneratedTest {
     }
 
     /** The rules that the check reports on a file at [path], or none when it skips the file. */
-    private fun errors(content: String, path: String): List<String> {
+    private fun errors(
+        content: String,
+        path: String,
+    ): List<String> {
         val file = dir.resolve(path)
         Files.createDirectories(file.parent)
         Files.writeString(file, content)
         if (run(listOf(file.toString()), write = false) == 0) return emptyList()
-        return findings("T.kt", content).map { it.rule }.distinct().sorted()
+        return findings("T.kt", content)
+            .map { it.rule }
+            .distinct()
+            .sorted()
     }
 }

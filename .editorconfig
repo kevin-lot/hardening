@@ -1,5 +1,5 @@
 # Format of the code of Hardening, for the editors. The Kotlin layout is that of the Kotlin tool
-# (tools/kotlin): the rules of Hardening, then ktfmt.
+# (tools/kotlin): the rules and the layout of Hardening.
 root = true
 
 # Format of the shell scripts, for the editors. local:hardening:check-code gives the same

@@ -1,4 +1,4 @@
-# The Kotlin tool of Hardening: its rules, then the layout of ktfmt.
+# The Kotlin tool of Hardening: its rules and its layout.
 # A task sources it after common.sh.
 # shellcheck shell=bash
 

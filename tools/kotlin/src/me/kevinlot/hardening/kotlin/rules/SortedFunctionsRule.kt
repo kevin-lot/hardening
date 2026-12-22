@@ -8,6 +8,7 @@ import me.kevinlot.hardening.kotlin.compareKeys
 import me.kevinlot.hardening.kotlin.ifAutocorrectAllowed
 import me.kevinlot.hardening.kotlin.isExtension
 import me.kevinlot.hardening.kotlin.nameKey
+import me.kevinlot.hardening.kotlin.parametersKey
 import me.kevinlot.hardening.kotlin.reorder
 import me.kevinlot.hardening.kotlin.visibilityRank
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
@@ -26,15 +27,25 @@ private val ORDER = GROUPS.joinToString(", ")
  * of [GROUPS], each group by name. The fix moves each function with its comments; [DeclarationOrderRule] orders the extensions of a file.
  */
 // hardening-rule: order-kotlin
-class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {
-    override fun before(node: ASTNode, emit: Emit) {
+class SortedFunctionsRule : HardeningRule(
+    id = "hardening:sorted-functions",
+) {
+    override fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {
         if (node.elementType != ElementType.FILE && node.elementType != ElementType.CLASS_BODY) return
-        // A member extension is sorted with the functions of its class.
+        // The extensions of a class come after its functions. Those of a file are for DeclarationOrderRule.
         val inClass = node.elementType == ElementType.CLASS_BODY
-        val functions = node.getChildren(null).filter { it.elementType == ElementType.FUN && (inClass || !isExtension(it)) }
+        val functions = node
+            .getChildren(null)
+            .filter { it.elementType == ElementType.FUN && (inClass || !isExtension(it)) }
         if (functions.size < 2) return
         val sorted = functions.sortedWith { a, b -> compareKeys(key(a), key(b)) }
-        val first = functions.indices.firstOrNull { functions[it] != sorted[it] } ?: return
+        val first = functions
+            .indices
+            .firstOrNull { functions[it] != sorted[it] }
+            ?: return
         val function = functions[first]
         val offset = (function.psi as? KtNamedFunction)?.nameIdentifier?.textOffset ?: function.startOffset
         emit(offset, "The function '${name(function)}' is not in order: $ORDER, each by name", canReorder(functions)).ifAutocorrectAllowed {
@@ -50,10 +61,13 @@ class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {
         return GROUPS[visibilityRank(psi) + 1]
     }
 
-    /** The group, the name without case, then the parameters: they order the overloads. */
+    /** The functions before the extensions, the group, the name without case, then the parameters: they order the overloads. */
     private fun key(function: ASTNode): List<Comparable<*>> {
-        val parameters = (function.psi as? KtNamedFunction)?.valueParameterList?.text.orEmpty()
-        return listOf(GROUPS.indexOf(group(function))) + nameKey(name(function)) + listOf(parameters.lowercase(), parameters)
+        val parameters = parametersKey((function.psi as? KtNamedFunction)?.valueParameterList)
+        return listOf(if (isExtension(function)) 1 else 0, GROUPS.indexOf(group(function))) + nameKey(name(function)) + listOf(
+            parameters.lowercase(),
+            parameters,
+        )
     }
 
     private fun name(function: ASTNode): String = (function.psi as? KtNamedFunction)?.name.orEmpty()

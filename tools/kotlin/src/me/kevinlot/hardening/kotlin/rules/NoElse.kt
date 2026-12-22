@@ -3,6 +3,7 @@ package me.kevinlot.hardening.kotlin.rules
 import me.kevinlot.hardening.kotlin.Finding
 import me.kevinlot.hardening.kotlin.RuleName
 import me.kevinlot.hardening.kotlin.isSuppressed
+import me.kevinlot.hardening.kotlin.parse
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.psi.KtBlockExpression
@@ -15,6 +16,7 @@ import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
 import org.jetbrains.kotlin.psi.KtIfExpression
 import org.jetbrains.kotlin.psi.KtReturnExpression
+import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtThrowExpression
 import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
 import org.jetbrains.kotlin.psi.KtTryExpression
@@ -26,6 +28,10 @@ import org.jetbrains.kotlin.psi.KtWhenEntry
  */
 // hardening-rule: no-else
 class NoElse : KtTreeVisitorVoid() {
+    private companion object {
+        const val MESSAGE = "No `else` after an `if` statement: leave early in the `if` branch, then the main path"
+    }
+
     // The ids of Hardening are the same in each language, as `no_else` in Dart.
     private val ruleName = RuleName("no_else")
 
@@ -36,7 +42,10 @@ class NoElse : KtTreeVisitorVoid() {
     val findings = mutableListOf<Finding>()
 
     /** Checks [file], and gives its text: fixed when [fix] is true. */
-    fun run(file: KtFile, fix: Boolean): String {
+    fun run(
+        file: KtFile,
+        fix: Boolean,
+    ): String {
         fixes.clear()
         findings.clear()
         file.accept(this)
@@ -65,13 +74,11 @@ class NoElse : KtTreeVisitorVoid() {
         findings += Finding(fixable = fixable, message = message, offset = elseKeyword.textOffset, rule = ruleName.value)
         if (!fixable) return
         // The comments between the two branches, as `} // why` before `else`: the fix keeps them.
-        val comments =
-            PsiTreeUtil.collectElementsOfType(expression, PsiComment::class.java)
-                .filter {
-                    it.textRange.startOffset >= then.textRange.endOffset && it.textRange.endOffset <= otherwise.textRange.startOffset
-                }
-                .sortedBy { it.textRange.startOffset }
-                .map { it.text }
+        val comments = PsiTreeUtil
+            .collectElementsOfType(expression, PsiComment::class.java)
+            .filter { it.textRange.startOffset >= then.textRange.endOffset && it.textRange.endOffset <= otherwise.textRange.startOffset }
+            .sortedBy { it.textRange.startOffset }
+            .map { it.text }
         fixes.add(
             Fix(
                 comments = comments,
@@ -80,25 +87,55 @@ class NoElse : KtTreeVisitorVoid() {
                 otherwise = otherwise.textRange.startOffset,
                 start = expression.textRange.startOffset,
                 thenEnd = then.textRange.endOffset,
-            )
+            ),
         )
     }
 
     /**
-     * The lines of a block one indent out: its first line takes the indent of the `if`, the blank lines at the ends go. A block with a raw
-     * string keeps its lines as they are: a change of them would change the string. The layout gives their indent after the fix.
+     * The lines of a block at the indent of its `if`: its first line takes this indent, the blank lines at the ends go. The spaces of a raw
+     * string stay, at the start and at the end of a line: they are a part of its value.
      */
-    private fun blockLines(body: String, indent: String): List<String> {
+    private fun blockLines(
+        body: String,
+        indent: String,
+    ): List<String> {
         val lines = body.lines()
-        val first = lines.first().trim()
-        val rest = if ("\"\"\"" in body) lines.drop(1) else lines.drop(1).map { it.trimEnd().removePrefix("    ") }
+        val file = parse("block.kts", body)
+        val starts = lines.runningFold(0) { start, line -> start + line.length + 1 }
+        val strings = PsiTreeUtil
+            .collectElementsOfType(file, KtStringTemplateExpression::class.java)
+            .map { it.textRange }
+        val inString = { offset: Int -> strings.any { it.startOffset < offset && offset < it.endOffset } }
+        // The line break after a line tells if its end is in a string.
+        val ended = lines.mapIndexed { index, line -> if (inString(starts[index + 1] - 1)) line else line.trimEnd() }
+        val code = lines.filterIndexed { index, line -> index > 0 && line.isNotBlank() && !inString(starts[index]) }
+        val moved = code.firstOrNull().orEmpty().takeWhile { it.isWhitespace() }.length - indent.length
+        val rest = ended
+            .indices
+            .drop(1)
+            .map { index ->
+                val spaces = ended[index]
+                    .takeWhile { it.isWhitespace() }
+                    .length
+                if (inString(starts[index])) ended[index] else ended[index].drop(minOf(maxOf(moved, 0), spaces))
+            }
+        val first = ended
+            .first()
+            .trimStart()
         val all = if (first.isEmpty()) rest else listOf(indent + first) + rest
-        return all.dropWhile { it.isBlank() }.dropLastWhile { it.isBlank() }
+        return all
+            .dropWhile { it.isBlank() }
+            .dropLastWhile { it.isBlank() }
     }
 
     /** `if (a) { … return } else { b }` → `if (a) { … return }` / `b`, the `else` block's lines one indent out. */
-    private fun dropElse(text: String, fix: Fix): String {
-        val indent = text.substring(text.lastIndexOf('\n', fix.start - 1) + 1).takeWhile { it == ' ' || it == '\t' }
+    private fun dropElse(
+        text: String,
+        fix: Fix,
+    ): String {
+        val indent = text
+            .substring(text.lastIndexOf('\n', fix.start - 1) + 1)
+            .takeWhile { it == ' ' || it == '\t' }
         val otherwise = text.substring(fix.otherwise, fix.end)
         val lines = if (fix.isBlock) blockLines(otherwise.removePrefix("{").removeSuffix("}"), indent) else listOf(indent + otherwise)
         val head = text.substring(fix.start, fix.thenEnd)
@@ -134,12 +171,11 @@ class NoElse : KtTreeVisitorVoid() {
 
     /** The branch ends with a `return`, `continue`, `break` or `throw`. */
     private fun leaves(branch: KtExpression?): Boolean {
-        val last = (branch as? KtBlockExpression)?.statements?.lastOrNull() ?: branch
+        val last = (branch as? KtBlockExpression)
+            ?.statements
+            ?.lastOrNull()
+            ?: branch
         return last is KtReturnExpression || last is KtContinueExpression || last is KtBreakExpression || last is KtThrowExpression
-    }
-
-    private companion object {
-        const val MESSAGE = "No `else` after an `if` statement: leave early in the `if` branch, then the main path"
     }
 
     /** The offsets of an `if` to fix, in the text before the fix. */

@@ -33,8 +33,13 @@ fun countedLines(block: List<PsiComment>): Int {
 
 /** Checks the rule prompts-export/apply-guidelines-generated/rules/short-comments.md of Hardening. Code blocks do not count. */
 // hardening-rule: short-comments
-class ShortCommentsRule : HardeningRule(id = "hardening:short-comments") {
-    override fun before(node: ASTNode, emit: Emit) {
+class ShortCommentsRule : HardeningRule(
+    id = "hardening:short-comments",
+) {
+    override fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {
         if (node.elementType != ElementType.FILE) return
         val text = node.text
         for (block in blocks(node, text)) {
@@ -45,17 +50,23 @@ class ShortCommentsRule : HardeningRule(id = "hardening:short-comments") {
     }
 
     /** The comments of the file, in blocks: `//` lines that follow each other. Any other comment is a block of its own. */
-    private fun blocks(file: ASTNode, text: String): List<List<PsiComment>> {
+    private fun blocks(
+        file: ASTNode,
+        text: String,
+    ): List<List<PsiComment>> {
         val blocks = mutableListOf<MutableList<PsiComment>>()
         for (comment in PsiTreeUtil.collectElementsOfType(file.psi, PsiComment::class.java).sortedBy { it.textOffset }) {
-            val previous = blocks.lastOrNull()?.last()
-            val joins =
-                previous != null &&
-                    isLine(previous, text) &&
-                    isLine(comment, text) &&
-                    line(text, comment.textOffset) == line(text, previous.textOffset) + 1
+            val previous = blocks
+                .lastOrNull()
+                ?.last()
+            val joins = previous != null
+                && isLine(previous, text)
+                && isLine(comment, text)
+                && line(text, comment.textOffset) == line(text, previous.textOffset) + 1
             if (joins) {
-                blocks.last().add(comment)
+                blocks
+                    .last()
+                    .add(comment)
                 continue
             }
             blocks.add(mutableListOf(comment))
@@ -64,10 +75,16 @@ class ShortCommentsRule : HardeningRule(id = "hardening:short-comments") {
     }
 
     /** A `//` comment alone on its line. A comment after code explains only that line. */
-    private fun isLine(comment: PsiComment, text: String): Boolean {
+    private fun isLine(
+        comment: PsiComment,
+        text: String,
+    ): Boolean {
         val lineStart = text.lastIndexOf('\n', comment.textOffset - 1) + 1
         return comment.text.startsWith("//") && text.substring(lineStart, comment.textOffset).isBlank()
     }
 
-    private fun line(text: String, offset: Int): Int = text.subSequence(0, offset).count { it == '\n' }
+    private fun line(
+        text: String,
+        offset: Int,
+    ): Int = text.subSequence(0, offset).count { it == '\n' }
 }

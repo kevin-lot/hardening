@@ -7,8 +7,12 @@ import org.jetbrains.kotlin.com.intellij.psi.impl.source.tree.LeafElement
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 
-/** Whether the fix can move [items]: no comment apart from an item, like a section title, which would stay in its place. */
+/**
+ * Whether the fix can move [items]: each one starts a line, and no comment is apart from an item, like a section title, which would stay in
+ * its place.
+ */
 fun canReorder(items: List<ASTNode>): Boolean {
+    if (items.drop(1).any { lineBreaksBefore(leadingComments(it).firstOrNull() ?: it) == 0 }) return false
     return items.none { item ->
         val first = leadingComments(item).firstOrNull() ?: item
         var previous = first.treePrev
@@ -43,13 +47,22 @@ fun leadingComments(node: ASTNode): List<ASTNode> {
  * Puts a copy of each of [sorted], with its comment lines, in the place of the item of [items] at its index. A blank line separates the
  * groups. In a [group], short properties stay together, and former neighbours keep their gap.
  */
-fun reorder(parent: ASTNode, items: List<ASTNode>, sorted: List<ASTNode>, group: (ASTNode) -> Any = { 0 }) {
+fun reorder(
+    parent: ASTNode,
+    items: List<ASTNode>,
+    sorted: List<ASTNode>,
+    group: (ASTNode) -> Any = { 0 },
+) {
     val leadings = items.associateWith { leadingComments(it) }
-    val close =
-        items.zipWithNext().filter { (_, b) -> lineBreaksBefore(leadings.getValue(b).firstOrNull() ?: b) < 2 }.map { it.toList().toSet() }
+    val close = items
+        .zipWithNext()
+        .filter { (_, b) -> lineBreaksBefore(leadings.getValue(b).firstOrNull() ?: b) < 2 }
+        .map { it.toList().toSet() }
     val copies = sorted.map { item -> leadings.getValue(item).map { it.clone() as ASTNode } to item.clone() as ASTNode }
     items.forEachIndexed { index, item ->
-        leadings.getValue(item).forEach { parent.removeChild(it) }
+        leadings
+            .getValue(item)
+            .forEach { parent.removeChild(it) }
         val (comments, copy) = copies[index]
         comments.forEach { parent.addChild(it, item) }
         parent.replaceChild(item, copy)
@@ -73,6 +86,11 @@ private fun isShortProperty(node: ASTNode): Boolean = node.psi is KtProperty && 
 
 /** The number of line breaks in the whitespace just before [node]. */
 private fun lineBreaksBefore(node: ASTNode): Int {
-    val whitespace = node.treePrev?.takeIf { it.psi is PsiWhiteSpace } ?: return 0
-    return whitespace.text.count { it == '\n' }
+    val whitespace = node
+        .treePrev
+        ?.takeIf { it.psi is PsiWhiteSpace }
+        ?: return 0
+    return whitespace
+        .text
+        .count { it == '\n' }
 }

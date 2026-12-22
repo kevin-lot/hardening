@@ -25,8 +25,11 @@ import sun.reflect.ReflectionFactory
 private val PROJECT: MockProject by lazy {
     val configuration = CompilerConfiguration()
     configuration.put(CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY, MessageCollector.NONE)
-    val environment =
-        KotlinCoreEnvironment.createForProduction(Disposer.newDisposable(), configuration, EnvironmentConfigFiles.JVM_CONFIG_FILES)
+    val environment = KotlinCoreEnvironment.createForProduction(
+        Disposer.newDisposable(),
+        configuration,
+        EnvironmentConfigFiles.JVM_CONFIG_FILES,
+    )
     val project = environment.project as MockProject
     project.registerService(PomModel::class.java, TreeChanges())
     project
@@ -36,21 +39,36 @@ private val PROJECT: MockProject by lazy {
 typealias Emit = (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision
 
 /** The tree of [code]. The name gives the kind: a `.kts` file is a script. */
-fun parse(name: String, code: String): KtFile = KtPsiFactory(PROJECT, markGenerated = false).createPhysicalFile(name, code)
+fun parse(
+    name: String,
+    code: String,
+): KtFile = KtPsiFactory(PROJECT, markGenerated = false).createPhysicalFile(name, code)
 
 /** A rule that visits each node of a file, before and after its children. */
-abstract class HardeningRule(id: String) {
+abstract class HardeningRule(
+    id: String,
+) {
     // `hardening:sorted-arguments` → `sorted_arguments`: the ids of Hardening are the same in each language.
     val ruleName = RuleName(id.substringAfter(':').replace('-', '_'))
 
     /** Visits [node] after its children. */
-    open fun after(node: ASTNode, emit: Emit) {}
+    open fun after(
+        node: ASTNode,
+        emit: Emit,
+    ) {}
 
     /** Visits [node] before its children. */
-    open fun before(node: ASTNode, emit: Emit) {}
+    open fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {}
 
     /** Visits [file]: each finding goes to [findings], and the fix runs when [fix] is true. */
-    fun run(file: KtFile, fix: Boolean, findings: MutableList<Finding>) {
+    fun run(
+        file: KtFile,
+        fix: Boolean,
+        findings: MutableList<Finding>,
+    ) {
         val emit: Emit = emit@{ offset, message, fixable ->
             val element = file.findElementAt(offset) ?: file
             if (element.isSuppressed(ruleName)) return@emit AutocorrectDecision.NO_AUTOCORRECT
@@ -60,9 +78,14 @@ abstract class HardeningRule(id: String) {
         visit(file.node, emit)
     }
 
-    private fun visit(node: ASTNode, emit: Emit) {
+    private fun visit(
+        node: ASTNode,
+        emit: Emit,
+    ) {
         before(node, emit)
-        node.getChildren(null).forEach { visit(it, emit) }
+        node
+            .getChildren(null)
+            .forEach { visit(it, emit) }
         after(node, emit)
     }
 }
@@ -79,10 +102,18 @@ inline fun AutocorrectDecision.ifAutocorrectAllowed(fix: () -> Unit) {
 }
 
 /** A finding of a rule, at an offset of the text that the rule read. */
-data class Finding(val fixable: Boolean, val message: String, val offset: Int, val rule: String)
+data class Finding(
+    val fixable: Boolean,
+    val message: String,
+    val offset: Int,
+    val rule: String,
+)
 
 /** The id of a rule, as a `@Suppress` names it. */
-@JvmInline value class RuleName(val value: String)
+@JvmInline
+value class RuleName(
+    val value: String,
+)
 
 /** The element types that the rules read. */
 object ElementType {
@@ -101,8 +132,9 @@ private class TreeChanges : UserDataHolderBase(), PomModel {
     @Suppress("UNCHECKED_CAST")
     override fun <T : PomModelAspect?> getModelAspect(aspect: Class<T>): T? {
         if (aspect != TreeAspect::class.java) return null
-        val constructor =
-            ReflectionFactory.getReflectionFactory().newConstructorForSerialization(aspect, Any::class.java.getDeclaredConstructor())
+        val constructor = ReflectionFactory
+            .getReflectionFactory()
+            .newConstructorForSerialization(aspect, Any::class.java.getDeclaredConstructor())
         return constructor.newInstance() as T
     }
 

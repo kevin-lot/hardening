@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Check the Kotlin code with the Kotlin tool of Hardening: its rules and the layout of ktfmt"
+#MISE description="Check the Kotlin code with the Kotlin tool of Hardening: its rules and its layout"
 #MISE tools={java="temurin-25", jbang="0.145.0"}
 set -o errexit -o nounset -o pipefail
 

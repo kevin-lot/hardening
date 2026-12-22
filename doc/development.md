@@ -27,9 +27,7 @@ The source of the rules is `prompts-export/apply-guidelines-generated/rules/`. A
 `mise run local:sync-repos --repo hardening`: it writes the copies of Hardening again.
 `mise run local:check` fails when a copy is not as the sync writes it.
 
-## Update ktfmt
+## Update the Kotlin parser
 
-Change the version of `com.facebook:ktfmt` in the `//DEPS` lines of
-`tools/kotlin/hardening-kotlin.kt` and `tools/kotlin/test.kt`. Give `//KOTLIN` the version of
-`kotlin-stdlib` that ktfmt needs. Then run `mise run local:check`: the layout of the projects can
-change.
+Change the version of `kotlin-compiler-embeddable` in the `//DEPS` lines of
+`tools/kotlin/hardening-kotlin.kt` and `tools/kotlin/test.kt`. Then run `mise run local:check`.

@@ -6,7 +6,9 @@ import me.kevinlot.hardening.kotlin.HardeningRule
 import me.kevinlot.hardening.kotlin.canReorder
 import me.kevinlot.hardening.kotlin.compareKeys
 import me.kevinlot.hardening.kotlin.ifAutocorrectAllowed
+import me.kevinlot.hardening.kotlin.isExtension
 import me.kevinlot.hardening.kotlin.nameKey
+import me.kevinlot.hardening.kotlin.parametersKey
 import me.kevinlot.hardening.kotlin.reorder
 import me.kevinlot.hardening.kotlin.visibilityRank
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
@@ -26,7 +28,7 @@ import org.jetbrains.kotlin.psi.KtTypeAlias
 import org.jetbrains.kotlin.psi.psiUtil.containingClass
 
 /** The order of a class body, for the messages. */
-private const val CLASS_ORDER = "properties, constructors, functions, companion object, classes"
+private const val CLASS_ORDER = "companion object, properties, constructors, functions, extensions, classes"
 
 /** The order of a file, for the messages. */
 private const val FILE_ORDER = "properties, type aliases, functions, classes with their extensions, other extensions"
@@ -36,15 +38,27 @@ private const val FILE_ORDER = "properties, type aliases, functions, classes wit
  * functions keep their order here: [SortedFunctionsRule] sorts them.
  */
 // hardening-rule: order-kotlin
-class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {
-    override fun before(node: ASTNode, emit: Emit) {
+class DeclarationOrderRule : HardeningRule(
+    id = "hardening:declaration-order",
+) {
+    override fun before(
+        node: ASTNode,
+        emit: Emit,
+    ) {
         val inFile = node.elementType == ElementType.FILE
         if (!inFile && node.elementType != ElementType.CLASS_BODY) return
-        val items = node.getChildren(null).filter { it.psi is KtDeclaration && it.elementType != ElementType.ENUM_ENTRY }
-        val classes = items.mapNotNull { it.psi as? KtClassOrObject }.associateBy { it.name.orEmpty() }
+        val items = node
+            .getChildren(null)
+            .filter { it.psi is KtDeclaration && it.elementType != ElementType.ENUM_ENTRY }
+        val classes = items
+            .mapNotNull { it.psi as? KtClassOrObject }
+            .associateBy { it.name.orEmpty() }
         val keys = items.associateWith { if (inFile) fileKey(it, classes) else classKey(it) }
         val sorted = constantsFirstUsed(items.sortedWith { a, b -> compareKeys(keys.getValue(a), keys.getValue(b)) })
-        val first = items.indices.firstOrNull { items[it] != sorted[it] } ?: return
+        val first = items
+            .indices
+            .firstOrNull { items[it] != sorted[it] }
+            ?: return
         val item = items[first]
         val offset = (item.psi as? KtNamedDeclaration)?.nameIdentifier?.textOffset ?: item.startOffset
         val order = if (inFile) FILE_ORDER else CLASS_ORDER
@@ -56,12 +70,13 @@ class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {
     /** The key of [item] in a class body. */
     private fun classKey(item: ASTNode): List<Comparable<*>> {
         val psi = item.psi
-        if (psi is KtSecondaryConstructor) return listOf(1, psi.valueParameterList?.text.orEmpty().lowercase())
-        // A member extension is a function or a property of the class: detekt's ClassOrdering counts it so.
-        if (psi is KtNamedFunction) return listOf(2)
-        if ((psi as? KtObjectDeclaration)?.isCompanion() == true) return listOf(3)
-        if (psi is KtClassOrObject) return listOf(4) + typeKey(psi)
-        return listOf(0) + propertyKey(item)
+        // Kotlin initializes the companion before the first object of the class: its place in the text changes nothing.
+        if ((psi as? KtObjectDeclaration)?.isCompanion() == true) return listOf(0)
+        if (psi is KtSecondaryConstructor) return listOf(2, parametersKey(psi.valueParameterList).lowercase())
+        if (isExtension(item)) return listOf(4)
+        if (psi is KtNamedFunction) return listOf(3)
+        if (psi is KtClassOrObject) return listOf(5) + typeKey(psi)
+        return listOf(1) + propertyKey(item)
     }
 
     /**
@@ -74,7 +89,10 @@ class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {
         val reads = constants.associateWith { constant ->
             val initializer = (constant.psi as KtProperty).initializer
             val used = PsiTreeUtil.collectElementsOfType(initializer, KtNameReferenceExpression::class.java)
-            used.mapNotNull { names[it.getReferencedName()] }.filter { it != constant }.toSet()
+            used
+                .mapNotNull { names[it.getReferencedName()] }
+                .filter { it != constant }
+                .toSet()
         }
         val ordered = mutableListOf<ASTNode>()
         val waiting = constants.toMutableList()
@@ -89,16 +107,25 @@ class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {
 
     /** The parts of a key for an extension: its type, `val` before `fun`, then its name. */
     private fun extensionKey(extension: KtCallableDeclaration): List<Comparable<*>> {
-        val type = extension.receiverTypeReference?.text.orEmpty()
+        val type = extension
+            .receiverTypeReference
+            ?.text
+            .orEmpty()
         return nameKey(type) + listOf(if (extension is KtProperty) 0 else 1) + nameKey(extension.name.orEmpty())
     }
 
     /** The key of [item] in a file. An extension of a class of the file comes just after that class. */
-    private fun fileKey(item: ASTNode, classes: Map<String, KtClassOrObject>): List<Comparable<*>> {
+    private fun fileKey(
+        item: ASTNode,
+        classes: Map<String, KtClassOrObject>,
+    ): List<Comparable<*>> {
         val psi = item.psi
         if (psi is KtTypeAlias) return listOf(1, visibilityRank(psi)) + nameKey(psi.name.orEmpty())
         if (psi is KtCallableDeclaration && psi.receiverTypeReference != null) {
-            val type = psi.receiverTypeReference?.text.orEmpty()
+            val type = psi
+                .receiverTypeReference
+                ?.text
+                .orEmpty()
             val owner = classes[type.removeSuffix("?")] ?: return listOf(4) + extensionKey(psi)
             val kind = if (psi is KtProperty) 0 else 1
             return listOf(3) + typeKey(owner) + listOf(1, kind) + nameKey(psi.name.orEmpty()) + listOf(type.length)
@@ -113,17 +140,19 @@ class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {
         if (type !is KtClass) return 10
         val sealed = type.hasModifier(KtTokens.SEALED_KEYWORD)
         if (type.isInterface()) return if (sealed) 0 else 1
-        val ranks =
-            listOf(
-                sealed to 2,
-                type.hasModifier(KtTokens.ABSTRACT_KEYWORD) to 3,
-                type.hasModifier(KtTokens.OPEN_KEYWORD) to 4,
-                type.isEnum() to 5,
-                type.isAnnotation() to 6,
-                type.isData() to 7,
-                (type.hasModifier(KtTokens.VALUE_KEYWORD) || type.hasModifier(KtTokens.INLINE_KEYWORD)) to 8,
-            )
-        return ranks.firstOrNull { it.first }?.second ?: 9
+        val ranks = listOf(
+            sealed to 2,
+            type.hasModifier(KtTokens.ABSTRACT_KEYWORD) to 3,
+            type.hasModifier(KtTokens.OPEN_KEYWORD) to 4,
+            type.isEnum() to 5,
+            type.isAnnotation() to 6,
+            type.isData() to 7,
+            (type.hasModifier(KtTokens.VALUE_KEYWORD) || type.hasModifier(KtTokens.INLINE_KEYWORD)) to 8,
+        )
+        return ranks
+            .firstOrNull { it.first }
+            ?.second
+            ?: 9
     }
 
     private fun name(item: ASTNode): String {

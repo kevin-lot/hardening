@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
 class ToolTest {
-    @TempDir lateinit var dir: Path
+    @TempDir
+    lateinit var dir: Path
 
     @Test
     fun `a file in the layout and without finding has no problem`() {
@@ -16,9 +17,36 @@ class ToolTest {
     }
 
     @Test
-    fun `a jbang script keeps its layout`() {
+    fun `a file with the line ends of Windows gets those of Unix`() {
+        val path = file("val a = 1\r\n\r\nfun f() = 1\r\n")
+        assertEquals(1, run(listOf(path), write = false))
+        assertEquals(0, run(listOf(path), write = true))
+        assertEquals("val a = 1\n\nfun f() = 1\n", Files.readString(Path.of(path)))
+    }
+
+    @Test
+    fun `a jbang script keeps its directives`() {
         val code = "///usr/bin/env jbang \"$0\"\n//DEPS a:b:1\n\nfun f(\n    a: Int,\n) = a\n"
         assertEquals(code, fix("A.kt", code))
+    }
+
+    @Test
+    fun `a removed else gives its lines the indentation of the if`() {
+        val code = "fun f(a: Boolean): Int {\n  if (a) {\n    return 1\n  } else {\n    if (b) {\n      c()\n    }\n    return 2\n  }\n}\n"
+        val fixed = "fun f(a: Boolean): Int {\n  if (a) {\n    return 1\n  }\n  if (b) {\n    c()\n  }\n  return 2\n}\n"
+        assertEquals(fixed, fix("A.kt", code))
+        val tabs = code.replace("  ", "\t")
+        assertEquals(fixed.replace("  ", "    "), fix("A.kt", tabs))
+    }
+
+    @Test
+    fun `a removed else keeps the lines of a raw string`() {
+        val start = "fun f(a: Boolean): String {\n    if (a) {\n        return \"b\"\n    }"
+        for (string in listOf("\n            d\n        ", "x  \n${'$'}a  \n${'$'}{a}  \n  d  \n\n")) {
+            val fixed = "$start\n    val c = \"\"\"$string\"\"\"\n    return c\n}\n"
+            assertEquals(fixed, fix("A.kt", "$start else {\n        val c = \"\"\"$string\"\"\"\n        return c\n    }\n}\n"))
+            assertEquals(fixed, fix("A.kt", "$start else { val c = \"\"\"$string\"\"\"\n        return c\n    }\n}\n"))
+        }
     }
 
     @Test
@@ -40,9 +68,9 @@ class ToolTest {
 
     @Test
     fun `the check reports a file that the fix would change`() {
-        val path = file("fun f(\n    a: Int,\n) = a\n")
+        val path = file("fun f(a: Int, b: Int) = a\n")
         assertEquals(1, run(listOf(path), write = false))
-        assertEquals("fun f(\n    a: Int,\n) = a\n", Files.readString(Path.of(path)))
+        assertEquals("fun f(a: Int, b: Int) = a\n", Files.readString(Path.of(path)))
     }
 
     @Test
@@ -52,13 +80,15 @@ class ToolTest {
 
     @Test
     fun `the fix gives a text that a second fix does not change`() {
-        val code =
-            "class A {\n    fun b(a: Boolean): Int {\n        if (a) {\n            return 1\n        } else {\n" +
-                "            return 2\n        }\n    }\n\n    val z = 1\n    fun a() = listOf(\n        1,\n        2\n    )\n}\n"
+        val code = (
+            "class A {\n    fun b(a: Boolean): Int {\n        if (a) {\n            return 1\n        } else {\n"
+            + "            return 2\n        }\n    }\n\n    val z = 1\n    fun a() = listOf(\n        1,\n        2\n    )\n}\n"
+        )
         val fixed = fix("A.kt", code)
-        val expected =
-            "class A {\n    val z = 1\n\n    fun a() = listOf(1, 2)\n\n    fun b(a: Boolean): Int {\n" +
-                "        if (a) {\n            return 1\n        }\n        return 2\n    }\n}\n"
+        val expected = (
+            "class A {\n    val z = 1\n\n    fun a() = listOf(1, 2)\n\n    fun b(a: Boolean): Int {\n"
+            + "        if (a) {\n            return 1\n        }\n        return 2\n    }\n}\n"
+        )
         assertEquals(expected, fixed)
         assertEquals(fixed, fix("A.kt", fixed))
     }
@@ -71,9 +101,9 @@ class ToolTest {
 
     @Test
     fun `the fix writes the file`() {
-        val path = file("fun f(\n    a: Int,\n) = a\n")
+        val path = file("fun f(a: Int, b: Int) = a\n")
         assertEquals(0, run(listOf(path), write = true))
-        assertEquals("fun f(a: Int) = a\n", Files.readString(Path.of(path)))
+        assertEquals("fun f(\n    a: Int,\n    b: Int,\n) = a\n", Files.readString(Path.of(path)))
     }
 
     private fun file(code: String): String {
