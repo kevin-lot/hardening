@@ -37,10 +37,15 @@ class SortedFunctionsRule : HardeningRule(
         if (node.elementType != ElementType.FILE && node.elementType != ElementType.CLASS_BODY) return
         // The extensions of a class come after its functions. Those of a file are for DeclarationOrderRule.
         val inClass = node.elementType == ElementType.CLASS_BODY
-        val functions = node.getChildren(null).filter { it.elementType == ElementType.FUN && (inClass || !isExtension(it)) }
+        val functions = node
+            .getChildren(null)
+            .filter { it.elementType == ElementType.FUN && (inClass || !isExtension(it)) }
         if (functions.size < 2) return
         val sorted = functions.sortedWith { a, b -> compareKeys(key(a), key(b)) }
-        val first = functions.indices.firstOrNull { functions[it] != sorted[it] } ?: return
+        val first = functions
+            .indices
+            .firstOrNull { functions[it] != sorted[it] }
+            ?: return
         val function = functions[first]
         val offset = (function.psi as? KtNamedFunction)?.nameIdentifier?.textOffset ?: function.startOffset
         emit(offset, "The function '${name(function)}' is not in order: $ORDER, each by name", canReorder(functions)).ifAutocorrectAllowed {

@@ -72,10 +72,9 @@ class NoElse : KtTreeVisitorVoid() {
         findings += Finding(fixable = fixable, message = message, offset = elseKeyword.textOffset, rule = ruleName.value)
         if (!fixable) return
         // The comments between the two branches, as `} // why` before `else`: the fix keeps them.
-        val comments = PsiTreeUtil.collectElementsOfType(expression, PsiComment::class.java)
-            .filter {
-                it.textRange.startOffset >= then.textRange.endOffset && it.textRange.endOffset <= otherwise.textRange.startOffset
-            }
+        val comments = PsiTreeUtil
+            .collectElementsOfType(expression, PsiComment::class.java)
+            .filter { it.textRange.startOffset >= then.textRange.endOffset && it.textRange.endOffset <= otherwise.textRange.startOffset }
             .sortedBy { it.textRange.startOffset }
             .map { it.text }
         fixes.add(
@@ -99,10 +98,14 @@ class NoElse : KtTreeVisitorVoid() {
         indent: String,
     ): List<String> {
         val lines = body.lines()
-        val first = lines.first().trim()
+        val first = lines
+            .first()
+            .trim()
         val rest = if ("\"\"\"" in body) lines.drop(1) else lines.drop(1).map { it.trimEnd().removePrefix("    ") }
         val all = if (first.isEmpty()) rest else listOf(indent + first) + rest
-        return all.dropWhile { it.isBlank() }.dropLastWhile { it.isBlank() }
+        return all
+            .dropWhile { it.isBlank() }
+            .dropLastWhile { it.isBlank() }
     }
 
     /** `if (a) { … return } else { b }` → `if (a) { … return }` / `b`, the `else` block's lines one indent out. */
@@ -110,7 +113,9 @@ class NoElse : KtTreeVisitorVoid() {
         text: String,
         fix: Fix,
     ): String {
-        val indent = text.substring(text.lastIndexOf('\n', fix.start - 1) + 1).takeWhile { it == ' ' || it == '\t' }
+        val indent = text
+            .substring(text.lastIndexOf('\n', fix.start - 1) + 1)
+            .takeWhile { it == ' ' || it == '\t' }
         val otherwise = text.substring(fix.otherwise, fix.end)
         val lines = if (fix.isBlock) blockLines(otherwise.removePrefix("{").removeSuffix("}"), indent) else listOf(indent + otherwise)
         val head = text.substring(fix.start, fix.thenEnd)
@@ -146,7 +151,10 @@ class NoElse : KtTreeVisitorVoid() {
 
     /** The branch ends with a `return`, `continue`, `break` or `throw`. */
     private fun leaves(branch: KtExpression?): Boolean {
-        val last = (branch as? KtBlockExpression)?.statements?.lastOrNull() ?: branch
+        val last = (branch as? KtBlockExpression)
+            ?.statements
+            ?.lastOrNull()
+            ?: branch
         return last is KtReturnExpression || last is KtContinueExpression || last is KtBreakExpression || last is KtThrowExpression
     }
 

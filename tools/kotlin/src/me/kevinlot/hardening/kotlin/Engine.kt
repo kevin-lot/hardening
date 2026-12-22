@@ -83,7 +83,9 @@ abstract class HardeningRule(
         emit: Emit,
     ) {
         before(node, emit)
-        node.getChildren(null).forEach { visit(it, emit) }
+        node
+            .getChildren(null)
+            .forEach { visit(it, emit) }
         after(node, emit)
     }
 }
@@ -130,10 +132,9 @@ private class TreeChanges : UserDataHolderBase(), PomModel {
     @Suppress("UNCHECKED_CAST")
     override fun <T : PomModelAspect?> getModelAspect(aspect: Class<T>): T? {
         if (aspect != TreeAspect::class.java) return null
-        val constructor = ReflectionFactory.getReflectionFactory().newConstructorForSerialization(
-            aspect,
-            Any::class.java.getDeclaredConstructor(),
-        )
+        val constructor = ReflectionFactory
+            .getReflectionFactory()
+            .newConstructorForSerialization(aspect, Any::class.java.getDeclaredConstructor())
         return constructor.newInstance() as T
     }
 

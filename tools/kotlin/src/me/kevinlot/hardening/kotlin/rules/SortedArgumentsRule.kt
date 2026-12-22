@@ -37,16 +37,24 @@ class SortedArgumentsRule : HardeningRule(
     ) {
         if (node.elementType != ElementType.VALUE_ARGUMENT_LIST) return
         val list = node.psi as? KtValueArgumentList ?: return
-        val named = list.arguments.filter { it.isNamed() }
+        val named = list
+            .arguments
+            .filter { it.isNamed() }
         if (named.size < 2) return
         // A positional argument after a named one: the names keep the positions, so the list stays as it is.
         if (list.arguments.takeLast(named.size) != named) return
         // A value that runs code keeps its place: Kotlin runs the arguments in the order of the source.
         if (!named.all { runsNoCode(it.getArgumentExpression()) }) return
         val sorted = named.sortedWith { a, b -> compareKeys(nameKey(name(a)), nameKey(name(b))) }
-        val first = named.indices.firstOrNull { named[it] != sorted[it] } ?: return
+        val first = named
+            .indices
+            .firstOrNull { named[it] != sorted[it] }
+            ?: return
         val argument = named[first]
-        val offset = argument.getArgumentName()?.textOffset ?: argument.textOffset
+        val offset = argument
+            .getArgumentName()
+            ?.textOffset
+            ?: argument.textOffset
         emit(offset, "The named argument '${name(argument)}' is not in alphabetical order", fixable(list)).ifAutocorrectAllowed {
             sort(list, named, sorted)
         }

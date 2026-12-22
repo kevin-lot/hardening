@@ -15,7 +15,9 @@ import me.kevinlot.hardening.kotlin.run
 fun main(args: Array<String>) {
     val mode = args.firstOrNull()
     if (mode != "fix" && mode != "check") {
-        System.err.println("usage: hardening-kotlin.kt fix|check <files…>")
+        System
+            .err
+            .println("usage: hardening-kotlin.kt fix|check <files…>")
         exitProcess(2)
     }
     val write = mode == "fix"

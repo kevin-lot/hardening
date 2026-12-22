@@ -56,7 +56,9 @@ fun reorder(
         .map { it.toList().toSet() }
     val copies = sorted.map { item -> leadings.getValue(item).map { it.clone() as ASTNode } to item.clone() as ASTNode }
     items.forEachIndexed { index, item ->
-        leadings.getValue(item).forEach { parent.removeChild(it) }
+        leadings
+            .getValue(item)
+            .forEach { parent.removeChild(it) }
         val (comments, copy) = copies[index]
         comments.forEach { parent.addChild(it, item) }
         parent.replaceChild(item, copy)
@@ -80,6 +82,11 @@ private fun isShortProperty(node: ASTNode): Boolean = node.psi is KtProperty && 
 
 /** The number of line breaks in the whitespace just before [node]. */
 private fun lineBreaksBefore(node: ASTNode): Int {
-    val whitespace = node.treePrev?.takeIf { it.psi is PsiWhiteSpace } ?: return 0
-    return whitespace.text.count { it == '\n' }
+    val whitespace = node
+        .treePrev
+        ?.takeIf { it.psi is PsiWhiteSpace }
+        ?: return 0
+    return whitespace
+        .text
+        .count { it == '\n' }
 }

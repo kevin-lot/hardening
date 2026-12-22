@@ -21,7 +21,10 @@ class NoInfixDeclarationRule : HardeningRule(
     ) {
         if (node.elementType != ElementType.FUN) return
         val function = node.psi as? KtNamedFunction ?: return
-        val infix = function.modifierList?.getModifier(KtTokens.INFIX_KEYWORD) ?: return
+        val infix = function
+            .modifierList
+            ?.getModifier(KtTokens.INFIX_KEYWORD)
+            ?: return
         emit(infix.textOffset, "No `infix` function: write a plain function, called as `a.f(b)`", false)
     }
 }

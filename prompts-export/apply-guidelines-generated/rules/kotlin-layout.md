@@ -16,8 +16,11 @@ paths: ["**/*.kt", "**/*.kts"]
 - A call with 2 arguments or more that is over 140 characters on one line has one argument on each
   line. The callback after the parentheses counts as an argument, in the number and in the length.
 - A call that fits on one line, at 140 characters, is on one line.
-- A chain of calls that is over 140 characters on one line has one call on each line. A chain of `?:`
-  too.
+- A statement, a value after a `=` or a `return` whose chain has 2 links or more has one link on each
+  line. The name of a class is not a link: `Files.list(path)` has one. A chain in the arguments of a
+  call or in a condition stays on its line.
+- A chain of `?:` that is over 140 characters has one `?:` on each line.
+- The block of a call that has one statement is on one line, when it fits: `?.let { return it }`.
 - What comes after a `=` starts on its line, not on the next one: a value or the body of a function.
 - A function with `=` that is over 140 characters on one line has a block: `{ return … }`. When it
   has no type and it is not a test, it stays: only the compiler knows if it gives a value.
@@ -42,7 +45,7 @@ class ModuleReference(
     element,
 ), PolyVariantReference
 
-// Good: the chain is over 140 characters on one line.
+// Good
 val imports = Libraries
     .directives(file)
     .filter { it.kind == "import" }

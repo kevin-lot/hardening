@@ -71,9 +71,7 @@ fun run(
         val file = File(path)
         val code = file.readText()
         if (isGenerated(content = code, path = path)) continue
-        val fixed = runCatching {
-            fix(file.name, code)
-        }
+        val fixed = runCatching { fix(file.name, code) }
             .getOrElse {
                 problems++
                 println("$path: the fix failed: ${it.message}")
@@ -109,9 +107,9 @@ private fun rules(
 ): String {
     val file = parse(name, code)
     // The parser gives a tree for broken code too: a fix of this tree could damage the file.
-    PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)?.let {
-        error("the code does not parse at ${position(code, it.textRange.startOffset)}: ${it.errorDescription}")
-    }
+    PsiTreeUtil
+        .findChildOfType(file, PsiErrorElement::class.java)
+        ?.let { error("the code does not parse at ${position(code, it.textRange.startOffset)}: ${it.errorDescription}") }
     for (rule in FIX_RULES) rule().run(file, fix = true, findings = mutableListOf())
     return NoElse().run(parse(name, file.text), fix = true)
 }

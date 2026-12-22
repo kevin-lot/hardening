@@ -5,6 +5,15 @@ import org.junit.jupiter.api.Test
 
 class LayoutTest {
     @Test
+    fun `a block with one statement goes on one line`() {
+        assertLayout("val a = b { c() }\n", "val a = b {\n    c()\n}\n")
+        assertLayout("val a = b { c -> c }\n", "val a = b { c ->\n    c\n}\n")
+        assertStays("val a = b {\n    // Why.\n    c()\n}\n")
+        assertStays("val a = b {\n    c()\n    d()\n}\n")
+        assertStays("val a = b {\n    c(\"${"a".repeat(130)}\")\n}\n")
+    }
+
+    @Test
     fun `a call over 140 characters has one argument on each line`() {
         val name = "a".repeat(70)
         assertLayout("val a = f(\n    $name,\n    $name,\n)\n", "val a = f($name, $name)\n")
@@ -29,10 +38,28 @@ class LayoutTest {
     }
 
     @Test
+    fun `a chain of a statement has one link on each line`() {
+        assertLayout("val a = b\n    .c\n    .d { return }\n", "val a = b.c.d {\n    return\n}\n")
+        val expected = "fun f() {\n    B[a]\n        ?.let { c(it) }\n        ?.let { return it }\n}\n"
+        assertLayout(expected, "fun f() {\n    B[a]?.let { c(it) }\n            ?.let {\n                return it\n            }\n}\n")
+        assertLayout("val a = b\n    .c()\n    ?.d\n    ?: e\n", "val a = b.c()?.d ?: e\n")
+        val block = "val a = b\n    .c {\n        d()\n        e()\n    }\n    .f()\n"
+        assertLayout(block, "val a = b.c {\n    d()\n    e()\n}.f()\n")
+    }
+
+    @Test
     fun `a chain of elvis operators over 140 characters has one on each line`() {
         val name = "a".repeat(70)
         assertLayout("val a = b\n    ?: $name\n    ?: $name\n", "val a = b ?: $name ?: $name\n")
         assertStays("val a = b ?: c\n")
+    }
+
+    @Test
+    fun `a chain outside a statement stays`() {
+        assertStays("fun f() = a.b().c()\n")
+        assertStays("val a = f(b.c().d())\n")
+        assertStays("fun f() {\n    if (a.b().c()) return a.b().c()\n}\n")
+        assertStays("val a = b.map { it.c().d() }\n")
     }
 
     @Test
@@ -41,16 +68,23 @@ class LayoutTest {
         val links = "    .c($name)\n    .d { $name }\n"
         assertLayout("val a = b\n$links", "val a =\n    b.c($name).d { $name }\n")
         assertLayout("val a = b\n$links", "val a = b.c($name)\n    .d { $name }\n")
-        assertLayout("val a = b.e\n$links", "val a = b.e.c($name).d { $name }\n")
+        assertLayout("val a = b\n    .e\n$links", "val a = b.e.c($name).d { $name }\n")
         assertLayout("val a = b()\n$links", "val a = b().c($name).d { $name }\n")
         assertLayout("val a = b\n    ?.c($name)!!\n    .e\n    .d($name)\n", "val a = b?.c($name)!!.e.d($name)\n")
     }
 
     @Test
+    fun `a chain starts after the name of a class or of a package`() {
+        assertStays("val a = B.C.d()\n")
+        assertLayout("val a = b.c.D\n    .e()\n    .f()\n", "val a = b.c.D.e().f()\n")
+        assertStays("val a = b.c.d\n")
+    }
+
+    @Test
     fun `a chain that fits or that has a block on more lines stays`() {
         val name = "a".repeat(70)
-        assertStays("val a = b.c().d { it }\n")
-        assertStays("val a = b.c($name).d {\n    e($name)\n    e($name)\n}\n")
+        assertStays("val a = b.c()\n")
+        assertStays("val a = b().c {\n    e($name)\n    e($name)\n}\n")
         assertStays("val a = f(b.c($name).d { $name })\n")
     }
 

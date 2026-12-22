@@ -56,13 +56,17 @@ class ShortCommentsRule : HardeningRule(
     ): List<List<PsiComment>> {
         val blocks = mutableListOf<MutableList<PsiComment>>()
         for (comment in PsiTreeUtil.collectElementsOfType(file.psi, PsiComment::class.java).sortedBy { it.textOffset }) {
-            val previous = blocks.lastOrNull()?.last()
+            val previous = blocks
+                .lastOrNull()
+                ?.last()
             val joins = previous != null &&
                 isLine(previous, text) &&
                 isLine(comment, text) &&
                 line(text, comment.textOffset) == line(text, previous.textOffset) + 1
             if (joins) {
-                blocks.last().add(comment)
+                blocks
+                    .last()
+                    .add(comment)
                 continue
             }
             blocks.add(mutableListOf(comment))

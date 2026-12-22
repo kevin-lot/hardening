@@ -17,7 +17,9 @@ class SortedFunctionsRuleTest {
     fun `a comment just above a function moves with it`() {
         val code = "// Why b.\n// Still b.\nfun b() {}\n\n// Why a.\nfun a() {}\n"
         val formatted = "// Why a.\nfun a() {}\n\n// Why b.\n// Still b.\nfun b() {}\n"
-        assertThatRule(code).hasLintViolation(3, 5, message("b")).isFormattedAs(formatted)
+        assertThatRule(code)
+            .hasLintViolation(3, 5, message("b"))
+            .isFormattedAs(formatted)
     }
 
     @Test
@@ -34,14 +36,18 @@ class SortedFunctionsRuleTest {
     fun `a member extension comes after the functions of its class, by visibility`() {
         val code = "class C {\n    private fun String.a() = 1\n\n    fun String.b() = 2\n\n    private fun c() = 3\n}\n"
         val formatted = "class C {\n    private fun c() = 3\n\n    fun String.b() = 2\n\n    private fun String.a() = 1\n}\n"
-        assertThatRule(code).hasLintViolation(2, 24, message("a")).isFormattedAs(formatted)
+        assertThatRule(code)
+            .hasLintViolation(2, 24, message("a"))
+            .isFormattedAs(formatted)
     }
 
     @Test
     fun `a property keeps its place`() {
         val code = "class C {\n    val x = 1\n\n    fun b() {}\n\n    val y = 2\n\n    fun a() {}\n}\n"
         val formatted = "class C {\n    val x = 1\n\n    fun a() {}\n\n    val y = 2\n\n    fun b() {}\n}\n"
-        assertThatRule(code).hasLintViolation(4, 9, message("b")).isFormattedAs(formatted)
+        assertThatRule(code)
+            .hasLintViolation(4, 9, message("b"))
+            .isFormattedAs(formatted)
     }
 
     @Test
@@ -56,7 +62,9 @@ class SortedFunctionsRuleTest {
             "abstract class C {\n    override fun c() = 3\n\n    fun a() = 1\n\n    open fun b() = 2\n\n    abstract fun d(): Int\n}\n"
         val formatted =
             "abstract class C {\n    abstract fun d(): Int\n\n    fun a() = 1\n\n    open fun b() = 2\n\n    override fun c() = 3\n}\n"
-        assertThatRule(code).hasLintViolation(2, 18, message("c")).isFormattedAs(formatted)
+        assertThatRule(code)
+            .hasLintViolation(2, 18, message("c"))
+            .isFormattedAs(formatted)
     }
 
     @Test
@@ -68,12 +76,16 @@ class SortedFunctionsRuleTest {
     fun `functions of a class are sorted with their doc and annotations`() {
         val code = "class C {\n    /** Bee. */\n    @Deprecated(\"x\")\n    private fun b() = 2\n\n    override fun a() = 1\n}\n"
         val formatted = "class C {\n    override fun a() = 1\n\n    /** Bee. */\n    @Deprecated(\"x\")\n    private fun b() = 2\n}\n"
-        assertThatRule(code).hasLintViolation(4, 17, message("b")).isFormattedAs(formatted)
+        assertThatRule(code)
+            .hasLintViolation(4, 17, message("b"))
+            .isFormattedAs(formatted)
     }
 
     @Test
     fun `functions of a file are sorted`() {
-        assertThatRule("fun b() {}\n\nfun a() {}\n").hasLintViolation(1, 5, message("b")).isFormattedAs("fun a() {}\n\nfun b() {}\n")
+        assertThatRule("fun b() {}\n\nfun a() {}\n")
+            .hasLintViolation(1, 5, message("b"))
+            .isFormattedAs("fun a() {}\n\nfun b() {}\n")
     }
 
     @Test
@@ -82,7 +94,9 @@ class SortedFunctionsRuleTest {
             "open class C {\n    private fun a() = 1\n\n    protected fun b() = 2\n\n    internal fun c() = 3\n\n    fun d() = 4\n}\n"
         val formatted =
             "open class C {\n    fun d() = 4\n\n    internal fun c() = 3\n\n    protected fun b() = 2\n\n    private fun a() = 1\n}\n"
-        assertThatRule(code).hasLintViolation(2, 17, message("a")).isFormattedAs(formatted)
+        assertThatRule(code)
+            .hasLintViolation(2, 17, message("a"))
+            .isFormattedAs(formatted)
     }
 
     @Test
@@ -99,21 +113,27 @@ class SortedFunctionsRuleTest {
     fun `overloads are sorted by their parameters`() {
         val code = "fun a(path: String) {}\n\nfun a(file: File) {}\n"
         val formatted = "fun a(file: File) {}\n\nfun a(path: String) {}\n"
-        assertThatRule(code).hasLintViolation(1, 5, message("a")).isFormattedAs(formatted)
+        assertThatRule(code)
+            .hasLintViolation(1, 5, message("a"))
+            .isFormattedAs(formatted)
     }
 
     @Test
     fun `public functions come before private ones`() {
         val code = "class C {\n    private fun a() = 1\n\n    fun b() = 2\n}\n"
         val formatted = "class C {\n    fun b() = 2\n\n    private fun a() = 1\n}\n"
-        assertThatRule(code).hasLintViolation(2, 17, message("a")).isFormattedAs(formatted)
+        assertThatRule(code)
+            .hasLintViolation(2, 17, message("a"))
+            .isFormattedAs(formatted)
     }
 
     @Test
     fun `test names in backticks are sorted by their text`() {
         val code = "class T {\n    fun `b test`() {}\n\n    fun `a test`() {}\n}\n"
         val formatted = "class T {\n    fun `a test`() {}\n\n    fun `b test`() {}\n}\n"
-        assertThatRule(code).hasLintViolation(2, 9, message("b test")).isFormattedAs(formatted)
+        assertThatRule(code)
+            .hasLintViolation(2, 9, message("b test"))
+            .isFormattedAs(formatted)
     }
 
     private fun message(name: String): String {

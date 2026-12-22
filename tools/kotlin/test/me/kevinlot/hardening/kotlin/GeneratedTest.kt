@@ -59,6 +59,9 @@ class GeneratedTest {
         Files.createDirectories(file.parent)
         Files.writeString(file, content)
         if (run(listOf(file.toString()), write = false) == 0) return emptyList()
-        return findings("T.kt", content).map { it.rule }.distinct().sorted()
+        return findings("T.kt", content)
+            .map { it.rule }
+            .distinct()
+            .sorted()
     }
 }
