@@ -38,6 +38,14 @@ class LayoutTest {
     }
 
     @Test
+    fun `a chain of 2 calls has one link on each line before an elvis operator that starts a line`() {
+        assertLayout("val a = b(c) { d }\n    .e()\n    ?: f\n", "val a = b(c) { d }.e()\n    ?: f\n")
+        assertStays("val a = b(c) { d }.e() ?: f\n")
+        assertStays("val a = b.e()\n    ?: f\n")
+        assertStays("val a = b(c).e()\n")
+    }
+
+    @Test
     fun `a chain of a statement has one link on each line`() {
         assertLayout("val a = b\n    .c\n    .d { return }\n", "val a = b.c.d {\n    return\n}\n")
         val expected = "fun f() {\n    B[a]\n        ?.let { c(it) }\n        ?.let { return it }\n}\n"

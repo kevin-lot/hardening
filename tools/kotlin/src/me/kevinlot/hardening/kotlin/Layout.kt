@@ -260,7 +260,8 @@ private fun enumEnds(
                 .filterIsInstance<KtEnumEntry>()
                 .lastOrNull()
                 ?: return@mapNotNull null
-            val end = leaves(body).firstOrNull { it.node.elementType == KtTokens.SEMICOLON && isEnumEnd(entry, it) }
+            val end = leaves(body)
+                .firstOrNull { it.node.elementType == KtTokens.SEMICOLON && isEnumEnd(entry, it) }
                 ?: return@mapNotNull null
             val last = previousCode(end)
             val start = last.textRange.endOffset
@@ -405,13 +406,16 @@ private fun isStatement(
     return isValue && element == parent.lastChild && startsLine(code, parent.textRange.startOffset)
 }
 
-/** A statement whose chain has 2 links or more, with a call. A `?:` after such a chain goes on its own line too. */
+/** A statement whose chain has 2 links or more, with a call. Before a `?:` that starts a line, a chain of 2 calls is enough. */
 private fun isStepped(
     code: String,
     element: PsiElement,
 ): Boolean {
+    if (!isStatement(code, element)) return false
     val first = generateSequence(element) { (it as? KtBinaryExpression)?.takeIf { chainLinks(it).isNotEmpty() }?.left }.last()
-    return isStatement(code, element) && chainLinks(first).size > 1 && qualified(first).any { it.selectorExpression is KtCallExpression }
+    val next = nextCode(PsiTreeUtil.lastChild(first))
+    if (next?.node?.elementType == KtTokens.ELVIS && startsLine(code, next.textRange.startOffset) && isChain(first)) return true
+    return chainLinks(first).size > 1 && qualified(first).any { it.selectorExpression is KtCallExpression }
 }
 
 /** A call with 2 arguments or more, the callback too, that is over [MAX_WIDTH] when it is on one line. A string stays on its line. */
