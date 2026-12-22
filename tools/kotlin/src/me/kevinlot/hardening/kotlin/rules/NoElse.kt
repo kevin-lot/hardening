@@ -15,8 +15,8 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
 import org.jetbrains.kotlin.psi.KtIfExpression
-import org.jetbrains.kotlin.psi.KtLiteralStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtReturnExpression
+import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtThrowExpression
 import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
 import org.jetbrains.kotlin.psi.KtTryExpression
@@ -92,8 +92,8 @@ class NoElse : KtTreeVisitorVoid() {
     }
 
     /**
-     * The lines of a block at the indent of its `if`: its first line takes this indent, the blank lines at the ends go. A line that starts in
-     * a raw string stays: a change of it would change the string.
+     * The lines of a block at the indent of its `if`: its first line takes this indent, the blank lines at the ends go. The spaces of a raw
+     * string stay, at the start and at the end of a line: they are a part of its value.
      */
     private fun blockLines(
         body: String,
@@ -102,23 +102,26 @@ class NoElse : KtTreeVisitorVoid() {
         val lines = body.lines()
         val file = parse("block.kts", body)
         val starts = lines.runningFold(0) { start, line -> start + line.length + 1 }
-        val moved = lines.drop(1).firstOrNull { it.isNotBlank() }.orEmpty().takeWhile { it.isWhitespace() }.length - indent.length
-        val rest = lines
+        val strings = PsiTreeUtil
+            .collectElementsOfType(file, KtStringTemplateExpression::class.java)
+            .map { it.textRange }
+        val inString = { offset: Int -> strings.any { it.startOffset < offset && offset < it.endOffset } }
+        // The line break after a line tells if its end is in a string.
+        val ended = lines.mapIndexed { index, line -> if (inString(starts[index + 1] - 1)) line else line.trimEnd() }
+        val code = lines.filterIndexed { index, line -> index > 0 && line.isNotBlank() && !inString(starts[index]) }
+        val moved = code.firstOrNull().orEmpty().takeWhile { it.isWhitespace() }.length - indent.length
+        val rest = ended
             .indices
             .drop(1)
             .map { index ->
-                val line = lines[index]
-                if (file.findElementAt(starts[index])?.parent is KtLiteralStringTemplateEntry) return@map line
-                val spaces = line
+                val spaces = ended[index]
                     .takeWhile { it.isWhitespace() }
                     .length
-                line
-                    .trimEnd()
-                    .drop(minOf(maxOf(moved, 0), spaces))
+                if (inString(starts[index])) ended[index] else ended[index].drop(minOf(maxOf(moved, 0), spaces))
             }
-        val first = lines
+        val first = ended
             .first()
-            .trim()
+            .trimStart()
         val all = if (first.isEmpty()) rest else listOf(indent + first) + rest
         return all
             .dropWhile { it.isBlank() }

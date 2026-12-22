@@ -42,9 +42,11 @@ class ToolTest {
     @Test
     fun `a removed else keeps the lines of a raw string`() {
         val start = "fun f(a: Boolean): String {\n    if (a) {\n        return \"b\"\n    }"
-        val code = "$start else {\n        val c = \"\"\"\n            d\n        \"\"\"\n        return c\n    }\n}\n"
-        val fixed = "$start\n    val c = \"\"\"\n            d\n        \"\"\"\n    return c\n}\n"
-        assertEquals(fixed, fix("A.kt", code))
+        for (string in listOf("\n            d\n        ", "x  \n${'$'}a  \n${'$'}{a}  \n  d  \n\n")) {
+            val fixed = "$start\n    val c = \"\"\"$string\"\"\"\n    return c\n}\n"
+            assertEquals(fixed, fix("A.kt", "$start else {\n        val c = \"\"\"$string\"\"\"\n        return c\n    }\n}\n"))
+            assertEquals(fixed, fix("A.kt", "$start else { val c = \"\"\"$string\"\"\"\n        return c\n    }\n}\n"))
+        }
     }
 
     @Test
