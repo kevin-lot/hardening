@@ -1,4 +1,4 @@
-# The plugin of Dart in analysis_options.yaml, only while a task runs.
+# The plugin of Dart in analysis_options.yaml, only while a task runs, and the format of the code.
 # A task sources it after common.sh.
 # shellcheck shell=bash
 
@@ -48,6 +48,18 @@ check_dart_canary() {
   fail "The Dart plugin of Hardening does not run: ${HARDENING_PATH}/tools/dart."
 }
 
+# Fails when a Dart file is not as format_dart writes it.
+check_dart_format() {
+  local -a files=()
+  mapfile -d '' -t files < <(git ls-files -z -- '*.dart' | written_dart_files)
+  if ((${#files[@]} == 0)); then
+    return
+  fi
+  if ! format_dart --output=none --set-exit-if-changed "${files[@]}"; then
+    fail "These Dart files are not in the format of dart format."
+  fi
+}
+
 # The Dart plugin in the clone, with all its rules on.
 dart_block() {
   local rule
@@ -63,6 +75,35 @@ dart_rules() {
   for rule_path in "${HARDENING_PATH}"/tools/dart/lib/src/rules/*.dart; do
     basename "${rule_path}" .dart
   done
+}
+
+# Runs dart format, with the packages of the project: it reads there the version of Dart of the
+# project, which gives the style. Without them, it takes the style of the SDK.
+format_dart() {
+  local folder_path
+  local -a folder_paths=()
+  mapfile -t folder_paths < <(package_folders pubspec.yaml)
+  for folder_path in "${folder_paths[@]}"; do
+    if [[ ! -f "${folder_path}/.dart_tool/package_config.json" ]]; then
+      get_dart_packages "${folder_path}" || return
+    fi
+  done
+  dart format "$@"
+}
+
+# Gets the packages of a folder, with the versions of its lock file when it has one. A new Flutter SDK
+# has its packages only after flutter runs: flutter gets them when one package of the folder uses it,
+# for example in a workspace.
+get_dart_packages() {
+  local folder_path="$1" tool=dart
+  local -a options=()
+  if git -C "${folder_path}" grep --extended-regexp --quiet '^[[:space:]]+sdk:[[:space:]]*flutter' -- '*pubspec.yaml'; then
+    tool=flutter
+  fi
+  if [[ -f "${folder_path}/pubspec.lock" ]]; then
+    options+=(--enforce-lockfile)
+  fi
+  (cd "${folder_path}" && "${tool}" pub get "${options[@]}" >/dev/null)
 }
 
 # Removes the block that add_dart_block added, and the file when it has no
@@ -84,4 +125,15 @@ remove_dart_block() {
 # Whether the Dart package at the root of the project uses Flutter.
 uses_flutter() {
   grep --extended-regexp --quiet '^[[:space:]]+sdk:[[:space:]]*flutter' "${PROJECT_PATH}/pubspec.yaml" 2>/dev/null
+}
+
+# The files of the input that a person wrote: not the generated ones, and not those that git has but
+# the disk does not. The names end with a NUL.
+written_dart_files() {
+  local file
+  while IFS= read -r -d '' file; do
+    if [[ -f "${file}" ]] && ! is_generated "${file}"; then
+      printf '%s\0' "${file}"
+    fi
+  done
 }

@@ -15,11 +15,12 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/shell.sh"
 # project has it in HARDENING_LANGUAGES.
 fix_files() {
   local file
-  local -a dart_files=() kotlin_files=() shell_files=()
+  local -a dart_files=() kotlin_files=() rust_files=() shell_files=()
   for file in "$@"; do
     case "${file}" in
     *.dart) dart_files+=("${file}") ;;
     *.kt | *.kts) kotlin_files+=("${file}") ;;
+    *.rs) rust_files+=("${file}") ;;
     esac
     if is_shell_script "${file}"; then
       shell_files+=("${file}")
@@ -30,6 +31,9 @@ fix_files() {
   fi
   if ((${#kotlin_files[@]} > 0)) && has_language kotlin; then
     run_language_task kotlin fix-code "${kotlin_files[@]}"
+  fi
+  if ((${#rust_files[@]} > 0)) && has_language rust; then
+    run_language_task rust fix-code
   fi
   if ((${#shell_files[@]} > 0)) && ! is_skipped shell; then
     run_shfmt --write "${shell_files[@]}"
@@ -58,11 +62,8 @@ main() {
   if ! is_skipped gradle-checksum; then
     fix_gradle_checksum
   fi
-  # Rust has no automatic fix: order-check only reports.
   for language in $(languages); do
-    if [[ "${language}" != rust ]]; then
-      run_language_task "${language}" fix-code
-    fi
+    run_language_task "${language}" fix-code
   done
   if ! is_skipped shell; then
     fix_shell

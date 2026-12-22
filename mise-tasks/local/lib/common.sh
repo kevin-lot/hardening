@@ -56,6 +56,26 @@ languages() {
   echo "${HARDENING_LANGUAGES:-}"
 }
 
+# The folders of the project that hold the manifest given, for example Cargo.toml, without those inside
+# another one: it is their workspace. The code of a project can be in subfolders only. It skips the
+# manifests of git that are not on the disk.
+package_folders() {
+  local file folder last=""
+  # The sort is on the folders: the path apps/pubspec.yaml comes before pubspec.yaml.
+  while IFS= read -r folder; do
+    if [[ -z "${last}" || "${folder}" != "${last}"* ]]; then
+      echo "${folder}"
+      last="${folder}"
+    fi
+  done < <(
+    while IFS= read -r -d '' file; do
+      if [[ -f "${PROJECT_PATH}/${file}" ]]; then
+        echo "${PROJECT_PATH}/${file%"$1"}"
+      fi
+    done < <(git -C "${PROJECT_PATH}" ls-files -z -- ":(glob)**/$1") | LC_ALL=C sort
+  )
+}
+
 # Gives a file the content of a temporary file, and removes this one. The file
 # keeps its mode: mktemp makes a file that only its owner can read.
 replace_content() {

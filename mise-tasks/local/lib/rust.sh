@@ -1,8 +1,16 @@
-# The lints of clippy and the order of the Rust code.
+# The format, the lints of clippy and the order of the Rust code.
 # A task sources it after common.sh.
 # shellcheck shell=bash
 
 readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
+
+# Fails when a Rust file is not as format_rust writes it.
+# hardening-rule: rust-layout
+check_rust_format() {
+  if ! format_rust --check; then
+    fail "This Rust code is not in the format of cargo fmt, with one import on each line (rule rust-layout)."
+  fi
+}
 
 # Fails when a lint of clippy goes against a rule: no-unwrap, no-else, no-if-let or named-exit.
 # The lints of Cargo.toml do the check, in the CI of the project too.
@@ -78,4 +86,17 @@ clippy_level() {
   yq --input-format=toml --output-format=yaml \
     "(.workspace.lints.clippy.$1 // .lints.clippy.$1 // \"\") | (.level // .) | ... comments = \"\"" \
     "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
+}
+
+# Formats all the packages of the project, with one import on each line. cargo fmt takes no file: it
+# reads the edition of each package. A stable rustfmt accepts imports_layout only on the command line,
+# not in rustfmt.toml.
+format_rust() {
+  local folder_path status=0
+  local -a folder_paths=()
+  mapfile -t folder_paths < <(package_folders Cargo.toml)
+  for folder_path in "${folder_paths[@]}"; do
+    (cd "${folder_path}" && cargo fmt --all "$@" -- --config imports_layout=Vertical) || status=1
+  done
+  return "${status}"
 }

@@ -14,18 +14,43 @@
 mod exit;
 
 use std::collections::HashSet;
-use std::io::{self, Write as _};
-use std::path::{Path, PathBuf};
+use std::io::{
+    self,
+    Write as _,
+};
+use std::path::{
+    Path,
+    PathBuf,
+};
 use std::process::ExitCode;
-use std::{env, fs, mem, ptr};
+use std::{
+    env,
+    fs,
+    mem,
+    ptr,
+};
 
-use proc_macro2::{Delimiter, Span, TokenStream, TokenTree};
+use proc_macro2::{
+    Delimiter,
+    Span,
+    TokenStream,
+    TokenTree,
+};
 use quote::ToTokens as _;
 use syn::spanned::Spanned as _;
-use syn::visit::{self, Visit};
-use syn::{Arm, Pat};
+use syn::visit::{
+    self,
+    Visit,
+};
+use syn::{
+    Arm,
+    Pat,
+};
 
-use crate::exit::{OrError as _, OrNone as _};
+use crate::exit::{
+    OrError as _,
+    OrNone as _,
+};
 
 /// The message of rule no-else.
 const ELSE: &str = "`else`: return early, in a function of its own when the code continues";

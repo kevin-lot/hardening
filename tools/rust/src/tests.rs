@@ -1,8 +1,18 @@
 use std::io::ErrorKind;
-use std::{env, fs, process};
+use std::{
+    env,
+    fs,
+    process,
+};
 
 use super::{
-    ELSE, LET_ELSE, LONG_CLOSURE, NESTED_MATCH, NONE_STAYS_NONE, check_file, check_source,
+    ELSE,
+    LET_ELSE,
+    LONG_CLOSURE,
+    NESTED_MATCH,
+    NONE_STAYS_NONE,
+    check_file,
+    check_source,
     rust_files,
 };
 

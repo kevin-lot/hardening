@@ -12,8 +12,6 @@ Only what is not started. Remove an item when its work starts.
 
 ## The CI of the projects
 
-- Choose the native tools that the CI of a project keeps: clippy, the formatter, `dart analyze`.
-  Each one that stays must accept the code of Hardening (decision 0007).
 - `generated:hardening:audit` in the CI of the project, or in the control tower only.
 
 ## Tool rules
@@ -27,6 +25,7 @@ reads all the languages costs too much.
 - Shell: an ast-grep rule for the long options, with the BSD exceptions.
   ast-grep is for simple bans, with a `fix`. Do not use it to sort with
   exceptions: that needs a plugin.
+- Rust: a fix for the order and for a simple `else` in `tools/rust`, which only reports them.
 - Kotlin: the Analysis API of Kotlin in `tools/kotlin`, only for a rule that needs the types, as a
   `when` without `else` on an enum or a sealed class.
 - Kotlin: `expression_body` in `tools/kotlin` again: a block with one `return` becomes `= x`.

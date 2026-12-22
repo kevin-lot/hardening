@@ -707,6 +707,43 @@ test_dart_block_stays_with_the_other_plugins() {
 }
 
 # A tracked file of an ignored folder is in the commit. An untracked file of this folder is not.
+# dart format runs after the fixes of the plugin, and leaves the generated files.
+test_dart_format_is_fixed_and_checked() {
+  local output project_path
+  project_path="$(new_project dart)"
+  printf 'name: p\nenvironment:\n  sdk: ^3.9.0\n' >"${project_path}/pubspec.yaml"
+  printf 'int a( ) => 1;\n' >"${project_path}/a.dart"
+  printf '// GENERATED CODE - DO NOT MODIFY BY HAND\nint b( ) => 1;\n' >"${project_path}/b.g.dart"
+  git -C "${project_path}" add .
+  output="$(run_in "${project_path}" check_dart_format 2>&1 || true)"
+  assert_reports "${output}" "a.dart" "not in the format of dart format"
+  if [[ "${output}" == *b.g.dart* ]]; then
+    echo "FAIL: check_dart_format reads a generated file" >&2
+    exit 1
+  fi
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/dart/fix-code" >/dev/null
+  assert_contains "${project_path}/a.dart" "int a() => 1;"
+  assert_contains "${project_path}/b.g.dart" "int b( ) => 1;"
+  run_in "${project_path}" check_dart_format >/dev/null
+}
+
+# In a new clone, the fix gets the packages first: Dart 3.5 has another style than the SDK.
+test_dart_format_takes_the_style_of_the_project() {
+  local before project_path
+  project_path="$(new_project dart)"
+  printf 'name: p\nenvironment:\n  sdk: ^3.5.0\n' >"${project_path}/pubspec.yaml"
+  printf '%s\n' 'void f() {' '  callSomething(argumentNumberOne, argumentNumberTwo, argumentNumberThree,' \
+    '      argumentNumberFour);' '}' >"${project_path}/a.dart"
+  git -C "${project_path}" add .
+  before="$(cat "${project_path}/a.dart")"
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/dart/fix-code" >/dev/null
+  if [[ "$(cat "${project_path}/a.dart")" != "${before}" ]]; then
+    echo "FAIL: the format is not the one of the version of Dart of the project" >&2
+    cat "${project_path}/a.dart" >&2
+    exit 1
+  fi
+}
+
 test_fix_repos_commits_a_tracked_file_of_an_ignored_folder() {
   local config_path project_path
   project_path="$(new_project)"
@@ -758,6 +795,57 @@ test_fix_repos_commits_only_its_files() {
   git -C "${project_path}" switch --detach --quiet
   output="$(run_tower "${config_path}" fix-repos --repo demo 2>&1 || true)"
   assert_reports "${output}" "is on no branch"
+}
+
+# As Hardening: no package at the root of the project.
+test_format_finds_the_packages_in_subfolders() {
+  local expected folders project_path
+  project_path="$(new_project)"
+  mkdir --parents "${project_path}/tools/dart" "${project_path}"/tools/{rust,rust-b}/{src,crates/c/src}
+  printf 'name: p\nenvironment:\n  sdk: ^3.9.0\n' >"${project_path}/tools/dart/pubspec.yaml"
+  printf 'int a( ) => 1;\n' >"${project_path}/tools/dart/a.dart"
+  for expected in rust rust-b; do
+    printf '[package]\nedition = "2024"\nname = "p"\n\n[workspace]\nmembers = ["crates/c"]\n' >"${project_path}/tools/${expected}/Cargo.toml"
+    printf '[package]\nedition = "2024"\nname = "c"\n' >"${project_path}/tools/${expected}/crates/c/Cargo.toml"
+    printf 'fn a( ) {}\n' | tee "${project_path}/tools/${expected}/src/lib.rs" >"${project_path}/tools/${expected}/crates/c/src/lib.rs"
+  done
+  git -C "${project_path}" add .
+  folders="$(run_in "${project_path}" package_folders Cargo.toml)"
+  if [[ "${folders}" != "${project_path}/tools/rust-b/"$'\n'"${project_path}/tools/rust/" ]]; then
+    echo "FAIL: the folders of the packages: ${folders}" >&2
+    exit 1
+  fi
+  # A moved package, not committed: git still has its old manifest.
+  mv "${project_path}/tools/rust-b" "${project_path}/rust-moved"
+  if [[ "$(run_in "${project_path}" package_folders Cargo.toml)" != "${project_path}/tools/rust/" ]]; then
+    echo "FAIL: a package that is not on the disk is in the list" >&2
+    exit 1
+  fi
+  mv "${project_path}/rust-moved" "${project_path}/tools/rust-b"
+  # A package at the root holds all the others.
+  printf '[workspace]\n' >"${project_path}/Cargo.toml"
+  git -C "${project_path}" add Cargo.toml
+  if [[ "$(run_in "${project_path}" package_folders Cargo.toml)" != "${project_path}/" ]]; then
+    echo "FAIL: the root does not hold the other packages" >&2
+    exit 1
+  fi
+  git -C "${project_path}" rm --force --quiet Cargo.toml
+  # As mobile-apps: the path apps/pubspec.yaml comes before pubspec.yaml.
+  mkdir "${project_path}/apps"
+  printf 'name: w\n' | tee "${project_path}/pubspec.yaml" >"${project_path}/apps/pubspec.yaml"
+  git -C "${project_path}" add apps pubspec.yaml
+  if [[ "$(run_in "${project_path}" package_folders pubspec.yaml)" != "${project_path}/" ]]; then
+    echo "FAIL: the root does not hold the packages of apps/" >&2
+    exit 1
+  fi
+  git -C "${project_path}" rm --force --quiet apps/pubspec.yaml pubspec.yaml
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/dart/fix-code" >/dev/null
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/rust/fix-code"
+  assert_contains "${project_path}/tools/dart/a.dart" "int a() => 1;"
+  for expected in rust rust-b; do
+    assert_contains "${project_path}/tools/${expected}/src/lib.rs" "fn a() {}"
+    assert_contains "${project_path}/tools/${expected}/crates/c/src/lib.rs" "fn a() {}"
+  done
 }
 
 test_gradle_checksum_is_needed() {
@@ -1096,6 +1184,35 @@ test_run_task_finds_its_tools_with_the_lock_of_a_project() {
   chmod +x "${task_path}"
   output="$(MISE_LOCKED=1 run_in "${project_path}" run_task "${project_path}" "${task_path}" 2>&1 || true)"
   assert_reports "${output}" "version v4.54.3"
+}
+
+test_rust_format_is_fixed_and_checked() {
+  local output project_path
+  project_path="$(new_project rust)"
+  printf '[package]\nedition = "2024"\nname = "p"\n\n[lib]\npath = "lib.rs"\n' >"${project_path}/Cargo.toml"
+  printf 'fn a( ) {}\n' >"${project_path}/lib.rs"
+  output="$(run_in "${project_path}" check_rust_format 2>&1 || true)"
+  assert_reports "${output}" "not in the format of cargo fmt"
+  HARDENING_LANGUAGES=rust MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/fix-code" >/dev/null
+  assert_contains "${project_path}/lib.rs" "fn a() {}"
+  run_in "${project_path}" check_rust_format
+}
+
+# A new version of Rust can refuse the option of the imports: this test finds it.
+test_rust_imports_are_vertical() {
+  local output project_path
+  project_path="$(new_project rust)"
+  printf '[package]\nedition = "2024"\nname = "p"\n\n[lib]\npath = "lib.rs"\n' >"${project_path}/Cargo.toml"
+  printf 'use std::fs;\nuse std::path::{Path, PathBuf};\n' >"${project_path}/lib.rs"
+  output="$(run_in "${project_path}" check_rust_format 2>&1 || true)"
+  assert_reports "${output}" "rule rust-layout"
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/rust/fix-code"
+  if [[ "$(cat "${project_path}/lib.rs")" != $'use std::fs;\nuse std::path::{\n    Path,\n    PathBuf,\n};' ]]; then
+    echo "FAIL: the imports are not vertical" >&2
+    cat "${project_path}/lib.rs" >&2
+    exit 1
+  fi
+  run_in "${project_path}" check_rust_format
 }
 
 test_rust_lints_are_needed() {
