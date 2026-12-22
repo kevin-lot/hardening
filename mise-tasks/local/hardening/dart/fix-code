@@ -20,7 +20,7 @@ main() {
   dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
   dart "${HARDENING_PATH}/tools/dart/bin/fix.dart" "${files[@]}"
   # After the fixes: they move code, and do not format it.
-  dart format "${files[@]}"
+  format_dart "${files[@]}"
 }
 
 main "$@"

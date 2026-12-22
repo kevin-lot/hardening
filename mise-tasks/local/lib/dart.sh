@@ -48,15 +48,14 @@ check_dart_canary() {
   fail "The Dart plugin of Hardening does not run: ${HARDENING_PATH}/tools/dart."
 }
 
-# Fails when a Dart file is not as dart format writes it. The format needs the packages of the project,
-# to know its version of Dart: check it after the analysis.
+# Fails when a Dart file is not as format_dart writes it.
 check_dart_format() {
   local -a files=()
   mapfile -d '' -t files < <(git ls-files -z -- '*.dart' | written_dart_files)
   if ((${#files[@]} == 0)); then
     return
   fi
-  if ! dart format --output=none --set-exit-if-changed "${files[@]}"; then
+  if ! format_dart --output=none --set-exit-if-changed "${files[@]}"; then
     fail "These Dart files are not in the format of dart format."
   fi
 }
@@ -76,6 +75,30 @@ dart_rules() {
   for rule_path in "${HARDENING_PATH}"/tools/dart/lib/src/rules/*.dart; do
     basename "${rule_path}" .dart
   done
+}
+
+# Runs dart format, with the packages of the project: it reads there the version of Dart of the
+# project, which gives the style. Without them, it takes the style of the SDK.
+format_dart() {
+  if [[ ! -f "${PROJECT_PATH}/.dart_tool/package_config.json" ]]; then
+    get_dart_packages
+  fi
+  dart format "$@"
+}
+
+# Gets the packages of the project, with the versions of its lock file when it has one. A new Flutter
+# SDK has its packages only after flutter runs: flutter gets them when one package of the project uses
+# it, for example in a workspace.
+get_dart_packages() {
+  local tool=dart
+  local -a options=()
+  if git -C "${PROJECT_PATH}" grep --extended-regexp --quiet '^[[:space:]]+sdk:[[:space:]]*flutter' -- '*pubspec.yaml'; then
+    tool=flutter
+  fi
+  if [[ -f "${PROJECT_PATH}/pubspec.lock" ]]; then
+    options+=(--enforce-lockfile)
+  fi
+  "${tool}" pub get "${options[@]}" >/dev/null
 }
 
 # Removes the block that add_dart_block added, and the file when it has no

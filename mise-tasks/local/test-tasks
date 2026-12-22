@@ -727,6 +727,23 @@ test_dart_format_is_fixed_and_checked() {
   run_in "${project_path}" check_dart_format >/dev/null
 }
 
+# In a new clone, the fix gets the packages first: Dart 3.5 has another style than the SDK.
+test_dart_format_takes_the_style_of_the_project() {
+  local before project_path
+  project_path="$(new_project dart)"
+  printf 'name: p\nenvironment:\n  sdk: ^3.5.0\n' >"${project_path}/pubspec.yaml"
+  printf '%s\n' 'void f() {' '  callSomething(argumentNumberOne, argumentNumberTwo, argumentNumberThree,' \
+    '      argumentNumberFour);' '}' >"${project_path}/a.dart"
+  git -C "${project_path}" add .
+  before="$(cat "${project_path}/a.dart")"
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/dart/fix-code" >/dev/null
+  if [[ "$(cat "${project_path}/a.dart")" != "${before}" ]]; then
+    echo "FAIL: the format is not the one of the version of Dart of the project" >&2
+    cat "${project_path}/a.dart" >&2
+    exit 1
+  fi
+}
+
 test_fix_repos_commits_a_tracked_file_of_an_ignored_folder() {
   local config_path project_path
   project_path="$(new_project)"
