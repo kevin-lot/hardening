@@ -50,8 +50,10 @@ fun reorder(
     group: (ASTNode) -> Any = { 0 },
 ) {
     val leadings = items.associateWith { leadingComments(it) }
-    val close =
-        items.zipWithNext().filter { (_, b) -> lineBreaksBefore(leadings.getValue(b).firstOrNull() ?: b) < 2 }.map { it.toList().toSet() }
+    val close = items
+        .zipWithNext()
+        .filter { (_, b) -> lineBreaksBefore(leadings.getValue(b).firstOrNull() ?: b) < 2 }
+        .map { it.toList().toSet() }
     val copies = sorted.map { item -> leadings.getValue(item).map { it.clone() as ASTNode } to item.clone() as ASTNode }
     items.forEachIndexed { index, item ->
         leadings.getValue(item).forEach { parent.removeChild(it) }

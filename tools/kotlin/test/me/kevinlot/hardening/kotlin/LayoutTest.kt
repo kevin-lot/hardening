@@ -29,6 +29,32 @@ class LayoutTest {
     }
 
     @Test
+    fun `a chain of elvis operators over 140 characters has one on each line`() {
+        val name = "a".repeat(70)
+        assertLayout("val a = b\n    ?: $name\n    ?: $name\n", "val a = b ?: $name ?: $name\n")
+        assertStays("val a = b ?: c\n")
+    }
+
+    @Test
+    fun `a chain over 140 characters has one call on each line`() {
+        val name = "a".repeat(70)
+        val links = "    .c($name)\n    .d { $name }\n"
+        assertLayout("val a = b\n$links", "val a =\n    b.c($name).d { $name }\n")
+        assertLayout("val a = b\n$links", "val a = b.c($name)\n    .d { $name }\n")
+        assertLayout("val a = b.e\n$links", "val a = b.e.c($name).d { $name }\n")
+        assertLayout("val a = b()\n$links", "val a = b().c($name).d { $name }\n")
+        assertLayout("val a = b\n    ?.c($name)!!\n    .e\n    .d($name)\n", "val a = b?.c($name)!!.e.d($name)\n")
+    }
+
+    @Test
+    fun `a chain that fits or that has a block on more lines stays`() {
+        val name = "a".repeat(70)
+        assertStays("val a = b.c().d { it }\n")
+        assertStays("val a = b.c($name).d {\n    e($name)\n    e($name)\n}\n")
+        assertStays("val a = f(b.c($name).d { $name })\n")
+    }
+
+    @Test
     fun `a class has its parameters and the arguments of its parent on their own lines`() {
         assertLayout("class A(\n    b: Int,\n) : B(\n    b,\n)\n", "class A(b: Int) : B(b)\n")
         assertLayout("@JvmInline\nvalue class A(\n    val b: Int,\n)\n", "@JvmInline\nvalue class A(val b: Int)\n")

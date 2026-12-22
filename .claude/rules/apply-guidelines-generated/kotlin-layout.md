@@ -19,6 +19,8 @@ Level HARD_STYLE: obey this rule. Only the native configuration of the project c
 - A call with 2 arguments or more that is over 140 characters on one line has one argument on each
   line. The callback after the parentheses counts as an argument, in the number and in the length.
 - A call that fits on one line, at 140 characters, is on one line.
+- A chain of calls that is over 140 characters on one line has one call on each line. A chain of `?:`
+  too.
 - What comes after a `=` starts on its line, not on the next one: a value or the body of a function.
 - A function with `=` that is over 140 characters on one line has a block: `{ return … }`. When it
   has no type and it is not a test, it stays: only the compiler knows if it gives a value.
@@ -42,6 +44,12 @@ class ModuleReference(
 ) : ReferenceBase<ModuleSpecifier>(
     element,
 ), PolyVariantReference
+
+// Good: the chain is over 140 characters on one line.
+val imports = Libraries
+    .directives(file)
+    .filter { it.kind == "import" }
+    .mapNotNull { Libraries.resolve(file, it.uri) }
 
 // Good: the call and its callback are over 140 characters.
 return cached(
