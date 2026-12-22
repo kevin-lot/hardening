@@ -27,7 +27,7 @@ before it, to remove the choices of the author, and after it, to correct its own
 
 1. The rules of Hardening that change the code: `declaration_order`, `sorted_functions`,
    `sorted_arguments`, then `no_else`.
-2. The layout, in `Layout.kt`: all its rules read the same tree and give their edits together.
+2. The layout, in `Layout.kt`: each round edits the outer code first, until no rule changes the code.
 3. Again from step 1, until the file does not change, 5 times at most.
 
 Then the rules that only report run: `no_infix_declaration`, `short_comments`, and each finding
@@ -36,7 +36,8 @@ that has no fix.
 ### The layout grows rule by rule
 
 - The layout has only the rules that the user asked for. The rule `kotlin-layout` lists them.
-- What no rule names stays as the author wrote it. The tool does not cut a long line.
+- What no rule names stays as the author wrote it. A line over 140 characters stays when no rule
+  tells where to cut it, for example a raw string.
 - The user reads the code of a project, and asks for a new rule when a layout is not good.
 
 ### The rules use the parser of the Kotlin compiler
@@ -82,8 +83,6 @@ that has no fix.
   no Java and no jbang: the tools of the task give them.
 - A Kotlin project holds no file of Hardening for Kotlin. It can remove `detekt-hardening.yml`.
 - Two layouts of the same code can stay different, where no rule applies.
-- The rule `expression_body` is not in the tool. A new rule can give it back, as a rule that
-  changes the code.
 - The simple check of a project (decision 0007) has no tool for this layout. It is open.
 - jbang has no lock file. The versions of the dependencies of the parser come from its
   POM, and osv-scanner does not see them, as it saw the `gradle.lockfile` of the plugin. jbang gets the
