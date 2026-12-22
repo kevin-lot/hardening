@@ -59,12 +59,10 @@ class ShortCommentsRule : HardeningRule(
             val previous = blocks
                 .lastOrNull()
                 ?.last()
-            val joins = (
-                previous != null
+            val joins = previous != null
                 && isLine(previous, text)
                 && isLine(comment, text)
                 && line(text, comment.textOffset) == line(text, previous.textOffset) + 1
-            )
             if (joins) {
                 blocks
                     .last()

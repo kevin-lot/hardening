@@ -20,10 +20,11 @@ paths: ["**/*.kt", "**/*.kts"]
   line. The name of a class is not a link: `Files.list(path)` has one. A chain in the arguments of a
   call or in a condition stays on its line.
 - A chain of `?:` that is over 140 characters has one `?:` on each line.
-- An expression with `+`, `&&` or `||` that is on more lines, or over 140 characters, is in
-  parentheses. Each operator starts a line, with no more indentation than the first value. The
-  parentheses of a condition and of a call are enough. Without parentheses, a `+` at the start of a
-  line is a new statement: Kotlin ignores it or refuses it.
+- An expression with `+`, `&&` or `||` that is on more lines, or over 140 characters, has each
+  operator at the start of a line. With a `+`, it is in parentheses: else Kotlin reads the line as a
+  new statement. The parentheses of a call are enough.
+- A string that is too long for one line is cut after a space or a `\n`, with a `+`. A raw string
+  stays.
 - The block of a call that has one statement is on one line, when it fits: `?.let { return it }`.
 - What comes after a `=` starts on its line, not on the next one: a value or the body of a function.
 - A function with `=` that is over 140 characters on one line has a block: `{ return … }`. When it

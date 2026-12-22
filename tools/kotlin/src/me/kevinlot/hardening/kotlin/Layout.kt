@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.psi.KtEnumEntry
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
+import org.jetbrains.kotlin.psi.KtLiteralStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtModifierList
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
@@ -35,6 +36,7 @@ import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.KtScriptInitializer
 import org.jetbrains.kotlin.psi.KtStringTemplateEntry
+import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtSuperExpression
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
 import org.jetbrains.kotlin.psi.KtThrowExpression
@@ -66,7 +68,7 @@ private val LISTS = setOf(
     "VALUE_PARAMETER_LIST",
 )
 
-/** The operators that start a line when their expression is cut. A `+` there needs parentheses: else it starts a new statement. */
+/** The operators that start a line when their expression is cut. Only a `+` there needs parentheses: else it starts a new statement. */
 private val OPERATORS = setOf(KtTokens.ANDAND, KtTokens.OROR, KtTokens.PLUS)
 
 /** The layout of [code], once no rule changes it. What no rule names stays as the author wrote it. */
@@ -158,11 +160,17 @@ private fun callLines(
 ): List<Edit> {
     val edits = mutableListOf<Edit>()
     var end = 0
-    val types = arrayOf(KtBinaryExpression::class.java, KtCallElement::class.java, KtQualifiedExpression::class.java)
+    val types = arrayOf(
+        KtBinaryExpression::class.java,
+        KtCallElement::class.java,
+        KtQualifiedExpression::class.java,
+        KtStringTemplateExpression::class.java,
+    )
     for (element in PsiTreeUtil.findChildrenOfAnyType(file, *types)) {
         if (element.textRange.startOffset < end) continue
         val lines = when {
             element is KtCallElement -> callEdits(code, element)
+            element is KtStringTemplateExpression -> stringLines(code, element)
             operations(element).isNotEmpty() -> operatorLines(code, element)
             else -> chainLines(code, element)
         }
@@ -336,11 +344,9 @@ private fun isEnumEnd(
 ): Boolean = leaf.textRange.startOffset > entry.textRange.startOffset && (leaf.parent == entry || leaf.parent == entry.parent)
 
 private fun isJoinable(list: KtValueArgumentList): Boolean {
-    return (
-        list.arguments.isNotEmpty()
+    return list.arguments.isNotEmpty()
         && list.arguments.none { '\n' in it.text }
         && leaves(list, list.textRange.endOffset).none { inComment(it) }
-    )
 }
 
 /** Whether [element] is over [MAX_WIDTH] on its line: a statement, a value after a `=` or a `return`, or a condition. */
@@ -536,7 +542,7 @@ private fun operatorGap(
     operation: KtBinaryExpression,
 ): String = code.substring(operation.left!!.textRange.endOffset, operation.right!!.textRange.startOffset)
 
-/** Each operator of [element] starts a line, in parentheses, when it is cut or too long. A comment next to an operator keeps it as it is. */
+/** Each operator of [element] starts a line, in parentheses for a `+`, when it is cut or too long. A comment next to an operator keeps it as it is. */
 private fun operatorLines(
     code: String,
     element: PsiElement,
@@ -553,11 +559,12 @@ private fun operatorLines(
     val hasParentheses = open.node.elementType == KtTokens.LPAR && close?.node?.elementType == KtTokens.RPAR
     val outer = indent(code, if (hasParentheses) open.textRange.startOffset else range.startOffset)
     val inner = if (isArgument) outer else "$outer    "
+    val isWrapped = !isArgument && !hasParentheses && operations.first().operationToken == KtTokens.PLUS
     val edits = mutableListOf<Edit>()
     if (!isArgument && hasParentheses) {
         edits += listOfNotNull(lineBreak(after = open, text = "\n$inner"), lineBreak(after = previousCode(close), text = "\n$outer"))
     }
-    if (!isArgument && !hasParentheses) {
+    if (isWrapped) {
         edits += Edit(end = range.startOffset, start = range.startOffset, text = "(\n$inner")
         edits += Edit(end = range.endOffset, start = range.endOffset, text = "\n$outer)")
     }
@@ -565,7 +572,11 @@ private fun operatorLines(
         val text = "\n$inner${operation.operationReference.text} "
         edits += Edit(end = operation.right!!.textRange.startOffset, start = operation.left!!.textRange.endOffset, text = text)
     }
-    for (side in listOf(operations.first().left!!) + operations.map { it.right!! }) {
+    val first = operations
+        .first()
+        .left!!
+        .takeIf { isWrapped || hasParentheses }
+    for (side in listOfNotNull(first) + operations.map { it.right!! }) {
         edits += shift(side, inner.length - indent(code, side.textRange.startOffset).length)
     }
     return edits.filter { code.substring(it.start, it.end) != it.text }
@@ -671,6 +682,59 @@ private fun startsLine(
     code: String,
     offset: Int,
 ): Boolean = code.substring(code.lastIndexOf('\n', offset - 1) + 1, offset).isBlank()
+
+/** The offsets where [string] can be cut: after a space or a `\\n`, and not at its end. */
+private fun stringCuts(string: KtStringTemplateExpression): List<Int> {
+    val cuts = string
+        .entries
+        .flatMap { entry ->
+            val start = entry.textRange.startOffset
+            when {
+                entry is KtLiteralStringTemplateEntry -> entry.text.indices.filter { entry.text[it] == ' ' }.map { start + it + 1 }
+                entry.text == "\\n" -> listOf(entry.textRange.endOffset)
+                else -> emptyList()
+            }
+        }
+    return cuts.filter { it < string.textRange.endOffset - 1 }
+}
+
+/** A string that is too long for a line of its own is cut in parts, with a `+`. [operatorLines] then gives them their place. */
+private fun stringLines(
+    code: String,
+    string: KtStringTemplateExpression,
+): List<Edit> {
+    val range = string.textRange
+    if (!string.text.startsWith('"') || string.text.startsWith("\"\"\"")) return emptyList()
+    if (PsiTreeUtil.getParentOfType(string, KtStringTemplateEntry::class.java) != null) return emptyList()
+    val parent = string.parent
+    val isArgument = parent is KtValueArgument && !parent.isNamed()
+    // A `+` after a list adds an item: a part can be alone only after another string.
+    val first = generateSequence(parent as? KtBinaryExpression) { it.left as? KtBinaryExpression }
+        .lastOrNull()
+        ?.left
+    val isPart = (parent as? KtBinaryExpression)?.operationToken == KtTokens.PLUS && first is KtStringTemplateExpression
+    val isPlaced = startsLine(code, range.startOffset) || previousCode(string).node.elementType == KtTokens.PLUS
+    val indent = indent(code, range.startOffset).length + if (isPlaced) 0 else 4
+    // The code around a part: `+ "`, `"` and a comma.
+    val width = MAX_WIDTH - indent - 5
+    if (range.length - 2 <= width) return emptyList()
+    val ends = mutableListOf<Int>()
+    var start = range.startOffset + 1
+    val cuts = stringCuts(string)
+    while (range.endOffset - 1 - start > width) {
+        val next = cuts.lastOrNull { it > start && it - start <= width } ?: cuts.firstOrNull { it > start } ?: break
+        ends += next
+        start = next
+    }
+    if (ends.isEmpty()) return emptyList()
+    val edits = ends.map { Edit(end = it, start = it, text = "\" +\n${" ".repeat(indent)}\"") }
+    if (isArgument || isPart) return edits
+    return (
+        listOf(Edit(end = range.startOffset, start = range.startOffset, text = "("))
+        + edits
+        + Edit(end = range.endOffset, start = range.endOffset, text = ")")
+    )
+}
 
 /** A list on more lines ends with a comma: a list whose closing token starts a line, a [vertical] list, and the entries of an enum. */
 private fun trailingCommas(

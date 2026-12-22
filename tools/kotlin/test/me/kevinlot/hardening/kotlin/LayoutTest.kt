@@ -124,14 +124,13 @@ class LayoutTest {
     }
 
     @Test
-    fun `a cut expression has its operators at the start of the lines, in parentheses`() {
-        for (operator in listOf("+", "&&", "||")) {
-            assertLayout("val a = (\n    b\n    $operator c\n    $operator d\n)\n", "val a = b $operator\n    c $operator d\n")
-            assertLayout("val a = (\n    b\n    $operator c\n)\n", "val a =\n    b $operator\n        c\n")
+    fun `a cut condition has its operators at the start of the lines, without parentheses`() {
+        for (operator in listOf("&&", "||")) {
+            assertLayout("val a = b\n    $operator c\n    $operator d\n", "val a = b $operator\n    c $operator d\n")
+            assertLayout("fun f() {\n    return b\n        $operator c\n}\n", "fun f() {\n    return b $operator\n        c\n}\n")
         }
-        assertLayout("fun f(): B {\n    return (\n        b\n        + c\n    )\n}\n", "fun f(): B {\n    return b +\n        c\n}\n")
-        val block = "val a = (\n    b {\n        c()\n        d()\n    }\n    + e\n)\n"
-        assertLayout(block, "val a = b {\n    c()\n    d()\n} +\n    e\n")
+        val block = "val a = b {\n    c()\n    d()\n}\n    && e {\n        c()\n        d()\n    }\n"
+        assertLayout(block, "val a = b {\n    c()\n    d()\n} &&\ne {\n    c()\n    d()\n}\n")
     }
 
     @Test
@@ -140,7 +139,16 @@ class LayoutTest {
         assertLayout("val a = f(\n    d,\n    b\n    + c,\n)\n", "val a = f(d, b +\n    c)\n")
         assertLayout("val a = f(\n    b = (\n        c\n        + d\n    ),\n)\n", "val a = f(\n    b = c +\n        d,\n)\n")
         assertLayout("fun f() {\n    if (\n        b\n        && c\n    ) d()\n}\n", "fun f() {\n    if (b &&\n        c\n    ) d()\n}\n")
-        assertLayout("val a = (\n    b\n    && (\n        c\n        || d\n    )\n)\n", "val a = b &&\n    (c ||\n        d)\n")
+        assertLayout("val a = b\n    && (\n        c\n        || d\n    )\n", "val a = b &&\n    (c ||\n        d)\n")
+    }
+
+    @Test
+    fun `a cut sum has its operators at the start of the lines, in parentheses`() {
+        assertLayout("val a = (\n    b\n    + c\n    + d\n)\n", "val a = b +\n    c + d\n")
+        assertLayout("val a = (\n    b\n    + c\n)\n", "val a =\n    b +\n        c\n")
+        assertLayout("fun f(): B {\n    return (\n        b\n        + c\n    )\n}\n", "fun f(): B {\n    return b +\n        c\n}\n")
+        val block = "val a = (\n    b {\n        c()\n        d()\n    }\n    + e\n)\n"
+        assertLayout(block, "val a = b {\n    c()\n    d()\n} +\n    e\n")
     }
 
     @Test
@@ -246,6 +254,29 @@ class LayoutTest {
     @Test
     fun `a short function keeps its equals sign`() {
         assertStays("fun f(): Int = 1\n")
+    }
+
+    @Test
+    fun `a string that has no place to be cut, or on more lines, stays`() {
+        val name = "a".repeat(150)
+        assertStays("val a = \"$name\"\n")
+        assertStays("val a = \"$name \"\n")
+        assertStays("val a = \"\"\"$name $name\"\"\"\n")
+        assertStays("val a = \"${"$"}{b(\"${"a".repeat(70)} ${"a".repeat(70)}\")}\"\n")
+    }
+
+    @Test
+    fun `a string that is too long is cut after a space or a line break`() {
+        val name = "a".repeat(70)
+        assertLayout("val a = (\n    \"$name \"\n    + \"$name\"\n)\n", "val a = \"$name $name\"\n")
+        assertLayout("val a = (\n    \"$name\\n\"\n    + \"$name\"\n)\n", "val a = \"$name\\n$name\"\n")
+        assertLayout("val a = f(\n    \"$name \"\n    + \"$name\",\n)\n", "val a = f(\"$name $name\")\n")
+        assertLayout(
+            "val a = b\n    .c()\n    .d(\n        \"$name \"\n        + \"$name\",\n    )\n",
+            "val a = b.c().d(\"$name $name\")\n",
+        )
+        assertLayout("val a = (\n    \"$name \"\n    + \"$name\"\n).b()\n", "val a = \"$name $name\".b()\n")
+        assertLayout("val a = (\n    b\n    + (\n        \"$name \"\n        + \"$name\"\n    )\n)\n", "val a = b + \"$name $name\"\n")
     }
 
     @Test

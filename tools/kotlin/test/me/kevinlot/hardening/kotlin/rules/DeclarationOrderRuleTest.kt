@@ -158,10 +158,14 @@ class DeclarationOrderRuleTest {
 
     @Test
     fun `the companion object moves first, and the nested classes last`() {
-        val code =
-            "class C {\n    val x = 1\n\n    class A\n\n    fun f() = x\n\n    /** Shared. */\n    companion object {\n        const val Y = 2\n    }\n}\n"
-        val formatted =
-            "class C {\n    /** Shared. */\n    companion object {\n        const val Y = 2\n    }\n\n    val x = 1\n\n    fun f() = x\n\n    class A\n}\n"
+        val code = (
+            "class C {\n    val x = 1\n\n    class A\n\n    fun f() = x\n\n    /** Shared. */\n    companion object {\n        const "
+            + "val Y = 2\n    }\n}\n"
+        )
+        val formatted = (
+            "class C {\n    /** Shared. */\n    companion object {\n        const val Y = 2\n    }\n\n    val x = 1\n\n    fun f() = x\n"
+            + "\n    class A\n}\n"
+        )
         assertThatRule(code)
             .hasLintViolation(2, 9, message("x", CLASS_ORDER))
             .isFormattedAs(formatted)
