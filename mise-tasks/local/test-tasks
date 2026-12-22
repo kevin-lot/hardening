@@ -797,6 +797,40 @@ test_fix_repos_commits_only_its_files() {
   assert_reports "${output}" "is on no branch"
 }
 
+# As Hardening: no package at the root of the project.
+test_format_finds_the_packages_in_subfolders() {
+  local expected folders project_path
+  project_path="$(new_project)"
+  mkdir --parents "${project_path}/tools/dart" "${project_path}"/tools/{rust,rust-b}/{src,crates/c/src}
+  printf 'name: p\nenvironment:\n  sdk: ^3.9.0\n' >"${project_path}/tools/dart/pubspec.yaml"
+  printf 'int a( ) => 1;\n' >"${project_path}/tools/dart/a.dart"
+  for expected in rust rust-b; do
+    printf '[package]\nedition = "2024"\nname = "p"\n\n[workspace]\nmembers = ["crates/c"]\n' >"${project_path}/tools/${expected}/Cargo.toml"
+    printf '[package]\nedition = "2024"\nname = "c"\n' >"${project_path}/tools/${expected}/crates/c/Cargo.toml"
+    printf 'fn a( ) {}\n' | tee "${project_path}/tools/${expected}/src/lib.rs" >"${project_path}/tools/${expected}/crates/c/src/lib.rs"
+  done
+  git -C "${project_path}" add .
+  folders="$(run_in "${project_path}" package_folders Cargo.toml)"
+  if [[ "${folders}" != "${project_path}/tools/rust-b/"$'\n'"${project_path}/tools/rust/" ]]; then
+    echo "FAIL: the folders of the packages: ${folders}" >&2
+    exit 1
+  fi
+  # A package at the root holds all the others.
+  printf '[workspace]\n' >"${project_path}/Cargo.toml"
+  git -C "${project_path}" add Cargo.toml
+  if [[ "$(run_in "${project_path}" package_folders Cargo.toml)" != "${project_path}/" ]]; then
+    echo "FAIL: the root does not hold the other packages" >&2
+    exit 1
+  fi
+  git -C "${project_path}" rm --force --quiet Cargo.toml
+  HARDENING_LANGUAGES="dart rust" MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/fix-code" >/dev/null
+  assert_contains "${project_path}/tools/dart/a.dart" "int a() => 1;"
+  for expected in rust rust-b; do
+    assert_contains "${project_path}/tools/${expected}/src/lib.rs" "fn a() {}"
+    assert_contains "${project_path}/tools/${expected}/crates/c/src/lib.rs" "fn a() {}"
+  done
+}
+
 test_gradle_checksum_is_needed() {
   local project_path properties_path
   project_path="$(new_project)"

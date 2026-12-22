@@ -88,9 +88,15 @@ clippy_level() {
     "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
 }
 
-# Formats all the packages of the folder, with one import on each line. cargo fmt takes no file: it
+# Formats all the packages of the project, with one import on each line. cargo fmt takes no file: it
 # reads the edition of each package. A stable rustfmt accepts imports_layout only on the command line,
 # not in rustfmt.toml.
 format_rust() {
-  cargo fmt --all "$@" -- --config imports_layout=Vertical
+  local folder_path status=0
+  local -a folder_paths=()
+  mapfile -t folder_paths < <(package_folders Cargo.toml)
+  for folder_path in "${folder_paths[@]}"; do
+    (cd "${folder_path}" && cargo fmt --all "$@" -- --config imports_layout=Vertical) || status=1
+  done
+  return "${status}"
 }

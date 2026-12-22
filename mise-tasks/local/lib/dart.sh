@@ -80,25 +80,30 @@ dart_rules() {
 # Runs dart format, with the packages of the project: it reads there the version of Dart of the
 # project, which gives the style. Without them, it takes the style of the SDK.
 format_dart() {
-  if [[ ! -f "${PROJECT_PATH}/.dart_tool/package_config.json" ]]; then
-    get_dart_packages
-  fi
+  local folder_path
+  local -a folder_paths=()
+  mapfile -t folder_paths < <(package_folders pubspec.yaml)
+  for folder_path in "${folder_paths[@]}"; do
+    if [[ ! -f "${folder_path}/.dart_tool/package_config.json" ]]; then
+      get_dart_packages "${folder_path}" || return
+    fi
+  done
   dart format "$@"
 }
 
-# Gets the packages of the project, with the versions of its lock file when it has one. A new Flutter
-# SDK has its packages only after flutter runs: flutter gets them when one package of the project uses
-# it, for example in a workspace.
+# Gets the packages of a folder, with the versions of its lock file when it has one. A new Flutter SDK
+# has its packages only after flutter runs: flutter gets them when one package of the folder uses it,
+# for example in a workspace.
 get_dart_packages() {
-  local tool=dart
+  local folder_path="$1" tool=dart
   local -a options=()
-  if git -C "${PROJECT_PATH}" grep --extended-regexp --quiet '^[[:space:]]+sdk:[[:space:]]*flutter' -- '*pubspec.yaml'; then
+  if git -C "${folder_path}" grep --extended-regexp --quiet '^[[:space:]]+sdk:[[:space:]]*flutter' -- '*pubspec.yaml'; then
     tool=flutter
   fi
-  if [[ -f "${PROJECT_PATH}/pubspec.lock" ]]; then
+  if [[ -f "${folder_path}/pubspec.lock" ]]; then
     options+=(--enforce-lockfile)
   fi
-  "${tool}" pub get "${options[@]}" >/dev/null
+  (cd "${folder_path}" && "${tool}" pub get "${options[@]}" >/dev/null)
 }
 
 # Removes the block that add_dart_block added, and the file when it has no
