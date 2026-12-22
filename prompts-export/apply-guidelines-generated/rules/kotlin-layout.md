@@ -7,6 +7,7 @@ paths: ["**/*.kt", "**/*.kts"]
 
 # Kotlin layout
 
+- The indentation has spaces, not tabs, and the line ends are those of Unix.
 - A list on more lines ends with a comma: parameters, arguments, type parameters, indices, the
   entries of an enum. The `;` after these entries is on its own line.
 - A function with 2 parameters or more has one parameter on each line.

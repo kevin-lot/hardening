@@ -69,7 +69,9 @@ fun run(
     var problems = 0
     for (path in paths) {
         val file = File(path)
-        val code = file.readText()
+        val source = file.readText()
+        // The parser refuses the line ends of Windows.
+        val code = source.replace("\r\n", "\n")
         if (isGenerated(content = code, path = path)) continue
         val fixed = runCatching { fix(file.name, code) }
             .getOrElse {
@@ -77,8 +79,8 @@ fun run(
                 println("$path: the fix failed: ${it.message}")
                 continue
             }
-        if (fixed != code && write) file.writeText(fixed)
-        if (fixed != code && !write) {
+        if (fixed != source && write) file.writeText(fixed)
+        if (fixed != source && !write) {
             problems++
             println("$path: not in the layout of Hardening: run local:fix-repos in Hardening")
         }

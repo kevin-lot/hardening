@@ -10,6 +10,7 @@ paths: ["**/*.kt", "**/*.kts"]
 
 Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
 
+- The indentation has spaces, not tabs, and the line ends are those of Unix.
 - A list on more lines ends with a comma: parameters, arguments, type parameters, indices, the
   entries of an enum. The `;` after these entries is on its own line.
 - A function with 2 parameters or more has one parameter on each line.

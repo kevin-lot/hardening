@@ -176,6 +176,11 @@ class LayoutTest {
     }
 
     @Test
+    fun `a function body that starts with an annotation has no block`() {
+        assertStays("fun f(): Int = @Suppress(\"b\") g(${"a".repeat(130)})\n")
+    }
+
+    @Test
     fun `a function with one parameter stays`() {
         assertStays("fun f(a: Int) = a\n")
         assertStays("fun f() = 1\n")
@@ -285,6 +290,12 @@ class LayoutTest {
         )
         assertLayout("val a = (\n    \"$name \"\n    + \"$name\"\n).b()\n", "val a = \"$name $name\".b()\n")
         assertLayout("val a = (\n    b\n    + (\n        \"$name \"\n        + \"$name\"\n    )\n)\n", "val a = b + \"$name $name\"\n")
+    }
+
+    @Test
+    fun `a tab between the code becomes 4 spaces`() {
+        val expected = "class A {\n    fun b(\n        c: Int,\n        d: Int,\n    ) = \"\t\"\n}\n"
+        assertLayout(expected, "class A {\n\tfun b(c: Int, d: Int) = \"\t\"\n}\n")
     }
 
     @Test

@@ -17,6 +17,14 @@ class ToolTest {
     }
 
     @Test
+    fun `a file with the line ends of Windows gets those of Unix`() {
+        val path = file("val a = 1\r\n\r\nfun f() = 1\r\n")
+        assertEquals(1, run(listOf(path), write = false))
+        assertEquals(0, run(listOf(path), write = true))
+        assertEquals("val a = 1\n\nfun f() = 1\n", Files.readString(Path.of(path)))
+    }
+
+    @Test
     fun `a jbang script keeps its directives`() {
         val code = "///usr/bin/env jbang \"$0\"\n//DEPS a:b:1\n\nfun f(\n    a: Int,\n) = a\n"
         assertEquals(code, fix("A.kt", code))

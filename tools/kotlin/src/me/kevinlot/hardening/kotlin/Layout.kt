@@ -226,6 +226,8 @@ private fun chainLinks(chain: PsiElement): List<PsiElement> {
 /** The edits of one round. The calls wait for the other rules: their edits can touch the same line breaks. */
 private fun edits(code: String): List<Edit> {
     val file = parse("layout.kts", code)
+    val spaces = tabSpaces(file)
+    if (spaces.isNotEmpty()) return spaces
     val vertical = PsiTreeUtil
         .findChildrenOfType(file, KtParameterList::class.java)
         .filter { isVertical(it) }
@@ -302,7 +304,9 @@ private fun expressionBody(
     val lineStart = code.lastIndexOf('\n', start) + 1 + indent(code, start).length
     val word = returnWord(function)
     val isLong = lineLength(code, function.containingFile, lineStart, function.textRange.endOffset) > MAX_WIDTH
-    if (isLong && word != null) return blockBody(body, code, start, word)
+    // Kotlin reads the annotation in `return @Suppress("x") a` as a label.
+    val isAnnotated = code[body.textRange.startOffset] == '@'
+    if (isLong && word != null && !isAnnotated) return blockBody(body, code, start, word)
     return valueLine(code, equals, body)
 }
 
@@ -738,6 +742,14 @@ private fun stringLines(
         + edits
         + Edit(end = range.endOffset, start = range.endOffset, text = ")")
     )
+}
+
+/** 4 spaces in the place of each tab between the code. A tab in a string or in the text of a comment stays. */
+private fun tabSpaces(file: KtFile): List<Edit> {
+    return leaves(file)
+        .filter { it is PsiWhiteSpace && '\t' in it.text }
+        .map { Edit(end = it.textRange.endOffset, start = it.textRange.startOffset, text = it.text.replace("\t", "    ")) }
+        .toList()
 }
 
 /** A list on more lines ends with a comma: a list whose closing token starts a line, a [vertical] list, and the entries of an enum. */
