@@ -8,6 +8,7 @@ import me.kevinlot.hardening.kotlin.compareKeys
 import me.kevinlot.hardening.kotlin.ifAutocorrectAllowed
 import me.kevinlot.hardening.kotlin.isExtension
 import me.kevinlot.hardening.kotlin.nameKey
+import me.kevinlot.hardening.kotlin.parametersKey
 import me.kevinlot.hardening.kotlin.reorder
 import me.kevinlot.hardening.kotlin.visibilityRank
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
@@ -55,7 +56,7 @@ class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {
 
     /** The group, the name without case, then the parameters: they order the overloads. */
     private fun key(function: ASTNode): List<Comparable<*>> {
-        val parameters = (function.psi as? KtNamedFunction)?.valueParameterList?.text.orEmpty()
+        val parameters = parametersKey((function.psi as? KtNamedFunction)?.valueParameterList)
         return listOf(GROUPS.indexOf(group(function))) + nameKey(name(function)) + listOf(parameters.lowercase(), parameters)
     }
 

@@ -7,6 +7,7 @@ import me.kevinlot.hardening.kotlin.canReorder
 import me.kevinlot.hardening.kotlin.compareKeys
 import me.kevinlot.hardening.kotlin.ifAutocorrectAllowed
 import me.kevinlot.hardening.kotlin.nameKey
+import me.kevinlot.hardening.kotlin.parametersKey
 import me.kevinlot.hardening.kotlin.reorder
 import me.kevinlot.hardening.kotlin.visibilityRank
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
@@ -59,7 +60,7 @@ class DeclarationOrderRule : HardeningRule(id = "hardening:declaration-order") {
     /** The key of [item] in a class body. */
     private fun classKey(item: ASTNode): List<Comparable<*>> {
         val psi = item.psi
-        if (psi is KtSecondaryConstructor) return listOf(1, psi.valueParameterList?.text.orEmpty().lowercase())
+        if (psi is KtSecondaryConstructor) return listOf(1, parametersKey(psi.valueParameterList).lowercase())
         // A member extension is a function or a property of the class: detekt's ClassOrdering counts it so.
         if (psi is KtNamedFunction) return listOf(2)
         if ((psi as? KtObjectDeclaration)?.isCompanion() == true) return listOf(3)

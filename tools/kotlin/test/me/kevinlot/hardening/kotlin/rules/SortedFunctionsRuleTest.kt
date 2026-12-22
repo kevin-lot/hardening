@@ -26,6 +26,11 @@ class SortedFunctionsRuleTest {
     }
 
     @Test
+    fun `a line break in the parameters does not change the order`() {
+        assertThatRule("fun a(code: String) = 1\n\nfun a(\n    name: String,\n    code: String,\n) = 2\n").hasNoLintViolations()
+    }
+
+    @Test
     fun `a member extension is sorted with the functions of its class`() {
         val code = "class C {\n    private fun trim() = 1\n\n    private fun String.wrap() = 2\n\n    fun render() = 3\n}\n"
         val formatted = "class C {\n    fun render() = 3\n\n    private fun trim() = 1\n\n    private fun String.wrap() = 2\n}\n"
