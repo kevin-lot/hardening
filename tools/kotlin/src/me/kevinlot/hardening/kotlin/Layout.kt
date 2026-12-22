@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallElement
+import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClassBody
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtConstructor
@@ -19,9 +20,11 @@ import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtModifierList
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
+import org.jetbrains.kotlin.psi.KtOperationReferenceExpression
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtParameterList
 import org.jetbrains.kotlin.psi.KtPropertyAccessor
+import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
 import org.jetbrains.kotlin.psi.KtThrowExpression
@@ -39,17 +42,18 @@ private val CLOSERS = setOf(KtTokens.GT, KtTokens.RBRACKET, KtTokens.RPAR)
 /** A directive for a tool, not text for the reader: it stays on its line. jbang reads `///usr/bin/env` and `//DEPS`. */
 val DIRECTIVE = Regex("^(//\\s*(@formatter:|hardening-rule: |noinspection )|///usr/bin/env |//[A-Z][A-Z_]+ )")
 
+private val EQUALS = setOf(KtTokens.DIVEQ, KtTokens.EQ, KtTokens.MINUSEQ, KtTokens.MULTEQ, KtTokens.PERCEQ, KtTokens.PLUSEQ)
+
 /** The nodes whose items have commas, and where Kotlin permits a trailing comma. */
-private val LISTS =
-    setOf(
-        "COLLECTION_LITERAL_EXPRESSION",
-        "DESTRUCTURING_DECLARATION",
-        "INDICES",
-        "TYPE_ARGUMENT_LIST",
-        "TYPE_PARAMETER_LIST",
-        "VALUE_ARGUMENT_LIST",
-        "VALUE_PARAMETER_LIST",
-    )
+private val LISTS = setOf(
+    "COLLECTION_LITERAL_EXPRESSION",
+    "DESTRUCTURING_DECLARATION",
+    "INDICES",
+    "TYPE_ARGUMENT_LIST",
+    "TYPE_PARAMETER_LIST",
+    "VALUE_ARGUMENT_LIST",
+    "VALUE_PARAMETER_LIST",
+)
 
 /** The layout of [code], once no rule changes it. What no rule names stays as the author wrote it. */
 // hardening-rule: kotlin-layout
@@ -92,12 +96,11 @@ private fun argumentLines(
     val open = list.leftParenthesis ?: return emptyList()
     val close = list.rightParenthesis ?: return emptyList()
     val outer = indent(code, open.textRange.startOffset)
-    val lines =
-        list.arguments.flatMap { argument ->
-            val line = lineBreak(after = previousCode(argument), text = "\n$outer    ") ?: return@flatMap emptyList()
-            val moved = outer.length + 4 - indent(code, argument.textRange.startOffset).length
-            listOf(line) + shift(argument, moved)
-        }
+    val lines = list.arguments.flatMap { argument ->
+        val line = lineBreak(after = previousCode(argument), text = "\n$outer    ") ?: return@flatMap emptyList()
+        val moved = outer.length + 4 - indent(code, argument.textRange.startOffset).length
+        listOf(line) + shift(argument, moved)
+    }
     return lines + listOfNotNull(lineBreak(after = previousCode(close), text = "\n$outer"))
 }
 
@@ -145,6 +148,8 @@ private fun edits(code: String): List<Edit> {
     if (parents.isNotEmpty()) return parents
     val bodies = expressionBodies(code, file)
     if (bodies.isNotEmpty()) return bodies
+    val values = valueLines(code, file)
+    if (values.isNotEmpty()) return values
     return callLines(code, file)
 }
 
@@ -191,19 +196,12 @@ private fun expressionBody(
     val equals = function.equalsToken ?: return emptyList()
     val body = function.bodyExpression ?: return emptyList()
     val start = equals.textRange.startOffset
-    val bodyStart = body.textRange.startOffset
-    val gap = code.substring(equals.textRange.endOffset, bodyStart)
-    if (gap.isNotBlank()) return emptyList()
+    if (code.substring(equals.textRange.endOffset, body.textRange.startOffset).isNotBlank()) return emptyList()
     val lineStart = code.lastIndexOf('\n', start) + 1 + indent(code, start).length
     val word = returnWord(function)
     val isLong = lineLength(code, function.containingFile, lineStart, function.textRange.endOffset) > MAX_WIDTH
     if (isLong && word != null) return blockBody(body, code, start, word)
-    val outer = indent(code, start).length
-    val firstLine = code.substring(bodyStart).substringBefore('\n').length
-    val width = outer + equals.textRange.endOffset - lineStart + 1 + firstLine
-    if ('\n' !in gap || width > MAX_WIDTH) return emptyList()
-    val line = Edit(end = bodyStart, start = equals.textRange.endOffset, text = " ")
-    return listOf(line) + shift(body, outer - indent(code, bodyStart).length)
+    return valueLine(code, equals, body)
 }
 
 private fun inComment(leaf: PsiElement): Boolean = PsiTreeUtil.getParentOfType(leaf, PsiComment::class.java, false) != null
@@ -213,6 +211,12 @@ private fun indent(
     code: String,
     offset: Int,
 ): String = code.substring(code.lastIndexOf('\n', offset - 1) + 1).takeWhile { it == ' ' }
+
+/** A call whose arguments go on their own lines when it is too long: its first line is then short. */
+private fun isCuttable(value: PsiElement): Boolean {
+    val call = ((value as? KtQualifiedExpression)?.selectorExpression ?: value) as? KtCallExpression ?: return false
+    return call.valueArguments.size > 1 && call.valueArgumentList?.arguments.orEmpty().isNotEmpty() && '\n' !in value.text
+}
 
 /** A class or an object with a name. An `object : A(b) {}` in the code is an expression, and an entry of an enum is a value. */
 private fun isDeclared(owner: KtClassOrObject?): Boolean {
@@ -340,13 +344,12 @@ private fun parentLine(
     val colon = owner.getColon() ?: return emptyList()
     if (!isDeclared(owner) || leaves(list, list.textRange.endOffset).any { inComment(it) }) return emptyList()
     val outer = indent(code, colon.textRange.startOffset).length
-    val edits =
-        list.entries.flatMap { entry ->
-            val space = PsiTreeUtil.prevLeaf(entry) as? PsiWhiteSpace
-            if (space == null || '\n' !in space.text) return@flatMap emptyList()
-            val moved = outer - indent(code, entry.textRange.startOffset).length
-            listOf(Edit(end = space.textRange.endOffset, start = space.textRange.startOffset, text = " ")) + shift(entry, moved)
-        }
+    val edits = list.entries.flatMap { entry ->
+        val space = PsiTreeUtil.prevLeaf(entry) as? PsiWhiteSpace
+        if (space == null || '\n' !in space.text) return@flatMap emptyList()
+        val moved = outer - indent(code, entry.textRange.startOffset).length
+        listOf(Edit(end = space.textRange.endOffset, start = space.textRange.startOffset, text = " ")) + shift(entry, moved)
+    }
     val start = code.lastIndexOf('\n', colon.textRange.startOffset) + 1
     val end = list.textRange.endOffset
     val rest = code.substring(end).substringBefore('\n')
@@ -400,16 +403,50 @@ private fun trailingCommas(
 ): List<Edit> {
     val closers = leaves(file).filter { it.node.elementType in CLOSERS && it.parent.node.elementType.toString() in LISTS }
     val cut = closers.filter { it.parent in vertical || startsLine(code, it.textRange.startOffset) }
-    val enums =
-        PsiTreeUtil.findChildrenOfType(file, KtClassBody::class.java)
-            .filter { body -> body.children.lastOrNull { it !is PsiComment } is KtEnumEntry }
-            .mapNotNull { it.rBrace }
-            .filter { startsLine(code, it.textRange.startOffset) }
+    val enums = PsiTreeUtil.findChildrenOfType(file, KtClassBody::class.java)
+        .filter { body -> body.children.lastOrNull { it !is PsiComment } is KtEnumEntry }
+        .mapNotNull { it.rBrace }
+        .filter { startsLine(code, it.textRange.startOffset) }
     return (cut + enums)
         .map { previousCode(it) }
         .filter { it.text !in setOf(",", ";", "(", "[", "<", "{") }
         .map { Edit(end = it.textRange.endOffset, start = it.textRange.endOffset, text = ",") }
         .toList()
+}
+
+/** Puts [value] on the line of [equals], when its first line fits there or when its arguments can go on their own lines. */
+private fun valueLine(
+    code: String,
+    equals: PsiElement,
+    value: PsiElement,
+): List<Edit> {
+    val end = equals.textRange.endOffset
+    val start = value.textRange.startOffset
+    val gap = code.substring(end, start)
+    if (gap.isNotBlank() || '\n' !in gap) return emptyList()
+    val firstLine = code.substring(start).substringBefore('\n').length
+    val column = end - code.lastIndexOf('\n', end - 1) - 1
+    if (column + 1 + firstLine > MAX_WIDTH && !isCuttable(value)) return emptyList()
+    return listOf(Edit(end = start, start = end, text = " ")) + shift(value, indent(code, end).length - indent(code, start).length)
+}
+
+/** The edits of the values after a `=`: a property, an assignment, a default or a named argument. A value inside another one waits. */
+private fun valueLines(
+    code: String,
+    file: KtFile,
+): List<Edit> {
+    val edits = mutableListOf<Edit>()
+    var end = 0
+    for (equals in leaves(file).filter { it.node.elementType in EQUALS && it.parent !is KtDeclarationWithBody }) {
+        if (equals.textRange.startOffset < end) continue
+        val operator = equals.parent as? KtOperationReferenceExpression ?: equals
+        val value = PsiTreeUtil.skipWhitespacesForward(operator) ?: continue
+        val lines = valueLine(code, equals, value)
+        if (lines.isEmpty()) continue
+        edits += lines
+        end = value.textRange.endOffset
+    }
+    return edits
 }
 
 /** A text to put in the place of a range. An empty range is an insertion. */

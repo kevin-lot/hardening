@@ -174,6 +174,18 @@ class LayoutTest {
     }
 
     @Test
+    fun `a value starts on the line of its equals sign`() {
+        val name = "a".repeat(66)
+        val list = "listOf(\n    // Why.\n    1,\n)\n"
+        assertLayout("val a = $list", "val a =\n    listOf(\n        // Why.\n        1,\n    )\n")
+        assertLayout("val a = f(\n    $name,\n    $name,\n)\n", "val a =\n    f($name, $name)\n")
+        assertLayout("fun f() {\n    a = b\n    a += b\n}\n", "fun f() {\n    a =\n        b\n    a +=\n        b\n}\n")
+        assertLayout("fun f(a: Int = 1) = a\n", "fun f(a: Int =\n    1) = a\n")
+        assertStays("val a = // Why.\n    b\n")
+        assertStays("val a =\n    \"${"a".repeat(132)}\"\n")
+    }
+
+    @Test
     fun `the arguments of an anonymous object and of an enum entry stay`() {
         assertStays("val a = object : B(1) {}\n")
         assertStays("enum class A(\n    val b: Int,\n) {\n    C(1),\n    D(2),\n}\n")

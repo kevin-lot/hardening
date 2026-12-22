@@ -72,13 +72,12 @@ class NoElse : KtTreeVisitorVoid() {
         findings += Finding(fixable = fixable, message = message, offset = elseKeyword.textOffset, rule = ruleName.value)
         if (!fixable) return
         // The comments between the two branches, as `} // why` before `else`: the fix keeps them.
-        val comments =
-            PsiTreeUtil.collectElementsOfType(expression, PsiComment::class.java)
-                .filter {
-                    it.textRange.startOffset >= then.textRange.endOffset && it.textRange.endOffset <= otherwise.textRange.startOffset
-                }
-                .sortedBy { it.textRange.startOffset }
-                .map { it.text }
+        val comments = PsiTreeUtil.collectElementsOfType(expression, PsiComment::class.java)
+            .filter {
+                it.textRange.startOffset >= then.textRange.endOffset && it.textRange.endOffset <= otherwise.textRange.startOffset
+            }
+            .sortedBy { it.textRange.startOffset }
+            .map { it.text }
         fixes.add(
             Fix(
                 comments = comments,

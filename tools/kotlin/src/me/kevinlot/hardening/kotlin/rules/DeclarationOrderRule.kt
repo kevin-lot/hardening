@@ -124,16 +124,15 @@ class DeclarationOrderRule : HardeningRule(
         if (type !is KtClass) return 10
         val sealed = type.hasModifier(KtTokens.SEALED_KEYWORD)
         if (type.isInterface()) return if (sealed) 0 else 1
-        val ranks =
-            listOf(
-                sealed to 2,
-                type.hasModifier(KtTokens.ABSTRACT_KEYWORD) to 3,
-                type.hasModifier(KtTokens.OPEN_KEYWORD) to 4,
-                type.isEnum() to 5,
-                type.isAnnotation() to 6,
-                type.isData() to 7,
-                (type.hasModifier(KtTokens.VALUE_KEYWORD) || type.hasModifier(KtTokens.INLINE_KEYWORD)) to 8,
-            )
+        val ranks = listOf(
+            sealed to 2,
+            type.hasModifier(KtTokens.ABSTRACT_KEYWORD) to 3,
+            type.hasModifier(KtTokens.OPEN_KEYWORD) to 4,
+            type.isEnum() to 5,
+            type.isAnnotation() to 6,
+            type.isData() to 7,
+            (type.hasModifier(KtTokens.VALUE_KEYWORD) || type.hasModifier(KtTokens.INLINE_KEYWORD)) to 8,
+        )
         return ranks.firstOrNull { it.first }?.second ?: 9
     }
 
