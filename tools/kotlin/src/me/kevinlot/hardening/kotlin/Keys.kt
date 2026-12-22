@@ -24,8 +24,9 @@ fun compareKeys(
 fun nameKey(name: String): List<Comparable<*>> = listOf(name.lowercase(), name)
 
 /** The key of [list], as if it was on one line: the line breaks and the trailing comma must not change the order. */
-fun parametersKey(list: KtParameterList?): String =
-    list?.parameters.orEmpty().joinToString(postfix = ")", prefix = "(") { it.text.replace(Regex("\\s+"), " ") }
+fun parametersKey(list: KtParameterList?): String {
+    return list?.parameters.orEmpty().joinToString(postfix = ")", prefix = "(") { it.text.replace(Regex("\\s+"), " ") }
+}
 
 /** The rank of the visibility of [owner]: 0 public, 1 internal, 2 protected, 3 private. */
 fun visibilityRank(owner: KtModifierListOwner): Int = VISIBILITIES.indexOfFirst { owner.hasModifier(it) } + 1

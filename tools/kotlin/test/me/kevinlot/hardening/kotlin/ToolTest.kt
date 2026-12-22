@@ -58,7 +58,7 @@ class ToolTest {
                 "            return 2\n        }\n    }\n\n    val z = 1\n    fun a() = listOf(\n        1,\n        2\n    )\n}\n"
         val fixed = fix("A.kt", code)
         val expected =
-            "class A {\n    val z = 1\n\n    fun a() = listOf(\n        1,\n        2,\n    )\n\n    fun b(a: Boolean): Int {\n" +
+            "class A {\n    val z = 1\n\n    fun a() = listOf(1, 2)\n\n    fun b(a: Boolean): Int {\n" +
                 "        if (a) {\n            return 1\n        }\n        return 2\n    }\n}\n"
         assertEquals(expected, fixed)
         assertEquals(fixed, fix("A.kt", fixed))

@@ -2,6 +2,7 @@ package me.kevinlot.hardening.kotlin
 
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement
+import org.jetbrains.kotlin.com.intellij.psi.PsiFile
 import org.jetbrains.kotlin.com.intellij.psi.PsiWhiteSpace
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -17,13 +18,14 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtParameterList
 import org.jetbrains.kotlin.psi.KtStringTemplateEntry
+import org.jetbrains.kotlin.psi.KtThrowExpression
 import org.jetbrains.kotlin.psi.KtTypeParameter
-import org.jetbrains.kotlin.psi.KtValueArgument
+import org.jetbrains.kotlin.psi.KtValueArgumentList
 
 /** The most rounds of the layout: a call gets its place before the calls in its arguments. */
 private const val MAX_ROUNDS = 100
 
-/** The longest call, with its callback, that keeps its arguments on one line. */
+/** The longest call, with its callback, and the longest function with `=` that stay on one line. */
 private const val MAX_WIDTH = 140
 
 private val CLOSERS = setOf(KtTokens.GT, KtTokens.RBRACKET, KtTokens.RPAR)
@@ -59,10 +61,11 @@ fun layout(code: String): String {
 private fun annotationLines(
     code: String,
     file: KtFile,
-): List<Edit> =
-    PsiTreeUtil.findChildrenOfType(file, KtAnnotationEntry::class.java)
+): List<Edit> {
+    return PsiTreeUtil.findChildrenOfType(file, KtAnnotationEntry::class.java)
         .filter { isOnDeclaration(it) && startsLine(code, it.parent.textRange.startOffset) }
         .mapNotNull { lineBreak(after = it, text = "\n" + indent(code, it.textRange.startOffset)) }
+}
 
 /** Applies [edits] from the end, so that the next offsets do not move. */
 private fun apply(
@@ -92,7 +95,43 @@ private fun argumentLines(
     return lines + listOfNotNull(lineBreak(after = previousCode(close), text = "\n$outer"))
 }
 
-/** The edits of the calls that are too long. A call in the arguments of another one waits: its place changes. */
+/** The block body of each function with `=` that is too long for one line. The functions inside another one wait: their place changes. */
+private fun blockBodies(
+    code: String,
+    file: KtFile,
+): List<Edit> {
+    val edits = mutableListOf<Edit>()
+    var end = 0
+    for (function in PsiTreeUtil.findChildrenOfType(file, KtNamedFunction::class.java)) {
+        if (function.textRange.startOffset < end) continue
+        val lines = blockBody(code, function)
+        if (lines.isEmpty()) continue
+        edits += lines
+        end = function.textRange.endOffset
+    }
+    return edits
+}
+
+/** The body of [function] in a block. No edit when the text does not tell if the function gives a value. */
+private fun blockBody(
+    code: String,
+    function: KtNamedFunction,
+): List<Edit> {
+    val equals = function.equalsToken ?: return emptyList()
+    val body = function.bodyExpression ?: return emptyList()
+    val start = equals.textRange.startOffset
+    val lineStart = code.lastIndexOf('\n', start) + 1 + indent(code, start).length
+    if (lineLength(code, function.containingFile, lineStart, function.textRange.endOffset) <= MAX_WIDTH) return emptyList()
+    val word = returnWord(function) ?: return emptyList()
+    if (code.substring(equals.textRange.endOffset, body.textRange.startOffset).isNotBlank()) return emptyList()
+    val outer = indent(code, start)
+    val moved = outer.length + 4 - indent(code, body.textRange.startOffset).length
+    val open = Edit(end = body.textRange.startOffset, start = start, text = "{\n$outer    $word")
+    val close = Edit(end = body.textRange.endOffset, start = body.textRange.endOffset, text = "\n$outer}")
+    return listOf(open) + shift(body, moved) + close
+}
+
+/** The edits of the calls that are too long, or short enough for one line. A call in the arguments of another one waits. */
 private fun callLines(
     code: String,
     file: KtFile,
@@ -100,8 +139,8 @@ private fun callLines(
     val edits = mutableListOf<Edit>()
     var end = 0
     for (call in PsiTreeUtil.findChildrenOfType(file, KtCallElement::class.java)) {
-        if (call.textRange.startOffset < end || !isTooLong(code, call)) continue
-        val lines = argumentLines(code, call)
+        if (call.textRange.startOffset < end) continue
+        val lines = if (isTooLong(code, call)) argumentLines(code, call) else joinedArguments(code, call)
         if (lines.isEmpty()) continue
         edits += lines
         end = call.textRange.endOffset
@@ -116,6 +155,8 @@ private fun edits(code: String): List<Edit> {
     // The commas come last: at the same offset, the last edit goes before the line break.
     val edits = annotationLines(code, file) + vertical.flatMap { parameterLines(code, it) } + trailingCommas(code, file, vertical)
     if (edits.isNotEmpty()) return edits
+    val bodies = blockBodies(code, file)
+    if (bodies.isNotEmpty()) return bodies
     return callLines(code, file)
 }
 
@@ -126,6 +167,10 @@ private fun indent(
     code: String,
     offset: Int,
 ): String = code.substring(code.lastIndexOf('\n', offset - 1) + 1).takeWhile { it == ' ' }
+
+private fun isJoinable(list: KtValueArgumentList): Boolean {
+    return list.arguments.isNotEmpty() && list.arguments.none { '\n' in it.text } && leaves(list, list.textRange.endOffset).none { inComment(it) }
+}
 
 private fun isOnDeclaration(entry: KtAnnotationEntry): Boolean {
     val owner = (entry.parent as? KtModifierList)?.parent
@@ -139,17 +184,43 @@ private fun isTooLong(
 ): Boolean {
     if (call is KtAnnotationEntry || call.valueArguments.size < 2) return false
     if (PsiTreeUtil.getParentOfType(call, KtStringTemplateEntry::class.java) != null) return false
-    val start = call.textRange.startOffset
-    // The text without the line breaks and the trailing commas: the length is the same before and after the fix.
-    val line = call.text.replace(Regex("\\s+"), " ").replace(Regex("(?<=[(\\[]) |,? (?=[)\\]])"), "")
-    return start - code.lastIndexOf('\n', start - 1) - 1 + line.length > MAX_WIDTH
+    return lineLength(code, call.containingFile, call.textRange.startOffset, call.textRange.endOffset) > MAX_WIDTH
 }
 
 /** A function or a constructor with 2 parameters or more has one parameter on each line. */
-private fun isVertical(list: KtParameterList): Boolean =
-    (list.parent is KtConstructor<*> || list.parent is KtNamedFunction) && list.parameters.size > 1
+private fun isVertical(list: KtParameterList): Boolean {
+    return (list.parent is KtConstructor<*> || list.parent is KtNamedFunction) && list.parameters.size > 1
+}
+
+/** The arguments of [call] on one line, when the full line fits. An argument on more lines and a comment keep the list as it is. */
+private fun joinedArguments(
+    code: String,
+    call: KtCallElement,
+): List<Edit> {
+    val list = call.valueArgumentList ?: return emptyList()
+    if (call is KtAnnotationEntry || '\n' !in list.text || !isJoinable(list)) return emptyList()
+    val end = call.textRange.endOffset
+    val rest = code.substring(end).substringBefore('\n').length
+    if (lineLength(code, call.containingFile, call.textRange.startOffset, end) + rest > MAX_WIDTH) return emptyList()
+    val text = list.arguments.joinToString(postfix = ")", prefix = "(") { it.text }
+    return listOf(Edit(end = list.textRange.endOffset, start = list.textRange.startOffset, text = text))
+}
 
 private fun leaves(root: PsiElement): Sequence<PsiElement> = generateSequence(PsiTreeUtil.firstChild(root)) { PsiTreeUtil.nextLeaf(it) }
+
+private fun leaves(
+    root: PsiElement,
+    end: Int,
+): Sequence<PsiElement> = leaves(root).takeWhile { it.textRange.startOffset < end }
+
+/** The length of [leaf] when its code is on one line, without a trailing comma. The text of a string counts as it is. */
+private fun length(leaf: PsiElement): Int {
+    val closers = setOf(")", "]")
+    if (leaf.node.elementType == KtTokens.COMMA && nextCode(leaf)?.text in closers) return 0
+    if (leaf !is PsiWhiteSpace || '\n' !in leaf.text) return leaf.textLength
+    if (PsiTreeUtil.prevLeaf(leaf)?.text in setOf("(", "[") || PsiTreeUtil.nextLeaf(leaf)?.text in closers) return 0
+    return 1
+}
 
 /** Puts [text] between [after] and the next code. A comment there keeps its place. */
 private fun lineBreak(
@@ -163,6 +234,22 @@ private fun lineBreak(
     val following = PsiTreeUtil.nextLeaf(next)
     if (next.text == text || following == null || inComment(following)) return null
     return Edit(end = next.textRange.endOffset, start = offset, text = text)
+}
+
+/** The end column of the code from [start] to [end], when it is on one line. It is the same before and after a fix. */
+private fun lineLength(
+    code: String,
+    file: PsiFile,
+    start: Int,
+    end: Int,
+): Int {
+    val first = file.findElementAt(start) ?: return 0
+    val leaves = generateSequence(first) { PsiTreeUtil.nextLeaf(it) }.takeWhile { it.textRange.startOffset < end }
+    return start - code.lastIndexOf('\n', start - 1) - 1 + leaves.sumOf { length(it) }
+}
+
+private fun nextCode(leaf: PsiElement): PsiElement? {
+    return generateSequence(PsiTreeUtil.nextLeaf(leaf)) { PsiTreeUtil.nextLeaf(it) }.firstOrNull { it !is PsiWhiteSpace && !inComment(it) }
 }
 
 /** Each parameter of [list] goes on its own line, and the parenthesis too. */
@@ -179,16 +266,26 @@ private fun parameterLines(
     return lines + listOfNotNull(lineBreak(after = last, text = outer))
 }
 
-private fun previousCode(leaf: PsiElement): PsiElement =
-    generateSequence(PsiTreeUtil.prevLeaf(leaf)) { PsiTreeUtil.prevLeaf(it) }.first { it !is PsiWhiteSpace && !inComment(it) }
+private fun previousCode(leaf: PsiElement): PsiElement {
+    return generateSequence(PsiTreeUtil.prevLeaf(leaf)) { PsiTreeUtil.prevLeaf(it) }.first { it !is PsiWhiteSpace && !inComment(it) }
+}
 
-/** Moves the lines of [argument] after the first one by [spaces]. The text of a string stays. */
+/** The start of the statement in the block of [function], or null when only its type, which is not in the text, can tell it. */
+private fun returnWord(function: KtNamedFunction): String? {
+    val type = function.typeReference?.text
+    // JUnit refuses a test that gives a value.
+    if (type == null && function.annotationEntries.any { it.shortName?.asString() == "Test" }) return ""
+    if (type == null) return null
+    if (type == "Nothing" || type == "Unit" || function.bodyExpression is KtThrowExpression) return ""
+    return "return "
+}
+
+/** Moves the lines of [element] after the first one by [spaces]. The text of a string stays. */
 private fun shift(
-    argument: KtValueArgument,
+    element: PsiElement,
     spaces: Int,
-): List<Edit> =
-    leaves(argument)
-        .takeWhile { it.textRange.startOffset < argument.textRange.endOffset }
+): List<Edit> {
+    return leaves(element, element.textRange.endOffset)
         .filter { it is PsiWhiteSpace && '\n' in it.text }
         .map {
             val width = it.text.substringAfterLast('\n').length + spaces
@@ -196,6 +293,7 @@ private fun shift(
             Edit(end = it.textRange.endOffset, start = it.textRange.startOffset, text = text)
         }
         .toList()
+}
 
 /** True when only spaces come before [offset] in its line. */
 private fun startsLine(

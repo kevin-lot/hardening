@@ -56,8 +56,8 @@ class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {
     private fun name(argument: KtValueArgument): String = argument.getArgumentName()?.asName?.asString().orEmpty()
 
     /** A value whose place in the list does not matter: a literal, a name, a lambda or a reference. */
-    private fun runsNoCode(expression: KtExpression?): Boolean =
-        when (expression) {
+    private fun runsNoCode(expression: KtExpression?): Boolean {
+        return when (expression) {
             is KtCallableReferenceExpression,
             is KtClassLiteralExpression,
             is KtConstantExpression -> true
@@ -72,6 +72,7 @@ class SortedArgumentsRule : HardeningRule(id = "hardening:sorted-arguments") {
             is KtStringTemplateExpression -> expression.entries.all { it.expression == null || runsNoCode(it.expression) }
             else -> false
         }
+    }
 
     /** Puts a copy of each sorted argument in the place of the argument at its index. */
     private fun sort(

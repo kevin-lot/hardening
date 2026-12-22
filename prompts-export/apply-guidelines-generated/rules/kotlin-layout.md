@@ -12,6 +12,9 @@ paths: ["**/*.kt", "**/*.kts"]
 - A function or a constructor with 2 parameters or more has one parameter on each line.
 - A call with 2 arguments or more that is over 140 characters on one line has one argument on each
   line. The callback after the parentheses counts as an argument, in the number and in the length.
+- A call that fits on one line, at 140 characters, is on one line.
+- A function with `=` that is over 140 characters on one line has a block: `{ return … }`. When it
+  has no type and it is not a test, it stays: only the compiler knows if it gives a value.
 - Each annotation of a declaration is on its own line. The annotation of a parameter or of a type
   stays in its line.
 

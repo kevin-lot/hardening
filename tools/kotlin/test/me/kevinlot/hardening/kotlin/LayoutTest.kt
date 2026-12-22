@@ -35,6 +35,11 @@ class LayoutTest {
     }
 
     @Test
+    fun `a comment in the arguments keeps them on their lines`() {
+        assertStays("val a = f(\n    b, // Why b.\n    c,\n)\n")
+    }
+
+    @Test
     fun `a constructor with two parameters has one on each line`() {
         assertLayout("class A(\n    val b: Int,\n    c: Int,\n) : B()\n", "class A(val b: Int, c: Int) : B()\n")
         val secondary = "class A {\n    constructor(\n        b: Int,\n        c: Int,\n    ) : this()\n}\n"
@@ -68,7 +73,7 @@ class LayoutTest {
 
     @Test
     fun `a list on more lines ends with a comma`() {
-        assertLayout("val a = f(\n    1,\n    2,\n)\n", "val a = f(\n    1,\n    2\n)\n")
+        assertLayout("val a: B<\n    C,\n    D,\n> = b\n", "val a: B<\n    C,\n    D\n> = b\n")
         assertLayout("val a = f(\n    1, // one\n)\n", "val a = f(\n    1 // one\n)\n")
         assertLayout("val a = b[\n    1,\n]\n", "val a = b[\n    1\n]\n")
         assertLayout("val a: Map<\n    Int,\n    Int,\n> = b\n", "val a: Map<\n    Int,\n    Int\n> = b\n")
@@ -80,6 +85,23 @@ class LayoutTest {
         assertStays("val a = f(1, 2)\n")
         assertStays("enum class A { B, C }\n")
         assertStays("val a = f(\n)\n")
+    }
+
+    @Test
+    fun `a long function with an equals sign has a block`() {
+        val name = "a".repeat(70)
+        val call = "g(\n        $name,\n        $name,\n    )\n}\n"
+        assertLayout("fun f(): Int {\n    return $call", "fun f(): Int = g($name, $name)\n")
+        assertLayout("fun f(): Int {\n    return $call", "fun f(): Int =\n    g($name, $name)\n")
+        assertLayout("fun f(): Unit {\n    $call", "fun f(): Unit = g($name, $name)\n")
+        assertLayout("@Test\nfun f() {\n    $call", "@Test\nfun f() = g(\n    $name,\n    $name,\n)\n")
+        assertLayout("fun f(): Int {\n    throw A(\"$name$name\")\n}\n", "fun f(): Int = throw A(\"$name$name\")\n")
+    }
+
+    @Test
+    fun `a long function without a type keeps its equals sign`() {
+        val name = "a".repeat(70)
+        assertStays("fun f() = g(\n    $name,\n    $name,\n)\n")
     }
 
     @Test
@@ -100,6 +122,19 @@ class LayoutTest {
     }
 
     @Test
+    fun `a short call goes on one line`() {
+        assertLayout("val a = f(1, 2)\n", "val a = f(\n    1,\n    2,\n)\n")
+        assertLayout("val a = f(g(1), 2)\n", "val a = f(\n    g(\n        1,\n    ),\n    2,\n)\n")
+        assertLayout("val a = f(1) {\n    b()\n    c()\n}\n", "val a = f(\n    1,\n) {\n    b()\n    c()\n}\n")
+        assertStays("val a = f(\n    1,\n    2,\n).${"a".repeat(130)}\n")
+    }
+
+    @Test
+    fun `a short function keeps its equals sign`() {
+        assertStays("fun f(): Int = 1\n")
+    }
+
+    @Test
     fun `a type annotation stays in its line`() {
         assertStays("val f: @Composable () -> Unit = {}\n")
     }
@@ -107,6 +142,12 @@ class LayoutTest {
     @Test
     fun `the layout of the author stays where no rule applies`() {
         assertStays("fun f() {\n    // The first part\n    // and the second part.\n    a\n        .b()\n        .c { it + 1 }\n}\n")
+    }
+
+    @Test
+    fun `the length counts the spaces and the commas of a string`() {
+        val text = "\"" + "  ,)".repeat(31) + "\""
+        assertStays("val a = f(\n    $text,\n    bcd,\n)\n")
     }
 
     @Test
