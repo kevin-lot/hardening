@@ -1,4 +1,4 @@
-# The plugin of Dart in analysis_options.yaml, only while a task runs.
+# The plugin of Dart in analysis_options.yaml, only while a task runs, and the format of the code.
 # A task sources it after common.sh.
 # shellcheck shell=bash
 
@@ -48,6 +48,19 @@ check_dart_canary() {
   fail "The Dart plugin of Hardening does not run: ${HARDENING_PATH}/tools/dart."
 }
 
+# Fails when a Dart file is not as dart format writes it. The format needs the packages of the project,
+# to know its version of Dart: check it after the analysis.
+check_dart_format() {
+  local -a files=()
+  mapfile -d '' -t files < <(git ls-files -z -- '*.dart' | written_dart_files)
+  if ((${#files[@]} == 0)); then
+    return
+  fi
+  if ! dart format --output=none --set-exit-if-changed "${files[@]}"; then
+    fail "These Dart files are not in the format of dart format."
+  fi
+}
+
 # The Dart plugin in the clone, with all its rules on.
 dart_block() {
   local rule
@@ -84,4 +97,15 @@ remove_dart_block() {
 # Whether the Dart package at the root of the project uses Flutter.
 uses_flutter() {
   grep --extended-regexp --quiet '^[[:space:]]+sdk:[[:space:]]*flutter' "${PROJECT_PATH}/pubspec.yaml" 2>/dev/null
+}
+
+# The files of the input that a person wrote: not the generated ones, and not those that git has but
+# the disk does not. The names end with a NUL.
+written_dart_files() {
+  local file
+  while IFS= read -r -d '' file; do
+    if [[ -f "${file}" ]] && ! is_generated "${file}"; then
+      printf '%s\0' "${file}"
+    fi
+  done
 }

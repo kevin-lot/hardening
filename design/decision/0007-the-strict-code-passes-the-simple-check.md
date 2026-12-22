@@ -6,7 +6,7 @@
 
 The control tower checks the projects with the tools of Hardening, and opens a pull request in
 each project (decision 0006). The CI of the project runs only its native tools: the compiler, the
-tests, and the linter or the formatter that the project chooses.
+tests, and the analysis that finds bugs. It does not check the format.
 
 A pull request of the control tower must pass the CI of the project. When a rule of Hardening makes
 a form that a native tool refuses, the pull request fails, and the user fixes it by hand.
@@ -35,8 +35,8 @@ Code that the simple check accepts
 
 | Language | Native tool | What Hardening changes | Invariant |
 |---|---|---|---|
-| Rust | rustfmt, clippy | `order-check` reports the order and `else`. It has no fix. | Only with the `allow` of clippy |
-| Dart | `dart format`, `dart analyze` | The plugin sorts and removes `else`. | Yes, with no configuration |
+| Rust | clippy | `cargo fmt` gives the format. `order-check` reports the order and `else`, and has no fix. | Only with the `allow` of clippy |
+| Dart | `dart analyze` | The fix tool sorts and removes `else`, then `dart format` gives the format. | Yes, with no configuration |
 | Kotlin | the native check of the project | The Kotlin tool gives the layout of Hardening (decision 0008). | Open |
 
 ### The measure for Rust
@@ -106,5 +106,6 @@ project declares nothing.
   fixtures after the fix.
 - A rule that cannot keep the invariant goes to the native configuration of the project, with the
   sync, or it is not a rule of Hardening.
-- The native tools in the CI of a project are open: clippy, the formatter, `dart analyze`. Each one
-  that stays is a constraint on the rules of Hardening.
+- clippy and `dart analyze` stay in the CI of a project: they find bugs. So each one is a constraint
+  on the rules of Hardening.
+- The format is not a constraint: only Hardening writes and checks it (decision 0006).

@@ -125,8 +125,8 @@ tools:
 - The check is `mise run local:check`. Run it as the CI of the project runs it: with
   `xvfb-run --auto-servernum` before it when the CI has it.
 - Format each file that you change, with `cargo fmt`, `dart format <file>`, or for Kotlin the
-  automatic fixes of Hardening when the workflow has them: the check refuses a file that is not
-  formatted.
+  automatic fixes of Hardening when the workflow has them. The check of the project does not look at
+  the format: only Hardening does.
 - Do not change `.github/` or `CLAUDE.md`: the pull request would be refused. Tell in its text what
   they need.
 - When the work is done, make a pull request from this branch if it has a commit that `origin/main`

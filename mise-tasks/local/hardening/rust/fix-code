@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#MISE description="Format the Rust code with cargo fmt: the order has no automatic fix"
+set -o errexit -o nounset -o pipefail
+
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
+
+# cargo fmt takes no file: it formats all the packages, with the edition of each one.
+main() {
+  cd "${PROJECT_PATH}"
+  cargo fmt --all
+}
+
+main "$@"

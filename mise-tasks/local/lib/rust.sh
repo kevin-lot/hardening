@@ -1,8 +1,15 @@
-# The lints of clippy and the order of the Rust code.
+# The format, the lints of clippy and the order of the Rust code.
 # A task sources it after common.sh.
 # shellcheck shell=bash
 
 readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
+
+# Fails when a Rust file is not as cargo fmt writes it.
+check_rust_format() {
+  if ! cargo fmt --all --check; then
+    fail "This Rust code is not in the format of cargo fmt."
+  fi
+}
 
 # Fails when a lint of clippy goes against a rule: no-unwrap, no-else, no-if-let or named-exit.
 # The lints of Cargo.toml do the check, in the CI of the project too.

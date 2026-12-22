@@ -90,7 +90,7 @@ All the tasks of Hardening are in `mise-tasks/local/`, and their libraries in
 | `local:start-agents` | It starts the agents on GitHub, on the projects with `agents = true`, or on the projects of `--repo`. |
 | `local:sync-repos` | It writes the copies of Hardening in each project, or in the projects of `--repo`. |
 | `local:hardening:check-code`, `local:hardening:fix-code` | The check and the fix of a project: the copies, the repository, then the task of each language. |
-| `local:hardening:<language>:check-code`, `local:hardening:<language>:fix-code` | The check and the fix of one language. |
+| `local:hardening:<language>:check-code`, `local:hardening:<language>:fix-code` | The check and the fix of one language, its format too: `cargo fmt`, `dart format`, and the Kotlin tool (decision 0008). |
 | `local:hardening:prompt <name>` | It runs Claude with a prompt (see "The prompts"). |
 | `local:hardening:audit-github` | It reads the GitHub settings of a repository, and changes nothing. |
 
@@ -163,13 +163,16 @@ Two folders of Hardening hold only what the sync copies into the projects. A pro
 
 | Level | Where | Tools | Stops a pull request of the project |
 |---|---|---|---|
-| Simple | The CI of the project | The native tools: the compiler, the tests, and the linter or the formatter that the project chooses | yes |
+| Simple | The CI of the project | The compiler, the tests, and the analysis that finds bugs: clippy, `flutter analyze`. No format. | yes |
 | Strict | The control tower | The tools of Hardening, with its rules, and an agent | no: it opens a pull request |
 
 - The project has no agent: the agents of Hardening work on it.
 - The CI of the project does not need Hardening. A clone of the project alone passes its check.
 - The CI of a project never runs a tool of Hardening: no `order-check`, no shellcheck, shfmt,
   actionlint or zizmor, no check of the copies.
+- Only Hardening writes and checks the format. `local:check` of a project does not run `cargo fmt` or
+  `dart format`, also not to check: a second place that decides the format can refuse the code of
+  Hardening.
 - A rule of Hardening does not stop a pull request of the project. A bad change can go into `main`:
   the next pass of the control tower fixes it.
 - The strict code passes the simple check (decision 0007), so the pull request of the control tower

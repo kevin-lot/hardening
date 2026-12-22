@@ -707,6 +707,26 @@ test_dart_block_stays_with_the_other_plugins() {
 }
 
 # A tracked file of an ignored folder is in the commit. An untracked file of this folder is not.
+# dart format runs after the fixes of the plugin, and leaves the generated files.
+test_dart_format_is_fixed_and_checked() {
+  local output project_path
+  project_path="$(new_project dart)"
+  printf 'name: p\nenvironment:\n  sdk: ^3.9.0\n' >"${project_path}/pubspec.yaml"
+  printf 'int a( ) => 1;\n' >"${project_path}/a.dart"
+  printf '// GENERATED CODE - DO NOT MODIFY BY HAND\nint b( ) => 1;\n' >"${project_path}/b.g.dart"
+  git -C "${project_path}" add .
+  output="$(run_in "${project_path}" check_dart_format 2>&1 || true)"
+  assert_reports "${output}" "a.dart" "not in the format of dart format"
+  if [[ "${output}" == *b.g.dart* ]]; then
+    echo "FAIL: check_dart_format reads a generated file" >&2
+    exit 1
+  fi
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/dart/fix-code" >/dev/null
+  assert_contains "${project_path}/a.dart" "int a() => 1;"
+  assert_contains "${project_path}/b.g.dart" "int b( ) => 1;"
+  run_in "${project_path}" check_dart_format >/dev/null
+}
+
 test_fix_repos_commits_a_tracked_file_of_an_ignored_folder() {
   local config_path project_path
   project_path="$(new_project)"
@@ -1096,6 +1116,18 @@ test_run_task_finds_its_tools_with_the_lock_of_a_project() {
   chmod +x "${task_path}"
   output="$(MISE_LOCKED=1 run_in "${project_path}" run_task "${project_path}" "${task_path}" 2>&1 || true)"
   assert_reports "${output}" "version v4.54.3"
+}
+
+test_rust_format_is_fixed_and_checked() {
+  local output project_path
+  project_path="$(new_project rust)"
+  printf '[package]\nedition = "2024"\nname = "p"\n\n[lib]\npath = "lib.rs"\n' >"${project_path}/Cargo.toml"
+  printf 'fn a( ) {}\n' >"${project_path}/lib.rs"
+  output="$(run_in "${project_path}" check_rust_format 2>&1 || true)"
+  assert_reports "${output}" "not in the format of cargo fmt"
+  HARDENING_LANGUAGES=rust MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/fix-code" >/dev/null
+  assert_contains "${project_path}/lib.rs" "fn a() {}"
+  run_in "${project_path}" check_rust_format
 }
 
 test_rust_lints_are_needed() {

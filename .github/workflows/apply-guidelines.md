@@ -92,7 +92,7 @@ Read the whole file `prompt.md`, next to `project/`, and follow it. You have no 
   branch.
 - `mise --cd ../hardening run local:check-repos --repo ${{ inputs.project }}` checks the rules that a
   tool can check. `mise --cd ../hardening run local:fix-repos --repo ${{ inputs.project }}` applies
-  its automatic fixes, the layout of the Kotlin files too, and commits them. `mise run local:check`
-  runs the checks and the tests of the project.
+  its automatic fixes, the format of each language too, and commits them. `mise run local:check`
+  builds and tests the project: it does not check the format.
 - Make one commit for each rule, in the Conventional Commits format.
 - Title of the pull request: "apply the rules of Hardening".
