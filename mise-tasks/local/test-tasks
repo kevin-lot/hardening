@@ -1422,7 +1422,11 @@ test_skip_needs_a_reason() {
 test_start_agents_takes_the_projects_with_agents() {
   local bin_path config_path output
   bin_path="$(mktemp --directory "${TESTS_PATH}/bin.XXXXXX")"
-  printf '%s\n' '#!/usr/bin/env bash' 'echo "gh $*"' >"${bin_path}/gh"
+  # The project two has an open pull request for the dependencies only.
+  # shellcheck disable=SC2016 # The false gh expands them, not this test.
+  printf '%s\n' '#!/usr/bin/env bash' \
+    'if [[ "$1" != pr ]]; then echo "gh $*"; exit; fi' \
+    'if [[ "$*" == *"--head hardening/update-dependencies"*two.git* ]]; then echo 7; fi' >"${bin_path}/gh"
   chmod +x "${bin_path}/gh"
   config_path="$(new_tower one=/one two=/two)"
   if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"; then
@@ -1445,14 +1449,80 @@ test_start_agents_takes_the_projects_with_agents() {
     --expression='/^\[repos.two\]$/a system-packages = []' "${config_path}/repo.toml" >"${config_path}/repo.toml.new"
   mv "${config_path}/repo.toml.new" "${config_path}/repo.toml"
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"
-  assert_reports "${output}" "gh workflow run apply-guidelines.lock.yml --raw-field project=two"
-  assert_reports "${output}" "gh workflow run update-dependencies.lock.yml --raw-field project=two"
+  assert_reports "${output}" "start apply-guidelines" \
+    "gh workflow run apply-guidelines.lock.yml --raw-field project=two --raw-field pull-request="
+  assert_reports "${output}" "start update-dependencies on the pull request 7" \
+    "gh workflow run update-dependencies.lock.yml --raw-field project=two --raw-field pull-request=7"
   if grep --quiet "project=one" <<<"${output}"; then
     echo "FAIL: start-agents starts a project without agents = true" >&2
     exit 1
   fi
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --repo one 2>&1)"
   assert_reports "${output}" "project=one"
+}
+
+# A false gh gives the open pull request from the file pull-request of its folder.
+test_choose_agent_branch_keeps_an_open_pull_request() {
+  local bin_path config_path output project_path remote_path
+  local -a arguments
+  bin_path="$(mktemp --directory "${TESTS_PATH}/bin.XXXXXX")"
+  # shellcheck disable=SC2016 # The false gh expands them, not this test.
+  printf '%s\n' '#!/usr/bin/env bash' 'cat "$(dirname "$0")/pull-request"' >"${bin_path}/gh"
+  chmod +x "${bin_path}/gh"
+  : >"${bin_path}/pull-request"
+  config_path="$(new_tower one=/one)"
+  remote_path="$(new_project)"
+  git -C "${remote_path}" symbolic-ref HEAD refs/heads/main
+  commit_on_main "${remote_path}" "first"
+  git -C "${remote_path}" switch --create hardening/x --quiet
+  printf 'user\n' >"${remote_path}/user.txt"
+  git -C "${remote_path}" add user.txt
+  commit_on_main "${remote_path}" "the work of the user"
+  git -C "${remote_path}" switch --quiet main
+  commit_on_main "${remote_path}" "second"
+  project_path="${bin_path}/project"
+  arguments=(--branch hardening/x --path "${project_path}" --repo one --pull-request)
+  # Without a pull request: a new branch from main, without the commits of the old branch.
+  git clone --quiet "${remote_path}" "${project_path}"
+  PATH="${bin_path}:${PATH}" run_tower "${config_path}" choose-agent-branch "${arguments[@]}" "" 2>/dev/null
+  if [[ -e "${project_path}/user.txt" ]]; then
+    echo "FAIL: the new branch has the commits of the old one" >&2
+    exit 1
+  fi
+  # A run without the number of an open pull request would replace its branch.
+  echo 7 >"${bin_path}/pull-request"
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" choose-agent-branch "${arguments[@]}" "" 2>&1)"; then
+    echo "FAIL: choose-agent-branch passes without the number of the open pull request" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "one: the open pull request of hardening/x is not"
+  # A gh that fails does not say that there is no pull request.
+  rm "${bin_path}/pull-request"
+  if PATH="${bin_path}:${PATH}" run_tower "${config_path}" choose-agent-branch "${arguments[@]}" "" >/dev/null 2>&1; then
+    echo "FAIL: choose-agent-branch passes when gh fails" >&2
+    exit 1
+  fi
+  echo 7 >"${bin_path}/pull-request"
+  # With the pull request: its commits, and those of main.
+  rm --force --recursive "${project_path}"
+  git clone --quiet "${remote_path}" "${project_path}"
+  PATH="${bin_path}:${PATH}" run_tower "${config_path}" choose-agent-branch "${arguments[@]}" 7 >/dev/null 2>&1
+  assert_contains "${project_path}/user.txt" "user"
+  if ! git -C "${project_path}" merge-base --is-ancestor origin/main HEAD; then
+    echo "FAIL: the branch of the pull request does not have the commits of main" >&2
+    exit 1
+  fi
+  # A conflict stops the run.
+  printf 'main\n' >"${remote_path}/user.txt"
+  git -C "${remote_path}" add user.txt
+  commit_on_main "${remote_path}" "the same file"
+  rm --force --recursive "${project_path}"
+  git clone --quiet "${remote_path}" "${project_path}"
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" choose-agent-branch "${arguments[@]}" 7 2>&1)"; then
+    echo "FAIL: choose-agent-branch passes with a conflict" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "one: the pull request 7 has a conflict with main"
 }
 
 # A false sudo in the PATH writes its arguments: the test installs no package.

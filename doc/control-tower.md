@@ -54,13 +54,16 @@ commit of its default branch. The task trusts the `mise.toml` of this clone for 
 ### Agents
 
 Each Monday, two agents work on each project with `agents = true`. Each one opens its own pull
-request in the project, or replaces the commits of its open one.
+request in the project, or adds its commits to its open one.
 
 - `apply-guidelines`: the sync, the automatic fixes, then the rules that no tool checks.
 - `update-dependencies`: the tools, the dependencies and the known vulnerabilities.
 
-Do not add a commit to these branches: the next run replaces them. After a change in the first part
-(the front matter) of a workflow of `.github/workflows/*.md`, run `gh aw compile`.
+You can add commits to these pull requests: the next run keeps them, and merges `main`. When there is
+a conflict with `main`, the run fails: solve it, or close the pull request.
+
+After a change in the first part (the front matter) of a workflow of `.github/workflows/*.md`, run
+`gh aw compile`.
 
 ### Sync
 

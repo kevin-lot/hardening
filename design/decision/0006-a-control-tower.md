@@ -85,6 +85,7 @@ All the tasks of Hardening are in `mise-tasks/local/`, and their libraries in
 |---|---|
 | `local:list-repos` | It shows each project, its folder and its languages. |
 | `local:check-repos` | It runs `local:hardening:check-code` on each project, or on the projects of `--repo`. |
+| `local:choose-agent-branch` | It chooses the branch where an agent works: the one of its open pull request, or a new one from `main`. |
 | `local:fix-repos` | It runs `local:hardening:fix-code` on the projects of `--repo`, then makes a commit. |
 | `local:install-system-packages` | It installs with `apt-get` the packages of the key `system-packages` of a project, before its agents. |
 | `local:start-agents` | It starts the agents on GitHub, on the projects with `agents = true`, or on the projects of `--repo`. |
@@ -197,8 +198,14 @@ project with `agents = true`. Each one takes the project as an input, so all the
 - The job of the agent runs the code of the project, and can only read. Another job opens the pull
   request, with a token of a GitHub App. The token lasts one hour at most, and works on the project
   of the run only.
-- Each run starts from `main` and replaces its branch, and the open pull request stays. A commit
-  that a person adds to this branch is lost at the next run.
+- Without an open pull request, a run starts from `main` and opens one. With an open pull request, a
+  run merges `main` in its branch and adds its commits: the commits of a person stay. A conflict
+  with `main` stops the run, and the user solves it.
+- `local:start-agents` looks for the open pull request, and gives its number to the workflow. The
+  number decides if gh aw can create a pull request or push to this one: the agent has no choice.
+  To create one, gh aw deletes the branch first, and GitHub closes the pull request of this branch.
+- A `mise.toml` next to `project/` removes `LD_LIBRARY_PATH`. The sandbox gives it to Java, and the
+  tests of an IntelliJ plugin then do not start (`Argument list too long`).
 - A pull request of the GitHub App starts the CI of the project. One of `GITHUB_TOKEN` waits for an
   approval.
 - The agent cannot change `.github/` or `CLAUDE.md`: gh aw refuses the pull request.
