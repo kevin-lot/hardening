@@ -70,6 +70,16 @@ class LayoutTest {
     }
 
     @Test
+    fun `a function body starts on the line of its equals sign`() {
+        assertLayout("fun f(): Int = g()\n", "fun f(): Int =\n    g()\n")
+        assertLayout("fun f(\n    a: Int,\n    b: Int,\n) = a\n", "fun f(\n    a: Int,\n    b: Int,\n) =\n    a\n")
+        assertLayout("val a: Int\n    get() = g()\n", "val a: Int\n    get() =\n        g()\n")
+        assertLayout("fun f() = g\n    .h()\n    .i { it }\n", "fun f() =\n    g\n        .h()\n        .i { it }\n")
+        assertStays("fun f() = // Why.\n    g()\n")
+        assertStays("fun f() =\n    ${"a".repeat(131)}\n")
+    }
+
+    @Test
     fun `a function with one parameter stays`() {
         assertStays("fun f(a: Int) = a\n")
         assertStays("fun f() = 1\n")
@@ -119,6 +129,13 @@ class LayoutTest {
     fun `a long function without a type keeps its equals sign`() {
         val name = "a".repeat(70)
         assertStays("fun f() = g(\n    $name,\n    $name,\n)\n")
+    }
+
+    @Test
+    fun `a long getter has a block`() {
+        val name = "a".repeat(130)
+        assertLayout("val a: Int\n    get() {\n        return $name\n    }\n", "val a: Int\n    get() = $name\n")
+        assertStays("val a\n    get() = $name\n")
     }
 
     @Test

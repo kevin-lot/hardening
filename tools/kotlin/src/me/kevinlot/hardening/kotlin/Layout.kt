@@ -12,13 +12,16 @@ import org.jetbrains.kotlin.psi.KtClassBody
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtConstructor
 import org.jetbrains.kotlin.psi.KtDeclaration
+import org.jetbrains.kotlin.psi.KtDeclarationWithBody
 import org.jetbrains.kotlin.psi.KtEnumEntry
+import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtModifierList
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtParameterList
+import org.jetbrains.kotlin.psi.KtPropertyAccessor
 import org.jetbrains.kotlin.psi.KtStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
 import org.jetbrains.kotlin.psi.KtThrowExpression
@@ -98,35 +101,13 @@ private fun argumentLines(
     return lines + listOfNotNull(lineBreak(after = previousCode(close), text = "\n$outer"))
 }
 
-/** The block body of each function with `=` that is too long for one line. The functions inside another one wait: their place changes. */
-private fun blockBodies(
-    code: String,
-    file: KtFile,
-): List<Edit> {
-    val edits = mutableListOf<Edit>()
-    var end = 0
-    for (function in PsiTreeUtil.findChildrenOfType(file, KtNamedFunction::class.java)) {
-        if (function.textRange.startOffset < end) continue
-        val lines = blockBody(code, function)
-        if (lines.isEmpty()) continue
-        edits += lines
-        end = function.textRange.endOffset
-    }
-    return edits
-}
-
-/** The body of [function] in a block. No edit when the text does not tell if the function gives a value. */
+/** The body of [function] in a block. The line break after a `=` that stays is for [expressionBody]. */
 private fun blockBody(
+    body: KtExpression,
     code: String,
-    function: KtNamedFunction,
+    start: Int,
+    word: String,
 ): List<Edit> {
-    val equals = function.equalsToken ?: return emptyList()
-    val body = function.bodyExpression ?: return emptyList()
-    val start = equals.textRange.startOffset
-    val lineStart = code.lastIndexOf('\n', start) + 1 + indent(code, start).length
-    if (lineLength(code, function.containingFile, lineStart, function.textRange.endOffset) <= MAX_WIDTH) return emptyList()
-    val word = returnWord(function) ?: return emptyList()
-    if (code.substring(equals.textRange.endOffset, body.textRange.startOffset).isNotBlank()) return emptyList()
     val outer = indent(code, start)
     val moved = outer.length + 4 - indent(code, body.textRange.startOffset).length
     val open = Edit(end = body.textRange.startOffset, start = start, text = "{\n$outer    $word")
@@ -162,7 +143,7 @@ private fun edits(code: String): List<Edit> {
     if (ends.isNotEmpty()) return ends
     val parents = PsiTreeUtil.findChildrenOfType(file, KtClassOrObject::class.java).flatMap { parentLine(code, it) }
     if (parents.isNotEmpty()) return parents
-    val bodies = blockBodies(code, file)
+    val bodies = expressionBodies(code, file)
     if (bodies.isNotEmpty()) return bodies
     return callLines(code, file)
 }
@@ -183,6 +164,46 @@ private fun enumEnds(
         if (last.text == "," && startsLine(code, end.textRange.startOffset)) return@mapNotNull null
         Edit(end = end.textRange.startOffset, start = start, text = if (last.text == ",") line else ",$line")
     }
+}
+
+/** The edits of the functions and of the accessors with `=`. Those inside another one wait: their place changes. */
+private fun expressionBodies(
+    code: String,
+    file: KtFile,
+): List<Edit> {
+    val edits = mutableListOf<Edit>()
+    var end = 0
+    for (function in PsiTreeUtil.findChildrenOfType(file, KtDeclarationWithBody::class.java)) {
+        if (function.textRange.startOffset < end) continue
+        val lines = expressionBody(code, function)
+        if (lines.isEmpty()) continue
+        edits += lines
+        end = function.textRange.endOffset
+    }
+    return edits
+}
+
+/** A body that is too long for one line goes in a block, when the text tells if it gives a value. Else it starts on the line of its `=`. */
+private fun expressionBody(
+    code: String,
+    function: KtDeclarationWithBody,
+): List<Edit> {
+    val equals = function.equalsToken ?: return emptyList()
+    val body = function.bodyExpression ?: return emptyList()
+    val start = equals.textRange.startOffset
+    val bodyStart = body.textRange.startOffset
+    val gap = code.substring(equals.textRange.endOffset, bodyStart)
+    if (gap.isNotBlank()) return emptyList()
+    val lineStart = code.lastIndexOf('\n', start) + 1 + indent(code, start).length
+    val word = returnWord(function)
+    val isLong = lineLength(code, function.containingFile, lineStart, function.textRange.endOffset) > MAX_WIDTH
+    if (isLong && word != null) return blockBody(body, code, start, word)
+    val outer = indent(code, start).length
+    val firstLine = code.substring(bodyStart).substringBefore('\n').length
+    val width = outer + equals.textRange.endOffset - lineStart + 1 + firstLine
+    if ('\n' !in gap || width > MAX_WIDTH) return emptyList()
+    val line = Edit(end = bodyStart, start = equals.textRange.endOffset, text = " ")
+    return listOf(line) + shift(body, outer - indent(code, bodyStart).length)
 }
 
 private fun inComment(leaf: PsiElement): Boolean = PsiTreeUtil.getParentOfType(leaf, PsiComment::class.java, false) != null
@@ -339,12 +360,14 @@ private fun previousCode(leaf: PsiElement): PsiElement {
 }
 
 /** The start of the statement in the block of [function], or null when only its type, which is not in the text, can tell it. */
-private fun returnWord(function: KtNamedFunction): String? {
-    val type = function.typeReference?.text
+private fun returnWord(function: KtDeclarationWithBody): String? {
+    val accessor = function as? KtPropertyAccessor
+    if (accessor?.isSetter == true || function.bodyExpression is KtThrowExpression) return ""
+    val type = accessor?.property?.typeReference?.text ?: (function as? KtNamedFunction)?.typeReference?.text
     // JUnit refuses a test that gives a value.
-    if (type == null && function.annotationEntries.any { it.shortName?.asString() == "Test" }) return ""
+    if (type == null && (function as? KtNamedFunction)?.annotationEntries.orEmpty().any { it.shortName?.asString() == "Test" }) return ""
     if (type == null) return null
-    if (type == "Nothing" || type == "Unit" || function.bodyExpression is KtThrowExpression) return ""
+    if (type == "Nothing" || type == "Unit") return ""
     return "return "
 }
 
