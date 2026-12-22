@@ -839,7 +839,8 @@ test_format_finds_the_packages_in_subfolders() {
     exit 1
   fi
   git -C "${project_path}" rm --force --quiet apps/pubspec.yaml pubspec.yaml
-  HARDENING_LANGUAGES="dart rust" MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/fix-code" >/dev/null
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/dart/fix-code" >/dev/null
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/rust/fix-code"
   assert_contains "${project_path}/tools/dart/a.dart" "int a() => 1;"
   for expected in rust rust-b; do
     assert_contains "${project_path}/tools/${expected}/src/lib.rs" "fn a() {}"
