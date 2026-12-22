@@ -31,10 +31,10 @@ class SortedFunctionsRuleTest {
     }
 
     @Test
-    fun `a member extension is sorted with the functions of its class`() {
-        val code = "class C {\n    private fun trim() = 1\n\n    private fun String.wrap() = 2\n\n    fun render() = 3\n}\n"
-        val formatted = "class C {\n    fun render() = 3\n\n    private fun trim() = 1\n\n    private fun String.wrap() = 2\n}\n"
-        assertThatRule(code).hasLintViolation(2, 17, message("trim")).isFormattedAs(formatted)
+    fun `a member extension comes after the functions of its class, by visibility`() {
+        val code = "class C {\n    private fun String.a() = 1\n\n    fun String.b() = 2\n\n    private fun c() = 3\n}\n"
+        val formatted = "class C {\n    private fun c() = 3\n\n    fun String.b() = 2\n\n    private fun String.a() = 1\n}\n"
+        assertThatRule(code).hasLintViolation(2, 24, message("a")).isFormattedAs(formatted)
     }
 
     @Test

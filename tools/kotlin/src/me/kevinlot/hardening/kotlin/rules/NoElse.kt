@@ -26,6 +26,10 @@ import org.jetbrains.kotlin.psi.KtWhenEntry
  */
 // hardening-rule: no-else
 class NoElse : KtTreeVisitorVoid() {
+    private companion object {
+        const val MESSAGE = "No `else` after an `if` statement: leave early in the `if` branch, then the main path"
+    }
+
     // The ids of Hardening are the same in each language, as `no_else` in Dart.
     private val ruleName = RuleName("no_else")
 
@@ -145,10 +149,6 @@ class NoElse : KtTreeVisitorVoid() {
     private fun leaves(branch: KtExpression?): Boolean {
         val last = (branch as? KtBlockExpression)?.statements?.lastOrNull() ?: branch
         return last is KtReturnExpression || last is KtContinueExpression || last is KtBreakExpression || last is KtThrowExpression
-    }
-
-    private companion object {
-        const val MESSAGE = "No `else` after an `if` statement: leave early in the `if` branch, then the main path"
     }
 
     /** The offsets of an `if` to fix, in the text before the fix. */

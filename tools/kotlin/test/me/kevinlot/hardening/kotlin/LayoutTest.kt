@@ -163,6 +163,14 @@ class LayoutTest {
     }
 
     @Test
+    fun `the end of the entries of an enum is on its own line`() {
+        val expected = "enum class A {\n    B,\n    C,\n    ;\n\n    fun d() = 1\n}\n"
+        assertLayout(expected, "enum class A {\n    B,\n    C;\n\n    fun d() = 1\n}\n")
+        assertLayout(expected, "enum class A {\n    B,\n    C\n    ;\n\n    fun d() = 1\n}\n")
+        assertStays("enum class A { B, C; fun d() = 1 }\n")
+    }
+
+    @Test
     fun `the interfaces follow the parent`() {
         val expected = "class A(\n    b: Int,\n) : B(\n    b,\n), C, D {\n    val e = 1\n}\n"
         assertLayout(expected, "class A(b: Int) : B(b), C, D {\n    val e = 1\n}\n")

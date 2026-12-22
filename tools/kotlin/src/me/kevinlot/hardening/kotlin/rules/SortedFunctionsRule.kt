@@ -35,7 +35,7 @@ class SortedFunctionsRule : HardeningRule(
         emit: Emit,
     ) {
         if (node.elementType != ElementType.FILE && node.elementType != ElementType.CLASS_BODY) return
-        // A member extension is sorted with the functions of its class.
+        // The extensions of a class come after its functions. Those of a file are for DeclarationOrderRule.
         val inClass = node.elementType == ElementType.CLASS_BODY
         val functions = node.getChildren(null).filter { it.elementType == ElementType.FUN && (inClass || !isExtension(it)) }
         if (functions.size < 2) return
@@ -56,10 +56,13 @@ class SortedFunctionsRule : HardeningRule(
         return GROUPS[visibilityRank(psi) + 1]
     }
 
-    /** The group, the name without case, then the parameters: they order the overloads. */
+    /** The functions before the extensions, the group, the name without case, then the parameters: they order the overloads. */
     private fun key(function: ASTNode): List<Comparable<*>> {
         val parameters = parametersKey((function.psi as? KtNamedFunction)?.valueParameterList)
-        return listOf(GROUPS.indexOf(group(function))) + nameKey(name(function)) + listOf(parameters.lowercase(), parameters)
+        return listOf(if (isExtension(function)) 1 else 0, GROUPS.indexOf(group(function))) + nameKey(name(function)) + listOf(
+            parameters.lowercase(),
+            parameters,
+        )
     }
 
     private fun name(function: ASTNode): String = (function.psi as? KtNamedFunction)?.name.orEmpty()

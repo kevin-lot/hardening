@@ -4,6 +4,10 @@ import me.kevinlot.hardening.kotlin.assertThatRule
 import org.junit.jupiter.api.Test
 
 class NoInfixDeclarationRuleTest {
+    private companion object {
+        const val MESSAGE = "No `infix` function: write a plain function, called as `a.f(b)`"
+    }
+
     private val assertThatRule = assertThatRule { NoInfixDeclarationRule() }
 
     @Test
@@ -14,9 +18,5 @@ class NoInfixDeclarationRuleTest {
     @Test
     fun `an infix function is reported`() {
         assertThatRule("infix fun Int.plus2(other: Int) = this + other\n").hasLintViolationWithoutAutoCorrect(1, 1, MESSAGE)
-    }
-
-    private companion object {
-        const val MESSAGE = "No `infix` function: write a plain function, called as `a.f(b)`"
     }
 }

@@ -158,11 +158,31 @@ private fun edits(code: String): List<Edit> {
     // The commas come last: at the same offset, the last edit goes before the line break.
     val edits = annotationLines(code, file) + vertical.flatMap { parameterLines(code, it) } + trailingCommas(code, file, vertical)
     if (edits.isNotEmpty()) return edits
+    val ends = enumEnds(code, file)
+    if (ends.isNotEmpty()) return ends
     val parents = PsiTreeUtil.findChildrenOfType(file, KtClassOrObject::class.java).flatMap { parentLine(code, it) }
     if (parents.isNotEmpty()) return parents
     val bodies = blockBodies(code, file)
     if (bodies.isNotEmpty()) return bodies
     return callLines(code, file)
+}
+
+/** The `;` after the last entry of an enum goes on its own line, after the comma. The entries on one line keep it. */
+private fun enumEnds(
+    code: String,
+    file: KtFile,
+): List<Edit> {
+    return PsiTreeUtil.findChildrenOfType(file, KtClassBody::class.java).mapNotNull { body ->
+        val entry = body.children.filterIsInstance<KtEnumEntry>().lastOrNull() ?: return@mapNotNull null
+        val end = leaves(body).firstOrNull { it.node.elementType == KtTokens.SEMICOLON && isEnumEnd(entry, it) } ?: return@mapNotNull null
+        val last = previousCode(end)
+        val start = last.textRange.endOffset
+        val line = "\n" + indent(code, entry.textRange.startOffset)
+        if (!startsLine(code, entry.textRange.startOffset) || nextCode(end) == body.rBrace) return@mapNotNull null
+        if (code.substring(start, end.textRange.startOffset).isNotBlank()) return@mapNotNull null
+        if (last.text == "," && startsLine(code, end.textRange.startOffset)) return@mapNotNull null
+        Edit(end = end.textRange.startOffset, start = start, text = if (last.text == ",") line else ",$line")
+    }
 }
 
 private fun inComment(leaf: PsiElement): Boolean = PsiTreeUtil.getParentOfType(leaf, PsiComment::class.java, false) != null
@@ -178,6 +198,12 @@ private fun isDeclared(owner: KtClassOrObject?): Boolean {
     if (owner == null || owner is KtEnumEntry) return false
     return (owner as? KtObjectDeclaration)?.isObjectLiteral() != true
 }
+
+/** The `;` that closes the list of [entry]: the parser puts it in the entry or just after it. */
+private fun isEnumEnd(
+    entry: KtEnumEntry,
+    leaf: PsiElement,
+): Boolean = leaf.textRange.startOffset > entry.textRange.startOffset && (leaf.parent == entry || leaf.parent == entry.parent)
 
 private fun isJoinable(list: KtValueArgumentList): Boolean {
     return list.arguments.isNotEmpty() && list.arguments.none { '\n' in it.text } && leaves(list, list.textRange.endOffset).none { inComment(it) }

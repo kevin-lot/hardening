@@ -4,14 +4,24 @@ import me.kevinlot.hardening.kotlin.assertThatRule
 import org.junit.jupiter.api.Test
 
 class DeclarationOrderRuleTest {
+    private companion object {
+        const val CLASS_ORDER = "companion object, properties, constructors, functions, extensions, classes"
+        const val FILE_ORDER = "properties, type aliases, functions, classes with their extensions, other extensions"
+
+        fun message(
+            name: String,
+            order: String,
+        ): String = "The declaration '$name' is not in its place: $order"
+    }
+
     private val assertThatRule = assertThatRule { DeclarationOrderRule() }
 
     @Test
     fun `a class body in order`() {
         val code =
-            "abstract class C(val a: Int) {\n    lateinit var b: String\n\n" +
+            "abstract class C(val a: Int) {\n    companion object {}\n\n    lateinit var b: String\n\n" +
                 "    val x = 1\n\n    init {}\n\n    abstract val y: Int\n\n    val z get() = 2\n\n    private val w get() = 3\n\n" +
-                "    constructor() : this(0)\n\n    fun f() = x\n\n    fun Int.g() = 2\n\n    companion object {}\n\n    class A\n\n    object B\n}\n"
+                "    constructor() : this(0)\n\n    fun f() = x\n\n    fun Int.g() = 2\n\n    class A\n\n    object B\n}\n"
         assertThatRule(code).hasNoLintViolations()
     }
 
@@ -65,6 +75,13 @@ class DeclarationOrderRuleTest {
     }
 
     @Test
+    fun `an extension moves after the functions, before the nested classes`() {
+        val code = "class C {\n    fun Int.a() = 1\n\n    class A\n\n    fun b() = 2\n}\n"
+        val formatted = "class C {\n    fun b() = 2\n\n    fun Int.a() = 1\n\n    class A\n}\n"
+        assertThatRule(code).hasLintViolation(2, 13, message("a", CLASS_ORDER)).isFormattedAs(formatted)
+    }
+
+    @Test
     fun `classes are sorted by kind, then by name`() {
         val code = "class B\n\nclass A\n\ninterface I\n"
         val formatted = "interface I\n\nclass A\n\nclass B\n"
@@ -114,26 +131,16 @@ class DeclarationOrderRuleTest {
     }
 
     @Test
-    fun `the companion object moves after the functions, before the nested classes`() {
+    fun `the companion object moves first, and the nested classes last`() {
         val code =
-            "class C {\n    /** Shared. */\n    companion object {\n        const val Y = 2\n    }\n\n    class A\n\n    val x = 1\n\n    fun f() = x\n}\n"
+            "class C {\n    val x = 1\n\n    class A\n\n    fun f() = x\n\n    /** Shared. */\n    companion object {\n        const val Y = 2\n    }\n}\n"
         val formatted =
-            "class C {\n    val x = 1\n\n    fun f() = x\n\n    /** Shared. */\n    companion object {\n        const val Y = 2\n    }\n\n    class A\n}\n"
-        assertThatRule(code).hasLintViolation(2, 5, message("companion object", CLASS_ORDER)).isFormattedAs(formatted)
+            "class C {\n    /** Shared. */\n    companion object {\n        const val Y = 2\n    }\n\n    val x = 1\n\n    fun f() = x\n\n    class A\n}\n"
+        assertThatRule(code).hasLintViolation(2, 9, message("x", CLASS_ORDER)).isFormattedAs(formatted)
     }
 
     @Test
     fun `the entries of an enum stay first`() {
-        assertThatRule("enum class E {\n    B,\n    A,\n    ;\n\n    fun f() = 1\n\n    companion object\n}\n").hasNoLintViolations()
-    }
-
-    private companion object {
-        const val CLASS_ORDER = "properties, constructors, functions, companion object, classes"
-        const val FILE_ORDER = "properties, type aliases, functions, classes with their extensions, other extensions"
-
-        fun message(
-            name: String,
-            order: String,
-        ): String = "The declaration '$name' is not in its place: $order"
+        assertThatRule("enum class E {\n    B,\n    A,\n    ;\n\n    companion object\n\n    fun f() = 1\n}\n").hasNoLintViolations()
     }
 }

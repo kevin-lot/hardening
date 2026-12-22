@@ -8,7 +8,7 @@ paths: ["**/*.kt", "**/*.kts"]
 # Kotlin layout
 
 - A list on more lines ends with a comma: parameters, arguments, type parameters, indices, the
-  entries of an enum.
+  entries of an enum. The `;` after these entries is on its own line.
 - A function with 2 parameters or more has one parameter on each line.
 - A constructor has one parameter on each line, also when it has only one.
 - In the declaration of a class, the arguments of the parent are on their own lines too. The

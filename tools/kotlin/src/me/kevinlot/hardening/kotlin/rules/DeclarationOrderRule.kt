@@ -6,6 +6,7 @@ import me.kevinlot.hardening.kotlin.HardeningRule
 import me.kevinlot.hardening.kotlin.canReorder
 import me.kevinlot.hardening.kotlin.compareKeys
 import me.kevinlot.hardening.kotlin.ifAutocorrectAllowed
+import me.kevinlot.hardening.kotlin.isExtension
 import me.kevinlot.hardening.kotlin.nameKey
 import me.kevinlot.hardening.kotlin.parametersKey
 import me.kevinlot.hardening.kotlin.reorder
@@ -27,7 +28,7 @@ import org.jetbrains.kotlin.psi.KtTypeAlias
 import org.jetbrains.kotlin.psi.psiUtil.containingClass
 
 /** The order of a class body, for the messages. */
-private const val CLASS_ORDER = "properties, constructors, functions, companion object, classes"
+private const val CLASS_ORDER = "companion object, properties, constructors, functions, extensions, classes"
 
 /** The order of a file, for the messages. */
 private const val FILE_ORDER = "properties, type aliases, functions, classes with their extensions, other extensions"
@@ -62,12 +63,13 @@ class DeclarationOrderRule : HardeningRule(
     /** The key of [item] in a class body. */
     private fun classKey(item: ASTNode): List<Comparable<*>> {
         val psi = item.psi
-        if (psi is KtSecondaryConstructor) return listOf(1, parametersKey(psi.valueParameterList).lowercase())
-        // A member extension is a function or a property of the class: detekt's ClassOrdering counts it so.
-        if (psi is KtNamedFunction) return listOf(2)
-        if ((psi as? KtObjectDeclaration)?.isCompanion() == true) return listOf(3)
-        if (psi is KtClassOrObject) return listOf(4) + typeKey(psi)
-        return listOf(0) + propertyKey(item)
+        // Kotlin initializes the companion before the first object of the class: its place in the text changes nothing.
+        if ((psi as? KtObjectDeclaration)?.isCompanion() == true) return listOf(0)
+        if (psi is KtSecondaryConstructor) return listOf(2, parametersKey(psi.valueParameterList).lowercase())
+        if (isExtension(item)) return listOf(4)
+        if (psi is KtNamedFunction) return listOf(3)
+        if (psi is KtClassOrObject) return listOf(5) + typeKey(psi)
+        return listOf(1) + propertyKey(item)
     }
 
     /**
