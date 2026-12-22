@@ -8,7 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
 
 main() {
-  local branch="" name="" path="" pull_request=""
+  local branch="" found name="" path="" pull_request=""
   while (($# > 0)); do
     case "$1" in
     --branch) branch="${2:?--branch needs a name}" ;;
@@ -26,7 +26,9 @@ main() {
     fail "Give --branch <name>, --path <folder> and --repo <name>."
   fi
   # A new branch replaces the one of GitHub, and closes its pull request with the work of the user.
-  if [[ "$(open_pull_request "${name}" "${branch}")" != "${pull_request}" ]]; then
+  # The assignment stops the task when gh fails: a test would read "no pull request".
+  found="$(open_pull_request "${name}" "${branch}")"
+  if [[ "${found}" != "${pull_request}" ]]; then
     fail "${name}: the open pull request of ${branch} is not \"${pull_request}\". Start the agent with local:start-agents: it gives the number."
   fi
   if [[ -z "${pull_request}" ]]; then

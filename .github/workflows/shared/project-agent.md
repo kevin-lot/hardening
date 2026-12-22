@@ -88,22 +88,18 @@ steps:
   # A bind mount needs its folder: Docker creates a missing one for root only.
   - name: Cache folders
     run: mkdir --parents /home/runner/.gradle /home/runner/.jbang /home/runner/.m2
-  # The action exports the tools of its folder: the agent gets those of the project.
+  # Only mise, for the task that makes the branch.
   - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
     with:
-      working_directory: project
-  # The libraries that the check of the project builds, as in the CI of the project.
-  - env:
-      # mise run would install all the tools of Hardening: the task needs only yq.
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
-      PROJECT: ${{ inputs.project }}
-    name: System packages
-    run: |
-      mise --cd hardening install yq
-      mise --cd hardening run local:install-system-packages --repo "${PROJECT}"
+      cache: false
+      env: false
+      export_path: false
+      install: false
+      working_directory: hardening
   - env:
       BRANCH: ${{ github.aw.import-inputs.branch }}
       GH_TOKEN: ${{ github.token }}
+      # mise run would install all the tools of Hardening: the task needs only yq.
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       PROJECT: ${{ inputs.project }}
       PULL_REQUEST: ${{ inputs.pull-request }}
@@ -111,8 +107,21 @@ steps:
     run: |
       git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
       git config --global user.name "github-actions[bot]"
+      mise --cd hardening install yq
       mise --cd hardening run local:make-agent-branch --branch "${BRANCH}" \
         --path "${GITHUB_WORKSPACE}/project" --pull-request "${PULL_REQUEST}" --repo "${PROJECT}"
+  # The action exports the tools of its folder: the agent gets those of the project, in the versions
+  # of the branch.
+  - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+    with:
+      working_directory: project
+  # The libraries that the check of the project builds, as in the CI of the project.
+  - env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      PROJECT: ${{ inputs.project }}
+    name: System packages
+    run: |
+      mise --cd hardening run local:install-system-packages --repo "${PROJECT}"
 tools:
   edit:
   # The agent reads the files of the checkout only.

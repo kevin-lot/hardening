@@ -1496,6 +1496,13 @@ test_make_agent_branch_keeps_an_open_pull_request() {
     exit 1
   fi
   assert_reports "${output}" "one: the open pull request of hardening/x is not"
+  # A gh that fails does not say that there is no pull request.
+  rm "${bin_path}/pull-request"
+  if PATH="${bin_path}:${PATH}" run_tower "${config_path}" make-agent-branch "${arguments[@]}" "" >/dev/null 2>&1; then
+    echo "FAIL: make-agent-branch passes when gh fails" >&2
+    exit 1
+  fi
+  echo 7 >"${bin_path}/pull-request"
   # With the pull request: its commits, and those of main.
   rm --force --recursive "${project_path}"
   git clone --quiet "${remote_path}" "${project_path}"
