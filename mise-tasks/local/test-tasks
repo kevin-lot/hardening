@@ -1462,7 +1462,7 @@ test_start_agents_takes_the_projects_with_agents() {
 }
 
 # A false gh gives the open pull request from the file pull-request of its folder.
-test_make_agent_branch_keeps_an_open_pull_request() {
+test_choose_agent_branch_keeps_an_open_pull_request() {
   local bin_path config_path output project_path remote_path
   local -a arguments
   bin_path="$(mktemp --directory "${TESTS_PATH}/bin.XXXXXX")"
@@ -1484,29 +1484,29 @@ test_make_agent_branch_keeps_an_open_pull_request() {
   arguments=(--branch hardening/x --path "${project_path}" --repo one --pull-request)
   # Without a pull request: a new branch from main, without the commits of the old branch.
   git clone --quiet "${remote_path}" "${project_path}"
-  PATH="${bin_path}:${PATH}" run_tower "${config_path}" make-agent-branch "${arguments[@]}" "" 2>/dev/null
+  PATH="${bin_path}:${PATH}" run_tower "${config_path}" choose-agent-branch "${arguments[@]}" "" 2>/dev/null
   if [[ -e "${project_path}/user.txt" ]]; then
     echo "FAIL: the new branch has the commits of the old one" >&2
     exit 1
   fi
   # A run without the number of an open pull request would replace its branch.
   echo 7 >"${bin_path}/pull-request"
-  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" make-agent-branch "${arguments[@]}" "" 2>&1)"; then
-    echo "FAIL: make-agent-branch passes without the number of the open pull request" >&2
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" choose-agent-branch "${arguments[@]}" "" 2>&1)"; then
+    echo "FAIL: choose-agent-branch passes without the number of the open pull request" >&2
     exit 1
   fi
   assert_reports "${output}" "one: the open pull request of hardening/x is not"
   # A gh that fails does not say that there is no pull request.
   rm "${bin_path}/pull-request"
-  if PATH="${bin_path}:${PATH}" run_tower "${config_path}" make-agent-branch "${arguments[@]}" "" >/dev/null 2>&1; then
-    echo "FAIL: make-agent-branch passes when gh fails" >&2
+  if PATH="${bin_path}:${PATH}" run_tower "${config_path}" choose-agent-branch "${arguments[@]}" "" >/dev/null 2>&1; then
+    echo "FAIL: choose-agent-branch passes when gh fails" >&2
     exit 1
   fi
   echo 7 >"${bin_path}/pull-request"
   # With the pull request: its commits, and those of main.
   rm --force --recursive "${project_path}"
   git clone --quiet "${remote_path}" "${project_path}"
-  PATH="${bin_path}:${PATH}" run_tower "${config_path}" make-agent-branch "${arguments[@]}" 7 >/dev/null 2>&1
+  PATH="${bin_path}:${PATH}" run_tower "${config_path}" choose-agent-branch "${arguments[@]}" 7 >/dev/null 2>&1
   assert_contains "${project_path}/user.txt" "user"
   if ! git -C "${project_path}" merge-base --is-ancestor origin/main HEAD; then
     echo "FAIL: the branch of the pull request does not have the commits of main" >&2
@@ -1518,8 +1518,8 @@ test_make_agent_branch_keeps_an_open_pull_request() {
   commit_on_main "${remote_path}" "the same file"
   rm --force --recursive "${project_path}"
   git clone --quiet "${remote_path}" "${project_path}"
-  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" make-agent-branch "${arguments[@]}" 7 2>&1)"; then
-    echo "FAIL: make-agent-branch passes with a conflict" >&2
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" choose-agent-branch "${arguments[@]}" 7 2>&1)"; then
+    echo "FAIL: choose-agent-branch passes with a conflict" >&2
     exit 1
   fi
   assert_reports "${output}" "one: the pull request 7 has a conflict with main"

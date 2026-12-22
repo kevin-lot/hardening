@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Put the checkout of a project on the branch of an agent: the one of its open pull request, or a new one"
+#MISE description="Choose the branch where an agent works: the one of its open pull request, or a new one from main"
 set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh

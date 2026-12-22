@@ -88,7 +88,7 @@ steps:
   # A bind mount needs its folder: Docker creates a missing one for root only.
   - name: Cache folders
     run: mkdir --parents /home/runner/.gradle /home/runner/.jbang /home/runner/.m2
-  # Only mise, for the task that makes the branch.
+  # Only mise, for the task that chooses the branch.
   - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
     with:
       cache: false
@@ -103,12 +103,12 @@ steps:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       PROJECT: ${{ inputs.project }}
       PULL_REQUEST: ${{ inputs.pull-request }}
-    name: Make the branch
+    name: Choose the branch
     run: |
       git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
       git config --global user.name "github-actions[bot]"
       mise --cd hardening install yq
-      mise --cd hardening run local:make-agent-branch --branch "${BRANCH}" \
+      mise --cd hardening run local:choose-agent-branch --branch "${BRANCH}" \
         --path "${GITHUB_WORKSPACE}/project" --pull-request "${PULL_REQUEST}" --repo "${PROJECT}"
   # The action exports the tools of its folder: the agent gets those of the project, in the versions
   # of the branch.
