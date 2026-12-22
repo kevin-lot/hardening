@@ -815,6 +815,13 @@ test_format_finds_the_packages_in_subfolders() {
     echo "FAIL: the folders of the packages: ${folders}" >&2
     exit 1
   fi
+  # A moved package, not committed: git still has its old manifest.
+  mv "${project_path}/tools/rust-b" "${project_path}/rust-moved"
+  if [[ "$(run_in "${project_path}" package_folders Cargo.toml)" != "${project_path}/tools/rust/" ]]; then
+    echo "FAIL: a package that is not on the disk is in the list" >&2
+    exit 1
+  fi
+  mv "${project_path}/rust-moved" "${project_path}/tools/rust-b"
   # A package at the root holds all the others.
   printf '[workspace]\n' >"${project_path}/Cargo.toml"
   git -C "${project_path}" add Cargo.toml

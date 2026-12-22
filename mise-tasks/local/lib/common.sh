@@ -57,11 +57,17 @@ languages() {
 }
 
 # The folders of the project that hold the manifest given, for example Cargo.toml, without those inside
-# another one: it is their workspace. The code of a project can be in subfolders only.
+# another one: it is their workspace. The code of a project can be in subfolders only. It skips the
+# manifests of git that are not on the disk.
 package_folders() {
-  git -C "${PROJECT_PATH}" ls-files -- ":(glob)**/$1" | sed 's|[^/]*$||' | LC_ALL=C sort | awk -v root="${PROJECT_PATH}/" '
-    !found || substr($0, 1, length(last)) != last { print root $0; found = 1; last = $0 }
-  '
+  local file folder last=""
+  while IFS= read -r -d '' file; do
+    folder="${PROJECT_PATH}/${file%"$1"}"
+    if [[ -f "${PROJECT_PATH}/${file}" ]] && [[ -z "${last}" || "${folder}" != "${last}"* ]]; then
+      echo "${folder}"
+      last="${folder}"
+    fi
+  done < <(git -C "${PROJECT_PATH}" ls-files -z -- ":(glob)**/$1" | LC_ALL=C sort --zero-terminated)
 }
 
 # Gives a file the content of a temporary file, and removes this one. The file
