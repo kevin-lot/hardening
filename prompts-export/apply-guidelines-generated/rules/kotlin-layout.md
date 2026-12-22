@@ -10,6 +10,8 @@ paths: ["**/*.kt", "**/*.kts"]
 - A list on more lines ends with a comma: parameters, arguments, type parameters, indices, the
   entries of an enum.
 - A function or a constructor with 2 parameters or more has one parameter on each line.
+- A call with 2 arguments or more that is over 140 characters on one line has one argument on each
+  line. The callback after the parentheses counts as an argument, in the number and in the length.
 - Each annotation of a declaration is on its own line. The annotation of a parameter or of a type
   stays in its line.
 
@@ -23,6 +25,14 @@ fun find(
     type: Type,
     scope: Scope,
 ) = 1
+
+// Good: the call and its callback are over 140 characters.
+return cached(
+    file,
+) {
+    val declared = findDeclarations(file)
+    …
+}
 ```
 
 Follow the layout of the code around for the rest.

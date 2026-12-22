@@ -5,6 +5,30 @@ import org.junit.jupiter.api.Test
 
 class LayoutTest {
     @Test
+    fun `a call over 140 characters has one argument on each line`() {
+        val name = "a".repeat(70)
+        assertLayout("val a = f(\n    $name,\n    $name,\n)\n", "val a = f($name, $name)\n")
+        assertLayout("class A : B(\n    $name,\n    $name,\n)\n", "class A : B($name, $name)\n")
+        assertStays("val a = f(\"$name$name\")\n")
+        assertStays("val a = \"\${f($name, $name)}\"\n")
+    }
+
+    @Test
+    fun `a call that fits after the cut of its parent stays`() {
+        val name = "a".repeat(60)
+        assertLayout("val a = f(\n    g($name, b),\n    $name,\n    c,\n)\n", "val a = f(g($name, b), $name, c)\n")
+    }
+
+    @Test
+    fun `a callback counts as an argument`() {
+        val name = "a".repeat(70)
+        val body = "        val b = $name\n        g($name)\n    }\n}\n"
+        assertLayout("fun f() {\n    return h(\n        file,\n    ) {\n$body", "fun f() {\n    return h(file) {\n$body")
+        assertStays("fun f() {\n    h {\n$body")
+        assertStays("fun f() {\n    h(file) {\n        a()\n        b()\n    }\n}\n")
+    }
+
+    @Test
     fun `a comment in a parameter list stays`() {
         val expected = "fun f(\n    a: Int, // the first\n    // the second\n    b: Int, // the end\n) = a\n"
         assertLayout(expected, "fun f(a: Int, // the first\n    // the second\n    b: Int // the end\n) = a\n")
@@ -83,6 +107,13 @@ class LayoutTest {
     @Test
     fun `the layout of the author stays where no rule applies`() {
         assertStays("fun f() {\n    // The first part\n    // and the second part.\n    a\n        .b()\n        .c { it + 1 }\n}\n")
+    }
+
+    @Test
+    fun `the lines of an argument move with it`() {
+        val name = "a".repeat(70)
+        val expected = "val a = f(\n    b,\n    {\n        $name\n        $name\n    },\n    c,\n)\n"
+        assertLayout(expected, "val a = f(b, {\n    $name\n    $name\n}, c)\n")
     }
 
     /** The layout of [code] is [expected], and a second run changes nothing. */
