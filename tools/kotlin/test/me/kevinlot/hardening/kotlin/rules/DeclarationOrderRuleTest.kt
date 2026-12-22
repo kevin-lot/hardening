@@ -18,9 +18,11 @@ class DeclarationOrderRuleTest {
 
     @Test
     fun `a class body in order`() {
-        val code = "abstract class C(val a: Int) {\n    companion object {}\n\n    lateinit var b: String\n\n" +
-            "    val x = 1\n\n    init {}\n\n    abstract val y: Int\n\n    val z get() = 2\n\n    private val w get() = 3\n\n" +
-            "    constructor() : this(0)\n\n    fun f() = x\n\n    fun Int.g() = 2\n\n    class A\n\n    object B\n}\n"
+        val code = (
+            "abstract class C(val a: Int) {\n    companion object {}\n\n    lateinit var b: String\n\n"
+            + "    val x = 1\n\n    init {}\n\n    abstract val y: Int\n\n    val z get() = 2\n\n    private val w get() = 3\n\n"
+            + "    constructor() : this(0)\n\n    fun f() = x\n\n    fun Int.g() = 2\n\n    class A\n\n    object B\n}\n"
+        )
         assertThatRule(code).hasNoLintViolations()
     }
 
@@ -40,10 +42,12 @@ class DeclarationOrderRuleTest {
 
     @Test
     fun `a file in order`() {
-        val code = "const val B = 1\n\nval a = 2\n\ntypealias Id = Int\n\nfun f() = 1\n\nsealed interface S\n\ninterface I\n\n" +
-            "data class D(val y: Int, val x: Int)\n\nclass A\n\nval A.size get() = 0\n\n" +
-            "fun A?.orEmpty() = A()\n\nfun A.render() = \"\"\n\n" +
-            "object O\n\nprivate class P\n\nfun Int.g() = 2\n\nfun String.f() = 3\n"
+        val code = (
+            "const val B = 1\n\nval a = 2\n\ntypealias Id = Int\n\nfun f() = 1\n\nsealed interface S\n\ninterface I\n\n"
+            + "data class D(val y: Int, val x: Int)\n\nclass A\n\nval A.size get() = 0\n\n"
+            + "fun A?.orEmpty() = A()\n\nfun A.render() = \"\"\n\n"
+            + "object O\n\nprivate class P\n\nfun Int.g() = 2\n\nfun String.f() = 3\n"
+        )
         assertThatRule(code).hasNoLintViolations()
     }
 

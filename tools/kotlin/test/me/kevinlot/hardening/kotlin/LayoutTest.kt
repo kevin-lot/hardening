@@ -124,6 +124,26 @@ class LayoutTest {
     }
 
     @Test
+    fun `a cut expression has its operators at the start of the lines, in parentheses`() {
+        for (operator in listOf("+", "&&", "||")) {
+            assertLayout("val a = (\n    b\n    $operator c\n    $operator d\n)\n", "val a = b $operator\n    c $operator d\n")
+            assertLayout("val a = (\n    b\n    $operator c\n)\n", "val a =\n    b $operator\n        c\n")
+        }
+        assertLayout("fun f(): B {\n    return (\n        b\n        + c\n    )\n}\n", "fun f(): B {\n    return b +\n        c\n}\n")
+        val block = "val a = (\n    b {\n        c()\n        d()\n    }\n    + e\n)\n"
+        assertLayout(block, "val a = b {\n    c()\n    d()\n} +\n    e\n")
+    }
+
+    @Test
+    fun `a cut expression uses the parentheses that are there`() {
+        assertLayout("val a = f(\n    \"b\"\n    + \"c\",\n    d,\n)\n", "val a = f(\n    \"b\" +\n        \"c\",\n    d,\n)\n")
+        assertLayout("val a = f(\n    d,\n    b\n    + c,\n)\n", "val a = f(d, b +\n    c)\n")
+        assertLayout("val a = f(\n    b = (\n        c\n        + d\n    ),\n)\n", "val a = f(\n    b = c +\n        d,\n)\n")
+        assertLayout("fun f() {\n    if (\n        b\n        && c\n    ) d()\n}\n", "fun f() {\n    if (b &&\n        c\n    ) d()\n}\n")
+        assertLayout("val a = (\n    b\n    && (\n        c\n        || d\n    )\n)\n", "val a = b &&\n    (c ||\n        d)\n")
+    }
+
+    @Test
     fun `a declaration annotation goes on its own line`() {
         val expected = "class A {\n    @Test\n    fun a() = 1\n\n    @Volatile\n    @JvmField\n    private var b = 2\n}\n"
         assertLayout(expected, "class A {\n    @Test fun a() = 1\n\n    @Volatile @JvmField private var b = 2\n}\n")
@@ -243,6 +263,21 @@ class LayoutTest {
         assertLayout("fun f(a: Int = 1) = a\n", "fun f(a: Int =\n    1) = a\n")
         assertStays("val a = // Why.\n    b\n")
         assertStays("val a =\n    \"${"a".repeat(132)}\"\n")
+    }
+
+    @Test
+    fun `an expression over 140 characters is cut at its operators`() {
+        val name = "a".repeat(70)
+        assertLayout("val a = (\n    $name\n    + $name\n)\n", "val a =\n    $name + $name\n")
+        assertLayout("fun f() {\n    if (\n        $name\n        && $name\n    ) b()\n}\n", "fun f() {\n    if ($name && $name) b()\n}\n")
+    }
+
+    @Test
+    fun `an expression that fits, or with a comment next to an operator, stays`() {
+        assertStays("val a = b + c && d || e\n")
+        assertStays("val a = b + // Why.\n    c\n")
+        assertStays("val a = b - c\n")
+        assertStays("val a = b + c {\n    d()\n    e()\n}\n")
     }
 
     @Test

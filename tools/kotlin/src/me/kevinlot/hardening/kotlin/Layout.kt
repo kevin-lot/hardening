@@ -39,6 +39,7 @@ import org.jetbrains.kotlin.psi.KtSuperExpression
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
 import org.jetbrains.kotlin.psi.KtThrowExpression
 import org.jetbrains.kotlin.psi.KtTypeParameter
+import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtValueArgumentList
 
 /** The most rounds of the layout: a call gets its place before the calls in its arguments. */
@@ -64,6 +65,9 @@ private val LISTS = setOf(
     "VALUE_ARGUMENT_LIST",
     "VALUE_PARAMETER_LIST",
 )
+
+/** The operators that start a line when their expression is cut. A `+` there needs parentheses: else it starts a new statement. */
+private val OPERATORS = setOf(KtTokens.ANDAND, KtTokens.OROR, KtTokens.PLUS)
 
 /** The layout of [code], once no rule changes it. What no rule names stays as the author wrote it. */
 // hardening-rule: kotlin-layout
@@ -135,7 +139,15 @@ private fun callEdits(
     code: String,
     call: KtCallElement,
 ): List<Edit> {
-    if (isParent(call) || isTooLong(code, call)) return argumentLines(code, call)
+    val hasCut = call
+        .valueArgumentList
+        ?.arguments
+        .orEmpty()
+        .any { argument ->
+            val value = argument.getArgumentExpression()
+            !argument.isNamed() && value != null && isCut(code, value) && !startsLine(code, argument.textRange.startOffset)
+        }
+    if (isParent(call) || isTooLong(code, call) || hasCut) return argumentLines(code, call)
     return joinedArguments(code, call)
 }
 
@@ -149,7 +161,11 @@ private fun callLines(
     val types = arrayOf(KtBinaryExpression::class.java, KtCallElement::class.java, KtQualifiedExpression::class.java)
     for (element in PsiTreeUtil.findChildrenOfAnyType(file, *types)) {
         if (element.textRange.startOffset < end) continue
-        val lines = if (element is KtCallElement) callEdits(code, element) else chainLines(code, element)
+        val lines = when {
+            element is KtCallElement -> callEdits(code, element)
+            operations(element).isNotEmpty() -> operatorLines(code, element)
+            else -> chainLines(code, element)
+        }
         if (lines.isEmpty()) continue
         edits += lines
         end = element.textRange.endOffset
@@ -293,9 +309,16 @@ private fun isChain(element: PsiElement): Boolean {
     return chainLinks(element).isNotEmpty() && (element is KtBinaryExpression || chainCalls(element) > 1)
 }
 
-/** A chain, or a call with more arguments, that is cut when it is too long: its first line is then short. */
+/** Whether [element] has a line break next to one of its [OPERATORS]. */
+private fun isCut(
+    code: String,
+    element: PsiElement,
+): Boolean = operations(element).any { '\n' in operatorGap(code, it) }
+
+/** A chain, an expression with [OPERATORS], or a call with more arguments, that is cut when it is too long: its first line is then short. */
 private fun isCuttable(value: PsiElement): Boolean {
     if (isOneLine(value) && isChain(value)) return true
+    if (operations(value).isNotEmpty() && '\n' !in value.text) return true
     val call = ((value as? KtQualifiedExpression)?.selectorExpression ?: value) as? KtCallExpression ?: return false
     return call.valueArguments.size > 1 && call.valueArgumentList?.arguments.orEmpty().isNotEmpty() && '\n' !in value.text
 }
@@ -313,7 +336,23 @@ private fun isEnumEnd(
 ): Boolean = leaf.textRange.startOffset > entry.textRange.startOffset && (leaf.parent == entry || leaf.parent == entry.parent)
 
 private fun isJoinable(list: KtValueArgumentList): Boolean {
-    return list.arguments.isNotEmpty() && list.arguments.none { '\n' in it.text } && leaves(list, list.textRange.endOffset).none { inComment(it) }
+    return (
+        list.arguments.isNotEmpty()
+        && list.arguments.none { '\n' in it.text }
+        && leaves(list, list.textRange.endOffset).none { inComment(it) }
+    )
+}
+
+/** Whether [element] is over [MAX_WIDTH] on its line: a statement, a value after a `=` or a `return`, or a condition. */
+private fun isLong(
+    code: String,
+    element: PsiElement,
+): Boolean {
+    val before = previousCode(element)
+    val start = element.textRange.startOffset
+    val opens = before.node.elementType in EQUALS + setOf(KtTokens.LPAR, KtTokens.RETURN_KEYWORD)
+    if ('\n' in element.text || !(startsLine(code, start) || (opens && element.parent !is KtValueArgument))) return false
+    return element.textRange.endOffset - code.lastIndexOf('\n', start) - 1 > MAX_WIDTH
 }
 
 /** A chain with 2 calls or more that is over [MAX_WIDTH] on one line, at the start of a line or after a `=` or a `return`. */
@@ -478,6 +517,58 @@ private fun lineLength(
 
 private fun nextCode(leaf: PsiElement): PsiElement? {
     return generateSequence(PsiTreeUtil.nextLeaf(leaf)) { PsiTreeUtil.nextLeaf(it) }.firstOrNull { it !is PsiWhiteSpace && !inComment(it) }
+}
+
+/** The operations of [element] with the same operator of [OPERATORS], from the first one. Empty for the start of a longer expression. */
+private fun operations(element: PsiElement): List<KtBinaryExpression> {
+    val last = (element as? KtBinaryExpression)?.takeIf { it.operationToken in OPERATORS } ?: return emptyList()
+    val parent = last.parent as? KtBinaryExpression
+    if (parent?.operationToken == last.operationToken && parent.left == last) return emptyList()
+    return generateSequence(last) { it.left as? KtBinaryExpression }
+        .takeWhile { it.operationToken == last.operationToken }
+        .toList()
+        .reversed()
+}
+
+/** The code between the two sides of [operation]. */
+private fun operatorGap(
+    code: String,
+    operation: KtBinaryExpression,
+): String = code.substring(operation.left!!.textRange.endOffset, operation.right!!.textRange.startOffset)
+
+/** Each operator of [element] starts a line, in parentheses, when it is cut or too long. A comment next to an operator keeps it as it is. */
+private fun operatorLines(
+    code: String,
+    element: PsiElement,
+): List<Edit> {
+    val operations = operations(element)
+    if (!isCut(code, element) && !isLong(code, element)) return emptyList()
+    if (PsiTreeUtil.getParentOfType(element, KtStringTemplateEntry::class.java) != null) return emptyList()
+    if (operations.any { operatorGap(code, it).trim() != it.operationReference.text }) return emptyList()
+    val range = element.textRange
+    val open = previousCode(element)
+    val close = nextCode(PsiTreeUtil.lastChild(element))
+    val argument = element.parent as? KtValueArgument
+    val isArgument = argument?.isNamed() == false && startsLine(code, range.startOffset)
+    val hasParentheses = open.node.elementType == KtTokens.LPAR && close?.node?.elementType == KtTokens.RPAR
+    val outer = indent(code, if (hasParentheses) open.textRange.startOffset else range.startOffset)
+    val inner = if (isArgument) outer else "$outer    "
+    val edits = mutableListOf<Edit>()
+    if (!isArgument && hasParentheses) {
+        edits += listOfNotNull(lineBreak(after = open, text = "\n$inner"), lineBreak(after = previousCode(close), text = "\n$outer"))
+    }
+    if (!isArgument && !hasParentheses) {
+        edits += Edit(end = range.startOffset, start = range.startOffset, text = "(\n$inner")
+        edits += Edit(end = range.endOffset, start = range.endOffset, text = "\n$outer)")
+    }
+    for (operation in operations) {
+        val text = "\n$inner${operation.operationReference.text} "
+        edits += Edit(end = operation.right!!.textRange.startOffset, start = operation.left!!.textRange.endOffset, text = text)
+    }
+    for (side in listOf(operations.first().left!!) + operations.map { it.right!! }) {
+        edits += shift(side, inner.length - indent(code, side.textRange.startOffset).length)
+    }
+    return edits.filter { code.substring(it.start, it.end) != it.text }
 }
 
 /** Each parameter of [list] goes on its own line, and the parenthesis too. */

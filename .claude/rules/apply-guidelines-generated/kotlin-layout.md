@@ -23,6 +23,10 @@ Level HARD_STYLE: obey this rule. Only the native configuration of the project c
   line. The name of a class is not a link: `Files.list(path)` has one. A chain in the arguments of a
   call or in a condition stays on its line.
 - A chain of `?:` that is over 140 characters has one `?:` on each line.
+- An expression with `+`, `&&` or `||` that is on more lines, or over 140 characters, is in
+  parentheses. Each operator starts a line, with no more indentation than the first value. The
+  parentheses of a condition and of a call are enough. Without parentheses, a `+` at the start of a
+  line is a new statement: Kotlin ignores it or refuses it.
 - The block of a call that has one statement is on one line, when it fits: `?.let { return it }`.
 - What comes after a `=` starts on its line, not on the next one: a value or the body of a function.
 - A function with `=` that is over 140 characters on one line has a block: `{ return … }`. When it
@@ -53,6 +57,12 @@ val imports = Libraries
     .directives(file)
     .filter { it.kind == "import" }
     .mapNotNull { Libraries.resolve(file, it.uri) }
+
+// Good
+val text = (
+    "The first part of a long text, "
+    + "and the second part."
+)
 
 // Good: the call and its callback are over 140 characters.
 return cached(
