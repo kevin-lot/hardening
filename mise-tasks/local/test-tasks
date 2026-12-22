@@ -830,6 +830,15 @@ test_format_finds_the_packages_in_subfolders() {
     exit 1
   fi
   git -C "${project_path}" rm --force --quiet Cargo.toml
+  # As mobile-apps: the path apps/pubspec.yaml comes before pubspec.yaml.
+  mkdir "${project_path}/apps"
+  printf 'name: w\n' | tee "${project_path}/pubspec.yaml" >"${project_path}/apps/pubspec.yaml"
+  git -C "${project_path}" add apps pubspec.yaml
+  if [[ "$(run_in "${project_path}" package_folders pubspec.yaml)" != "${project_path}/" ]]; then
+    echo "FAIL: the root does not hold the packages of apps/" >&2
+    exit 1
+  fi
+  git -C "${project_path}" rm --force --quiet apps/pubspec.yaml pubspec.yaml
   HARDENING_LANGUAGES="dart rust" MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/fix-code" >/dev/null
   assert_contains "${project_path}/tools/dart/a.dart" "int a() => 1;"
   for expected in rust rust-b; do

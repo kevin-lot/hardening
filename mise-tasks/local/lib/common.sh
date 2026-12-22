@@ -61,13 +61,19 @@ languages() {
 # manifests of git that are not on the disk.
 package_folders() {
   local file folder last=""
-  while IFS= read -r -d '' file; do
-    folder="${PROJECT_PATH}/${file%"$1"}"
-    if [[ -f "${PROJECT_PATH}/${file}" ]] && [[ -z "${last}" || "${folder}" != "${last}"* ]]; then
+  # The sort is on the folders: the path apps/pubspec.yaml comes before pubspec.yaml.
+  while IFS= read -r folder; do
+    if [[ -z "${last}" || "${folder}" != "${last}"* ]]; then
       echo "${folder}"
       last="${folder}"
     fi
-  done < <(git -C "${PROJECT_PATH}" ls-files -z -- ":(glob)**/$1" | LC_ALL=C sort --zero-terminated)
+  done < <(
+    while IFS= read -r -d '' file; do
+      if [[ -f "${PROJECT_PATH}/${file}" ]]; then
+        echo "${PROJECT_PATH}/${file%"$1"}"
+      fi
+    done < <(git -C "${PROJECT_PATH}" ls-files -z -- ":(glob)**/$1") | LC_ALL=C sort
+  )
 }
 
 # Gives a file the content of a temporary file, and removes this one. The file
