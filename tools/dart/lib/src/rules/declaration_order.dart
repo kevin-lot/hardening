@@ -69,7 +69,7 @@ List<Declaration> orderedDeclarations(AstNode container) {
 
 /// The parts of a key for [extension]: its type, then its name. An extension
 /// without a name comes first.
-Key _extensionKey(ExtensionDeclaration extension) {
+List<Object> _extensionKey(ExtensionDeclaration extension) {
   final name = extension.name?.lexeme;
   return [
     ...nameKey(_typeOf(extension)),
@@ -80,7 +80,7 @@ Key _extensionKey(ExtensionDeclaration extension) {
 
 /// The parts of a key for [field]: `static const`, `static`, `late`, the
 /// fields with an initializer in their order, then the others by name.
-Key _fieldKey(FieldDeclaration field) {
+List<Object> _fieldKey(FieldDeclaration field) {
   final name = nameKey(field.fields.variables.first.name.lexeme);
   if (field.isStatic && field.fields.isConst) return [0, ...name];
   if (field.isStatic) return [1, ...name];
@@ -91,7 +91,7 @@ Key _fieldKey(FieldDeclaration field) {
 
 /// The key of [item] in a file. An extension of a type of the file comes just
 /// after that type.
-Key _fileKey(Declaration item, Map<String, Declaration> types) {
+List<Object> _fileKey(Declaration item, Map<String, Declaration> types) {
   final name = _plainName(item);
   if (item is TopLevelVariableDeclaration) {
     return [0, if (item.variables.isConst) 0 else 1, ...nameKey(name)];
@@ -131,7 +131,7 @@ int _kindRank(Declaration type) => switch (type) {
 
 /// The key of [member] in a class body: constructors, fields, getters and
 /// setters, then the methods.
-Key _memberKey(Declaration member) => switch (member) {
+List<Object> _memberKey(Declaration member) => switch (member) {
   ConstructorDeclaration(:final name) => [
     0,
     if (name == null) 0 else 1,
@@ -154,7 +154,7 @@ String _plainName(Declaration item) => switch (item) {
 
 /// The parts of a key for a type: public before private, its kind, then its
 /// name.
-Key _typeKey(Declaration type) {
+List<Object> _typeKey(Declaration type) {
   final name = nameKey(_plainName(type));
   return [name.first, _kindRank(type), ...name.skip(1)];
 }

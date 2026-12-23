@@ -3,12 +3,9 @@ library;
 
 import 'package:analyzer/dart/ast/ast.dart';
 
-/// A key: numbers and texts, compared part by part.
-typedef Key = List<Object>;
-
-/// Compares two keys part by part. A key that is the start of the other comes
-/// first.
-int compareKeys(Key a, Key b) {
+/// Compares two keys, lists of numbers and texts, part by part. A key that is
+/// the start of the other comes first.
+int compareKeys(List<Object> a, List<Object> b) {
   for (var i = 0; i < a.length && i < b.length; i++) {
     final order = switch ((a[i], b[i])) {
       (final int x, final int y) => x.compareTo(y),
@@ -26,13 +23,13 @@ bool isProtected(AnnotatedNode node) =>
 
 /// The parts of a key for [name]: public before private, then the name
 /// without case and without the first `_`. The case decides last.
-Key nameKey(String name) {
+List<Object> nameKey(String name) {
   final plain = name.replaceFirst(RegExp('^_+'), '');
   return [if (name.startsWith('_')) 1 else 0, plain.toLowerCase(), plain];
 }
 
 /// [items] sorted by [key]; equal items keep their order.
-List<T> stableSort<T>(List<T> items, Key Function(T) key) {
+List<T> stableSort<T>(List<T> items, List<Object> Function(T) key) {
   final keys = [for (final item in items) key(item)];
   final indices = [for (var i = 0; i < items.length; i++) i]
     ..sort((a, b) {

@@ -31,7 +31,10 @@ a rule with `none`: read the diff for it.
 | `order-rust` | `tools/rust/src/main.rs` |
 | `order` | none |
 | `project-tasks` | `mise-tasks/local/lib/mise.sh` |
+| `record-dart` | none |
 | `rust-layout` | `mise-tasks/local/lib/rust.sh` |
 | `shell` | `mise-tasks/local/lib/shell.sh` |
 | `short-comments` | `tools/dart/lib/src/rules/short_comments.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/ShortCommentsRule.kt` |
 | `typed-errors` | none |
+| `typedef-dart` | none |
+| `value-objects-dart` | none |

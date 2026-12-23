@@ -4,19 +4,16 @@ library;
 import 'package:analysis_server_plugin/edit/dart/correction_producer.dart';
 import 'package:analysis_server_plugin/edit/dart/dart_fix_kind_priority.dart';
 import 'package:analyzer/dart/ast/ast.dart';
-import 'package:analyzer/source/source_range.dart';
 import 'package:analyzer_plugin/utilities/change_builder/change_builder_core.dart';
 import 'package:analyzer_plugin/utilities/fixes/fixes.dart';
 
+import '../edit.dart';
 import '../rules/declaration_order.dart';
 import 'reorder.dart';
 
 /// The edits that order the declarations of [container]. Null when a plain
 /// comment is before a declaration: it would stay.
-List<(SourceRange, String)>? orderDeclarationsEdits(
-  AstNode container,
-  String content,
-) {
+List<Edit>? orderDeclarationsEdits(AstNode container, String content) {
   final items = declarationsOf(container);
   return reorderEdits(
     items,
@@ -52,7 +49,7 @@ class OrderDeclarations extends ResolvedCorrectionProducer {
     final edits = orderDeclarationsEdits(container, unitResult.content);
     if (edits == null) return;
     await builder.addDartFileEdit(file, (builder) {
-      for (final (range, text) in edits) {
+      for (final Edit(:range, :text) in edits) {
         builder.addSimpleReplacement(range, text);
       }
     });

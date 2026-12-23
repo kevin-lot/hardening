@@ -9,11 +9,12 @@ import 'package:analyzer/source/source_range.dart';
 import 'package:analyzer_plugin/utilities/change_builder/change_builder_core.dart';
 import 'package:analyzer_plugin/utilities/fixes/fixes.dart';
 
+import '../edit.dart';
 import '../rules/sorted_arguments.dart';
 
 /// The edits that sort the named arguments of [list], with their comments.
 /// Null when a comment is at the end of a line: it would not move.
-List<(SourceRange, String)>? sortEdits(ArgumentList list, String content) {
+List<Edit>? sortEdits(ArgumentList list, String content) {
   if (!isSortable(list)) return null;
   final starts = _startsWithComments(list, content);
   if (starts == null) return null;
@@ -22,9 +23,12 @@ List<(SourceRange, String)>? sortEdits(ArgumentList list, String content) {
   return [
     for (var i = 0; i < named.length; i++)
       if (named[i] != sorted[i])
-        (
-          SourceRange(starts[named[i]]!, named[i].end - starts[named[i]]!),
-          content.substring(starts[sorted[i]]!, sorted[i].end),
+        Edit(
+          range: SourceRange(
+            starts[named[i]]!,
+            named[i].end - starts[named[i]]!,
+          ),
+          text: content.substring(starts[sorted[i]]!, sorted[i].end),
         ),
   ];
 }
@@ -91,7 +95,7 @@ class SortArguments extends ResolvedCorrectionProducer {
     final edits = sortEdits(list, unitResult.content);
     if (edits == null) return;
     await builder.addDartFileEdit(file, (builder) {
-      for (final (range, text) in edits) {
+      for (final Edit(:range, :text) in edits) {
         builder.addSimpleReplacement(range, text);
       }
     });

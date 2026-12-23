@@ -22,7 +22,7 @@ List<FormalParameter> namedParameters(FormalParameterList list) => [
 List<FormalParameter> sortedParameters(FormalParameterList list) =>
     stableSort(namedParameters(list), _key);
 
-Key _key(FormalParameter parameter) {
+List<Object> _key(FormalParameter parameter) {
   final name = parameter.name?.lexeme ?? '';
   if (parameter is SuperFormalParameter && name == 'key') return [0];
   return [if (parameter.isRequiredNamed) 1 else 2, ...nameKey(name)];

@@ -4,8 +4,8 @@ library;
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
-import 'package:analyzer/source/source_range.dart';
 
+import '../edit.dart';
 import '../fixes/drop_else.dart';
 import '../fixes/order_declarations.dart';
 import '../fixes/sort_functions.dart';
@@ -30,27 +30,24 @@ String fixFile(String source, {required String path}) {
 
 /// Applies the edits of [find] until it finds none: an `else` can hold
 /// another `if` with an `else`.
-String _applyAll(
-  String source,
-  List<(SourceRange, String)> Function(String) find,
-) {
+String _applyAll(String source, List<Edit> Function(String) find) {
   var text = source;
   while (true) {
     final edits = find(text)
-      ..sort((a, b) => a.$1.offset.compareTo(b.$1.offset));
+      ..sort((a, b) => a.range.offset.compareTo(b.range.offset));
     if (edits.isEmpty) return text;
-    for (final (range, replacement) in edits.reversed) {
+    for (final Edit(:range, text: replacement) in edits.reversed) {
       text = text.replaceRange(range.offset, range.end, replacement);
     }
   }
 }
 
 /// The edits that remove an `else`, without one inside another.
-List<(SourceRange, String)> _dropElseEdits(String text) {
+List<Edit> _dropElseEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
   final statements = _IfStatements();
   unit.accept(statements);
-  final chosen = <(SourceRange, String)>[];
+  final chosen = <Edit>[];
   var end = -1;
   for (final statement in statements.found) {
     if (statement.offset < end) continue;
@@ -74,7 +71,7 @@ T? _firstMismatch<T>(List<T> items, List<T> sorted) {
 
 /// The edits that order the declarations of the first container out of order.
 /// A move of a type would overlap the edits inside it.
-List<(SourceRange, String)> _orderDeclarationsEdits(String text) {
+List<Edit> _orderDeclarationsEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
   for (final container in containers(unit)) {
     final items = declarationsOf(container);
@@ -98,7 +95,7 @@ bool _parametersIgnored(FormalParameterList list, String text) {
 }
 
 /// The edits that sort the functions of the first container out of order.
-List<(SourceRange, String)> _sortFunctionsEdits(String text) {
+List<Edit> _sortFunctionsEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
   for (final container in containers(unit)) {
     final functions = functionsOf(container);
@@ -113,7 +110,7 @@ List<(SourceRange, String)> _sortFunctionsEdits(String text) {
 
 /// The edits that sort the named parameters of each list. A list of
 /// parameters cannot hold another list of named parameters that moves.
-List<(SourceRange, String)> _sortParametersEdits(String text) {
+List<Edit> _sortParametersEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
   final lists = _ParameterLists();
   unit.accept(lists);

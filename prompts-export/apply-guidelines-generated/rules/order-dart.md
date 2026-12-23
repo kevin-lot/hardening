@@ -145,7 +145,7 @@ const max = 3;
 
 final _names = <String, int>{};
 
-typedef Id = String;
+typedef Render = String Function(Doc doc);
 
 Doc parse(String text) => Doc(text, id: text);
 

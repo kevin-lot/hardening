@@ -66,7 +66,7 @@ String? _fixed(String source) {
   final statement = (_Ifs()..visitCompilationUnit(unit)).first!;
   final edit = dropElseEdit(statement, source);
   if (edit == null) return null;
-  return source.replaceRange(edit.$1.offset, edit.$1.end, edit.$2);
+  return source.replaceRange(edit.range.offset, edit.range.end, edit.text);
 }
 
 @reflectiveTest
