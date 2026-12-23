@@ -123,11 +123,11 @@ not permitted. A description of the file goes above the `package` line.
 ## Example
 
 ```kotlin
-typealias Id = String
+typealias Render = (Doc) -> String
 
 @JvmInline
-value class PageNumber(
-    val value: Int,
+value class DocId(
+    val value: String,
 )
 
 const val MAX = 3
@@ -182,7 +182,7 @@ fun String.slug() = lowercase()
 
 fun parse(text: String): Doc = Doc(text)
 
-internal fun load(id: Id) = parse(id)
+internal fun load(id: DocId) = parse(id.value)
 
 private fun clean(text: String) = text.trim()
 ```
