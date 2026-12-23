@@ -1,4 +1,4 @@
-/// Checks the rule prompts-export/apply-guidelines-generated/rules/record-dart.md of Hardening for
+/// Checks the rule prompts-export/apply-guidelines-generated/rules/no-tuple.md of Hardening for
 /// the positional getters.
 library;
 
@@ -16,7 +16,7 @@ import '../generated.dart';
 final _positional = RegExp(r'^\$[1-9][0-9]*$');
 
 /// No positional getter of a record: its name does not tell the value.
-// hardening-rule: record-dart
+// hardening-rule: no-tuple
 class NoPositionalRecordGetter extends AnalysisRule {
   NoPositionalRecordGetter()
     : super(

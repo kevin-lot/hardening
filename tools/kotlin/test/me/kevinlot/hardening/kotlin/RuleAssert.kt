@@ -2,6 +2,12 @@ package me.kevinlot.hardening.kotlin
 
 import org.junit.jupiter.api.Assertions.assertEquals
 
+/** A place in a code, from 1. */
+data class Position(
+    val column: Int,
+    val line: Int,
+)
+
 /** The checks of a rule on a code, in the form of the tests of ktlint. */
 class RuleAssert(
     private val code: String,
@@ -48,8 +54,8 @@ class RuleAssert(
         val findings = mutableListOf<Finding>()
         create().run(parse("Test.kt", code), findings = findings, fix = false)
         return findings.map { finding ->
-            val (line, column) = linePosition(code, finding.offset)
-            Violation(column, finding.fixable, line, finding.message)
+            val position = linePosition(code, finding.offset)
+            Violation(position.column, finding.fixable, position.line, finding.message)
         }
     }
 
@@ -68,7 +74,7 @@ fun assertThatRule(create: () -> HardeningRule): (String) -> RuleAssert = { code
 fun linePosition(
     code: String,
     offset: Int,
-): Pair<Int, Int> {
+): Position {
     val before = code.substring(0, offset)
-    return before.count { it == '\n' } + 1 to offset - before.lastIndexOf('\n')
+    return Position(column = offset - before.lastIndexOf('\n'), line = before.count { it == '\n' } + 1)
 }

@@ -11,10 +11,17 @@ use super::{
     LONG_CLOSURE,
     NESTED_MATCH,
     NONE_STAYS_NONE,
+    TUPLE,
     check_file,
     check_source,
     rust_files,
 };
+
+/// A place of order-rust.md, with a code for it, where `N` is the name.
+struct Place {
+    code: &'static str,
+    name: &'static str,
+}
 
 #[test]
 fn a_catch_all_arm_stays_last() {
@@ -85,7 +92,6 @@ fn an_alias_of_a_function_type_is_accepted() {
 fn an_alias_of_another_type_is_reported() {
     for ty in [
         "u64",
-        "(u8, u8)",
         "Vec<fn()>",
         "result::Result<T, E>",
         "Arc<Mutex<u8>>",
@@ -142,15 +148,15 @@ fn arms_that_can_overlap_keep_their_order() {
 
 /// Checks that `section` of order-rust.md gives the order of the checker. `codes` gives the code of
 /// each place, where `N` is the name.
-fn assert_section(section: &str, codes: &[(&str, &str)], wrap: fn(&str) -> String) {
+fn assert_section(section: &str, codes: &[Place], wrap: fn(&str) -> String) {
     let places = places(section);
-    let names: Vec<&str> = codes.iter().map(|&(place, _)| return place).collect();
+    let names: Vec<&str> = codes.iter().map(|place| return place.name).collect();
     assert_eq!(places, names, "{section}");
     let items: Vec<String> = codes
         .iter()
         // The names go down: only the place can give the order.
         .zip(('A'..='Z').rev())
-        .map(|(&(_, code), name)| return code.replace('N', &name.to_string()))
+        .map(|(place, name)| return place.code.replace('N', &name.to_string()))
         .collect();
     for [first, second] in items.array_windows() {
         let sorted = wrap(&format!("{first}\n{second}"));
@@ -482,39 +488,118 @@ fn the_rule_gives_the_order_of_the_checker() {
     assert_section(
         "File",
         &[
-            ("`mod`", "mod N;"),
-            ("`use`", "use a::N;"),
-            ("`type`", "type N = fn();"),
-            ("`const` and `static`", "const N: u8 = 1;"),
-            ("Types, each one followed by its `impl` blocks", "struct N;"),
-            (
-                "`impl` blocks of the types that the file does not declare",
-                "impl N {}",
-            ),
-            ("Functions", "fn N() {}"),
-            ("The `tests` module", "#[cfg(test)]\nmod tests {}"),
+            Place {
+                code: "mod N;",
+                name: "`mod`",
+            },
+            Place {
+                code: "use a::N;",
+                name: "`use`",
+            },
+            Place {
+                code: "type N = fn();",
+                name: "`type`",
+            },
+            Place {
+                code: "const N: u8 = 1;",
+                name: "`const` and `static`",
+            },
+            Place {
+                code: "struct N;",
+                name: "Types, each one followed by its `impl` blocks",
+            },
+            Place {
+                code: "impl N {}",
+                name: "`impl` blocks of the types that the file does not declare",
+            },
+            Place {
+                code: "fn N() {}",
+                name: "Functions",
+            },
+            Place {
+                code: "#[cfg(test)]\nmod tests {}",
+                name: "The `tests` module",
+            },
         ],
         in_file,
     );
     assert_section(
         "Types",
         &[
-            ("`trait`", "trait N {}"),
-            ("`enum`", "enum N {}"),
-            ("`struct`", "struct N;"),
-            ("`union`", "union N { a: u8 }"),
+            Place {
+                code: "trait N {}",
+                name: "`trait`",
+            },
+            Place {
+                code: "enum N {}",
+                name: "`enum`",
+            },
+            Place {
+                code: "struct N;",
+                name: "`struct`",
+            },
+            Place {
+                code: "union N { a: u8 }",
+                name: "`union`",
+            },
         ],
         in_file,
     );
     assert_section(
         "Body of an impl",
         &[
-            ("`type`", "type N = u8;"),
-            ("`const`", "const N: u8 = 1;"),
-            ("Functions", "fn N() {}"),
+            Place {
+                code: "type N = u8;",
+                name: "`type`",
+            },
+            Place {
+                code: "const N: u8 = 1;",
+                name: "`const`",
+            },
+            Place {
+                code: "fn N() {}",
+                name: "Functions",
+            },
         ],
         |code| return format!("impl T for S {{\n{code}\n}}"),
     );
+}
+
+#[test]
+fn tuple_types_are_reported() {
+    for source in [
+        "fn f() -> (u8, u8) {}",
+        "fn f(x: &[(u8, u8)]) {}",
+        "fn f(x: impl Fn((u8, u8))) {}",
+        "fn f() {\n    let x: Vec<(u8, u8)> = g();\n}",
+        "fn f() {\n    g::<(u8, u8)>();\n}",
+        "struct S {\n    a: Option<(u8, u8)>,\n}",
+        "trait T {\n    fn f() -> (u8, u8);\n}",
+        "impl S {\n    const A: (u8, u8) = (1, 2);\n}",
+        "impl S {\n    fn f() -> (u8,) {}\n}",
+        "impl From<(u8, u8)> for S {}",
+        "impl Iterator for S {\n    type Item = (u8, u8);\n}",
+        "impl T for S {\n    fn f() {\n        fn g(x: (u8, u8)) {}\n    }\n}",
+        "impl T for S {\n    fn f() {\n        impl S {\n            fn g(x: (u8, u8)) {}\n        }\n    }\n}",
+    ] {
+        let found = findings(source);
+        assert_eq!(found.len(), 1, "{source}");
+        assert!(found.concat().ends_with(TUPLE), "{source}");
+    }
+}
+
+#[test]
+fn tuples_without_a_written_type_are_accepted() {
+    for source in [
+        "fn f() -> Result<(), E> {}",
+        "fn f() {\n    let (a, b) = (1, 2);\n}",
+        "fn f() {\n    for (index, x) in y.iter().enumerate() {}\n}",
+        "fn f() {\n    match (a, b) {\n        (1, 2) => {}\n    }\n}",
+        "impl T for S {\n    const A: (u8, u8) = (1, 2);\n}",
+        "impl T for S {\n    fn f(x: (u8, u8)) -> (u8, u8) {}\n}",
+    ] {
+        assert_eq!(findings(source), Vec::<String>::new(), "{source}");
+    }
 }
 
 #[test]

@@ -13,10 +13,8 @@ Only what is not started. Remove an item when its work starts.
 In this order. A rule for all the languages is one general rule, not one rule for each language.
 Each one comes with its check in the tool of each language.
 
-1. No group of values without a name: `Pair` and `Triple` of Kotlin and the tuples of Rust, as the
-   records of Dart.
-2. Typed errors in Dart and Kotlin, as in Rust.
-3. No forced value: `!` of Dart and `!!` of Kotlin are forbidden, with no exception, as `unwrap` of
+1. Typed errors in Dart and Kotlin, as in Rust.
+2. No forced value: `!` of Dart and `!!` of Kotlin are forbidden, with no exception, as `unwrap` of
    Rust. The rule gives the forms that replace them: an early return on `null`, a pattern, `??`,
    `?:`.
 

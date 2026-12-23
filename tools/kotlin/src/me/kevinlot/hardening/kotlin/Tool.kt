@@ -5,6 +5,7 @@ import me.kevinlot.hardening.kotlin.rules.AliasOnlyForFunctionRule
 import me.kevinlot.hardening.kotlin.rules.DeclarationOrderRule
 import me.kevinlot.hardening.kotlin.rules.NoElse
 import me.kevinlot.hardening.kotlin.rules.NoInfixDeclarationRule
+import me.kevinlot.hardening.kotlin.rules.NoTupleRule
 import me.kevinlot.hardening.kotlin.rules.ShortCommentsRule
 import me.kevinlot.hardening.kotlin.rules.SortedArgumentsRule
 import me.kevinlot.hardening.kotlin.rules.SortedFunctionsRule
@@ -20,7 +21,7 @@ private val FIX_RULES: List<() -> HardeningRule> = listOf(::DeclarationOrderRule
 /** The rules that report: those of the fix, then those without a fix. */
 private val CHECK_RULES: List<() -> HardeningRule> = (
     FIX_RULES
-    + listOf(::AliasOnlyForFunctionRule, ::NoInfixDeclarationRule, ::ShortCommentsRule)
+    + listOf(::AliasOnlyForFunctionRule, ::NoInfixDeclarationRule, ::NoTupleRule, ::ShortCommentsRule)
 )
 
 /**

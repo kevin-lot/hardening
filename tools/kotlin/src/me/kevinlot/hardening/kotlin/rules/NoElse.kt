@@ -52,12 +52,12 @@ class NoElse : KtTreeVisitorVoid() {
         if (!fix || fixes.isEmpty()) return file.text
         var text = file.text
         // The inner statement first: its change moves the offsets of the outer one.
-        val changes = mutableListOf<Pair<Int, Int>>()
+        val changes = mutableListOf<Change>()
         for (each in fixes.sortedByDescending { it.start }) {
             val moved = each.moved(changes)
             val replacement = dropElse(text, moved)
             text = text.substring(0, moved.start) + replacement + text.substring(moved.end)
-            changes.add(each.end to replacement.length - (moved.end - moved.start))
+            changes.add(Change(end = each.end, growth = replacement.length - (moved.end - moved.start)))
         }
         return text
     }
@@ -178,6 +178,12 @@ class NoElse : KtTreeVisitorVoid() {
         return last is KtReturnExpression || last is KtContinueExpression || last is KtBreakExpression || last is KtThrowExpression
     }
 
+    /** A change inside an `if`: its end in the text before the fix, and the change of length. */
+    private data class Change(
+        val end: Int,
+        val growth: Int,
+    )
+
     /** The offsets of an `if` to fix, in the text before the fix. */
     private class Fix(
         val comments: List<String>,
@@ -187,9 +193,9 @@ class NoElse : KtTreeVisitorVoid() {
         val start: Int,
         val thenEnd: Int,
     ) {
-        /** The offsets after the changes inside the `if`: each change gives its end and the change of length. */
-        fun moved(changes: List<Pair<Int, Int>>): Fix {
-            fun at(offset: Int): Int = offset + changes.filter { it.first <= offset }.sumOf { it.second }
+        /** The offsets after the [changes] inside the `if`. */
+        fun moved(changes: List<Change>): Fix {
+            fun at(offset: Int): Int = offset + changes.filter { it.end <= offset }.sumOf { it.growth }
             return Fix(
                 comments = comments,
                 end = at(end),
