@@ -29,7 +29,7 @@ Kotlin, `.0` and `.1` on a tuple in Rust.
 A group without a written type is permitted in an expression, for example to
 read two values in one `switch`, `when` or `match`. In Kotlin, do not write
 `Pair(a, b)`, and do not give `a to b` as the value of a function or of a
-property without a type.
+property without a type, also in a branch of an `if` or a `when`.
 
 ## Examples
 
@@ -117,12 +117,13 @@ group has only one field, use the value itself: see
 - Kotlin: write a `data class`. Make it `private` when only one file uses it.
 - Rust: write a `struct` with the `derive` that the code needs. For a function of
   a library that gives a tuple, let the compiler find the type:
-  `iter.partition::<Vec<_>, _>(…)`, `collect::<Vec<_>>()`.
+  `lines.iter().partition::<Vec<&Line>, _>(…)`, `collect::<Vec<_>>()`.
 
 ## Exceptions
 
 - The signature of a function that a type of a library asks for: an `override` in
-  Kotlin, a function in the `impl` of a trait in Rust.
+  Kotlin, a function in the `impl` of a trait in Rust. In such an `impl`, the type
+  of a `const` too.
 - In Dart, an interface of a package that asks for a record. Write an `ignore`
   comment with the name of the rule: `hardening/record_only_in_extension_type` or
   `hardening/no_positional_record_getter`. A comment on the line above gives the

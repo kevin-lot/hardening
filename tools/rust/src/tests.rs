@@ -575,6 +575,7 @@ fn tuple_types_are_reported() {
         "fn f() {\n    g::<(u8, u8)>();\n}",
         "struct S {\n    a: Option<(u8, u8)>,\n}",
         "trait T {\n    fn f() -> (u8, u8);\n}",
+        "impl S {\n    const A: (u8, u8) = (1, 2);\n}",
         "impl S {\n    fn f() -> (u8,) {}\n}",
         "impl From<(u8, u8)> for S {}",
         "impl Iterator for S {\n    type Item = (u8, u8);\n}",
@@ -594,6 +595,7 @@ fn tuples_without_a_written_type_are_accepted() {
         "fn f() {\n    let (a, b) = (1, 2);\n}",
         "fn f() {\n    for (index, x) in y.iter().enumerate() {}\n}",
         "fn f() {\n    match (a, b) {\n        (1, 2) => {}\n    }\n}",
+        "impl T for S {\n    const A: (u8, u8) = (1, 2);\n}",
         "impl T for S {\n    fn f(x: (u8, u8)) -> (u8, u8) {}\n}",
     ] {
         assert_eq!(findings(source), Vec::<String>::new(), "{source}");

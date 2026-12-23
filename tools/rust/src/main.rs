@@ -120,7 +120,8 @@ struct ArmKey {
 struct Checker {
     file: String,
     findings: Vec<String>,
-    /// Whether the visit is in the `impl` of a trait: the trait chooses the types of its functions.
+    /// Whether the visit is in the `impl` of a trait: the trait chooses the types of its
+    /// constants and functions.
     in_trait_impl: bool,
     /// Whether the visit is in the condition of a `while`: rule no-if-let accepts a `while let`.
     in_while: bool,
@@ -341,6 +342,15 @@ impl Visit<'_> for Checker {
         self.visit_expr(&i.cond);
         self.in_while = outer;
         self.visit_block(&i.body);
+    }
+
+    /// Skips the type of a constant that a trait asks for (rule no-tuple).
+    fn visit_impl_item_const(&mut self, i: &syn::ImplItemConst) {
+        if self.in_trait_impl {
+            self.visit_expr(&i.expr);
+            return;
+        }
+        visit::visit_impl_item_const(self, i);
     }
 
     /// Skips the signature of a function that a trait asks for (rule no-tuple).

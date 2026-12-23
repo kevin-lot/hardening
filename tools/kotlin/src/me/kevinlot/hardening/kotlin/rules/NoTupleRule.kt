@@ -6,13 +6,19 @@ import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtBinaryExpression
+import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtDeclaration
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtIfExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
+import org.jetbrains.kotlin.psi.KtParenthesizedExpression
 import org.jetbrains.kotlin.psi.KtProperty
+import org.jetbrains.kotlin.psi.KtTryExpression
 import org.jetbrains.kotlin.psi.KtUserType
+import org.jetbrains.kotlin.psi.KtWhenExpression
 
 /**
  * Checks the rule prompts-export/apply-guidelines-generated/rules/no-tuple.md: the code does not write `Pair` or `Triple`, and does not
@@ -38,8 +44,30 @@ class NoTupleRule : HardeningRule(
             else -> null
         }
         if (name in TUPLES && !isOverridden(element)) emit(node.startOffset, "`$name`: $MESSAGE", false)
-        val value = undeclaredValue(element) as? KtBinaryExpression ?: return
-        if (value.operationReference.text == "to") emit(value.operationReference.textOffset, "`to`: $MESSAGE", false)
+        val to = givenTo(undeclaredValue(element)) ?: return
+        emit(to.textOffset, "`to`: $MESSAGE", false)
+    }
+
+    /** The first `to` that gives [value]: directly, or in a branch. */
+    private fun givenTo(value: KtExpression?): KtExpression? {
+        return when (value) {
+            is KtBinaryExpression -> givenToOfOperator(value)
+            is KtBlockExpression -> givenTo(value.statements.lastOrNull())
+            is KtDotQualifiedExpression -> (value.selectorExpression as? KtCallExpression)?.calleeExpression?.takeIf { it.text == "to" }
+            is KtIfExpression -> givenTo(value.then) ?: givenTo(value.`else`)
+            is KtParenthesizedExpression -> givenTo(value.expression)
+            is KtTryExpression -> givenTo(value.tryBlock) ?: value.catchClauses.firstNotNullOfOrNull { givenTo(it.catchBody) }
+            is KtWhenExpression -> value.entries.firstNotNullOfOrNull { givenTo(it.expression) }
+            else -> null
+        }
+    }
+
+    private fun givenToOfOperator(value: KtBinaryExpression): KtExpression? {
+        return when (value.operationReference.text) {
+            "?:" -> givenTo(value.left) ?: givenTo(value.right)
+            "to" -> value.operationReference
+            else -> null
+        }
     }
 
     /** Whether [element] is in the signature of an `override`: the overridden declaration chooses its types. */
