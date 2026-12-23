@@ -36,5 +36,5 @@ a rule with `none`: read the diff for it.
 | `rust-layout` | `mise-tasks/local/lib/rust.sh` |
 | `shell` | `mise-tasks/local/lib/shell.sh` |
 | `short-comments` | `tools/dart/lib/src/rules/short_comments.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/ShortCommentsRule.kt` |
-| `typed-errors` | `tools/dart/lib/src/rules/catch_only_exception.dart`, `tools/dart/lib/src/rules/no_ignored_result.dart`, `tools/dart/lib/src/rules/throw_only_error.dart` |
+| `typed-errors` | `tools/dart/lib/src/rules/catch_only_exception.dart`, `tools/dart/lib/src/rules/no_ignored_result.dart`, `tools/dart/lib/src/rules/throw_only_error.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/CatchOnlyExceptionRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoKotlinResultRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoThrowRule.kt` |
 | `value-objects` | none |

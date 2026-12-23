@@ -2,9 +2,12 @@ package me.kevinlot.hardening.kotlin
 
 import java.io.File
 import me.kevinlot.hardening.kotlin.rules.AliasOnlyForFunctionRule
+import me.kevinlot.hardening.kotlin.rules.CatchOnlyExceptionRule
 import me.kevinlot.hardening.kotlin.rules.DeclarationOrderRule
 import me.kevinlot.hardening.kotlin.rules.NoElse
 import me.kevinlot.hardening.kotlin.rules.NoInfixDeclarationRule
+import me.kevinlot.hardening.kotlin.rules.NoKotlinResultRule
+import me.kevinlot.hardening.kotlin.rules.NoThrowRule
 import me.kevinlot.hardening.kotlin.rules.NoTupleRule
 import me.kevinlot.hardening.kotlin.rules.ShortCommentsRule
 import me.kevinlot.hardening.kotlin.rules.SortedArgumentsRule
@@ -15,14 +18,47 @@ import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 /** The most runs of the fix: a run can make the fix of another rule possible. */
 private const val MAX_RUNS = 5
 
+/** The source set of a file of Gradle: `main`, `test`, `androidTest`. */
+private val SOURCE_SET = Regex("(?:^|/)src/([A-Za-z0-9]+)/(?:java|kotlin)/")
+
+/** The folder of the tests of a project without source sets. */
+private val TEST_FOLDER = Regex("(^|/)test/")
+
+/** The name of a source set of tests or of their helpers: `test`, `testDebug`, `testFixtures`, `androidTest`, `androidTestDebug`. */
+private val TEST_SET = Regex("test([A-Z].*)?|.*Test([A-Z].*)?")
+
 /** The rules that change the code, in this order. */
 private val FIX_RULES: List<() -> HardeningRule> = listOf(::DeclarationOrderRule, ::SortedFunctionsRule, ::SortedArgumentsRule)
 
 /** The rules that report: those of the fix, then those without a fix. */
 private val CHECK_RULES: List<() -> HardeningRule> = (
     FIX_RULES
-    + listOf(::AliasOnlyForFunctionRule, ::NoInfixDeclarationRule, ::NoTupleRule, ::ShortCommentsRule)
+    + listOf(
+        ::AliasOnlyForFunctionRule,
+        ::CatchOnlyExceptionRule,
+        ::NoInfixDeclarationRule,
+        ::NoKotlinResultRule,
+        ::NoThrowRule,
+        ::NoTupleRule,
+        ::ShortCommentsRule,
+    )
 )
+
+/** Why the fix of a file cannot give a text. */
+sealed interface FixFailure : Failure {
+    data class NeverStable(
+        val runs: Int,
+    ) : FixFailure {
+        override val message = "the fix still changes the file after $runs runs: two rules undo each other"
+    }
+
+    data class Parse(
+        val description: String,
+        val position: String,
+    ) : FixFailure {
+        override val message = "the code does not parse at $position: $description"
+    }
+}
 
 /**
  * The exit code of the tool. The fix fails on no finding: it gives what it cannot fix, and the caller commits what it fixed. The check
@@ -36,14 +72,17 @@ fun exitCode(
     return 1
 }
 
-/** The findings of all the rules on [code]. */
+/** The findings of all the rules on [code], the text of the file at [path]. */
 fun findings(
-    name: String,
+    path: String,
     code: String,
 ): List<Finding> {
-    val file = parse(name, code)
+    val file = parse(File(path).name, code)
     val findings = mutableListOf<Finding>()
-    for (rule in CHECK_RULES) rule().run(file, findings = findings, fix = false)
+    CHECK_RULES
+        .map { it() }
+        .filter { it.readsTests || !isTest(path) }
+        .forEach { it.run(file, findings = findings, fix = false) }
     val noElse = NoElse()
     noElse.run(file, fix = false)
     return findings + noElse.findings
@@ -53,14 +92,19 @@ fun findings(
 fun fix(
     name: String,
     code: String,
-): String {
+): Outcome<String, FixFailure> {
     var current = code
-    repeat(MAX_RUNS) {
-        val next = layout(rules(name, current))
-        if (next == current) return current
+    repeat(
+        MAX_RUNS,
+    ) {
+        val next = when (val ruled = rules(name, current)) {
+            is Outcome.Err -> return ruled
+            is Outcome.Ok -> layout(ruled.value)
+        }
+        if (next == current) return Outcome.Ok(current)
         current = next
     }
-    error("the fix still changes the file after $MAX_RUNS runs: two rules undo each other")
+    return Outcome.Err(FixFailure.NeverStable(MAX_RUNS))
 }
 
 /**
@@ -78,24 +122,37 @@ fun run(
         // The parser refuses the line ends of Windows.
         val code = source.replace("\r\n", "\n")
         if (isGenerated(content = code, path = path)) continue
-        val fixed = runCatching { fix(file.name, code) }
-            .getOrElse {
+        val fixed = when (val outcome = fix(file.name, code)) {
+            is Outcome.Err -> {
                 problems++
-                println("$path: the fix failed: ${it.message}")
+                println("$path: the fix failed: ${outcome.failure.message}")
                 continue
             }
+            is Outcome.Ok -> outcome.value
+        }
         if (fixed != source && write) file.writeText(fixed)
         if (fixed != source && !write) {
             problems++
             println("$path: not in the layout of Hardening: run local:fix-repos in Hardening")
         }
         val text = if (write) fixed else code
-        for (finding in findings(file.name, text).filter { !write || !it.fixable }) {
+        for (finding in findings(path, text).filter { !write || !it.fixable }) {
             problems++
             println("$path:${position(text, finding.offset)}: ${finding.message} [${finding.rule}]")
         }
     }
     return problems
+}
+
+/** Whether the file at [path] is a test or a helper of the tests. */
+private fun isTest(path: String): Boolean {
+    val unixPath = path.replace('\\', '/')
+    val sourceSet = SOURCE_SET
+        .find(unixPath)
+        ?.groupValues
+        ?.get(1)
+        ?: return TEST_FOLDER.containsMatchIn(unixPath)
+    return TEST_SET.matches(sourceSet)
 }
 
 /** The line and the column of [offset], from 1. */
@@ -111,12 +168,13 @@ private fun position(
 private fun rules(
     name: String,
     code: String,
-): String {
+): Outcome<String, FixFailure> {
     val file = parse(name, code)
     // The parser gives a tree for broken code too: a fix of this tree could damage the file.
-    PsiTreeUtil
-        .findChildOfType(file, PsiErrorElement::class.java)
-        ?.let { error("the code does not parse at ${position(code, it.textRange.startOffset)}: ${it.errorDescription}") }
+    val broken = PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)
+    if (broken != null) {
+        return Outcome.Err(FixFailure.Parse(description = broken.errorDescription, position = position(code, broken.textRange.startOffset)))
+    }
     for (rule in FIX_RULES) rule().run(file, fix = true, findings = mutableListOf())
-    return NoElse().run(parse(name, file.text), fix = true)
+    return Outcome.Ok(NoElse().run(parse(name, file.text), fix = true))
 }
