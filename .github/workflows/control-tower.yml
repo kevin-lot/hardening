@@ -44,7 +44,8 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           MISE_TASK_RUN_AUTO_INSTALL: "false"
-        if: github.event.schedule != '17 4 * * 0,3,5'
+        # Also after a failed start of apply-guidelines: the next Monday is a week away.
+        if: ${{ !cancelled() && github.event.schedule != '17 4 * * 0,3,5' }}
         name: Start update-dependencies
         run: mise run local:start-agents --workflow update-dependencies
     timeout-minutes: 10
