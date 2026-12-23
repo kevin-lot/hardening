@@ -2,18 +2,6 @@ package me.kevinlot.hardening.kotlin
 
 import org.junit.jupiter.api.Assertions.assertEquals
 
-/** The function that gives the checks of the rule that [create] makes, for a code. */
-fun assertThatRule(create: () -> HardeningRule): (String) -> RuleAssert = { code -> RuleAssert(code, create) }
-
-/** The line and the column of [offset] in [code], from 1. */
-fun linePosition(
-    code: String,
-    offset: Int,
-): Pair<Int, Int> {
-    val before = code.substring(0, offset)
-    return before.count { it == '\n' } + 1 to offset - before.lastIndexOf('\n')
-}
-
 /** The checks of a rule on a code, in the form of the tests of ktlint. */
 class RuleAssert(
     private val code: String,
@@ -71,4 +59,16 @@ class RuleAssert(
         val line: Int,
         val message: String,
     )
+}
+
+/** The function that gives the checks of the rule that [create] makes, for a code. */
+fun assertThatRule(create: () -> HardeningRule): (String) -> RuleAssert = { code -> RuleAssert(code, create) }
+
+/** The line and the column of [offset] in [code], from 1. */
+fun linePosition(
+    code: String,
+    offset: Int,
+): Pair<Int, Int> {
+    val before = code.substring(0, offset)
+    return before.count { it == '\n' } + 1 to offset - before.lastIndexOf('\n')
 }

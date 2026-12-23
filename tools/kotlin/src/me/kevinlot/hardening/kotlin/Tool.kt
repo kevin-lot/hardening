@@ -1,6 +1,7 @@
 package me.kevinlot.hardening.kotlin
 
 import java.io.File
+import me.kevinlot.hardening.kotlin.rules.AliasOnlyForFunctionRule
 import me.kevinlot.hardening.kotlin.rules.DeclarationOrderRule
 import me.kevinlot.hardening.kotlin.rules.NoElse
 import me.kevinlot.hardening.kotlin.rules.NoInfixDeclarationRule
@@ -17,7 +18,10 @@ private const val MAX_RUNS = 5
 private val FIX_RULES: List<() -> HardeningRule> = listOf(::DeclarationOrderRule, ::SortedFunctionsRule, ::SortedArgumentsRule)
 
 /** The rules that report: those of the fix, then those without a fix. */
-private val CHECK_RULES: List<() -> HardeningRule> = FIX_RULES + listOf(::NoInfixDeclarationRule, ::ShortCommentsRule)
+private val CHECK_RULES: List<() -> HardeningRule> = (
+    FIX_RULES
+    + listOf(::AliasOnlyForFunctionRule, ::NoInfixDeclarationRule, ::ShortCommentsRule)
+)
 
 /**
  * The exit code of the tool. The fix fails on no finding: it gives what it cannot fix, and the caller commits what it fixed. The check

@@ -19,8 +19,62 @@ const classOrder = 'constructors, fields, getters and setters, methods';
 
 /// The order of a file, for the messages.
 const fileOrder =
-    'variables, typedefs, functions, types with their extensions, '
-    'other extensions';
+    'typedefs, extension types, variables, types with their extensions, '
+    'other extensions, functions';
+
+/// The order of the declarations of a file and of a class: rules/order-dart.md.
+// hardening-rule: order-dart
+class DeclarationOrder extends AnalysisRule {
+  DeclarationOrder()
+    : super(
+        description:
+            'The declarations of a file and of a class are in the order of '
+            'rules/order-dart.md of Hardening.',
+        name: 'declaration_order',
+      );
+
+  static const code = LintCode(
+    'declaration_order',
+    "The declaration '{0}' is not in its place: {1}.",
+    correctionMessage: 'Try ordering the declarations.',
+  );
+
+  @override
+  LintCode get diagnosticCode => code;
+
+  @override
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
+    registry.addCompilationUnit(this, _Visitor(this, context));
+  }
+}
+
+class _Visitor extends SimpleAstVisitor<void> {
+  _Visitor(this.rule, this.context);
+
+  final RuleContext context;
+  final AnalysisRule rule;
+
+  @override
+  void visitCompilationUnit(CompilationUnit node) {
+    final unit = context.currentUnit;
+    if (unit == null) return;
+    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    for (final container in containers(node)) {
+      final items = declarationsOf(container);
+      final ordered = orderedDeclarations(container);
+      for (var i = 0; i < items.length; i++) {
+        if (items[i] == ordered[i]) continue;
+        final order = container is CompilationUnit ? fileOrder : classOrder;
+        final token = declarationName(items[i]);
+        rule.reportAtToken(token, arguments: [token.lexeme, order]);
+        break;
+      }
+    }
+  }
+}
 
 /// The group of [item] in [container]: the first parts of its key, before
 /// the name. The fixes keep short items of one group together.
@@ -94,18 +148,18 @@ List<Object> _fieldKey(FieldDeclaration field) {
 List<Object> _fileKey(Declaration item, Map<String, Declaration> types) {
   final name = _plainName(item);
   if (item is TopLevelVariableDeclaration) {
-    return [0, if (item.variables.isConst) 0 else 1, ...nameKey(name)];
+    return [2, if (item.variables.isConst) 0 else 1, ...nameKey(name)];
   }
   if (item is FunctionTypeAlias || item is GenericTypeAlias) {
-    return [1, ...nameKey(name)];
+    return [0, ...nameKey(name)];
   }
-  if (item is FunctionDeclaration) return [2];
+  if (item is FunctionDeclaration) return [5];
   if (item is ExtensionDeclaration) {
     final owner = types[_typeOf(item).replaceFirst(RegExp(r'\?$'), '')];
     if (owner == null) return [4, ..._extensionKey(item)];
-    return [3, ..._typeKey(owner), 1, ..._extensionKey(item)];
+    return [_typePlace(owner), ..._typeKey(owner), 1, ..._extensionKey(item)];
   }
-  return [3, ..._typeKey(item), 0];
+  return [_typePlace(item), ..._typeKey(item), 0];
 }
 
 bool _isType(Declaration item) =>
@@ -125,7 +179,6 @@ int _kindRank(Declaration type) => switch (type) {
   MixinDeclaration() => 5,
   EnumDeclaration() => 6,
   ClassDeclaration(finalKeyword: _?) => 7,
-  ExtensionTypeDeclaration() => 9,
   _ => 8,
 };
 
@@ -163,56 +216,6 @@ List<Object> _typeKey(Declaration type) {
 String _typeOf(ExtensionDeclaration extension) =>
     extension.onClause?.extendedType.toSource() ?? '';
 
-/// The order of the declarations of a file and of a class: rules/order-dart.md.
-// hardening-rule: order-dart
-class DeclarationOrder extends AnalysisRule {
-  DeclarationOrder()
-    : super(
-        description:
-            'The declarations of a file and of a class are in the order of '
-            'rules/order-dart.md of Hardening.',
-        name: 'declaration_order',
-      );
-
-  static const code = LintCode(
-    'declaration_order',
-    "The declaration '{0}' is not in its place: {1}.",
-    correctionMessage: 'Try ordering the declarations.',
-  );
-
-  @override
-  LintCode get diagnosticCode => code;
-
-  @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
-    registry.addCompilationUnit(this, _Visitor(this, context));
-  }
-}
-
-class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
-
-  final RuleContext context;
-  final AnalysisRule rule;
-
-  @override
-  void visitCompilationUnit(CompilationUnit node) {
-    final unit = context.currentUnit;
-    if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
-    for (final container in containers(node)) {
-      final items = declarationsOf(container);
-      final ordered = orderedDeclarations(container);
-      for (var i = 0; i < items.length; i++) {
-        if (items[i] == ordered[i]) continue;
-        final order = container is CompilationUnit ? fileOrder : classOrder;
-        final token = declarationName(items[i]);
-        rule.reportAtToken(token, arguments: [token.lexeme, order]);
-        break;
-      }
-    }
-  }
-}
+/// The place of [type] in a file: an extension type names a value, as a typedef
+/// names a function, so it is next to the typedefs.
+int _typePlace(Declaration type) => type is ExtensionTypeDeclaration ? 1 : 3;

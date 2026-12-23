@@ -9,61 +9,6 @@ import 'package:hardening/src/rules/sorted_functions.dart';
 import 'package:test/test.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
-void main() {
-  defineReflectiveSuite(() {
-    defineReflectiveTests(SortedFunctionsTest);
-  });
-
-  group('the fix', () {
-    test('keeps a file with a comment before a function as it is', () {
-      expect(_fixed('// Why b.\nvoid b() {}\n\nvoid a() {}\n'), isNull);
-    });
-
-    test('moves the doc and the annotations with a method', () {
-      expect(
-        _fixed(
-          'class C {\n  /// Bee.\n  @deprecated\n  void b() {}\n\n'
-          '  void a() {}\n}\n',
-          inClass: true,
-        ),
-        'class C {\n  void a() {}\n\n'
-        '  /// Bee.\n  @deprecated\n  void b() {}\n}\n',
-      );
-    });
-
-    test('puts the static methods first', () {
-      expect(
-        _fixed(
-          'class C {\n  void a() {}\n\n  static void b() {}\n}\n',
-          inClass: true,
-        ),
-        'class C {\n  static void b() {}\n\n  void a() {}\n}\n',
-      );
-    });
-
-    test('sorts the functions of a file', () {
-      expect(
-        _fixed('void c() {}\n\nvoid _b() {}\n\nvoid a() {}\n'),
-        'void a() {}\n\nvoid c() {}\n\nvoid _b() {}\n',
-      );
-    });
-  });
-}
-
-/// [source] after the fix on the file, or on its first class.
-String? _fixed(String source, {bool inClass = false}) {
-  final unit = parseString(content: source).unit;
-  final container = inClass ? containers(unit)[1] : unit;
-  final edits = sortFunctionsEdits(container, source);
-  if (edits == null) return null;
-  var text = source;
-  // From the end: the offsets before stay right.
-  for (final Edit(:range, text: replacement) in edits.reversed) {
-    text = text.replaceRange(range.offset, range.end, replacement);
-  }
-  return text;
-}
-
 @reflectiveTest
 class SortedFunctionsTest extends AnalysisRuleTest {
   @override
@@ -213,4 +158,59 @@ void a() {}
       [lint(5, 1)],
     );
   }
+}
+
+void main() {
+  defineReflectiveSuite(() {
+    defineReflectiveTests(SortedFunctionsTest);
+  });
+
+  group('the fix', () {
+    test('keeps a file with a comment before a function as it is', () {
+      expect(_fixed('// Why b.\nvoid b() {}\n\nvoid a() {}\n'), isNull);
+    });
+
+    test('moves the doc and the annotations with a method', () {
+      expect(
+        _fixed(
+          'class C {\n  /// Bee.\n  @deprecated\n  void b() {}\n\n'
+          '  void a() {}\n}\n',
+          inClass: true,
+        ),
+        'class C {\n  void a() {}\n\n'
+        '  /// Bee.\n  @deprecated\n  void b() {}\n}\n',
+      );
+    });
+
+    test('puts the static methods first', () {
+      expect(
+        _fixed(
+          'class C {\n  void a() {}\n\n  static void b() {}\n}\n',
+          inClass: true,
+        ),
+        'class C {\n  static void b() {}\n\n  void a() {}\n}\n',
+      );
+    });
+
+    test('sorts the functions of a file', () {
+      expect(
+        _fixed('void c() {}\n\nvoid _b() {}\n\nvoid a() {}\n'),
+        'void a() {}\n\nvoid c() {}\n\nvoid _b() {}\n',
+      );
+    });
+  });
+}
+
+/// [source] after the fix on the file, or on its first class.
+String? _fixed(String source, {bool inClass = false}) {
+  final unit = parseString(content: source).unit;
+  final container = inClass ? containers(unit)[1] : unit;
+  final edits = sortFunctionsEdits(container, source);
+  if (edits == null) return null;
+  var text = source;
+  // From the end: the offsets before stay right.
+  for (final Edit(:range, text: replacement) in edits.reversed) {
+    text = text.replaceRange(range.offset, range.end, replacement);
+  }
+  return text;
 }

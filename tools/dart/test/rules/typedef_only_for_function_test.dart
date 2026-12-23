@@ -5,12 +5,6 @@ import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
 import 'package:hardening/src/rules/typedef_only_for_function.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
-void main() {
-  defineReflectiveSuite(() {
-    defineReflectiveTests(TypedefOnlyForFunctionTest);
-  });
-}
-
 @reflectiveTest
 class TypedefOnlyForFunctionTest extends AnalysisRuleTest {
   @override
@@ -92,4 +86,10 @@ typedef Cover = ({Uri url, int revision});
       [lint(8, 5)],
     );
   }
+}
+
+void main() {
+  defineReflectiveSuite(() {
+    defineReflectiveTests(TypedefOnlyForFunctionTest);
+  });
 }

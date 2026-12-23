@@ -11,6 +11,7 @@ a rule with `none`: read the diff for it.
 
 | Rule | Code |
 |---|---|
+| `aliases` | `tools/dart/lib/src/rules/typedef_only_for_function.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/AliasOnlyForFunctionRule.kt`, `tools/rust/src/main.rs` |
 | `dependency-audit` | `mise-tasks-export/generated/hardening/audit` |
 | `github-actions-ci` | `mise-tasks/local/lib/github-actions.sh` |
 | `github-actions-order` | `mise-tasks/local/lib/github-actions.sh` |
@@ -36,5 +37,4 @@ a rule with `none`: read the diff for it.
 | `shell` | `mise-tasks/local/lib/shell.sh` |
 | `short-comments` | `tools/dart/lib/src/rules/short_comments.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/ShortCommentsRule.kt` |
 | `typed-errors` | none |
-| `typedef-dart` | `tools/dart/lib/src/rules/typedef_only_for_function.dart` |
-| `value-objects-dart` | none |
+| `value-objects` | none |

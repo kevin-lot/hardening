@@ -15,6 +15,35 @@ import '../rules/no_else.dart';
 /// The indent of one level: the one of `dart format`.
 const _indent = '  ';
 
+/// Removes the `else`: its statements follow the `if`, one level out.
+class DropElse extends ResolvedCorrectionProducer {
+  DropElse({required super.context});
+
+  static const _kind = FixKind(
+    'hardening.fix.dropElse',
+    DartFixKindPriority.standard,
+    "Remove the 'else'",
+  );
+
+  @override
+  CorrectionApplicability get applicability =>
+      CorrectionApplicability.singleLocation;
+
+  @override
+  FixKind get fixKind => _kind;
+
+  @override
+  Future<void> compute(ChangeBuilder builder) async {
+    final statement = node.thisOrAncestorOfType<IfStatement>();
+    if (statement == null) return;
+    final edit = dropElseEdit(statement, unitResult.content);
+    if (edit == null) return;
+    await builder.addDartFileEdit(file, (builder) {
+      builder.addSimpleReplacement(edit.range, edit.text);
+    });
+  }
+}
+
 /// The replacement that removes the `else` of [statement]. Null when the
 /// `if` branch does not leave, or when a comment is next to the `else`.
 Edit? dropElseEdit(IfStatement statement, String content) {
@@ -59,33 +88,4 @@ Edit? dropElseEdit(IfStatement statement, String content) {
         '\n${line.startsWith(_indent) ? line.substring(_indent.length) : line}',
   ];
   return Edit(range: range, text: moved.join());
-}
-
-/// Removes the `else`: its statements follow the `if`, one level out.
-class DropElse extends ResolvedCorrectionProducer {
-  DropElse({required super.context});
-
-  static const _kind = FixKind(
-    'hardening.fix.dropElse',
-    DartFixKindPriority.standard,
-    "Remove the 'else'",
-  );
-
-  @override
-  CorrectionApplicability get applicability =>
-      CorrectionApplicability.singleLocation;
-
-  @override
-  FixKind get fixKind => _kind;
-
-  @override
-  Future<void> compute(ChangeBuilder builder) async {
-    final statement = node.thisOrAncestorOfType<IfStatement>();
-    if (statement == null) return;
-    final edit = dropElseEdit(statement, unitResult.content);
-    if (edit == null) return;
-    await builder.addDartFileEdit(file, (builder) {
-      builder.addSimpleReplacement(edit.range, edit.text);
-    });
-  }
 }
