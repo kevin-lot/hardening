@@ -1,4 +1,4 @@
-/// Checks the rule prompts-export/apply-guidelines-generated/rules/record-dart.md of Hardening.
+/// Checks the rule prompts-export/apply-guidelines-generated/rules/no-tuple.md of Hardening.
 library;
 
 import 'package:analyzer/analysis_rule/analysis_rule.dart';
@@ -11,7 +11,7 @@ import 'package:analyzer/error/error.dart';
 import '../generated.dart';
 
 /// A record type is written only as the representation of an extension type.
-// hardening-rule: record-dart
+// hardening-rule: no-tuple
 class RecordOnlyInExtensionType extends AnalysisRule {
   RecordOnlyInExtensionType()
     : super(

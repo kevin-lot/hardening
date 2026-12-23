@@ -1,13 +1,14 @@
 //! Checks the order of the Rust code
-//! (prompts-export/apply-guidelines-generated/rules/order-rust.md), and the rules named-exit,
-//! no-else, no-if-let, no-nested-match and option-chain of the same folder. It reports, and never
-//! changes the code.
+//! (prompts-export/apply-guidelines-generated/rules/order-rust.md), and the rules aliases, named-exit,
+//! no-else, no-if-let, no-nested-match, no-tuple and option-chain of the same folder. It reports, and
+//! never changes the code.
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
 
 // hardening-rule: named-exit
 // hardening-rule: no-else
 // hardening-rule: no-if-let
 // hardening-rule: no-nested-match
+// hardening-rule: no-tuple
 // hardening-rule: option-chain
 // hardening-rule: order-rust
 
@@ -73,6 +74,9 @@ const NESTED_MATCH: &str = "`match` in the arm of a `match`: write a function";
 /// The message of rule option-chain for a `match`.
 const NONE_STAYS_NONE: &str = "`None => None`: write `and_then`, or a function with `.or_none()?`";
 
+/// The message of rule no-tuple.
+const TUPLE: &str = "tuple type: write a `struct` with a name for each field";
+
 /// The message of rule named-exit.
 const UNNAMED_EXIT: &str = "`?`: write `.or_error()?` or `.or_none()?`";
 
@@ -116,6 +120,8 @@ struct ArmKey {
 struct Checker {
     file: String,
     findings: Vec<String>,
+    /// Whether the visit is in the `impl` of a trait: the trait chooses the types of its functions.
+    in_trait_impl: bool,
     /// Whether the visit is in the condition of a `while`: rule no-if-let accepts a `while let`.
     in_while: bool,
     /// The lines of the comments `// order-check: keep`.
@@ -129,15 +135,18 @@ impl Checker {
             None => return,
             Some(keys) => keys,
         };
-        let [(first, _), (second, at)] = match keys
+        let [first, second] = match keys
             .array_windows()
-            .find(|[(first, _), (second, _)]| return first > second)
+            .find(|[first, second]| return first.key > second.key)
         {
             None => return,
             Some(pair) => pair,
         };
-        let message = format!("match arm `{}` comes before `{}`", second.text, first.text);
-        self.report(*at, &message);
+        let message = format!(
+            "match arm `{}` comes before `{}`",
+            second.key.text, first.key.text
+        );
+        self.report(second.line, &message);
     }
 
     /// Reports each `else` in the tokens of one level of a macro. The `else` of an `if` comes after a
@@ -192,22 +201,22 @@ impl Checker {
         let names: Vec<_> = fields
             .iter()
             .filter_map(|field| return field.ident.as_ref())
-            .map(|ident| return (ident.to_string(), line(ident.span())))
+            .map(Name::of)
             .collect();
         self.check_names(&names, "field");
     }
 
     /// Reports names that are not in alphabetical order.
-    fn check_names(&mut self, names: &[(String, usize)], what: &str) {
-        let [(first, _), (second, at)] = match names
+    fn check_names(&mut self, names: &[Name], what: &str) {
+        let [first, second] = match names
             .array_windows()
-            .find(|[(first, _), (second, _)]| return first > second)
+            .find(|[first, second]| return first.text > second.text)
         {
             None => return,
             Some(pair) => pair,
         };
-        let message = format!("{what} `{second}` comes before `{first}`");
-        self.report(*at, &message);
+        let message = format!("{what} `{}` comes before `{}`", second.text, first.text);
+        self.report(second.line, &message);
     }
 
     /// Reports each `else`, each `if let` and each `?` without its name in the tokens of a macro:
@@ -334,6 +343,15 @@ impl Visit<'_> for Checker {
         self.visit_block(&i.body);
     }
 
+    /// Skips the signature of a function that a trait asks for (rule no-tuple).
+    fn visit_impl_item_fn(&mut self, i: &syn::ImplItemFn) {
+        if self.in_trait_impl {
+            self.visit_block(&i.block);
+            return;
+        }
+        visit::visit_impl_item_fn(self, i);
+    }
+
     fn visit_item_enum(&mut self, i: &syn::ItemEnum) {
         if !keeps_order(&i.attrs) && !self.is_kept(line(i.span()), line(i.ident.span())) {
             // A value `A = 1` gives the number of a variant: the variants keep their order.
@@ -344,7 +362,7 @@ impl Visit<'_> for Checker {
                 let names: Vec<_> = i
                     .variants
                     .iter()
-                    .map(|variant| return (variant.ident.to_string(), line(variant.ident.span())))
+                    .map(|variant| return Name::of(&variant.ident))
                     .collect();
                 self.check_names(&names, "variant");
             }
@@ -358,7 +376,9 @@ impl Visit<'_> for Checker {
     fn visit_item_impl(&mut self, i: &syn::ItemImpl) {
         let entries: Vec<_> = i.items.iter().filter_map(Entry::of_impl_item).collect();
         self.check_entries(&entries);
+        let outer = mem::replace(&mut self.in_trait_impl, i.trait_.is_some());
         visit::visit_item_impl(self, i);
+        self.in_trait_impl = outer;
     }
 
     fn visit_item_mod(&mut self, i: &syn::ItemMod) {
@@ -412,6 +432,14 @@ impl Visit<'_> for Checker {
             .collect();
         self.check_names(&names, "field");
         visit::visit_pat_struct(self, i);
+    }
+
+    /// Reports a tuple type (rule no-tuple). The unit type `()` is not a group of values.
+    fn visit_type_tuple(&mut self, i: &syn::TypeTuple) {
+        if !i.elems.is_empty() {
+            self.report(line(i.span()), TUPLE);
+        }
+        visit::visit_type_tuple(self, i);
     }
 }
 
@@ -526,6 +554,27 @@ struct FolderError {
     source: io::Error,
 }
 
+/// An arm of a match, with its sort key.
+struct KeyedArm {
+    key: ArmKey,
+    line: usize,
+}
+
+/// A name in the code, and its line.
+struct Name {
+    line: usize,
+    text: String,
+}
+
+impl Name {
+    fn of(ident: &syn::Ident) -> Self {
+        return Self {
+            line: line(ident.span()),
+            text: ident.to_string(),
+        };
+    }
+}
+
 fn arm_key(head: &str) -> ArmKey {
     // The value of `10_u8`, `1_000` and `0x10` too.
     let number =
@@ -550,7 +599,7 @@ fn arm_key(head: &str) -> ArmKey {
 
 /// The sort keys of the arms of a match, or none when the arms can overlap: a guard, a binding
 /// with `@`, a tuple, a slice, a range or a reference. A last catch-all arm is not sorted.
-fn arm_keys(arms: &[Arm]) -> Option<Vec<(ArmKey, usize)>> {
+fn arm_keys(arms: &[Arm]) -> Option<Vec<KeyedArm>> {
     let mut arms: Vec<_> = arms.iter().collect();
     if arms.last().is_some_and(|arm| return is_catch_all(&arm.pat)) {
         arms.pop();
@@ -566,7 +615,10 @@ fn arm_keys(arms: &[Arm]) -> Option<Vec<(ArmKey, usize)>> {
         if !heads.into_iter().all(|head| return seen.insert(head)) {
             return None;
         }
-        keys.push((key, line(arm.pat.span())));
+        keys.push(KeyedArm {
+            key,
+            line: line(arm.pat.span()),
+        });
     }
     return Some(keys);
 }
@@ -584,6 +636,7 @@ fn check_source(file: &str, source: &str) -> Vec<String> {
     let mut checker = Checker {
         file: file.to_owned(),
         findings: Vec::new(),
+        in_trait_impl: false,
         in_while: false,
         kept: kept_lines(source),
     };
@@ -641,7 +694,7 @@ fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
         .filter(|entry| return entry.group == Group::Type)
         .map(|entry| return entry.name.as_str())
         .collect();
-    let (attached, mut main): (Vec<&Entry>, Vec<&Entry>) = entries.iter().partition(|entry| {
+    let (attached, mut main) = entries.iter().partition::<Vec<&Entry>, _>(|entry| {
         return entry
             .impl_of
             .as_deref()
@@ -804,15 +857,15 @@ fn main() -> ExitCode {
     }
     print_error(&format!(
         "{} finding(s): see prompts-export/apply-guidelines-generated/rules/aliases.md, \
-         order-rust.md, named-exit.md, no-else.md, no-if-let.md, no-nested-match.md and option-chain.md",
+         order-rust.md, named-exit.md, no-else.md, no-if-let.md, no-nested-match.md, no-tuple.md and option-chain.md",
         findings.len()
     ));
     return ExitCode::FAILURE;
 }
 
-fn member_name(member: &syn::Member) -> Option<(String, usize)> {
+fn member_name(member: &syn::Member) -> Option<Name> {
     match member {
-        syn::Member::Named(ident) => return Some((ident.to_string(), line(ident.span()))),
+        syn::Member::Named(ident) => return Some(Name::of(ident)),
         syn::Member::Unnamed(_) => return None,
     }
 }

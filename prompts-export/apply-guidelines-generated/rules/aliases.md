@@ -55,8 +55,8 @@ short name helps, and hides nothing.
 
 - An identifier, or a value with a constraint: write a value object. See
   [value-objects.md](value-objects.md).
-- A group of values: write a type with named fields. In Dart, see
-  [record-dart.md](record-dart.md).
+- A group of values: write a type with named fields. See
+  [no-tuple.md](no-tuple.md).
 - A collection with a meaning of its own: write a type that holds it.
 - Another type: write the type itself in place of the name. In Rust, write
   `Result<T, DriveError>`, not an alias of `Result`.

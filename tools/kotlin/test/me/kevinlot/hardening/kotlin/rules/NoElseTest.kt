@@ -1,6 +1,7 @@
 package me.kevinlot.hardening.kotlin.rules
 
 import me.kevinlot.hardening.kotlin.Finding
+import me.kevinlot.hardening.kotlin.Position
 import me.kevinlot.hardening.kotlin.linePosition
 import me.kevinlot.hardening.kotlin.parse
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -49,7 +50,7 @@ class NoElseTest {
         val code = "fun f(a: Boolean) {\n    if (a) print(1) else print(2)\n}\n"
         val findings = lint(code)
         assertEquals(listOf("$message (the `if` branch does not leave: restructure it)"), findings.map { it.message })
-        assertEquals(2 to 21, linePosition(code, findings.single().offset))
+        assertEquals(Position(column = 21, line = 2), linePosition(code, findings.single().offset))
         assertNull(fixed(code))
     }
 
@@ -62,7 +63,7 @@ class NoElseTest {
         val formatted = "fun f(a: Boolean) {\n    if (a) {\n        print(1)\n        return\n    }\n    print(2)\n    print(3)\n}\n"
         val findings = lint(code)
         assertEquals(listOf(message), findings.map { it.message })
-        assertEquals(5 to 7, linePosition(code, findings.single().offset))
+        assertEquals(Position(column = 7, line = 5), linePosition(code, findings.single().offset))
         assertEquals(formatted, fixed(code))
     }
 
