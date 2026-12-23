@@ -55,7 +55,7 @@ languages = ["dart"]
 | `path` | The checkout of the project on this computer. Hardening has no `path`: it is the checkout that runs the task, so a worktree syncs itself. |
 | `languages` | The languages to check. Without this key, Hardening finds them. |
 | `check` | `false` keeps the project out of `local:check-repos`. |
-| `agents` | `true` lets the agents of the control tower open pull requests in the project, each week. |
+| `agents` | `true` lets the agents of the control tower open pull requests in the project. |
 
 - `repo.toml` is configuration, not a doc: it names the projects. They are public.
 - The tasks read the two files with yq, which reads TOML.
@@ -88,7 +88,7 @@ All the tasks of Hardening are in `mise-tasks/local/`, and their libraries in
 | `local:choose-agent-branch` | It chooses the branch where an agent works: the one of its open pull request, or a new one from `main`. |
 | `local:fix-repos` | It runs `local:hardening:fix-code` on the projects of `--repo`, then makes a commit. |
 | `local:install-system-packages` | It installs with `apt-get` the packages of the key `system-packages` of a project, before its agents. |
-| `local:start-agents` | It starts the agents on GitHub, on the projects with `agents = true`, or on the projects of `--repo`. |
+| `local:start-agents` | It starts the agents on GitHub, on the projects with `agents = true`, or on the projects of `--repo`. `--workflow` keeps only one agent. |
 | `local:sync-repos` | It writes the copies of Hardening in each project, or in the projects of `--repo`. |
 | `local:hardening:check-code`, `local:hardening:fix-code` | The check and the fix of a project: the copies, the repository, then the task of each language. |
 | `local:hardening:<language>:check-code`, `local:hardening:<language>:fix-code` | The check and the fix of one language, its format too: `cargo fmt`, `dart format`, and the Kotlin tool (decision 0008). |
@@ -181,14 +181,17 @@ Two folders of Hardening hold only what the sync copies into the projects. A pro
 
 ### The control tower in the CI of Hardening
 
-Each Monday, `control-tower.yml` runs `local:start-agents`. It starts two gh aw workflows for each
+`control-tower.yml` runs `local:start-agents` on a schedule. It starts two gh aw workflows for each
 project with `agents = true`. Each one takes the project as an input, so all the projects share it.
 
-| Workflow | What it does | Branch in the project |
-|---|---|---|
-| `apply-guidelines` | The sync, the automatic fixes, then the agent with the prompt `apply-guidelines-generated`. | `hardening/apply-guidelines` |
-| `update-dependencies` | The agent with the prompt `update-dependencies`. | `hardening/update-dependencies` |
+| Workflow | Days | What it does | Branch in the project |
+|---|---|---|---|
+| `apply-guidelines` | Monday, Wednesday, Friday, Sunday | The sync, the automatic fixes, then the agent with the prompt `apply-guidelines-generated`. | `hardening/apply-guidelines` |
+| `update-dependencies` | Monday | The agent with the prompt `update-dependencies`. | `hardening/update-dependencies` |
 
+- A run costs money also when it changes nothing, because the agent reads the project. In December
+  2026, `apply-guidelines` costs about $0.30 for one project, and `update-dependencies` $0.38. So
+  they do not run each day.
 - `shared/project-agent.md` holds what the two workflows share: the checkouts, the network, the
   token.
 - Hardening and the project are side by side, in `hardening/` and `project/`. mise reads the files
