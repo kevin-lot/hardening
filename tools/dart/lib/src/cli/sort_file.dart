@@ -4,8 +4,8 @@ library;
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
-import 'package:analyzer/source/source_range.dart';
 
+import '../edit.dart';
 import '../fixes/sort_arguments.dart';
 import '../generated.dart';
 import '../rules/sorted_arguments.dart';
@@ -21,7 +21,7 @@ String sortFile(String source, {required String path}) {
   while (true) {
     final edits = _outermostEdits(text);
     if (edits.isEmpty) return text;
-    for (final (range, replacement) in edits.reversed) {
+    for (final Edit(:range, text: replacement) in edits.reversed) {
       text = text.replaceRange(range.offset, range.end, replacement);
     }
   }
@@ -39,11 +39,11 @@ bool _ignored(ArgumentList list, String text) {
 }
 
 /// The edits of the lists to sort, without one inside another.
-List<(SourceRange, String)> _outermostEdits(String text) {
+List<Edit> _outermostEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
   final lists = _Lists();
   unit.accept(lists);
-  final chosen = <(SourceRange, String)>[];
+  final chosen = <Edit>[];
   var end = -1;
   for (final list in lists.found) {
     if (list.offset < end) continue;

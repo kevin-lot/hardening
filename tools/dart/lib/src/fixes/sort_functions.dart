@@ -4,19 +4,16 @@ library;
 import 'package:analysis_server_plugin/edit/dart/correction_producer.dart';
 import 'package:analysis_server_plugin/edit/dart/dart_fix_kind_priority.dart';
 import 'package:analyzer/dart/ast/ast.dart';
-import 'package:analyzer/source/source_range.dart';
 import 'package:analyzer_plugin/utilities/change_builder/change_builder_core.dart';
 import 'package:analyzer_plugin/utilities/fixes/fixes.dart';
 
+import '../edit.dart';
 import '../rules/sorted_functions.dart';
 import 'reorder.dart';
 
 /// The edits that sort the functions of [container], with docs and
 /// annotations. Null when a plain comment is before a function: it would stay.
-List<(SourceRange, String)>? sortFunctionsEdits(
-  AstNode container,
-  String content,
-) {
+List<Edit>? sortFunctionsEdits(AstNode container, String content) {
   final functions = functionsOf(container);
   return reorderEdits(
     functions,
@@ -54,7 +51,7 @@ class SortFunctions extends ResolvedCorrectionProducer {
     final edits = sortFunctionsEdits(container, unitResult.content);
     if (edits == null) return;
     await builder.addDartFileEdit(file, (builder) {
-      for (final (range, text) in edits) {
+      for (final Edit(:range, :text) in edits) {
         builder.addSimpleReplacement(range, text);
       }
     });

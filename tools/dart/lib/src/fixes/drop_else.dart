@@ -9,6 +9,7 @@ import 'package:analyzer/source/source_range.dart';
 import 'package:analyzer_plugin/utilities/change_builder/change_builder_core.dart';
 import 'package:analyzer_plugin/utilities/fixes/fixes.dart';
 
+import '../edit.dart';
 import '../rules/no_else.dart';
 
 /// The indent of one level: the one of `dart format`.
@@ -16,7 +17,7 @@ const _indent = '  ';
 
 /// The replacement that removes the `else` of [statement]. Null when the
 /// `if` branch does not leave, or when a comment is next to the `else`.
-(SourceRange, String)? dropElseEdit(IfStatement statement, String content) {
+Edit? dropElseEdit(IfStatement statement, String content) {
   final otherwise = statement.elseStatement;
   final keyword = statement.elseKeyword;
   if (otherwise == null || keyword == null) return null;
@@ -33,9 +34,9 @@ const _indent = '  ';
       .replaceAll(RegExp(r'\S.*'), '');
   final range = SourceRange(then.end, statement.end - then.end);
   if (otherwise is! Block) {
-    return (
-      range,
-      '\n$indent${content.substring(otherwise.offset, otherwise.end)}',
+    return Edit(
+      range: range,
+      text: '\n$indent${content.substring(otherwise.offset, otherwise.end)}',
     );
   }
   final inside = content.substring(
@@ -57,7 +58,7 @@ const _indent = '  ';
       else
         '\n${line.startsWith(_indent) ? line.substring(_indent.length) : line}',
   ];
-  return (range, moved.join());
+  return Edit(range: range, text: moved.join());
 }
 
 /// Removes the `else`: its statements follow the `if`, one level out.
@@ -84,7 +85,7 @@ class DropElse extends ResolvedCorrectionProducer {
     final edit = dropElseEdit(statement, unitResult.content);
     if (edit == null) return;
     await builder.addDartFileEdit(file, (builder) {
-      builder.addSimpleReplacement(edit.$1, edit.$2);
+      builder.addSimpleReplacement(edit.range, edit.text);
     });
   }
 }

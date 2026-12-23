@@ -5,9 +5,11 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 import 'package:analyzer/source/source_range.dart';
 
+import '../edit.dart';
+
 /// The edits that put each of [sorted] in the place of the item of [items] at
 /// its index. Null when a plain comment would stay in its place.
-List<(SourceRange, String)>? reorderEdits(
+List<Edit>? reorderEdits(
   List<Declaration> items,
   List<Declaration> sorted,
   String content, {
@@ -22,14 +24,14 @@ List<(SourceRange, String)>? reorderEdits(
   final moves = [
     for (var i = 0; i < items.length; i++)
       if (items[i] != sorted[i])
-        (
-          SourceRange(items[i].offset, items[i].length),
-          content.substring(sorted[i].offset, sorted[i].end),
+        Edit(
+          range: SourceRange(items[i].offset, items[i].length),
+          text: content.substring(sorted[i].offset, sorted[i].end),
         ),
   ];
   if (moves.isEmpty) return moves;
   return [...moves, ..._gapEdits(items, sorted, content, group)]
-    ..sort((a, b) => a.$1.offset.compareTo(b.$1.offset));
+    ..sort((a, b) => a.range.offset.compareTo(b.range.offset));
 }
 
 /// Whether a blank line goes between [a] and [b], after the sort: between two
@@ -55,17 +57,17 @@ bool _blankBetween(
 
 /// The edit that puts one blank line or none in [gap]. Null when the gap is
 /// not only whitespace, or when it is right.
-(SourceRange, String)? _gapEdit(String content, SourceRange gap, bool blank) {
+Edit? _gapEdit(String content, SourceRange gap, bool blank) {
   final text = content.substring(gap.offset, gap.end);
   if (text.trim().isNotEmpty || !text.contains('\n')) return null;
   final indent = text.substring(text.lastIndexOf('\n') + 1);
   final wanted = '${blank ? '\n\n' : '\n'}$indent';
   if (text == wanted) return null;
-  return (gap, wanted);
+  return Edit(range: gap, text: wanted);
 }
 
 /// The edits of the whitespace between the sorted items.
-List<(SourceRange, String)> _gapEdits(
+List<Edit> _gapEdits(
   List<Declaration> items,
   List<Declaration> sorted,
   String content,

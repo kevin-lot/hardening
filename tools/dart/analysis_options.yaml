@@ -16,7 +16,10 @@ plugins:
     diagnostics:
       declaration_order: true
       no_else: true
+      no_positional_record_getter: true
+      record_only_in_extension_type: true
       short_comments: true
       sorted_arguments: true
       sorted_functions: true
       sorted_parameters: true
+      typedef_only_for_function: true

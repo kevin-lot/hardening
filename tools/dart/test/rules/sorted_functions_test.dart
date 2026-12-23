@@ -3,6 +3,7 @@
 
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
+import 'package:hardening/src/edit.dart';
 import 'package:hardening/src/fixes/sort_functions.dart';
 import 'package:hardening/src/rules/sorted_functions.dart';
 import 'package:test/test.dart';
@@ -57,7 +58,7 @@ String? _fixed(String source, {bool inClass = false}) {
   if (edits == null) return null;
   var text = source;
   // From the end: the offsets before stay right.
-  for (final (range, replacement) in edits.reversed) {
+  for (final Edit(:range, text: replacement) in edits.reversed) {
     text = text.replaceRange(range.offset, range.end, replacement);
   }
   return text;
