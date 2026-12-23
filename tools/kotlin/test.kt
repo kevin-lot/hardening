@@ -2,7 +2,7 @@
 //KOTLIN 2.4.21
 //DEPS org.jetbrains.kotlin:kotlin-compiler-embeddable:2.3.20
 //DEPS org.junit.platform:junit-platform-console-standalone:6.1.3
-//COMPILE_OPTIONS -opt-in=org.jetbrains.kotlin.K1Deprecation -Xreturn-value-checker=full -Xwarning-level=RETURN_VALUE_NOT_USED:error
+//COMPILE_OPTIONS -opt-in=org.jetbrains.kotlin.K1Deprecation -Xreturn-value-checker=full -Xwarning-level=RETURN_VALUE_NOT_USED:error -Xwarning-level=RETURN_VALUE_NOT_USED_COERCION:error
 //RUNTIME_OPTIONS --sun-misc-unsafe-memory-access=allow
 //SOURCES src/me/kevinlot/hardening/kotlin/*.kt src/me/kevinlot/hardening/kotlin/rules/*.kt
 //SOURCES test/me/kevinlot/hardening/kotlin/*.kt test/me/kevinlot/hardening/kotlin/rules/*.kt

@@ -15,6 +15,7 @@ class NoKotlinResultRuleTest {
         strings = [
             "fun f(): Outcome<Int, FeedFailure> = g()",
             "fun f(): Result = g()",
+            "fun f(): Query.Result<Int> = g()",
             "fun f(): Result<Int, FeedFailure> = g()",
             "fun f() = Result.of(1)",
         ],

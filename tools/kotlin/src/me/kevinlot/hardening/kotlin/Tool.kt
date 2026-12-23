@@ -18,8 +18,14 @@ import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 /** The most runs of the fix: a run can make the fix of another rule possible. */
 private const val MAX_RUNS = 5
 
-/** The folder of a test or of its helpers: `src/test`, `src/androidTest`, `src/testFixtures` or `test`. */
-private val TEST_FOLDER = Regex("(^|/)(src/(test|testFixtures|[a-z][A-Za-z]*Test)|test(?!.*/src/))/")
+/** The source set of a file of Gradle: `main`, `test`, `androidTest`. */
+private val SOURCE_SET = Regex("(?:^|/)src/([A-Za-z0-9]+)/(?:java|kotlin)/")
+
+/** The folder of the tests of a project without source sets. */
+private val TEST_FOLDER = Regex("(^|/)test/")
+
+/** The name of a source set of tests or of their helpers: `test`, `testDebug`, `testFixtures`, `androidTest`, `androidTestDebug`. */
+private val TEST_SET = Regex("test([A-Z].*)?|.*Test([A-Z].*)?")
 
 /** The rules that change the code, in this order. */
 private val FIX_RULES: List<() -> HardeningRule> = listOf(::DeclarationOrderRule, ::SortedFunctionsRule, ::SortedArgumentsRule)
@@ -139,7 +145,15 @@ fun run(
 }
 
 /** Whether the file at [path] is a test or a helper of the tests. */
-private fun isTest(path: String): Boolean = TEST_FOLDER.containsMatchIn(path.replace('\\', '/'))
+private fun isTest(path: String): Boolean {
+    val unixPath = path.replace('\\', '/')
+    val sourceSet = SOURCE_SET
+        .find(unixPath)
+        ?.groupValues
+        ?.get(1)
+        ?: return TEST_FOLDER.containsMatchIn(unixPath)
+    return TEST_SET.matches(sourceSet)
+}
 
 /** The line and the column of [offset], from 1. */
 private fun position(

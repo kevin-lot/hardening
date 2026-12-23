@@ -32,7 +32,10 @@ class NoKotlinResultRule : HardeningRule(
                 val function = element.selectorExpression?.firstChild?.text
                 element.receiverExpression.text in setOf("Result", "kotlin.Result") && function in FACTORIES
             }
-            is KtUserType -> element.referencedName == "Result" && element.typeArguments.size == 1
+            is KtUserType -> {
+                val isKotlin = element.qualifier?.text in setOf(null, "kotlin")
+                isKotlin && element.referencedName == "Result" && element.typeArguments.size == 1
+            }
             else -> false
         }
     }

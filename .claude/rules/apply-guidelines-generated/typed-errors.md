@@ -156,16 +156,18 @@ return when (val feed = loadFeed(url)) {
 }
 ```
 
-- Do not write `throw`. For a bug, write `error()`, `check()` or `require()`.
+- Do not write `throw`, `completeExceptionally` or `resumeWithException`.
+  For a bug, write `error()`, `check()` or `require()`.
 - A library throws its exceptions. Catch each one by its type, next to the call,
   and return a `Failure`. Do not catch `Exception`, `RuntimeException`,
   `Throwable`, or the type of a bug, such as `IllegalStateException`.
 - Do not write `runCatching`, `mapCatching` or `recoverCatching`: they catch each
   `Throwable`.
 - Turn on the checker of the compiler, which finds a result that nobody reads:
-  `-Xreturn-value-checker=full` and
-  `-Xwarning-level=RETURN_VALUE_NOT_USED:error`. Write `@IgnorableReturnValue`
-  only on a function whose value is not an `Outcome`.
+  `-Xreturn-value-checker=full`, `-Xwarning-level=RETURN_VALUE_NOT_USED:error`,
+  and for the lambdas `-Xwarning-level=RETURN_VALUE_NOT_USED_COERCION:error`.
+  Write `@IgnorableReturnValue` only on a function whose value is not an
+  `Outcome`.
 - Do not write `val _ =` for an `Outcome`: the checker accepts it, and the failure
   is lost.
 
