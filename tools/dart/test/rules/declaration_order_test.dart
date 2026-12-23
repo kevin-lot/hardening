@@ -141,9 +141,11 @@ class C {
 
   void test_file_in_order() async {
     await assertNoDiagnostics(r'''
+typedef T = int;
+extension type I(int i) {}
+extension IX on I {}
 const x = 1;
 final y = 2;
-typedef T = int;
 void f() {}
 sealed class S {}
 mixin M {}

@@ -101,6 +101,26 @@ fn arms_that_can_overlap_keep_their_order() {
     assert_eq!(findings(same_head), Vec::<String>::new());
 }
 
+/// Checks that `section` of order-rust.md gives the order of the checker. `codes` gives the code of
+/// each place, where `N` is the name.
+fn assert_section(section: &str, codes: &[(&str, &str)], wrap: fn(&str) -> String) {
+    let places = places(section);
+    let names: Vec<&str> = codes.iter().map(|&(place, _)| return place).collect();
+    assert_eq!(places, names, "{section}");
+    let items: Vec<String> = codes
+        .iter()
+        // The names go down: only the place can give the order.
+        .zip(('A'..='Z').rev())
+        .map(|(&(_, code), name)| return code.replace('N', &name.to_string()))
+        .collect();
+    for [first, second] in items.array_windows() {
+        let sorted = wrap(&format!("{first}\n{second}"));
+        assert_eq!(findings(&sorted), Vec::<String>::new(), "{sorted}");
+        let unsorted = wrap(&format!("{second}\n{first}"));
+        assert_eq!(findings(&unsorted).len(), 1, "{unsorted}");
+    }
+}
+
 #[test]
 fn derived_comparisons_keep_the_business_order() {
     let variants = "#[derive(PartialEq, PartialOrd)]\nenum Rank { Jack, Queen, King }";
@@ -211,7 +231,7 @@ fn findings(source: &str) -> Vec<String> {
 
 #[test]
 fn groups_come_in_order() {
-    let sorted = "use std::fmt;\nconst A: u8 = 1;\ntype B = u8;\nstruct C;\nfn d() {}\n\
+    let sorted = "use std::fmt;\ntype B = u8;\nconst A: u8 = 1;\nstruct C;\nfn d() {}\n\
                   #[cfg(test)]\nmod tests {}";
     assert_eq!(findings(sorted), Vec::<String>::new());
     let unsorted = "fn d() {}\nstruct C;";
@@ -342,6 +362,28 @@ fn none_that_stays_none_is_reported() {
     assert_eq!(findings(exit), Vec::<String>::new());
 }
 
+/// The places of `section` in order-rust.md, from its table or from its list.
+fn places(section: &str) -> Vec<&'static str> {
+    let (_, text) =
+        include_str!("../../../prompts-export/apply-guidelines-generated/rules/order-rust.md")
+            .split_once(&format!("\n## {section}\n"))
+            .unwrap();
+    return text
+        .lines()
+        .take_while(|line| return !line.starts_with("## "))
+        .filter(|line| return line.trim_start_matches("| ").starts_with(char::is_numeric))
+        .map(|line| {
+            return line
+                .trim_start_matches("| ")
+                .trim_start_matches(char::is_numeric)
+                .trim_start_matches(['.', ' ', '|'])
+                .split(" |")
+                .next()
+                .unwrap();
+        })
+        .collect();
+}
+
 #[test]
 fn question_marks_that_are_not_exits_are_accepted() {
     let fields = "fn f(x: u8) {\n    debug!(?x, y = ?x, \"text\");\n}";
@@ -392,6 +434,47 @@ fn the_body_of_a_while_let_is_checked() {
     assert_eq!(
         findings(source),
         ["t.rs:3: `if let`: write a `match` that names each case"]
+    );
+}
+
+#[test]
+fn the_rule_gives_the_order_of_the_checker() {
+    let in_file = |code: &str| return code.to_owned();
+    assert_section(
+        "File",
+        &[
+            ("`mod`", "mod N;"),
+            ("`use`", "use a::N;"),
+            ("`type`", "type N = u8;"),
+            ("`const` and `static`", "const N: u8 = 1;"),
+            ("Types, each one followed by its `impl` blocks", "struct N;"),
+            (
+                "`impl` blocks of the types that the file does not declare",
+                "impl N {}",
+            ),
+            ("Functions", "fn N() {}"),
+            ("The `tests` module", "#[cfg(test)]\nmod tests {}"),
+        ],
+        in_file,
+    );
+    assert_section(
+        "Types",
+        &[
+            ("`trait`", "trait N {}"),
+            ("`enum`", "enum N {}"),
+            ("`struct`", "struct N;"),
+            ("`union`", "union N { a: u8 }"),
+        ],
+        in_file,
+    );
+    assert_section(
+        "Body of an impl",
+        &[
+            ("`type`", "type N = u8;"),
+            ("`const`", "const N: u8 = 1;"),
+            ("Functions", "fn N() {}"),
+        ],
+        |code| return format!("impl T for S {{\n{code}\n}}"),
     );
 }
 

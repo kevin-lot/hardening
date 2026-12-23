@@ -5,8 +5,8 @@ import org.junit.jupiter.api.Test
 
 class DeclarationOrderRuleTest {
     private companion object {
-        const val CLASS_ORDER = "companion object, properties, constructors, functions, extensions, classes"
-        const val FILE_ORDER = "properties, type aliases, functions, classes with their extensions, other extensions"
+        const val CLASS_ORDER = "companion object, constructors, properties, functions, extensions, classes"
+        const val FILE_ORDER = "type aliases, value classes, properties, functions, classes with their extensions, other extensions"
 
         fun message(
             name: String,
@@ -19,9 +19,9 @@ class DeclarationOrderRuleTest {
     @Test
     fun `a class body in order`() {
         val code = (
-            "abstract class C(val a: Int) {\n    companion object {}\n\n    lateinit var b: String\n\n"
+            "abstract class C(val a: Int) {\n    companion object {}\n\n    constructor() : this(0)\n\n    lateinit var b: String\n\n"
             + "    val x = 1\n\n    init {}\n\n    abstract val y: Int\n\n    val z get() = 2\n\n    private val w get() = 3\n\n"
-            + "    constructor() : this(0)\n\n    fun f() = x\n\n    fun Int.g() = 2\n\n    class A\n\n    object B\n}\n"
+            + "    fun f() = x\n\n    fun Int.g() = 2\n\n    class A\n\n    object B\n}\n"
         )
         assertThatRule(code).hasNoLintViolations()
     }
@@ -43,7 +43,8 @@ class DeclarationOrderRuleTest {
     @Test
     fun `a file in order`() {
         val code = (
-            "const val B = 1\n\nval a = 2\n\ntypealias Id = Int\n\nfun f() = 1\n\nsealed interface S\n\ninterface I\n\n"
+            "typealias Id = Int\n\n@JvmInline\nvalue class V(val x: Int)\n\nval V.y get() = x\n\n"
+            + "const val B = 1\n\nval a = 2\n\nfun f() = 1\n\nsealed interface S\n\ninterface I\n\n"
             + "data class D(val y: Int, val x: Int)\n\nclass A\n\nval A.size get() = 0\n\n"
             + "fun A?.orEmpty() = A()\n\nfun A.render() = \"\"\n\n"
             + "object O\n\nprivate class P\n\nfun Int.g() = 2\n\nfun String.f() = 3\n"
@@ -139,11 +140,11 @@ class DeclarationOrderRuleTest {
     }
 
     @Test
-    fun `secondary constructors come after the properties`() {
-        val code = "class C(val a: Int) {\n    constructor() : this(0)\n\n    val x = 1\n}\n"
-        val formatted = "class C(val a: Int) {\n    val x = 1\n\n    constructor() : this(0)\n}\n"
+    fun `secondary constructors come before the properties`() {
+        val code = "class C(val a: Int) {\n    val x = 1\n\n    constructor() : this(0)\n}\n"
+        val formatted = "class C(val a: Int) {\n    constructor() : this(0)\n\n    val x = 1\n}\n"
         assertThatRule(code)
-            .hasLintViolation(2, 5, message("constructor", CLASS_ORDER))
+            .hasLintViolation(2, 9, message("x", CLASS_ORDER))
             .isFormattedAs(formatted)
     }
 

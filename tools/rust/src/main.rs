@@ -52,6 +52,9 @@ use crate::exit::{
     OrNone as _,
 };
 
+/// The sort key of a match arm: integers by value, then the other patterns by text.
+type ArmKey = (bool, i128, String);
+
 /// The message of rule no-else.
 const ELSE: &str = "`else`: return early, in a function of its own when the code continues";
 
@@ -76,8 +79,29 @@ const UNNAMED_EXIT: &str = "`?`: write `.or_error()?` or `.or_none()?`";
 /// The exit code when a folder cannot be read: the code of a panic, not the code of a finding.
 const UNREADABLE: u8 = 101;
 
-/// The sort key of a match arm: integers by value, then the other patterns by text.
-type ArmKey = (bool, i128, String);
+/// The groups of items in a file, in the order of rule order-rust. Business order (reason 3): the
+/// checker compares the groups in this order.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum Group {
+    Mod,
+    Use,
+    Alias,
+    Const,
+    Type,
+    ForeignImpl,
+    Fn,
+    Test,
+}
+
+/// The kinds of types, in the order of rule order-rust. Business order (reason 3): the checker
+/// compares the kinds in this order.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum Kind {
+    Trait,
+    Enum,
+    Struct,
+    Union,
+}
 
 /// The findings in one file.
 struct Checker {
@@ -379,6 +403,8 @@ struct Entry {
     group: Group,
     /// For an `impl` block: the name of its type.
     impl_of: Option<String>,
+    /// For a type: its kind.
+    kind: Option<Kind>,
     line: usize,
     name: String,
     public: bool,
@@ -399,6 +425,7 @@ impl Entry {
         return Self {
             group,
             impl_of: None,
+            kind: None,
             line: line(span),
             name,
             public,
@@ -426,9 +453,15 @@ impl Entry {
         let entry = |group, ident: &syn::Ident, vis| {
             return Self::new(group, ident.to_string(), is_public(vis), span);
         };
+        let type_entry = |kind, ident: &syn::Ident, vis| {
+            return Self {
+                kind: Some(kind),
+                ..entry(Group::Type, ident, vis)
+            };
+        };
         return Some(match item {
             syn::Item::Const(item) => entry(Group::Const, &item.ident, &item.vis),
-            syn::Item::Enum(item) => entry(Group::Type, &item.ident, &item.vis),
+            syn::Item::Enum(item) => type_entry(Kind::Enum, &item.ident, &item.vis),
             syn::Item::ExternCrate(item) => entry(Group::Use, &item.ident, &item.vis),
             syn::Item::Fn(item) => entry(Group::Fn, &item.sig.ident, &item.vis),
             syn::Item::Impl(item) => {
@@ -436,6 +469,7 @@ impl Entry {
                 Self {
                     group: Group::ForeignImpl,
                     impl_of: Some(name.clone()),
+                    kind: None,
                     line: line(span),
                     name,
                     public: false,
@@ -451,10 +485,10 @@ impl Entry {
             }
             syn::Item::Mod(item) => entry(Group::Mod, &item.ident, &item.vis),
             syn::Item::Static(item) => entry(Group::Const, &item.ident, &item.vis),
-            syn::Item::Struct(item) => entry(Group::Type, &item.ident, &item.vis),
-            syn::Item::Trait(item) => entry(Group::Type, &item.ident, &item.vis),
+            syn::Item::Struct(item) => type_entry(Kind::Struct, &item.ident, &item.vis),
+            syn::Item::Trait(item) => type_entry(Kind::Trait, &item.ident, &item.vis),
             syn::Item::Type(item) => entry(Group::Alias, &item.ident, &item.vis),
-            syn::Item::Union(item) => entry(Group::Type, &item.ident, &item.vis),
+            syn::Item::Union(item) => type_entry(Kind::Union, &item.ident, &item.vis),
             // `use` keeps the order of rustfmt: an empty name.
             syn::Item::Use(item) => {
                 Self::new(Group::Use, String::new(), is_public(&item.vis), span)
@@ -472,20 +506,6 @@ impl Entry {
 struct FolderError {
     dir: PathBuf,
     source: io::Error,
-}
-
-/// The groups of items in a file, in the order of rule order-rust. Business order (reason 3): the
-/// checker compares the groups in this order.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-enum Group {
-    Mod,
-    Use,
-    Const,
-    Alias,
-    Type,
-    ForeignImpl,
-    Fn,
-    Test,
 }
 
 fn arm_key(head: &str) -> ArmKey {
@@ -583,7 +603,7 @@ fn ends_with_value(tokens: &[TokenTree]) -> bool {
     }
 }
 
-/// The entries in the order: groups, then public first, then names. Each `impl`
+/// The entries in the order: groups, then public first, then kinds, then names. Each `impl`
 /// of a type of the same list comes right after it, the inherent one first.
 fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
     let types: HashSet<&str> = entries
@@ -601,6 +621,7 @@ fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
         return (
             entry.group,
             !entry.public,
+            entry.kind,
             entry.name.clone(),
             entry.trait_name.clone(),
         );

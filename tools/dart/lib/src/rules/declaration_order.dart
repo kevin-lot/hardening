@@ -19,8 +19,8 @@ const classOrder = 'constructors, fields, getters and setters, methods';
 
 /// The order of a file, for the messages.
 const fileOrder =
-    'variables, typedefs, functions, types with their extensions, '
-    'other extensions';
+    'typedefs, extension types, variables, functions, types with their '
+    'extensions, other extensions';
 
 /// The group of [item] in [container]: the first parts of its key, before
 /// the name. The fixes keep short items of one group together.
@@ -94,18 +94,18 @@ List<Object> _fieldKey(FieldDeclaration field) {
 List<Object> _fileKey(Declaration item, Map<String, Declaration> types) {
   final name = _plainName(item);
   if (item is TopLevelVariableDeclaration) {
-    return [0, if (item.variables.isConst) 0 else 1, ...nameKey(name)];
+    return [2, if (item.variables.isConst) 0 else 1, ...nameKey(name)];
   }
   if (item is FunctionTypeAlias || item is GenericTypeAlias) {
-    return [1, ...nameKey(name)];
+    return [0, ...nameKey(name)];
   }
-  if (item is FunctionDeclaration) return [2];
+  if (item is FunctionDeclaration) return [3];
   if (item is ExtensionDeclaration) {
     final owner = types[_typeOf(item).replaceFirst(RegExp(r'\?$'), '')];
-    if (owner == null) return [4, ..._extensionKey(item)];
-    return [3, ..._typeKey(owner), 1, ..._extensionKey(item)];
+    if (owner == null) return [5, ..._extensionKey(item)];
+    return [_typePlace(owner), ..._typeKey(owner), 1, ..._extensionKey(item)];
   }
-  return [3, ..._typeKey(item), 0];
+  return [_typePlace(item), ..._typeKey(item), 0];
 }
 
 bool _isType(Declaration item) =>
@@ -125,7 +125,6 @@ int _kindRank(Declaration type) => switch (type) {
   MixinDeclaration() => 5,
   EnumDeclaration() => 6,
   ClassDeclaration(finalKeyword: _?) => 7,
-  ExtensionTypeDeclaration() => 9,
   _ => 8,
 };
 
@@ -162,6 +161,10 @@ List<Object> _typeKey(Declaration type) {
 /// The text of the type that [extension] extends.
 String _typeOf(ExtensionDeclaration extension) =>
     extension.onClause?.extendedType.toSource() ?? '';
+
+/// The place of [type] in a file: an extension type names a value, as a typedef
+/// names a function, so it is next to the typedefs.
+int _typePlace(Declaration type) => type is ExtensionTypeDeclaration ? 1 : 4;
 
 /// The order of the declarations of a file and of a class: rules/order-dart.md.
 // hardening-rule: order-dart

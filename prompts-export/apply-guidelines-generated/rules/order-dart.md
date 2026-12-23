@@ -22,11 +22,12 @@ can change the behaviour. The general rule is in [order.md](order.md).
 
 | Place | Declarations | Order in the place |
 |---|---|---|
-| 1 | Variables | `const`, then the others. Then public before private, then the name. |
-| 2 | `typedef` | Public before private, then the name. |
-| 3 | Functions | Public before private, then the name. `main` also follows its name. |
-| 4 | Types, each one followed by its extensions | See [Types](#types) and [Extensions](#extensions). |
-| 5 | Extensions of the types that the file does not declare | See [Extensions](#extensions). |
+| 1 | `typedef` | Public before private, then the name. |
+| 2 | `extension type`, each one followed by its extensions | Public before private, then the name. |
+| 3 | Variables | `const`, then the others. Then public before private, then the name. |
+| 4 | Functions | Public before private, then the name. `main` also follows its name. |
+| 5 | Types, each one followed by its extensions | See [Types](#types) and [Extensions](#extensions). |
+| 6 | Extensions of the types that the file does not declare | See [Extensions](#extensions). |
 
 A top-level variable gets its value when the code reads it first. Thus a
 move does not change the behaviour.
@@ -45,7 +46,6 @@ kinds come in this order:
 7. `enum`
 8. `final class`
 9. `class`
-10. `extension type`
 
 In each kind, the order is the name.
 
@@ -141,11 +141,13 @@ apart from a declaration, like a section title, is not permitted.
 ## Example
 
 ```dart
+typedef Render = String Function(Doc doc);
+
+extension type DocId(String value) {}
+
 const max = 3;
 
 final _names = <String, int>{};
-
-typedef Render = String Function(Doc doc);
 
 Doc parse(String text) => Doc(text, id: text);
 
@@ -199,6 +201,8 @@ Dart follows the Kotlin order, with these changes, because Dart is not
 Kotlin:
 
 - Dart has no companion object. It has `static` members.
+- An `extension type` makes a type from a value. Thus it is next to the
+  `typedef`, which names a function type.
 - An initializer of an instance field cannot read `this`.
 - Dart initializes the top-level variables and the `static` fields when the
   code reads them first.
