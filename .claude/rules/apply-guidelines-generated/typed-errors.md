@@ -91,8 +91,9 @@ return switch (await loadFeed(url)) {
 - Throw only an `Error` of Dart, for a bug: `ArgumentError`, `StateError`. Do not
   catch it.
 - A library throws its exceptions. Catch each one by its type, next to the call,
-  and return a `Failure`. Do not write `on Exception`, `on Object`, a `catch`
-  without a type, or a `catchError` without `test`: they hide the bugs.
+  and return a `Failure`. Do not write `on Exception`, `on Object`, or a `catch`
+  without a type: they hide the bugs. The same is true for `catchError` and
+  `handleError` without `test`, `onError<Object>`, and `then` with `onError`.
 - The word `Error` stays for a bug. Name an expected failure `…Failure`.
 - The text for the user is not in the failure. The screen chooses it in a
   `switch`.

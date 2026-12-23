@@ -4,13 +4,22 @@ library;
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 
+/// Whether a value of [type] loses a result when [wanted] takes it: a result
+/// that goes into `void`, or a function that gives one.
+bool dropsResult({required DartType? type, required DartType? wanted}) {
+  if (isVoid(wanted)) return isResult(type);
+  if (wanted is! FunctionType || type is! FunctionType) return false;
+  return isVoid(wanted.returnType) && isResult(type.returnType);
+}
+
 /// Whether [type] is the `Result` of a project, one of its cases, or a future
 /// of them. The project declares it: `sealed class Result<T, F>`.
 bool isResult(DartType? type) {
   if (type is TypeParameterType) return isResult(type.bound);
   if (type is! InterfaceType) return false;
   if (type.isDartAsyncFuture || type.isDartAsyncFutureOr) {
-    return isResult(type.typeArguments.first);
+    final value = type.typeArguments.first;
+    return isResult(value) || _isListOfResults(value);
   }
   return [type, ...type.allSupertypes].any((each) {
     final element = each.element;
@@ -27,4 +36,13 @@ bool isVoid(DartType? type) {
   if (type is! InterfaceType) return false;
   if (!type.isDartAsyncFuture && !type.isDartAsyncFutureOr) return false;
   return type.typeArguments.first is VoidType;
+}
+
+/// Whether [type] is a list of results, such as the one of `Future.wait`.
+bool _isListOfResults(DartType type) {
+  if (type is! InterfaceType) return false;
+  return [type, ...type.allSupertypes].any(
+    (each) =>
+        each.isDartCoreIterable && isResult(each.typeArguments.firstOrNull),
+  );
 }

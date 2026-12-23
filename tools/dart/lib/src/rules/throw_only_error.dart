@@ -48,21 +48,30 @@ class _Visitor extends SimpleAstVisitor<void> {
   final RuleContext context;
   final AnalysisRule rule;
 
-  /// `Future.error(value)`: a future that throws.
+  /// `Future.error(value)` and `Stream.error(value)`.
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
     final constructor = node.constructorName;
     if (constructor.name?.name != 'error') return;
-    if (!(constructor.type.type?.isDartAsyncFuture ?? false)) return;
-    _checkFirst(node.argumentList);
-  }
-
-  /// `Error.throwWithStackTrace(value, …)` and `completer.completeError(value)`.
-  @override
-  void visitMethodInvocation(MethodInvocation node) {
-    if (node.methodName.name case 'completeError' || 'throwWithStackTrace') {
+    final type = constructor.type.type;
+    if (type == null) return;
+    if (type.isDartAsyncFuture || type.isDartAsyncStream) {
       _checkFirst(node.argumentList);
     }
+  }
+
+  /// `Error.throwWithStackTrace(value, …)`, `completer.completeError(value)`
+  /// and `controller.addError(value)`.
+  @override
+  void visitMethodInvocation(MethodInvocation node) {
+    final throws = switch (node.methodName.name) {
+      // Any class can have a method with one of these names.
+      'addError' ||
+      'completeError' => _takesErrors(node.realTarget?.staticType),
+      'throwWithStackTrace' => true,
+      _ => false,
+    };
+    if (throws) _checkFirst(node.argumentList);
   }
 
   @override
@@ -83,4 +92,15 @@ class _Visitor extends SimpleAstVisitor<void> {
     final value = list.arguments.firstOrNull?.argumentExpression;
     if (value != null) _check(value);
   }
+}
+
+/// Whether [type] is a `Completer` or a sink of `dart:async`, such as a
+/// `StreamController`.
+bool _takesErrors(DartType? type) {
+  if (type is! InterfaceType) return false;
+  return [type, ...type.allSupertypes].any(
+    (each) =>
+        each.element.library.isDartAsync &&
+        (each.element.name == 'Completer' || each.element.name == 'EventSink'),
+  );
 }

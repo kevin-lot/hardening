@@ -47,12 +47,23 @@ void h() {
 ''');
   }
 
+  void test_assigned_function() async {
+    await _reports('void f(void Function() a) {\n  a = save;\n}', 'save');
+  }
+
   void test_async_function() async {
     await _reports('Future<void> f() async => await save();', 'await save()');
   }
 
   void test_awaited() async {
     await _reports('void f() async {\n  await save();\n}', 'await save()');
+  }
+
+  void test_block_closure() async {
+    await _reports(
+      'void f() => run(() {}, g: () {\n  return save();\n});',
+      '() {\n  return save();\n}',
+    );
   }
 
   void test_cascade() async {
@@ -71,12 +82,24 @@ void h() {
     await _reports('void f() => run(() => save());', 'save()');
   }
 
+  void test_closure_in_the_place_of_a_void_future() async {
+    await _reports('void f() => run(() {}, g: () => save());', '() => save()');
+  }
+
   void test_function_in_the_place_of_a_void_function() async {
     await _reports('void f() => run(save);', 'save');
   }
 
   void test_function_in_the_place_of_a_void_future() async {
     await _reports('void f() => run(() {}, g: save);', 'save');
+  }
+
+  void test_future_of_results() async {
+    await _reports(
+      'Future<List<Result<int, String>>> all() async => [];\n'
+          'void f() async {\n  await all();\n}',
+      'await all()',
+    );
   }
 
   void test_generated_file() async {
@@ -92,6 +115,22 @@ void h() {
       'extension on Future<Object> {\n  void ignore() {}\n}\n\n'
           'void f() {\n  save().ignore();\n}',
       'save().ignore()',
+    );
+  }
+
+  void test_list_of_results() async {
+    await assertNoDiagnostics('''
+$_start
+void f(List<Result<int, String>> results) {
+  results..add(now());
+}
+''');
+  }
+
+  void test_loop_update() async {
+    await _reports(
+      'void f() {\n  for (var i = 0; i < 2; save()) {}\n}',
+      'save()',
     );
   }
 
@@ -118,8 +157,24 @@ Future<Result<int, String>> f() async {
 ''');
   }
 
+  void test_return_in_a_void_future() async {
+    await _reports('Future<void> f() {\n  return save();\n}', 'save()');
+  }
+
+  void test_returned_function() async {
+    await _reports('void Function() f() => save;', 'save');
+  }
+
   void test_unawaited() async {
-    await _reports('void f() {\n  unawaited(save());\n}', 'unawaited(save())');
+    await _reports('void f() {\n  unawaited(save());\n}', 'save()');
+  }
+
+  void test_unread_parameter() async {
+    await _reports('void f() {\n  save().then((_) {});\n}', '_');
+  }
+
+  void test_variable_of_a_void_function() async {
+    await _reports('void Function() f = save;', 'save');
   }
 
   void test_wildcard() async {

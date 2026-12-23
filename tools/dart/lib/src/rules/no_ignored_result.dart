@@ -39,10 +39,14 @@ class NoIgnoredResult extends AnalysisRule {
     final visitor = _Visitor(this, context);
     registry
       ..addArgumentList(this, visitor)
+      ..addAssignmentExpression(this, visitor)
       ..addCascadeExpression(this, visitor)
       ..addExpressionFunctionBody(this, visitor)
       ..addExpressionStatement(this, visitor)
+      ..addForStatement(this, visitor)
       ..addMethodInvocation(this, visitor)
+      ..addRegularFormalParameter(this, visitor)
+      ..addReturnStatement(this, visitor)
       ..addVariableDeclaration(this, visitor);
   }
 }
@@ -53,20 +57,21 @@ class _Visitor extends SimpleAstVisitor<void> {
   final RuleContext context;
   final AnalysisRule rule;
 
-  /// A function that gives a result, in the place of one that gives nothing:
-  /// `onPressed: save`.
+  /// `onPressed: save` and `unawaited(save())`.
   @override
   void visitArgumentList(ArgumentList node) {
     for (final argument in node.arguments) {
-      final wanted = argument.correspondingParameter?.type;
-      final value = argument.argumentExpression;
-      final given = value.staticType;
-      if (value is FunctionExpression) continue;
-      if (wanted is! FunctionType || given is! FunctionType) continue;
-      if (isVoid(wanted.returnType) && isResult(given.returnType)) {
-        _report(value);
-      }
+      _checkGiven(
+        argument.argumentExpression,
+        wanted: argument.correspondingParameter?.type,
+      );
     }
+  }
+
+  /// `button.onPressed = save`.
+  @override
+  void visitAssignmentExpression(AssignmentExpression node) {
+    _checkGiven(node.rightHandSide, wanted: node.writeType);
   }
 
   @override
@@ -77,13 +82,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   /// `() => save()` in the place of a function that gives nothing.
   @override
   void visitExpressionFunctionBody(ExpressionFunctionBody node) {
-    final function = node.parent;
-    final type = switch (function) {
-      FunctionExpression() => function.declaredFragment?.element.returnType,
-      MethodDeclaration() => function.declaredFragment?.element.returnType,
-      _ => null,
-    };
-    if (isVoid(type)) _checkDropped(node.expression);
+    final wanted = _returnType(node.parent);
+    if (isVoid(wanted)) {
+      _checkDropped(node.expression);
+      return;
+    }
+    _checkGiven(node.expression, wanted: wanted);
   }
 
   @override
@@ -91,28 +95,57 @@ class _Visitor extends SimpleAstVisitor<void> {
     _checkDropped(node.expression);
   }
 
-  /// `unawaited(save())` and `save().ignore()`.
+  /// `for (…; …; save())`.
   @override
-  void visitMethodInvocation(MethodInvocation node) {
-    final future = switch (node.methodName.name) {
-      'ignore' => node.realTarget,
-      'unawaited' =>
-        node.argumentList.arguments.firstOrNull?.argumentExpression,
-      _ => null,
-    };
-    if (isResult(future?.staticType)) _report(node);
+  void visitForStatement(ForStatement node) {
+    final parts = node.forLoopParts;
+    if (parts is ForParts) parts.updaters.forEach(_checkDropped);
   }
 
-  /// `final _ = save()`.
+  /// `save().ignore()`.
+  @override
+  void visitMethodInvocation(MethodInvocation node) {
+    if (node.methodName.name != 'ignore') return;
+    if (isResult(node.realTarget?.staticType)) _report(node);
+  }
+
+  /// `save().then((_) {})`.
+  @override
+  void visitRegularFormalParameter(RegularFormalParameter node) {
+    if (node.name?.lexeme != '_') return;
+    if (isResult(node.declaredFragment?.element.type)) _report(node);
+  }
+
+  /// `return save()` in a function that gives a `Future<void>`.
+  @override
+  void visitReturnStatement(ReturnStatement node) {
+    final value = node.expression;
+    if (value == null) return;
+    final function = node.thisOrAncestorOfType<FunctionBody>()?.parent;
+    _checkGiven(value, wanted: _returnType(function));
+  }
+
+  /// `final _ = save()` and `void Function() f = save`.
   @override
   void visitVariableDeclaration(VariableDeclaration node) {
-    if (node.name.lexeme != '_') return;
-    if (isResult(node.initializer?.staticType)) _report(node);
+    final value = node.initializer;
+    if (value == null) return;
+    if (node.name.lexeme == '_' && isResult(value.staticType)) {
+      _report(node);
+      return;
+    }
+    _checkGiven(value, wanted: node.declaredFragment?.element.type);
   }
 
   void _checkDropped(Expression value) {
     if (value is AssignmentExpression) return;
-    if (isResult(value.staticType)) _report(value);
+    // The value of `await Future.wait(…)` is a list: read the type of the future.
+    final source = value is AwaitExpression ? value.expression : value;
+    if (isResult(source.staticType)) _report(value);
+  }
+
+  void _checkGiven(Expression value, {required DartType? wanted}) {
+    if (dropsResult(type: value.staticType, wanted: wanted)) _report(value);
   }
 
   void _report(AstNode node) {
@@ -122,3 +155,10 @@ class _Visitor extends SimpleAstVisitor<void> {
     rule.reportAtNode(node);
   }
 }
+
+/// What [function] gives: a function, a closure or a method.
+DartType? _returnType(AstNode? function) => switch (function) {
+  FunctionExpression() => function.declaredFragment?.element.returnType,
+  MethodDeclaration() => function.declaredFragment?.element.returnType,
+  _ => null,
+};

@@ -61,15 +61,20 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (_isGeneral(type.type) || isError(type.type)) _report(type.beginToken);
   }
 
-  /// `future.catchError(…)` without `test`: it catches all the types.
+  /// The forms of a future and of a stream that catch all the types:
+  /// `catchError`, `handleError`, `onError<Object>` and `then(onError: …)`.
   @override
   void visitMethodInvocation(MethodInvocation node) {
-    if (node.methodName.name != 'catchError') return;
-    if (!(node.realTarget?.staticType?.isDartAsyncFuture ?? false)) return;
-    final hasTest = node.argumentList.arguments.whereType<NamedArgument>().any(
-      (argument) => argument.name.lexeme == 'test',
-    );
-    if (!hasTest) _report(node.methodName.token);
+    final type = node.realTarget?.staticType;
+    if (type is! InterfaceType) return;
+    if (!type.isDartAsyncFuture && !type.isDartAsyncStream) return;
+    final isGeneral = switch (node.methodName.name) {
+      'catchError' || 'handleError' => !_hasArgument(node, 'test'),
+      'onError' => _isGeneral(node.typeArgumentTypes?.firstOrNull),
+      'then' => _hasArgument(node, 'onError'),
+      _ => false,
+    };
+    if (isGeneral) _report(node.methodName.token);
   }
 
   void _report(Token token) {
@@ -79,6 +84,13 @@ class _Visitor extends SimpleAstVisitor<void> {
     rule.reportAtToken(token);
   }
 }
+
+/// Whether [call] has an argument with this [name].
+bool _hasArgument(MethodInvocation call, String name) => call
+    .argumentList
+    .arguments
+    .whereType<NamedArgument>()
+    .any((argument) => argument.name.lexeme == name);
 
 /// Whether [type] is `Object` or `Exception`.
 bool _isGeneral(DartType? type) {
