@@ -29,9 +29,9 @@ general rule is in [order.md](order.md).
 | 1 | `typealias` | Visibility, then name. |
 | 2 | `value class`, each one followed by its extensions | Visibility, then name. |
 | 3 | Properties | See [Properties](#properties). |
-| 4 | Functions | See [Functions](#functions). |
-| 5 | Classes, each one followed by its extensions | See [Classes](#classes) and [Extensions](#extensions). |
-| 6 | Extensions of the types that the file does not declare | See [Extensions](#extensions). |
+| 4 | Classes, each one followed by its extensions | See [Classes](#classes) and [Extensions](#extensions). |
+| 5 | Extensions of the types that the file does not declare | See [Extensions](#extensions). |
+| 6 | Functions | See [Functions](#functions). |
 
 A file can have more than one class.
 
@@ -101,7 +101,7 @@ also follow the name.
 | Case | Place |
 |---|---|
 | The type is a class of the file, `Doc` or `Doc?` | Just after the class. |
-| Another type, for example `List<Doc>` or `String` | At the end of the file, by the text of the type. |
+| Another type, for example `List<Doc>` or `String` | After all the classes of the file, by the text of the type. |
 
 In each place, the `val` come before the `fun`. Then the order is the name.
 For one name, `Doc` comes before `Doc?`.
@@ -133,12 +133,6 @@ value class PageNumber(
 const val MAX = 3
 
 private val names = mutableMapOf<String, Int>()
-
-fun parse(text: String): Doc = Doc(text)
-
-internal fun load(id: Id) = parse(id)
-
-private fun clean(text: String) = text.trim()
 
 sealed interface Shape
 
@@ -185,6 +179,12 @@ private class Cache
 fun Int.pad() = toString().padStart(3)
 
 fun String.slug() = lowercase()
+
+fun parse(text: String): Doc = Doc(text)
+
+internal fun load(id: Id) = parse(id)
+
+private fun clean(text: String) = text.trim()
 ```
 
 ## Reason

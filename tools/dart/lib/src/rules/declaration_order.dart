@@ -19,8 +19,62 @@ const classOrder = 'constructors, fields, getters and setters, methods';
 
 /// The order of a file, for the messages.
 const fileOrder =
-    'typedefs, extension types, variables, functions, types with their '
-    'extensions, other extensions';
+    'typedefs, extension types, variables, types with their extensions, '
+    'other extensions, functions';
+
+/// The order of the declarations of a file and of a class: rules/order-dart.md.
+// hardening-rule: order-dart
+class DeclarationOrder extends AnalysisRule {
+  DeclarationOrder()
+    : super(
+        description:
+            'The declarations of a file and of a class are in the order of '
+            'rules/order-dart.md of Hardening.',
+        name: 'declaration_order',
+      );
+
+  static const code = LintCode(
+    'declaration_order',
+    "The declaration '{0}' is not in its place: {1}.",
+    correctionMessage: 'Try ordering the declarations.',
+  );
+
+  @override
+  LintCode get diagnosticCode => code;
+
+  @override
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
+    registry.addCompilationUnit(this, _Visitor(this, context));
+  }
+}
+
+class _Visitor extends SimpleAstVisitor<void> {
+  _Visitor(this.rule, this.context);
+
+  final RuleContext context;
+  final AnalysisRule rule;
+
+  @override
+  void visitCompilationUnit(CompilationUnit node) {
+    final unit = context.currentUnit;
+    if (unit == null) return;
+    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    for (final container in containers(node)) {
+      final items = declarationsOf(container);
+      final ordered = orderedDeclarations(container);
+      for (var i = 0; i < items.length; i++) {
+        if (items[i] == ordered[i]) continue;
+        final order = container is CompilationUnit ? fileOrder : classOrder;
+        final token = declarationName(items[i]);
+        rule.reportAtToken(token, arguments: [token.lexeme, order]);
+        break;
+      }
+    }
+  }
+}
 
 /// The group of [item] in [container]: the first parts of its key, before
 /// the name. The fixes keep short items of one group together.
@@ -99,10 +153,10 @@ List<Object> _fileKey(Declaration item, Map<String, Declaration> types) {
   if (item is FunctionTypeAlias || item is GenericTypeAlias) {
     return [0, ...nameKey(name)];
   }
-  if (item is FunctionDeclaration) return [3];
+  if (item is FunctionDeclaration) return [5];
   if (item is ExtensionDeclaration) {
     final owner = types[_typeOf(item).replaceFirst(RegExp(r'\?$'), '')];
-    if (owner == null) return [5, ..._extensionKey(item)];
+    if (owner == null) return [4, ..._extensionKey(item)];
     return [_typePlace(owner), ..._typeKey(owner), 1, ..._extensionKey(item)];
   }
   return [_typePlace(item), ..._typeKey(item), 0];
@@ -164,58 +218,4 @@ String _typeOf(ExtensionDeclaration extension) =>
 
 /// The place of [type] in a file: an extension type names a value, as a typedef
 /// names a function, so it is next to the typedefs.
-int _typePlace(Declaration type) => type is ExtensionTypeDeclaration ? 1 : 4;
-
-/// The order of the declarations of a file and of a class: rules/order-dart.md.
-// hardening-rule: order-dart
-class DeclarationOrder extends AnalysisRule {
-  DeclarationOrder()
-    : super(
-        description:
-            'The declarations of a file and of a class are in the order of '
-            'rules/order-dart.md of Hardening.',
-        name: 'declaration_order',
-      );
-
-  static const code = LintCode(
-    'declaration_order',
-    "The declaration '{0}' is not in its place: {1}.",
-    correctionMessage: 'Try ordering the declarations.',
-  );
-
-  @override
-  LintCode get diagnosticCode => code;
-
-  @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
-    registry.addCompilationUnit(this, _Visitor(this, context));
-  }
-}
-
-class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
-
-  final RuleContext context;
-  final AnalysisRule rule;
-
-  @override
-  void visitCompilationUnit(CompilationUnit node) {
-    final unit = context.currentUnit;
-    if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
-    for (final container in containers(node)) {
-      final items = declarationsOf(container);
-      final ordered = orderedDeclarations(container);
-      for (var i = 0; i < items.length; i++) {
-        if (items[i] == ordered[i]) continue;
-        final order = container is CompilationUnit ? fileOrder : classOrder;
-        final token = declarationName(items[i]);
-        rule.reportAtToken(token, arguments: [token.lexeme, order]);
-        break;
-      }
-    }
-  }
-}
+int _typePlace(Declaration type) => type is ExtensionTypeDeclaration ? 1 : 3;

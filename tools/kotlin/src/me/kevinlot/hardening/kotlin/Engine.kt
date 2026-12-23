@@ -44,12 +44,6 @@ private val PROJECT: MockProject by lazy {
     project
 }
 
-/** The tree of [code]. The name gives the kind: a `.kts` file is a script. */
-fun parse(
-    name: String,
-    code: String,
-): KtFile = KtPsiFactory(PROJECT, markGenerated = false).createPhysicalFile(name, code)
-
 /** A rule that visits each node of a file, before and after its children. */
 abstract class HardeningRule(
     id: String,
@@ -142,3 +136,9 @@ private class TreeChanges : UserDataHolderBase(), PomModel {
         (transaction as PomTransactionBase).run()
     }
 }
+
+/** The tree of [code]. The name gives the kind: a `.kts` file is a script. */
+fun parse(
+    name: String,
+    code: String,
+): KtFile = KtPsiFactory(PROJECT, markGenerated = false).createPhysicalFile(name, code)

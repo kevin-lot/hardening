@@ -11,6 +11,17 @@ import '../generated.dart';
 import '../rules/sorted_arguments.dart';
 import 'ignores.dart';
 
+/// The argument lists of a file, outer ones before the lists inside them.
+class _Lists extends RecursiveAstVisitor<void> {
+  final found = <ArgumentList>[];
+
+  @override
+  void visitArgumentList(ArgumentList node) {
+    found.add(node);
+    super.visitArgumentList(node);
+  }
+}
+
 /// [source], the file at [path], with the named arguments of each list
 /// sorted. A generated file stays as it is.
 String sortFile(String source, {required String path}) {
@@ -54,15 +65,4 @@ List<Edit> _outermostEdits(String text) {
     end = list.end;
   }
   return chosen;
-}
-
-/// The argument lists of a file, outer ones before the lists inside them.
-class _Lists extends RecursiveAstVisitor<void> {
-  final found = <ArgumentList>[];
-
-  @override
-  void visitArgumentList(ArgumentList node) {
-    found.add(node);
-    super.visitArgumentList(node);
-  }
 }

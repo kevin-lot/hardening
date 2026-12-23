@@ -11,18 +11,6 @@ import '../edit.dart';
 import '../rules/declaration_order.dart';
 import 'reorder.dart';
 
-/// The edits that order the declarations of [container]. Null when a plain
-/// comment is before a declaration: it would stay.
-List<Edit>? orderDeclarationsEdits(AstNode container, String content) {
-  final items = declarationsOf(container);
-  return reorderEdits(
-    items,
-    orderedDeclarations(container),
-    content,
-    group: (item) => declarationGroup(container, item),
-  );
-}
-
 /// Orders the declarations of the file or of the class that holds the
 /// diagnostic.
 class OrderDeclarations extends ResolvedCorrectionProducer {
@@ -54,4 +42,16 @@ class OrderDeclarations extends ResolvedCorrectionProducer {
       }
     });
   }
+}
+
+/// The edits that order the declarations of [container]. Null when a plain
+/// comment is before a declaration: it would stay.
+List<Edit>? orderDeclarationsEdits(AstNode container, String content) {
+  final items = declarationsOf(container);
+  return reorderEdits(
+    items,
+    orderedDeclarations(container),
+    content,
+    group: (item) => declarationGroup(container, item),
+  );
 }

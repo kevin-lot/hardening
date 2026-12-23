@@ -31,7 +31,7 @@ import org.jetbrains.kotlin.psi.psiUtil.containingClass
 private const val CLASS_ORDER = "companion object, constructors, properties, functions, extensions, classes"
 
 /** The order of a file, for the messages. */
-private const val FILE_ORDER = "type aliases, value classes, properties, functions, classes with their extensions, other extensions"
+private const val FILE_ORDER = "type aliases, value classes, properties, classes with their extensions, other extensions, functions"
 
 /**
  * Checks the rule prompts-export/apply-guidelines-generated/rules/order-kotlin.md for the declarations of a file and of a class. The
@@ -126,11 +126,11 @@ class DeclarationOrderRule : HardeningRule(
                 .receiverTypeReference
                 ?.text
                 .orEmpty()
-            val owner = classes[type.removeSuffix("?")] ?: return listOf(5) + extensionKey(psi)
+            val owner = classes[type.removeSuffix("?")] ?: return listOf(4) + extensionKey(psi)
             val kind = if (psi is KtProperty) 0 else 1
             return listOf(place(owner)) + typeKey(owner) + listOf(1, kind) + nameKey(psi.name.orEmpty()) + listOf(type.length)
         }
-        if (psi is KtNamedFunction) return listOf(3)
+        if (psi is KtNamedFunction) return listOf(5)
         if (psi is KtClassOrObject) return listOf(place(psi)) + typeKey(psi) + listOf(0)
         return listOf(2) + propertyKey(item)
     }
@@ -168,7 +168,7 @@ class DeclarationOrderRule : HardeningRule(
     }
 
     /** The place of [type] in a file: a value class names a value, so it is next to the type aliases. */
-    private fun place(type: KtClassOrObject): Int = if (isValue(type)) 1 else 4
+    private fun place(type: KtClassOrObject): Int = if (isValue(type)) 1 else 3
 
     /**
      * The parts of a key for a property: `const`, `lateinit`, then the properties with an initializer and the `init` blocks in their order,

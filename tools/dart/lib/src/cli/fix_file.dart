@@ -17,6 +17,28 @@ import '../rules/sorted_parameters.dart';
 import 'ignores.dart';
 import 'sort_file.dart';
 
+/// The `if` statements of a file, outer ones before the ones inside them.
+class _IfStatements extends RecursiveAstVisitor<void> {
+  final found = <IfStatement>[];
+
+  @override
+  void visitIfStatement(IfStatement node) {
+    found.add(node);
+    super.visitIfStatement(node);
+  }
+}
+
+/// The lists of parameters of a file.
+class _ParameterLists extends RecursiveAstVisitor<void> {
+  final found = <FormalParameterList>[];
+
+  @override
+  void visitFormalParameterList(FormalParameterList node) {
+    found.add(node);
+    super.visitFormalParameterList(node);
+  }
+}
+
 /// [source] with the fixes of no_else, declaration_order, sorted_functions,
 /// sorted_parameters and sorted_arguments. A generated file stays as it is.
 String fixFile(String source, {required String path}) {
@@ -118,26 +140,4 @@ List<Edit> _sortParametersEdits(String text) {
     for (final list in lists.found)
       if (!_parametersIgnored(list, text)) ...?sortParametersEdits(list, text),
   ];
-}
-
-/// The `if` statements of a file, outer ones before the ones inside them.
-class _IfStatements extends RecursiveAstVisitor<void> {
-  final found = <IfStatement>[];
-
-  @override
-  void visitIfStatement(IfStatement node) {
-    found.add(node);
-    super.visitIfStatement(node);
-  }
-}
-
-/// The lists of parameters of a file.
-class _ParameterLists extends RecursiveAstVisitor<void> {
-  final found = <FormalParameterList>[];
-
-  @override
-  void visitFormalParameterList(FormalParameterList node) {
-    found.add(node);
-    super.visitFormalParameterList(node);
-  }
 }

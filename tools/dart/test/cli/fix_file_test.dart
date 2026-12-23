@@ -95,8 +95,6 @@ class A {
       '''
 const a = 1;
 
-bool f() => true;
-
 class A {
   A();
 
@@ -108,6 +106,8 @@ class B {
 
   void m() {}
 }
+
+bool f() => true;
 ''',
     );
   });

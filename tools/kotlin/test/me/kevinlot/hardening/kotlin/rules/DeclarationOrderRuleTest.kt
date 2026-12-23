@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 class DeclarationOrderRuleTest {
     private companion object {
         const val CLASS_ORDER = "companion object, constructors, properties, functions, extensions, classes"
-        const val FILE_ORDER = "type aliases, value classes, properties, functions, classes with their extensions, other extensions"
+        const val FILE_ORDER = "type aliases, value classes, properties, classes with their extensions, other extensions, functions"
 
         fun message(
             name: String,
@@ -44,20 +44,20 @@ class DeclarationOrderRuleTest {
     fun `a file in order`() {
         val code = (
             "typealias Id = Int\n\n@JvmInline\nvalue class V(val x: Int)\n\nval V.y get() = x\n\n"
-            + "const val B = 1\n\nval a = 2\n\nfun f() = 1\n\nsealed interface S\n\ninterface I\n\n"
+            + "const val B = 1\n\nval a = 2\n\nsealed interface S\n\ninterface I\n\n"
             + "data class D(val y: Int, val x: Int)\n\nclass A\n\nval A.size get() = 0\n\n"
             + "fun A?.orEmpty() = A()\n\nfun A.render() = \"\"\n\n"
-            + "object O\n\nprivate class P\n\nfun Int.g() = 2\n\nfun String.f() = 3\n"
+            + "object O\n\nprivate class P\n\nfun Int.g() = 2\n\nfun String.f() = 3\n\nfun f() = 1\n"
         )
         assertThatRule(code).hasNoLintViolations()
     }
 
     @Test
-    fun `a function after a class moves before it with its comments`() {
-        val code = "val x = 1\n\n/** C. */\nclass C\n\n// Why f.\nfun f() = 1\n"
-        val formatted = "val x = 1\n\n// Why f.\nfun f() = 1\n\n/** C. */\nclass C\n"
+    fun `a function before a class moves after it with its comments`() {
+        val code = "val x = 1\n\n// Why f.\nfun f() = 1\n\n/** C. */\nclass C\n"
+        val formatted = "val x = 1\n\n/** C. */\nclass C\n\n// Why f.\nfun f() = 1\n"
         assertThatRule(code)
-            .hasLintViolation(4, 7, message("C", FILE_ORDER))
+            .hasLintViolation(4, 5, message("f", FILE_ORDER))
             .isFormattedAs(formatted)
     }
 

@@ -28,9 +28,9 @@ can change the behaviour. The general rule is in [order.md](order.md).
 | 1 | `typedef` | Public before private, then the name. |
 | 2 | `extension type`, each one followed by its extensions | Public before private, then the name. |
 | 3 | Variables | `const`, then the others. Then public before private, then the name. |
-| 4 | Functions | Public before private, then the name. `main` also follows its name. |
-| 5 | Types, each one followed by its extensions | See [Types](#types) and [Extensions](#extensions). |
-| 6 | Extensions of the types that the file does not declare | See [Extensions](#extensions). |
+| 4 | Types, each one followed by its extensions | See [Types](#types) and [Extensions](#extensions). |
+| 5 | Extensions of the types that the file does not declare | See [Extensions](#extensions). |
+| 6 | Functions | Public before private, then the name. `main` also follows its name. |
 
 A top-level variable gets its value when the code reads it first. Thus a
 move does not change the behaviour.
@@ -111,7 +111,7 @@ In each group, the order is the name. The methods of a lifecycle
 | Case | Place |
 |---|---|
 | The type is a type of the file, `Doc` or `Doc?` | Just after the type. |
-| Another type, for example `List<Doc>` or `String` | At the end of the file, by the text of the type. |
+| Another type, for example `List<Doc>` or `String` | After all the types of the file, by the text of the type. |
 
 In each place, the order is the name. An extension without a name comes
 before the others.
@@ -151,10 +151,6 @@ extension type DocId(String value) {}
 const max = 3;
 
 final _names = <String, int>{};
-
-Doc parse(String text) => Doc(text, id: text);
-
-String _clean(String text) => text.trim();
 
 sealed class Shape {}
 
@@ -196,6 +192,10 @@ class _Cache {}
 extension Slug on String {
   String slug() => toLowerCase();
 }
+
+Doc parse(String text) => Doc(text, id: text);
+
+String _clean(String text) => text.trim();
 ```
 
 ## Reason
