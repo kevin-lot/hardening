@@ -13,7 +13,8 @@ Only what is not started. Remove an item when its work starts.
 In this order. A rule for all the languages is one general rule, not one rule for each language.
 Each one comes with its check in the tool of each language.
 
-1. Typed errors in Dart and Kotlin, as in Rust.
+1. Typed errors in Kotlin, as in Dart and Rust: a `Result` of the project. Its name is not `Result`:
+   the one of Kotlin takes any `Throwable`.
 2. No forced value: `!` of Dart and `!!` of Kotlin are forbidden, with no exception, as `unwrap` of
    Rust. The rule gives the forms that replace them: an early return on `null`, a pattern, `??`,
    `?:`.
@@ -25,6 +26,7 @@ The rule exists, but only the review checks it. Write its check in the tool of t
 | Rule | What a tool can check | Dart | Kotlin | Rust |
 |---|---|---|---|---|
 | `value-objects` | A name that ends with `Id` or `_id` has the type of a number or of a text. | to do | to do | to do |
+| `typed-errors` | A `catch` has no type, or the type is `Exception`, `Throwable` or an `Error`. | done | to do | |
 | `typed-errors` | The error of a `Result` is a `String`, a `&str`, a `Box<dyn Error>` or an `anyhow::Error`. | | | to do |
 | `short-comments` | A comment has more than 2 lines. | done | done | to do |
 | `order` | The cases of a `switch` or a `when` that cannot overlap are not sorted. | to do | to do | done |
