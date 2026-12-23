@@ -88,7 +88,8 @@ return switch (await loadFeed(url)) {
 - Throw only an `Error` of Dart, for a bug: `ArgumentError`, `StateError`. Do not
   catch it.
 - A library throws its exceptions. Catch each one by its type, next to the call,
-  and return a `Failure`. Do not write `on Exception` or `on Object`.
+  and return a `Failure`. Do not write `on Exception`, `on Object`, a `catch`
+  without a type, or a `catchError` without `test`: they hide the bugs.
 - The word `Error` stays for a bug. Name an expected failure `…Failure`.
 - The text for the user is not in the failure. The screen chooses it in a
   `switch`.
@@ -158,8 +159,8 @@ this cause to the message of the variant: in Rust, `{error}` alone loses it.
   operation.
 
 For another case, write the reason in a comment above the function. In Dart, the
-`ignore` comment has the name of the rule: `hardening/throw_only_error` or
-`hardening/no_ignored_result`.
+`ignore` comment has the name of the rule: `hardening/catch_only_exception`,
+`hardening/no_ignored_result` or `hardening/throw_only_error`.
 
 ## When in doubt
 

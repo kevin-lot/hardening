@@ -10,6 +10,7 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/error/error.dart';
 
+import '../error_type.dart';
 import '../generated.dart';
 
 /// Only an `Error` is thrown, for a bug: the caller reads the other failures
@@ -71,7 +72,7 @@ class _Visitor extends SimpleAstVisitor<void> {
 
   void _check(Expression value) {
     final type = value.staticType;
-    if (type == null || type is InvalidType || _isError(type)) return;
+    if (type == null || type is InvalidType || isError(type)) return;
     final unit = context.currentUnit;
     if (unit == null || context.isInTestDirectory) return;
     if (isGenerated(content: unit.content, path: unit.file.path)) return;
@@ -82,13 +83,4 @@ class _Visitor extends SimpleAstVisitor<void> {
     final value = list.arguments.firstOrNull?.argumentExpression;
     if (value != null) _check(value);
   }
-}
-
-/// Whether [type] is an `Error` of `dart:core`.
-bool _isError(DartType type) {
-  if (type is TypeParameterType) return _isError(type.bound);
-  if (type is! InterfaceType) return false;
-  return [type, ...type.allSupertypes].any(
-    (each) => each.element.name == 'Error' && each.element.library.isDartCore,
-  );
 }

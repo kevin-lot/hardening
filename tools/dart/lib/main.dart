@@ -9,6 +9,7 @@ import 'src/fixes/order_declarations.dart';
 import 'src/fixes/sort_arguments.dart';
 import 'src/fixes/sort_functions.dart';
 import 'src/fixes/sort_parameters.dart';
+import 'src/rules/catch_only_exception.dart';
 import 'src/rules/declaration_order.dart';
 import 'src/rules/no_else.dart';
 import 'src/rules/no_ignored_result.dart';
@@ -35,6 +36,7 @@ class HardeningPlugin extends Plugin {
       ..registerFixForRule(SortedArguments.code, SortArguments.new)
       ..registerFixForRule(SortedFunctions.code, SortFunctions.new)
       ..registerFixForRule(SortedParameters.code, SortParameters.new)
+      ..registerLintRule(CatchOnlyException())
       ..registerLintRule(DeclarationOrder())
       ..registerLintRule(NoElse())
       ..registerLintRule(NoIgnoredResult())
