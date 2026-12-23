@@ -19,7 +19,7 @@ bool isResult(DartType? type) {
   if (type is! InterfaceType) return false;
   if (type.isDartAsyncFuture || type.isDartAsyncFutureOr) {
     final value = type.typeArguments.first;
-    return isResult(value) || _isListOfResults(value);
+    return isResult(value) || _holdsResult(value);
   }
   return [type, ...type.allSupertypes].any((each) {
     final element = each.element;
@@ -38,8 +38,13 @@ bool isVoid(DartType? type) {
   return type.typeArguments.first is VoidType;
 }
 
-/// Whether [type] is a list of results, such as the one of `Future.wait`.
-bool _isListOfResults(DartType type) {
+/// Whether [type] is a list or a record with a result, such as the ones of
+/// `Future.wait` and of `(a, b).wait`.
+bool _holdsResult(DartType type) {
+  if (type is RecordType) {
+    final fields = [...type.positionalFields, ...type.namedFields];
+    return fields.any((field) => isResult(field.type));
+  }
   if (type is! InterfaceType) return false;
   return [type, ...type.allSupertypes].any(
     (each) =>

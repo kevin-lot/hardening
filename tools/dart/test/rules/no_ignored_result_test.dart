@@ -66,6 +66,10 @@ void h() {
     );
   }
 
+  void test_branches() async {
+    await _reports('void f(void Function()? a) => run(a ?? save);', 'save');
+  }
+
   void test_cascade() async {
     await _reports(
       'class C {\n  Result<int, String> m() => now();\n}\n'
@@ -86,12 +90,38 @@ void h() {
     await _reports('void f() => run(() {}, g: () => save());', '() => save()');
   }
 
+  void test_default_value() async {
+    await _reports('void f({void Function() a = save}) {}', 'save');
+  }
+
+  void test_default_value_of_a_field() async {
+    await _reports(
+      'class C {\n  C({this.a = save});\n  final void Function() a;\n}',
+      'save',
+    );
+  }
+
+  void test_field_initializer() async {
+    await _reports(
+      'class C {\n  C() : a = save;\n  final void Function() a;\n}',
+      'save',
+    );
+  }
+
   void test_function_in_the_place_of_a_void_function() async {
     await _reports('void f() => run(save);', 'save');
   }
 
   void test_function_in_the_place_of_a_void_future() async {
     await _reports('void f() => run(() {}, g: save);', 'save');
+  }
+
+  void test_future_of_a_record() async {
+    await _reports(
+      'Future<(int, Result<int, String>)> both() async => (1, now());\n'
+          'void f() async {\n  await both();\n}',
+      'await both()',
+    );
   }
 
   void test_future_of_results() async {
@@ -118,6 +148,10 @@ void h() {
     );
   }
 
+  void test_list_literal() async {
+    await _reports('List<void Function()> f(bool a) => [if (a) save];', 'save');
+  }
+
   void test_list_of_results() async {
     await assertNoDiagnostics('''
 $_start
@@ -132,6 +166,10 @@ void f(List<Result<int, String>> results) {
       'void f() {\n  for (var i = 0; i < 2; save()) {}\n}',
       'save()',
     );
+  }
+
+  void test_map_literal() async {
+    await _reports("Map<String, void Function()> f = {'a': save};", 'save');
   }
 
   void test_method() async {
@@ -163,6 +201,13 @@ Future<Result<int, String>> f() async {
 
   void test_returned_function() async {
     await _reports('void Function() f() => save;', 'save');
+  }
+
+  void test_switch_branch() async {
+    await _reports(
+      'void f(int a) => run(switch (a) {\n  1 => () {},\n  _ => (save),\n});',
+      'save',
+    );
   }
 
   void test_unawaited() async {

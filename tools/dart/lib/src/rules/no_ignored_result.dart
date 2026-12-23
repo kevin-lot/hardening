@@ -7,6 +7,7 @@ import 'package:analyzer/analysis_rule/rule_context.dart';
 import 'package:analyzer/analysis_rule/rule_visitor_registry.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/error/error.dart';
 
@@ -41,12 +42,16 @@ class NoIgnoredResult extends AnalysisRule {
       ..addArgumentList(this, visitor)
       ..addAssignmentExpression(this, visitor)
       ..addCascadeExpression(this, visitor)
+      ..addConstructorFieldInitializer(this, visitor)
       ..addExpressionFunctionBody(this, visitor)
       ..addExpressionStatement(this, visitor)
+      ..addFieldFormalParameter(this, visitor)
       ..addForStatement(this, visitor)
+      ..addListLiteral(this, visitor)
       ..addMethodInvocation(this, visitor)
       ..addRegularFormalParameter(this, visitor)
       ..addReturnStatement(this, visitor)
+      ..addSetOrMapLiteral(this, visitor)
       ..addVariableDeclaration(this, visitor);
   }
 }
@@ -79,6 +84,14 @@ class _Visitor extends SimpleAstVisitor<void> {
     node.cascadeSections.forEach(_checkDropped);
   }
 
+  /// `Button() : onPressed = save`.
+  @override
+  void visitConstructorFieldInitializer(ConstructorFieldInitializer node) {
+    final field = node.fieldName.element;
+    if (field is! FieldElement) return;
+    _checkGiven(node.expression, wanted: field.type);
+  }
+
   /// `() => save()` in the place of a function that gives nothing.
   @override
   void visitExpressionFunctionBody(ExpressionFunctionBody node) {
@@ -95,11 +108,23 @@ class _Visitor extends SimpleAstVisitor<void> {
     _checkDropped(node.expression);
   }
 
+  /// `Button({this.onPressed = save})`.
+  @override
+  void visitFieldFormalParameter(FieldFormalParameter node) {
+    _checkDefault(node);
+  }
+
   /// `for (…; …; save())`.
   @override
   void visitForStatement(ForStatement node) {
     final parts = node.forLoopParts;
     if (parts is ForParts) parts.updaters.forEach(_checkDropped);
+  }
+
+  /// `<void Function()>[save]`.
+  @override
+  void visitListLiteral(ListLiteral node) {
+    _checkElements(node.elements, node.staticType);
   }
 
   /// `save().ignore()`.
@@ -109,11 +134,12 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (isResult(node.realTarget?.staticType)) _report(node);
   }
 
-  /// `save().then((_) {})`.
+  /// `save().then((_) {})` and `({void Function() onPressed = save})`.
   @override
   void visitRegularFormalParameter(RegularFormalParameter node) {
-    if (node.name?.lexeme != '_') return;
-    if (isResult(node.declaredFragment?.element.type)) _report(node);
+    final type = node.declaredFragment?.element.type;
+    if (node.name?.lexeme == '_' && isResult(type)) _report(node);
+    _checkDefault(node);
   }
 
   /// `return save()` in a function that gives a `Future<void>`.
@@ -123,6 +149,12 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (value == null) return;
     final function = node.thisOrAncestorOfType<FunctionBody>()?.parent;
     _checkGiven(value, wanted: _returnType(function));
+  }
+
+  /// `<String, void Function()>{'save': save}`.
+  @override
+  void visitSetOrMapLiteral(SetOrMapLiteral node) {
+    _checkElements(node.elements, node.staticType);
   }
 
   /// `final _ = save()` and `void Function() f = save`.
@@ -137,6 +169,12 @@ class _Visitor extends SimpleAstVisitor<void> {
     _checkGiven(value, wanted: node.declaredFragment?.element.type);
   }
 
+  void _checkDefault(FormalParameter node) {
+    final value = node.defaultClause?.value;
+    if (value == null) return;
+    _checkGiven(value, wanted: node.declaredFragment?.element.type);
+  }
+
   void _checkDropped(Expression value) {
     if (value is AssignmentExpression) return;
     // The value of `await Future.wait(…)` is a list: read the type of the future.
@@ -144,8 +182,19 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (isResult(source.staticType)) _report(value);
   }
 
+  /// The last type argument of a list, a set or a map is the type of its values.
+  void _checkElements(List<CollectionElement> elements, DartType? type) {
+    if (type is! InterfaceType) return;
+    final wanted = type.typeArguments.lastOrNull;
+    for (final value in elements.expand(_values)) {
+      _checkGiven(value, wanted: wanted);
+    }
+  }
+
   void _checkGiven(Expression value, {required DartType? wanted}) {
-    if (dropsResult(type: value.staticType, wanted: wanted)) _report(value);
+    for (final branch in _branches(value)) {
+      if (dropsResult(type: branch.staticType, wanted: wanted)) _report(branch);
+    }
   }
 
   void _report(AstNode node) {
@@ -156,9 +205,36 @@ class _Visitor extends SimpleAstVisitor<void> {
   }
 }
 
+/// The values that [value] can give: `a ?? b` and `c ? a : b` give two.
+Iterable<Expression> _branches(Expression value) => switch (value) {
+  BinaryExpression(:final leftOperand, :final operator, :final rightOperand)
+      when operator.lexeme == '??' =>
+    [leftOperand, rightOperand].expand(_branches),
+  ConditionalExpression(:final elseExpression, :final thenExpression) => [
+    thenExpression,
+    elseExpression,
+  ].expand(_branches),
+  ParenthesizedExpression(:final expression) => _branches(expression),
+  SwitchExpression(:final cases) =>
+    cases.map((each) => each.expression).expand(_branches),
+  _ => [value],
+};
+
 /// What [function] gives: a function, a closure or a method.
 DartType? _returnType(AstNode? function) => switch (function) {
   FunctionExpression() => function.declaredFragment?.element.returnType,
   MethodDeclaration() => function.declaredFragment?.element.returnType,
   _ => null,
+};
+
+/// The values that [element] puts in a list, a set or a map.
+Iterable<Expression> _values(CollectionElement element) => switch (element) {
+  Expression() => [element],
+  ForElement(:final body) => _values(body),
+  IfElement(:final elseElement, :final thenElement) => [
+    thenElement,
+    ?elseElement,
+  ].expand(_values),
+  MapLiteralEntry(:final value) => [value],
+  _ => [],
 };
