@@ -1,0 +1,142 @@
+// Test names of test_reflective_loader start with test_.
+// ignore_for_file: non_constant_identifier_names
+
+import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
+import 'package:hardening/src/rules/no_ignored_result.dart';
+import 'package:test_reflective_loader/test_reflective_loader.dart';
+
+/// The start of each code: a `Result`, and the functions that give one.
+const _start = '''
+import 'dart:async';
+
+sealed class Result<T, F> {}
+
+final class Ok<T, F> extends Result<T, F> {}
+
+Ok<int, String> ok() => Ok();
+
+Result<int, String> now() => Ok();
+
+Future<Result<int, String>> save() async => Ok();
+
+void run(void Function() f, {Future<void> Function()? g}) {}
+''';
+
+@reflectiveTest
+class NoIgnoredResultTest extends AnalysisRuleTest {
+  @override
+  void setUp() {
+    rule = NoIgnoredResult();
+    super.setUp();
+  }
+
+  void test_another_type() async {
+    await assertNoDiagnostics('''
+class Result<T> {}
+
+sealed class Other<T, F> {}
+
+Result<int> f() => Result();
+
+Other<int, int>? g() => null;
+
+void h() {
+  f();
+  g();
+}
+''');
+  }
+
+  void test_async_function() async {
+    await _reports('Future<void> f() async => await save();', 'await save()');
+  }
+
+  void test_awaited() async {
+    await _reports('void f() async {\n  await save();\n}', 'await save()');
+  }
+
+  void test_cascade() async {
+    await _reports(
+      'class C {\n  Result<int, String> m() => now();\n}\n'
+          'C f() => C()..m();',
+      '..m()',
+    );
+  }
+
+  void test_case_of_a_result() async {
+    await _reports('void f() {\n  ok();\n}', 'ok()');
+  }
+
+  void test_closure() async {
+    await _reports('void f() => run(() => save());', 'save()');
+  }
+
+  void test_function_in_the_place_of_a_void_function() async {
+    await _reports('void f() => run(save);', 'save');
+  }
+
+  void test_function_in_the_place_of_a_void_future() async {
+    await _reports('void f() => run(() {}, g: save);', 'save');
+  }
+
+  void test_generated_file() async {
+    await assertNoDiagnostics(
+      '// GENERATED CODE - DO NOT MODIFY BY HAND\n$_start'
+      'void f() {\n  now();\n}\n',
+    );
+  }
+
+  void test_ignore() async {
+    // The false SDK of the tests has no `ignore`.
+    await _reports(
+      'extension on Future<Object> {\n  void ignore() {}\n}\n\n'
+          'void f() {\n  save().ignore();\n}',
+      'save().ignore()',
+    );
+  }
+
+  void test_method() async {
+    await _reports('class C {\n  void m() => now();\n}', 'now()');
+  }
+
+  void test_not_awaited() async {
+    await _reports('void f() {\n  save();\n}', 'save()');
+  }
+
+  void test_read() async {
+    await assertNoDiagnostics('''
+$_start
+Future<Result<int, String>> f() async {
+  Result<int, String> result = now();
+  result = await save();
+  run(() => result = now());
+  print(switch (result) {
+    Ok() => 1,
+  });
+  return save();
+}
+''');
+  }
+
+  void test_unawaited() async {
+    await _reports('void f() {\n  unawaited(save());\n}', 'unawaited(save())');
+  }
+
+  void test_wildcard() async {
+    await _reports('void f() {\n  final _ = now();\n}', '_ = now()');
+  }
+
+  /// The only finding in [code] is on the last [reported].
+  Future<void> _reports(String code, String reported) async {
+    final source = '$_start\n$code\n';
+    await assertDiagnostics(source, [
+      lint(source.lastIndexOf(reported), reported.length),
+    ]);
+  }
+}
+
+void main() {
+  defineReflectiveSuite(() {
+    defineReflectiveTests(NoIgnoredResultTest);
+  });
+}
