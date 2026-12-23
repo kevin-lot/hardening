@@ -52,8 +52,8 @@ use crate::exit::{
     OrNone as _,
 };
 
-/// The sort key of a match arm: integers by value, then the other patterns by text.
-type ArmKey = (bool, i128, String);
+/// The message of rule aliases.
+const ALIAS: &str = "`type` without a function type: write a `struct`, or the type itself";
 
 /// The message of rule no-else.
 const ELSE: &str = "`else`: return early, in a function of its own when the code continues";
@@ -103,6 +103,15 @@ enum Kind {
     Union,
 }
 
+/// The sort key of a match arm: integers by value, then the other patterns by text. Business order
+/// (reason 3): the comparison reads the fields in this order.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+struct ArmKey {
+    is_text: bool,
+    number: i128,
+    text: String,
+}
+
 /// The findings in one file.
 struct Checker {
     file: String,
@@ -120,14 +129,14 @@ impl Checker {
             None => return,
             Some(keys) => keys,
         };
-        let [((.., first), _), ((.., second), at)] = match keys
+        let [(first, _), (second, at)] = match keys
             .array_windows()
             .find(|[(first, _), (second, _)]| return first > second)
         {
             None => return,
             Some(pair) => pair,
         };
-        let message = format!("match arm `{second}` comes before `{first}`");
+        let message = format!("match arm `{}` comes before `{}`", second.text, first.text);
         self.report(*at, &message);
     }
 
@@ -370,6 +379,15 @@ impl Visit<'_> for Checker {
         visit::visit_item_struct(self, i);
     }
 
+    /// Reports an alias that does not name a function type (rule aliases): it makes no type.
+    // hardening-rule: aliases
+    fn visit_item_type(&mut self, i: &syn::ItemType) {
+        if !is_function_type(&i.ty) {
+            self.report(line(i.ident.span()), ALIAS);
+        }
+        visit::visit_item_type(self, i);
+    }
+
     /// Reports a `let … else` (rule no-else): a `match` names each case.
     fn visit_local(&mut self, i: &syn::Local) {
         if i.init
@@ -513,8 +531,20 @@ fn arm_key(head: &str) -> ArmKey {
     let number =
         syn::parse_str::<syn::LitInt>(head).and_then(|literal| return literal.base10_parse());
     match number {
-        Err(_) => return (true, 0, head.trim_matches('"').to_owned()),
-        Ok(number) => return (false, number, head.to_owned()),
+        Err(_) => {
+            return ArmKey {
+                is_text: true,
+                number: 0,
+                text: head.trim_matches('"').to_owned(),
+            };
+        }
+        Ok(number) => {
+            return ArmKey {
+                is_text: false,
+                number,
+                text: head.to_owned(),
+            };
+        }
     }
 }
 
@@ -662,6 +692,24 @@ fn is_exit_name(name: &syn::Ident) -> bool {
     return name == "or_error" || name == "or_none";
 }
 
+/// Whether `bound` is `Fn`, `FnMut` or `FnOnce`.
+fn is_function_trait(bound: &syn::TypeParamBound) -> bool {
+    return matches!(bound, syn::TypeParamBound::Trait(bound)
+    if bound.path.segments.last().is_some_and(|segment| {
+        return ["Fn", "FnMut", "FnOnce"].iter().any(|name| return segment.ident == name);
+    }));
+}
+
+/// Whether `ty` is a `fn(…)` or a `dyn Fn(…)`, also behind a reference or a smart pointer.
+fn is_function_type(ty: &syn::Type) -> bool {
+    return matches!(ty, syn::Type::FnPtr(_))
+        || matches!(ty, syn::Type::Paren(inner) if is_function_type(&inner.elem))
+        || matches!(ty, syn::Type::Path(path) if pointed_type(path).is_some_and(is_function_type))
+        || matches!(ty, syn::Type::Reference(inner) if is_function_type(&inner.elem))
+        || matches!(ty, syn::Type::TraitObject(object)
+            if object.bounds.iter().any(is_function_trait));
+}
+
 /// Whether `expr` is a closure with a `match` at its end or with more than one statement.
 fn is_long_closure(expr: &syn::Expr) -> bool {
     return matches!(expr, syn::Expr::Closure(closure) if ends_with_match(&closure.body)
@@ -755,8 +803,8 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     print_error(&format!(
-        "{} finding(s): see prompts-export/apply-guidelines-generated/rules/order-rust.md, \
-         named-exit.md, no-else.md, no-if-let.md, no-nested-match.md and option-chain.md",
+        "{} finding(s): see prompts-export/apply-guidelines-generated/rules/aliases.md, \
+         order-rust.md, named-exit.md, no-else.md, no-if-let.md, no-nested-match.md and option-chain.md",
         findings.len()
     ));
     return ExitCode::FAILURE;
@@ -827,6 +875,20 @@ fn pattern_heads(pat: &Pat) -> Option<Vec<String>> {
     }
 }
 
+/// The type in a `Box`, an `Rc` or an `Arc`.
+fn pointed_type(path: &syn::TypePath) -> Option<&syn::Type> {
+    let segment = path.path.segments.last().or_none()?;
+    if !matches!(segment.ident.to_string().as_str(), "Arc" | "Box" | "Rc") {
+        return None;
+    }
+    match &segment.arguments {
+        syn::PathArguments::AngleBracketed(arguments) => {
+            return arguments.args.iter().find_map(type_argument);
+        }
+        syn::PathArguments::None | syn::PathArguments::Parenthesized(_) => return None,
+    }
+}
+
 fn print_error(message: &str) {
     // A closed stderr has no reader, and the exit code gives the result.
     writeln!(io::stderr(), "{message}").unwrap_or_default();
@@ -886,6 +948,18 @@ fn rust_files(dir: &Path) -> Result<Vec<String>, FolderError> {
     }
     files.sort();
     return Ok(files);
+}
+
+const fn type_argument(argument: &syn::GenericArgument) -> Option<&syn::Type> {
+    match argument {
+        syn::GenericArgument::Type(ty) => return Some(ty),
+        syn::GenericArgument::AssocConst(_)
+        | syn::GenericArgument::AssocType(_)
+        | syn::GenericArgument::Const(_)
+        | syn::GenericArgument::Constraint(_)
+        | syn::GenericArgument::Lifetime(_)
+        | _ => return None,
+    }
 }
 
 fn type_name(ty: &syn::Type) -> String {

@@ -1,4 +1,4 @@
-/// Checks the rule prompts-export/apply-guidelines-generated/rules/typedef-dart.md of Hardening.
+/// Checks the rule prompts-export/apply-guidelines-generated/rules/aliases.md of Hardening.
 library;
 
 import 'package:analyzer/analysis_rule/analysis_rule.dart';
@@ -12,7 +12,7 @@ import '../generated.dart';
 
 /// A `typedef` names only a function type: for the compiler, the alias of
 /// another type is that type.
-// hardening-rule: typedef-dart
+// hardening-rule: aliases
 class TypedefOnlyForFunction extends AnalysisRule {
   TypedefOnlyForFunction()
     : super(

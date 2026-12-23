@@ -65,6 +65,45 @@ fn a_match_in_an_arm_is_reported() {
 }
 
 #[test]
+fn an_alias_of_a_function_type_is_accepted() {
+    for ty in [
+        "fn(u8) -> u8",
+        "&'a mut dyn FnMut(&[u8]) -> u8",
+        "&'a mut (dyn FnMut(&[u8]) -> u8 + Send)",
+        "Box<dyn FnOnce()>",
+        "std::sync::Arc<dyn Fn() -> u8 + Send + Sync + 'static>",
+        "Rc<dyn Fn()>",
+    ] {
+        let source = format!("type A<'a> = {ty};");
+        assert_eq!(findings(&source), Vec::<String>::new(), "{source}");
+    }
+    let associated = "trait T {\n    type A;\n}\nimpl T for S {\n    type A = u8;\n}";
+    assert_eq!(findings(associated), Vec::<String>::new());
+}
+
+#[test]
+fn an_alias_of_another_type_is_reported() {
+    for ty in [
+        "u64",
+        "(u8, u8)",
+        "Vec<fn()>",
+        "result::Result<T, E>",
+        "Arc<Mutex<u8>>",
+        "Box<dyn Display>",
+        "Other",
+    ] {
+        let source = format!("type A<T> = {ty};");
+        assert_eq!(
+            findings(&source),
+            ["t.rs:1: `type` without a function type: write a `struct`, or the type itself"],
+            "{source}"
+        );
+    }
+    let in_a_function = "fn f() {\n    type A = u8;\n}";
+    assert_eq!(findings(in_a_function).len(), 1);
+}
+
+#[test]
 fn an_impl_comes_right_after_its_type() {
     let sorted = "struct A; impl A {} impl std::fmt::Display for A {} struct B; impl B {}";
     assert_eq!(findings(sorted), Vec::<String>::new());
@@ -231,7 +270,7 @@ fn findings(source: &str) -> Vec<String> {
 
 #[test]
 fn groups_come_in_order() {
-    let sorted = "use std::fmt;\ntype B = u8;\nconst A: u8 = 1;\nstruct C;\nfn d() {}\n\
+    let sorted = "use std::fmt;\ntype B = fn();\nconst A: u8 = 1;\nstruct C;\nfn d() {}\n\
                   #[cfg(test)]\nmod tests {}";
     assert_eq!(findings(sorted), Vec::<String>::new());
     let unsorted = "fn d() {}\nstruct C;";
@@ -445,7 +484,7 @@ fn the_rule_gives_the_order_of_the_checker() {
         &[
             ("`mod`", "mod N;"),
             ("`use`", "use a::N;"),
-            ("`type`", "type N = u8;"),
+            ("`type`", "type N = fn();"),
             ("`const` and `static`", "const N: u8 = 1;"),
             ("Types, each one followed by its `impl` blocks", "struct N;"),
             (
