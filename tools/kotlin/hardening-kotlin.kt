@@ -1,7 +1,7 @@
 ///usr/bin/env jbang "$0" "$@" ; exit $?
 //KOTLIN 2.4.21
 //DEPS org.jetbrains.kotlin:kotlin-compiler-embeddable:2.3.20
-//COMPILE_OPTIONS -opt-in=org.jetbrains.kotlin.K1Deprecation
+//COMPILE_OPTIONS -opt-in=org.jetbrains.kotlin.K1Deprecation -Xreturn-value-checker=full -Xwarning-level=RETURN_VALUE_NOT_USED:error
 //RUNTIME_OPTIONS --sun-misc-unsafe-memory-access=allow
 //SOURCES src/me/kevinlot/hardening/kotlin/*.kt src/me/kevinlot/hardening/kotlin/rules/*.kt
 

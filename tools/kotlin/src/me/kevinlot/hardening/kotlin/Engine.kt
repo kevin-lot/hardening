@@ -21,9 +21,6 @@ import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.stubs.elements.KtFileElementType
 import sun.reflect.ReflectionFactory
 
-/** The function that reports a finding: the fix runs when the decision allows it. */
-typealias Emit = (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision
-
 /** The id of a rule, as a `@Suppress` names it. */
 @JvmInline
 value class RuleName(
@@ -44,12 +41,25 @@ private val PROJECT: MockProject by lazy {
     project
 }
 
+/** Reports a finding: the fix runs when the decision allows it. A rule without a fix does not read the decision. */
+fun interface Emit {
+    @IgnorableReturnValue
+    operator fun invoke(
+        offset: Int,
+        errorMessage: String,
+        canBeAutoCorrected: Boolean,
+    ): AutocorrectDecision
+}
+
 /** A rule that visits each node of a file, before and after its children. */
 abstract class HardeningRule(
     id: String,
 ) {
     // `hardening:sorted-arguments` → `sorted_arguments`: the ids of Hardening are the same in each language.
     val ruleName = RuleName(id.substringAfter(':').replace('-', '_'))
+
+    /** Whether the rule reads the tests too. */
+    open val readsTests = true
 
     /** Visits [node] after its children. */
     open fun after(
@@ -69,9 +79,9 @@ abstract class HardeningRule(
         fix: Boolean,
         findings: MutableList<Finding>,
     ) {
-        val emit: Emit = emit@{ offset, message, fixable ->
+        val emit = Emit { offset, message, fixable ->
             val element = file.findElementAt(offset) ?: file
-            if (element.isSuppressed(ruleName)) return@emit AutocorrectDecision.NO_AUTOCORRECT
+            if (element.isSuppressed(ruleName)) return@Emit AutocorrectDecision.NO_AUTOCORRECT
             findings += Finding(fixable = fixable, message = message, offset = offset, rule = ruleName.value)
             if (fix && fixable) AutocorrectDecision.ALLOW_AUTOCORRECT else AutocorrectDecision.NO_AUTOCORRECT
         }

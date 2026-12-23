@@ -3,7 +3,7 @@ package me.kevinlot.hardening.kotlin
 import java.nio.file.Files
 import java.nio.file.Path
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
@@ -27,16 +27,16 @@ class ToolTest {
     @Test
     fun `a jbang script keeps its directives`() {
         val code = "///usr/bin/env jbang \"$0\"\n//DEPS a:b:1\n\nfun f(\n    a: Int,\n) = a\n"
-        assertEquals(code, fix("A.kt", code))
+        assertEquals(code, fixed("A.kt", code))
     }
 
     @Test
     fun `a removed else gives its lines the indentation of the if`() {
         val code = "fun f(a: Boolean): Int {\n  if (a) {\n    return 1\n  } else {\n    if (b) {\n      c()\n    }\n    return 2\n  }\n}\n"
         val fixed = "fun f(a: Boolean): Int {\n  if (a) {\n    return 1\n  }\n  if (b) {\n    c()\n  }\n  return 2\n}\n"
-        assertEquals(fixed, fix("A.kt", code))
+        assertEquals(fixed, fixed("A.kt", code))
         val tabs = code.replace("  ", "\t")
-        assertEquals(fixed.replace("  ", "    "), fix("A.kt", tabs))
+        assertEquals(fixed.replace("  ", "    "), fixed("A.kt", tabs))
     }
 
     @Test
@@ -44,8 +44,8 @@ class ToolTest {
         val start = "fun f(a: Boolean): String {\n    if (a) {\n        return \"b\"\n    }"
         for (string in listOf("\n            d\n        ", "x  \n${'$'}a  \n${'$'}{a}  \n  d  \n\n")) {
             val fixed = "$start\n    val c = \"\"\"$string\"\"\"\n    return c\n}\n"
-            assertEquals(fixed, fix("A.kt", "$start else {\n        val c = \"\"\"$string\"\"\"\n        return c\n    }\n}\n"))
-            assertEquals(fixed, fix("A.kt", "$start else { val c = \"\"\"$string\"\"\"\n        return c\n    }\n}\n"))
+            assertEquals(fixed, fixed("A.kt", "$start else {\n        val c = \"\"\"$string\"\"\"\n        return c\n    }\n}\n"))
+            assertEquals(fixed, fixed("A.kt", "$start else { val c = \"\"\"$string\"\"\"\n        return c\n    }\n}\n"))
         }
     }
 
@@ -57,7 +57,7 @@ class ToolTest {
 
     @Test
     fun `code that does not parse fails the fix`() {
-        assertThrows(Exception::class.java) { fix("A.kt", "fun f( {\n") }
+        assertInstanceOf(FixFailure.Parse::class.java, (fix("A.kt", "fun f( {\n") as Outcome.Err).failure)
     }
 
     @Test
@@ -84,13 +84,13 @@ class ToolTest {
             "class A {\n    fun b(a: Boolean): Int {\n        if (a) {\n            return 1\n        } else {\n"
             + "            return 2\n        }\n    }\n\n    val z = 1\n    fun a() = listOf(\n        1,\n        2\n    )\n}\n"
         )
-        val fixed = fix("A.kt", code)
+        val fixed = fixed("A.kt", code)
         val expected = (
             "class A {\n    val z = 1\n\n    fun a() = listOf(1, 2)\n\n    fun b(a: Boolean): Int {\n"
             + "        if (a) {\n            return 1\n        }\n        return 2\n    }\n}\n"
         )
         assertEquals(expected, fixed)
-        assertEquals(fixed, fix("A.kt", fixed))
+        assertEquals(fixed, fixed("A.kt", fixed))
     }
 
     @Test
@@ -111,4 +111,10 @@ class ToolTest {
         Files.writeString(path, code)
         return path.toString()
     }
+
+    /** The text that the fix of [code] gives. */
+    private fun fixed(
+        name: String,
+        code: String,
+    ): String = (fix(name, code) as Outcome.Ok).value
 }

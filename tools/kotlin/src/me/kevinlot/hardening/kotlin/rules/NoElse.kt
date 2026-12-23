@@ -42,6 +42,7 @@ class NoElse : KtTreeVisitorVoid() {
     val findings = mutableListOf<Finding>()
 
     /** Checks [file], and gives its text: fixed when [fix] is true. */
+    @IgnorableReturnValue
     fun run(
         file: KtFile,
         fix: Boolean,
