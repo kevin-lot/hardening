@@ -8,6 +8,18 @@ Only what is not started. Remove an item when its work starts.
 - `local:hardening:audit-github` on a schedule, with a token that reads the settings of each
   repository.
 
+## The same rules in each language
+
+In this order. A rule for all the languages is one general rule, not one rule for each language.
+
+1. The aliases: `typealias` of Kotlin and `type` of Rust name only a function type, as the `typedef`
+   of Dart. The three make no type.
+2. No group of values without a name: `Pair` and `Triple` of Kotlin and the tuples of Rust, as the
+   records of Dart.
+3. A tool for the comments of 2 lines or less in Rust. The rule exists, and the review checks it.
+4. Typed errors in Dart and Kotlin, as in Rust.
+5. No forced value: `!` of Dart and `!!` of Kotlin, as `unwrap` of Rust.
+
 ## Tool rules
 
 Write a tool rule only when the error is frequent and a tool can decide it.
