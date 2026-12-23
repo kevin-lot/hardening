@@ -37,4 +37,4 @@ a rule with `none`: read the diff for it.
 | `short-comments` | `tools/dart/lib/src/rules/short_comments.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/ShortCommentsRule.kt` |
 | `typed-errors` | none |
 | `typedef-dart` | `tools/dart/lib/src/rules/typedef_only_for_function.dart` |
-| `value-objects-dart` | none |
+| `value-objects` | none |

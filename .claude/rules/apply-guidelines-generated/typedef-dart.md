@@ -34,7 +34,7 @@ short name helps, and hides nothing.
 ## Fix
 
 - An identifier, or a value with a constraint: write a value object. See
-  [value-objects-dart.md](value-objects-dart.md).
+  [value-objects.md](value-objects.md).
 - A record: write an `extension type`. See [record-dart.md](record-dart.md).
 - Another type: write the type itself in place of the name.
 - A second name of a function `typedef`: use the first name.
