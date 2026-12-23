@@ -8,8 +8,11 @@ name: Control tower
 
 on:
   schedule:
-    # Each Monday, not at the start of an hour: GitHub delays the runs of these minutes.
+    # Not at the start of an hour: GitHub delays the runs of these minutes.
+    # Monday: the two agents.
     - cron: "17 4 * * 1"
+    # Sunday, Wednesday and Friday: apply-guidelines only, because each run costs money.
+    - cron: "17 4 * * 0,3,5"
   workflow_dispatch:
 
 permissions: {}
@@ -36,6 +39,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # mise run would install all the tools of Hardening.
           MISE_TASK_RUN_AUTO_INSTALL: "false"
-        name: Start the agents
-        run: mise run local:start-agents
+        name: Start apply-guidelines
+        run: mise run local:start-agents --workflow apply-guidelines
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+        if: github.event.schedule != '17 4 * * 0,3,5'
+        name: Start update-dependencies
+        run: mise run local:start-agents --workflow update-dependencies
     timeout-minutes: 10

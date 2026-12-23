@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Start the agents of the control tower on the projects with agents = true, or on those of --repo"
+#MISE description="Start the agents of the control tower on the projects with agents = true, or on those of --repo. All the agents, or those of --workflow"
 set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
@@ -18,7 +18,7 @@ agent_names() {
 
 main() {
   local found name pull_request workflow
-  local -a names=()
+  local -a names=() workflows=()
   while (($# > 0)); do
     case "$1" in
     --repo)
@@ -26,9 +26,19 @@ main() {
       names+=("$2")
       shift 2
       ;;
-    *) fail "Unknown argument $1. Give --repo <name>, or nothing for the projects with agents = true." ;;
+    --workflow)
+      if [[ " ${AGENT_WORKFLOWS[*]} " != *" ${2:-} "* ]]; then
+        fail "No agent \"${2:-}\". Give --workflow with one of: ${AGENT_WORKFLOWS[*]}."
+      fi
+      workflows+=("$2")
+      shift 2
+      ;;
+    *) fail "Unknown argument $1. Give --repo <name>, --workflow <name>, or nothing for all the agents on the projects with agents = true." ;;
     esac
   done
+  if ((${#workflows[@]} == 0)); then
+    workflows=("${AGENT_WORKFLOWS[@]}")
+  fi
   if ((${#names[@]} == 0)); then
     found="$(agent_names)"
     if [[ -z "${found}" ]]; then
@@ -45,7 +55,7 @@ main() {
     require_system_packages "${name}"
   done
   for name in "${names[@]}"; do
-    for workflow in "${AGENT_WORKFLOWS[@]}"; do
+    for workflow in "${workflows[@]}"; do
       pull_request="$(open_pull_request "${name}" "hardening/${workflow}")"
       echo "hardening: ${name}: start ${workflow}${pull_request:+ on the pull request ${pull_request}}"
       (cd "${HARDENING_PATH}" && gh workflow run "${workflow}.lock.yml" \

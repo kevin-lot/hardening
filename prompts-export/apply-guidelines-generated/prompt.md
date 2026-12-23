@@ -5,7 +5,7 @@ project. The key `paths` of a rule tells the files that it applies to.
 
 ## Goal
 
-The project comes closer to the rules each week, and does not drift. The tools find what a program
+The project comes closer to the rules with each run, and does not drift. The tools find what a program
 can decide. You find the rest, because you understand the code.
 
 ## Result

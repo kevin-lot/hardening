@@ -14,7 +14,7 @@ only: git ignores it. A key of `repo.local.toml` replaces the same key of `repo.
 path = "~/dev/my-app"      # The checkout of the project on this computer.
 languages = ["dart"]       # Optional: replaces the languages that Hardening finds.
 check = false              # Optional: local:check-repos skips the project.
-agents = true              # Optional, in repo.toml: the agents work on the project each week.
+agents = true              # Optional, in repo.toml: the agents work on the project.
 system-packages = []       # With agents, in repo.toml: the Ubuntu packages of the check, or [].
 ```
 
@@ -34,7 +34,7 @@ Hardening finds the languages from the files at the root of the project: `Cargo.
 | `mise run local:list-repos` | Shows each project, its folder and its languages. |
 | `mise run local:check-repos [--repo NAME]...` | Runs `local:hardening:check-code` of Hardening on each project. It changes no file. |
 | `mise run local:fix-repos --repo NAME... [--worktree WORKTREE]` | Applies the automatic fixes, then commits them. |
-| `mise run local:start-agents [--repo NAME]...` | Starts the agents on GitHub. |
+| `mise run local:start-agents [--repo NAME]... [--workflow WORKFLOW]...` | Starts the agents on GitHub. |
 | `mise run local:sync-repos [--repo NAME]... [--path DIR] [--force]` | Writes the files of Hardening in the checkouts. |
 
 ### Check
@@ -53,11 +53,12 @@ commit of its default branch. The task trusts the `mise.toml` of this clone for 
 
 ### Agents
 
-Each Monday, two agents work on each project with `agents = true`. Each one opens its own pull
-request in the project, or adds its commits to its open one.
+Two agents work on each project with `agents = true`. Each one opens its own pull request in the
+project, or adds its commits to its open one.
 
-- `apply-guidelines`: the sync, the automatic fixes, then the rules that no tool checks.
-- `update-dependencies`: the tools, the dependencies and the known vulnerabilities.
+- `apply-guidelines`, each Monday, Wednesday, Friday and Sunday: the sync, the automatic fixes,
+  then the rules that no tool checks.
+- `update-dependencies`, each Monday: the tools, the dependencies and the known vulnerabilities.
 
 You can add commits to these pull requests: the next run keeps them, and merges `main`. When there is
 a conflict with `main`, the run fails: solve it, or close the pull request.
