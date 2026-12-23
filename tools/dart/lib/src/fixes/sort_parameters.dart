@@ -11,23 +11,6 @@ import 'package:analyzer_plugin/utilities/fixes/fixes.dart';
 import '../edit.dart';
 import '../rules/sorted_parameters.dart';
 
-/// The edits that sort the named parameters of [list]. Null when the list
-/// has a comment: it would not move.
-List<Edit>? sortParametersEdits(FormalParameterList list, String content) {
-  final text = content.substring(list.offset, list.end);
-  if (text.contains('//') || text.contains('/*')) return null;
-  final named = namedParameters(list);
-  final sorted = sortedParameters(list);
-  return [
-    for (var i = 0; i < named.length; i++)
-      if (named[i] != sorted[i])
-        Edit(
-          range: SourceRange(named[i].offset, named[i].length),
-          text: content.substring(sorted[i].offset, sorted[i].end),
-        ),
-  ];
-}
-
 /// Sorts the named parameters of the list that holds the diagnostic.
 class SortParameters extends ResolvedCorrectionProducer {
   SortParameters({required super.context});
@@ -57,4 +40,21 @@ class SortParameters extends ResolvedCorrectionProducer {
       }
     });
   }
+}
+
+/// The edits that sort the named parameters of [list]. Null when the list
+/// has a comment: it would not move.
+List<Edit>? sortParametersEdits(FormalParameterList list, String content) {
+  final text = content.substring(list.offset, list.end);
+  if (text.contains('//') || text.contains('/*')) return null;
+  final named = namedParameters(list);
+  final sorted = sortedParameters(list);
+  return [
+    for (var i = 0; i < named.length; i++)
+      if (named[i] != sorted[i])
+        Edit(
+          range: SourceRange(named[i].offset, named[i].length),
+          text: content.substring(sorted[i].offset, sorted[i].end),
+        ),
+  ];
 }

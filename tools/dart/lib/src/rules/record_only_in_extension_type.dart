@@ -10,16 +10,6 @@ import 'package:analyzer/error/error.dart';
 
 import '../generated.dart';
 
-/// Whether [type] is the representation of an `extension type`. A record
-/// inside the representation is not.
-bool isRepresentation(RecordTypeAnnotation type) {
-  final parameter = type.parent;
-  if (parameter is! FormalParameter) return false;
-  final constructor = parameter.parent?.parent;
-  return constructor is PrimaryConstructorDeclaration &&
-      constructor.parent is ExtensionTypeDeclaration;
-}
-
 /// A record type is written only as the representation of an extension type.
 // hardening-rule: record-dart
 class RecordOnlyInExtensionType extends AnalysisRule {
@@ -61,4 +51,14 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (isRepresentation(node)) return;
     rule.reportAtNode(node);
   }
+}
+
+/// Whether [type] is the representation of an `extension type`. A record
+/// inside the representation is not.
+bool isRepresentation(RecordTypeAnnotation type) {
+  final parameter = type.parent;
+  if (parameter is! FormalParameter) return false;
+  final constructor = parameter.parent?.parent;
+  return constructor is PrimaryConstructorDeclaration &&
+      constructor.parent is ExtensionTypeDeclaration;
 }

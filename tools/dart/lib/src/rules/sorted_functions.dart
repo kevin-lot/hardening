@@ -29,6 +29,60 @@ const groups = [
 const order =
     'static, static private, abstract, public, operators, @protected, private';
 
+/// The functions of a file, and the methods of a class: in the order of
+/// [groups], each group by name.
+// hardening-rule: order-dart
+class SortedFunctions extends AnalysisRule {
+  SortedFunctions()
+    : super(
+        description:
+            'Functions and methods are in the order of their groups, each by '
+            'name.',
+        name: 'sorted_functions',
+      );
+
+  static const code = LintCode(
+    'sorted_functions',
+    "The function '{0}' is not in order: $order, each by name.",
+    correctionMessage: 'Try sorting the functions.',
+  );
+
+  @override
+  LintCode get diagnosticCode => code;
+
+  @override
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
+    registry.addCompilationUnit(this, _Visitor(this, context));
+  }
+}
+
+class _Visitor extends SimpleAstVisitor<void> {
+  _Visitor(this.rule, this.context);
+
+  final RuleContext context;
+  final AnalysisRule rule;
+
+  @override
+  void visitCompilationUnit(CompilationUnit node) {
+    final unit = context.currentUnit;
+    if (unit == null) return;
+    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    for (final container in containers(node)) {
+      final functions = functionsOf(container);
+      final sorted = sortedFunctions(functions);
+      for (var i = 0; i < functions.length; i++) {
+        if (functions[i] == sorted[i]) continue;
+        final name = nameOf(functions[i]);
+        rule.reportAtToken(name, arguments: [name.lexeme]);
+        break;
+      }
+    }
+  }
+}
+
 /// The file and the body of each class, enum, extension and mixin.
 List<AstNode> containers(CompilationUnit unit) => [
   unit,
@@ -87,57 +141,3 @@ List<Declaration> sortedFunctions(List<Declaration> functions) => stableSort(
     ...nameKey(nameOf(function).lexeme),
   ],
 );
-
-/// The functions of a file, and the methods of a class: in the order of
-/// [groups], each group by name.
-// hardening-rule: order-dart
-class SortedFunctions extends AnalysisRule {
-  SortedFunctions()
-    : super(
-        description:
-            'Functions and methods are in the order of their groups, each by '
-            'name.',
-        name: 'sorted_functions',
-      );
-
-  static const code = LintCode(
-    'sorted_functions',
-    "The function '{0}' is not in order: $order, each by name.",
-    correctionMessage: 'Try sorting the functions.',
-  );
-
-  @override
-  LintCode get diagnosticCode => code;
-
-  @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
-    registry.addCompilationUnit(this, _Visitor(this, context));
-  }
-}
-
-class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
-
-  final RuleContext context;
-  final AnalysisRule rule;
-
-  @override
-  void visitCompilationUnit(CompilationUnit node) {
-    final unit = context.currentUnit;
-    if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
-    for (final container in containers(node)) {
-      final functions = functionsOf(container);
-      final sorted = sortedFunctions(functions);
-      for (var i = 0; i < functions.length; i++) {
-        if (functions[i] == sorted[i]) continue;
-        final name = nameOf(functions[i]);
-        rule.reportAtToken(name, arguments: [name.lexeme]);
-        break;
-      }
-    }
-  }
-}

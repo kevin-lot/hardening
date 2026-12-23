@@ -66,7 +66,7 @@ A pattern on the record becomes an object pattern:
 `final CoverRevision(:artworkUrl, :revision) = cover;`.
 
 When the record has only one field, use the value itself: see
-[value-objects-dart.md](value-objects-dart.md).
+[value-objects.md](value-objects.md).
 
 ## Exceptions
 

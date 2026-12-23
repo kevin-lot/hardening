@@ -21,6 +21,15 @@ import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.stubs.elements.KtFileElementType
 import sun.reflect.ReflectionFactory
 
+/** The function that reports a finding: the fix runs when the decision allows it. */
+typealias Emit = (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision
+
+/** The id of a rule, as a `@Suppress` names it. */
+@JvmInline
+value class RuleName(
+    val value: String,
+)
+
 /** The project of the Kotlin parser: one for all the files. The rules can change its trees. */
 private val PROJECT: MockProject by lazy {
     val configuration = CompilerConfiguration()
@@ -34,15 +43,6 @@ private val PROJECT: MockProject by lazy {
     project.registerService(PomModel::class.java, TreeChanges())
     project
 }
-
-/** The function that reports a finding: the fix runs when the decision allows it. */
-typealias Emit = (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> AutocorrectDecision
-
-/** The tree of [code]. The name gives the kind: a `.kts` file is a script. */
-fun parse(
-    name: String,
-    code: String,
-): KtFile = KtPsiFactory(PROJECT, markGenerated = false).createPhysicalFile(name, code)
 
 /** A rule that visits each node of a file, before and after its children. */
 abstract class HardeningRule(
@@ -109,12 +109,6 @@ data class Finding(
     val rule: String,
 )
 
-/** The id of a rule, as a `@Suppress` names it. */
-@JvmInline
-value class RuleName(
-    val value: String,
-)
-
 /** The element types that the rules read. */
 object ElementType {
     val CLASS_BODY: IElementType = KtNodeTypes.CLASS_BODY
@@ -142,3 +136,9 @@ private class TreeChanges : UserDataHolderBase(), PomModel {
         (transaction as PomTransactionBase).run()
     }
 }
+
+/** The tree of [code]. The name gives the kind: a `.kts` file is a script. */
+fun parse(
+    name: String,
+    code: String,
+): KtFile = KtPsiFactory(PROJECT, markGenerated = false).createPhysicalFile(name, code)

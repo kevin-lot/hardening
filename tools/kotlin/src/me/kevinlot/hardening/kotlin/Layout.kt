@@ -72,6 +72,13 @@ private val LISTS = setOf(
 /** The operators that start a line when their expression is cut. Only a `+` there needs parentheses: else it starts a new statement. */
 private val OPERATORS = setOf(KtTokens.ANDAND, KtTokens.OROR, KtTokens.PLUS)
 
+/** A text to put in the place of a range. An empty range is an insertion. */
+private data class Edit(
+    val end: Int,
+    val start: Int,
+    val text: String,
+)
+
 /** The layout of [code], once no rule changes it. What no rule names stays as the author wrote it. */
 // hardening-rule: kotlin-layout
 fun layout(code: String): String {
@@ -814,10 +821,3 @@ private fun valueLines(
     }
     return edits
 }
-
-/** A text to put in the place of a range. An empty range is an insertion. */
-private data class Edit(
-    val end: Int,
-    val start: Int,
-    val text: String,
-)

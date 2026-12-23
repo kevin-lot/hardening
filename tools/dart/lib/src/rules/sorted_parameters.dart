@@ -12,22 +12,6 @@ import 'package:analyzer/error/error.dart';
 import '../generated.dart';
 import '../keys.dart';
 
-/// The named parameters of [list], in their order in the source.
-List<FormalParameter> namedParameters(FormalParameterList list) => [
-  for (final parameter in list.parameters)
-    if (parameter.isNamed) parameter,
-];
-
-/// The named parameters of [list], in the order of the rule.
-List<FormalParameter> sortedParameters(FormalParameterList list) =>
-    stableSort(namedParameters(list), _key);
-
-List<Object> _key(FormalParameter parameter) {
-  final name = parameter.name?.lexeme ?? '';
-  if (parameter is SuperFormalParameter && name == 'key') return [0];
-  return [if (parameter.isRequiredNamed) 1 else 2, ...nameKey(name)];
-}
-
 /// The named parameters of a declaration: `super.key`, the `required` ones,
 /// then the optional ones, each group by name.
 // hardening-rule: order-dart
@@ -80,4 +64,20 @@ class _Visitor extends SimpleAstVisitor<void> {
       return;
     }
   }
+}
+
+/// The named parameters of [list], in their order in the source.
+List<FormalParameter> namedParameters(FormalParameterList list) => [
+  for (final parameter in list.parameters)
+    if (parameter.isNamed) parameter,
+];
+
+/// The named parameters of [list], in the order of the rule.
+List<FormalParameter> sortedParameters(FormalParameterList list) =>
+    stableSort(namedParameters(list), _key);
+
+List<Object> _key(FormalParameter parameter) {
+  final name = parameter.name?.lexeme ?? '';
+  if (parameter is SuperFormalParameter && name == 'key') return [0];
+  return [if (parameter.isRequiredNamed) 1 else 2, ...nameKey(name)];
 }

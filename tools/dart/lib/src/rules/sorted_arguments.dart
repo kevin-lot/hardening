@@ -16,6 +16,60 @@ import '../keys.dart';
 /// language, in this order.
 const _last = ['child', 'children'];
 
+/// Named arguments in alphabetical order; `child` and `children` last. A call
+/// where a named value runs code is not checked.
+// hardening-rule: order-dart
+class SortedArguments extends AnalysisRule {
+  SortedArguments()
+    : super(
+        description:
+            'Named arguments are in alphabetical order, with child and '
+            'children last.',
+        name: 'sorted_arguments',
+      );
+
+  static const code = LintCode(
+    'sorted_arguments',
+    "The named argument '{0}' is not in alphabetical order.",
+    correctionMessage:
+        "Try sorting the named arguments, with 'child' and 'children' last.",
+  );
+
+  @override
+  LintCode get diagnosticCode => code;
+
+  @override
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
+    registry.addArgumentList(this, _Visitor(this, context));
+  }
+}
+
+class _Visitor extends SimpleAstVisitor<void> {
+  _Visitor(this.rule, this.context);
+
+  final RuleContext context;
+  final AnalysisRule rule;
+
+  @override
+  void visitArgumentList(ArgumentList node) {
+    final unit = context.currentUnit;
+    if (unit == null) return;
+    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (!isSortable(node)) return;
+    final named = namedArguments(node);
+    final sorted = sortedArguments(node);
+    for (var i = 0; i < named.length; i++) {
+      if (named[i] == sorted[i]) continue;
+      final name = named[i].name;
+      rule.reportAtOffset(name.offset, name.length, arguments: [name.lexeme]);
+      return;
+    }
+  }
+}
+
 /// Alphabetical order without case, then the names of [_last] in their own
 /// order.
 int compareArgumentNames(String a, String b) {
@@ -71,57 +125,3 @@ bool _literalRunsNoCode(Expression literal) => switch (literal) {
   ),
   _ => true,
 };
-
-/// Named arguments in alphabetical order; `child` and `children` last. A call
-/// where a named value runs code is not checked.
-// hardening-rule: order-dart
-class SortedArguments extends AnalysisRule {
-  SortedArguments()
-    : super(
-        description:
-            'Named arguments are in alphabetical order, with child and '
-            'children last.',
-        name: 'sorted_arguments',
-      );
-
-  static const code = LintCode(
-    'sorted_arguments',
-    "The named argument '{0}' is not in alphabetical order.",
-    correctionMessage:
-        "Try sorting the named arguments, with 'child' and 'children' last.",
-  );
-
-  @override
-  LintCode get diagnosticCode => code;
-
-  @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
-    registry.addArgumentList(this, _Visitor(this, context));
-  }
-}
-
-class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
-
-  final RuleContext context;
-  final AnalysisRule rule;
-
-  @override
-  void visitArgumentList(ArgumentList node) {
-    final unit = context.currentUnit;
-    if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
-    if (!isSortable(node)) return;
-    final named = namedArguments(node);
-    final sorted = sortedArguments(node);
-    for (var i = 0; i < named.length; i++) {
-      if (named[i] == sorted[i]) continue;
-      final name = named[i].name;
-      rule.reportAtOffset(name.offset, name.length, arguments: [name.lexeme]);
-      return;
-    }
-  }
-}
