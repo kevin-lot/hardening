@@ -28,10 +28,10 @@ import org.jetbrains.kotlin.psi.KtTypeAlias
 import org.jetbrains.kotlin.psi.psiUtil.containingClass
 
 /** The order of a class body, for the messages. */
-private const val CLASS_ORDER = "companion object, properties, constructors, functions, extensions, classes"
+private const val CLASS_ORDER = "companion object, constructors, properties, functions, extensions, classes"
 
 /** The order of a file, for the messages. */
-private const val FILE_ORDER = "properties, type aliases, functions, classes with their extensions, other extensions"
+private const val FILE_ORDER = "type aliases, value classes, properties, classes with their extensions, other extensions, functions"
 
 /**
  * Checks the rule prompts-export/apply-guidelines-generated/rules/order-kotlin.md for the declarations of a file and of a class. The
@@ -72,11 +72,11 @@ class DeclarationOrderRule : HardeningRule(
         val psi = item.psi
         // Kotlin initializes the companion before the first object of the class: its place in the text changes nothing.
         if ((psi as? KtObjectDeclaration)?.isCompanion() == true) return listOf(0)
-        if (psi is KtSecondaryConstructor) return listOf(2, parametersKey(psi.valueParameterList).lowercase())
+        if (psi is KtSecondaryConstructor) return listOf(1, parametersKey(psi.valueParameterList).lowercase())
         if (isExtension(item)) return listOf(4)
         if (psi is KtNamedFunction) return listOf(3)
         if (psi is KtClassOrObject) return listOf(5) + typeKey(psi)
-        return listOf(1) + propertyKey(item)
+        return listOf(2) + propertyKey(item)
     }
 
     /**
@@ -120,7 +120,7 @@ class DeclarationOrderRule : HardeningRule(
         classes: Map<String, KtClassOrObject>,
     ): List<Comparable<*>> {
         val psi = item.psi
-        if (psi is KtTypeAlias) return listOf(1, visibilityRank(psi)) + nameKey(psi.name.orEmpty())
+        if (psi is KtTypeAlias) return listOf(0, visibilityRank(psi)) + nameKey(psi.name.orEmpty())
         if (psi is KtCallableDeclaration && psi.receiverTypeReference != null) {
             val type = psi
                 .receiverTypeReference
@@ -128,26 +128,30 @@ class DeclarationOrderRule : HardeningRule(
                 .orEmpty()
             val owner = classes[type.removeSuffix("?")] ?: return listOf(4) + extensionKey(psi)
             val kind = if (psi is KtProperty) 0 else 1
-            return listOf(3) + typeKey(owner) + listOf(1, kind) + nameKey(psi.name.orEmpty()) + listOf(type.length)
+            return listOf(place(owner)) + typeKey(owner) + listOf(1, kind) + nameKey(psi.name.orEmpty()) + listOf(type.length)
         }
-        if (psi is KtNamedFunction) return listOf(2)
-        if (psi is KtClassOrObject) return listOf(3) + typeKey(psi) + listOf(0)
-        return listOf(0) + propertyKey(item)
+        if (psi is KtNamedFunction) return listOf(5)
+        if (psi is KtClassOrObject) return listOf(place(psi)) + typeKey(psi) + listOf(0)
+        return listOf(2) + propertyKey(item)
+    }
+
+    private fun isValue(type: KtClassOrObject): Boolean {
+        return type.hasModifier(KtTokens.VALUE_KEYWORD) || type.hasModifier(KtTokens.INLINE_KEYWORD)
     }
 
     /** The kind of [type], in the order of the decision. */
     private fun kindRank(type: KtClassOrObject): Int {
         if (type !is KtClass) return 10
         val sealed = type.hasModifier(KtTokens.SEALED_KEYWORD)
-        if (type.isInterface()) return if (sealed) 0 else 1
+        if (isValue(type)) return 0
+        if (type.isInterface()) return if (sealed) 1 else 3
         val ranks = listOf(
             sealed to 2,
-            type.hasModifier(KtTokens.ABSTRACT_KEYWORD) to 3,
-            type.hasModifier(KtTokens.OPEN_KEYWORD) to 4,
-            type.isEnum() to 5,
-            type.isAnnotation() to 6,
-            type.isData() to 7,
-            (type.hasModifier(KtTokens.VALUE_KEYWORD) || type.hasModifier(KtTokens.INLINE_KEYWORD)) to 8,
+            type.hasModifier(KtTokens.ABSTRACT_KEYWORD) to 4,
+            type.hasModifier(KtTokens.OPEN_KEYWORD) to 5,
+            type.isEnum() to 6,
+            type.isAnnotation() to 7,
+            type.isData() to 8,
         )
         return ranks
             .firstOrNull { it.first }
@@ -162,6 +166,9 @@ class DeclarationOrderRule : HardeningRule(
         if ((psi as? KtObjectDeclaration)?.isCompanion() == true) return "companion object"
         return (psi as? KtNamedDeclaration)?.name ?: item.text.substringBefore('\n').take(40)
     }
+
+    /** The place of [type] in a file: a value class names a value, so it is next to the type aliases. */
+    private fun place(type: KtClassOrObject): Int = if (isValue(type)) 1 else 3
 
     /**
      * The parts of a key for a property: `const`, `lateinit`, then the properties with an initializer and the `init` blocks in their order,

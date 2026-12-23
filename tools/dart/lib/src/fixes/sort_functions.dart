@@ -11,18 +11,6 @@ import '../edit.dart';
 import '../rules/sorted_functions.dart';
 import 'reorder.dart';
 
-/// The edits that sort the functions of [container], with docs and
-/// annotations. Null when a plain comment is before a function: it would stay.
-List<Edit>? sortFunctionsEdits(AstNode container, String content) {
-  final functions = functionsOf(container);
-  return reorderEdits(
-    functions,
-    sortedFunctions(functions),
-    content,
-    group: groupOf,
-  );
-}
-
 /// Sorts the functions of the file or of the class that holds the
 /// diagnostic.
 class SortFunctions extends ResolvedCorrectionProducer {
@@ -56,4 +44,16 @@ class SortFunctions extends ResolvedCorrectionProducer {
       }
     });
   }
+}
+
+/// The edits that sort the functions of [container], with docs and
+/// annotations. Null when a plain comment is before a function: it would stay.
+List<Edit>? sortFunctionsEdits(AstNode container, String content) {
+  final functions = functionsOf(container);
+  return reorderEdits(
+    functions,
+    sortedFunctions(functions),
+    content,
+    group: groupOf,
+  );
 }

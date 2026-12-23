@@ -5,12 +5,6 @@ import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
 import 'package:hardening/src/rules/record_only_in_extension_type.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
-void main() {
-  defineReflectiveSuite(() {
-    defineReflectiveTests(RecordOnlyInExtensionTypeTest);
-  });
-}
-
 @reflectiveTest
 class RecordOnlyInExtensionTypeTest extends AnalysisRuleTest {
   @override
@@ -169,4 +163,10 @@ void f() {
       [lint(54, 10)],
     );
   }
+}
+
+void main() {
+  defineReflectiveSuite(() {
+    defineReflectiveTests(RecordOnlyInExtensionTypeTest);
+  });
 }

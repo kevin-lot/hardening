@@ -52,6 +52,9 @@ use crate::exit::{
     OrNone as _,
 };
 
+/// The message of rule aliases.
+const ALIAS: &str = "`type` without a function type: write a `struct`, or the type itself";
+
 /// The message of rule no-else.
 const ELSE: &str = "`else`: return early, in a function of its own when the code continues";
 
@@ -76,8 +79,38 @@ const UNNAMED_EXIT: &str = "`?`: write `.or_error()?` or `.or_none()?`";
 /// The exit code when a folder cannot be read: the code of a panic, not the code of a finding.
 const UNREADABLE: u8 = 101;
 
-/// The sort key of a match arm: integers by value, then the other patterns by text.
-type ArmKey = (bool, i128, String);
+/// The groups of items in a file, in the order of rule order-rust. Business order (reason 3): the
+/// checker compares the groups in this order.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum Group {
+    Mod,
+    Use,
+    Alias,
+    Const,
+    Type,
+    ForeignImpl,
+    Fn,
+    Test,
+}
+
+/// The kinds of types, in the order of rule order-rust. Business order (reason 3): the checker
+/// compares the kinds in this order.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum Kind {
+    Trait,
+    Enum,
+    Struct,
+    Union,
+}
+
+/// The sort key of a match arm: integers by value, then the other patterns by text. Business order
+/// (reason 3): the comparison reads the fields in this order.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+struct ArmKey {
+    is_text: bool,
+    number: i128,
+    text: String,
+}
 
 /// The findings in one file.
 struct Checker {
@@ -96,14 +129,14 @@ impl Checker {
             None => return,
             Some(keys) => keys,
         };
-        let [((.., first), _), ((.., second), at)] = match keys
+        let [(first, _), (second, at)] = match keys
             .array_windows()
             .find(|[(first, _), (second, _)]| return first > second)
         {
             None => return,
             Some(pair) => pair,
         };
-        let message = format!("match arm `{second}` comes before `{first}`");
+        let message = format!("match arm `{}` comes before `{}`", second.text, first.text);
         self.report(*at, &message);
     }
 
@@ -346,6 +379,15 @@ impl Visit<'_> for Checker {
         visit::visit_item_struct(self, i);
     }
 
+    /// Reports an alias that does not name a function type (rule aliases): it makes no type.
+    // hardening-rule: aliases
+    fn visit_item_type(&mut self, i: &syn::ItemType) {
+        if !is_function_type(&i.ty) {
+            self.report(line(i.ident.span()), ALIAS);
+        }
+        visit::visit_item_type(self, i);
+    }
+
     /// Reports a `let … else` (rule no-else): a `match` names each case.
     fn visit_local(&mut self, i: &syn::Local) {
         if i.init
@@ -379,6 +421,8 @@ struct Entry {
     group: Group,
     /// For an `impl` block: the name of its type.
     impl_of: Option<String>,
+    /// For a type: its kind.
+    kind: Option<Kind>,
     line: usize,
     name: String,
     public: bool,
@@ -399,6 +443,7 @@ impl Entry {
         return Self {
             group,
             impl_of: None,
+            kind: None,
             line: line(span),
             name,
             public,
@@ -426,9 +471,15 @@ impl Entry {
         let entry = |group, ident: &syn::Ident, vis| {
             return Self::new(group, ident.to_string(), is_public(vis), span);
         };
+        let type_entry = |kind, ident: &syn::Ident, vis| {
+            return Self {
+                kind: Some(kind),
+                ..entry(Group::Type, ident, vis)
+            };
+        };
         return Some(match item {
             syn::Item::Const(item) => entry(Group::Const, &item.ident, &item.vis),
-            syn::Item::Enum(item) => entry(Group::Type, &item.ident, &item.vis),
+            syn::Item::Enum(item) => type_entry(Kind::Enum, &item.ident, &item.vis),
             syn::Item::ExternCrate(item) => entry(Group::Use, &item.ident, &item.vis),
             syn::Item::Fn(item) => entry(Group::Fn, &item.sig.ident, &item.vis),
             syn::Item::Impl(item) => {
@@ -436,6 +487,7 @@ impl Entry {
                 Self {
                     group: Group::ForeignImpl,
                     impl_of: Some(name.clone()),
+                    kind: None,
                     line: line(span),
                     name,
                     public: false,
@@ -451,10 +503,10 @@ impl Entry {
             }
             syn::Item::Mod(item) => entry(Group::Mod, &item.ident, &item.vis),
             syn::Item::Static(item) => entry(Group::Const, &item.ident, &item.vis),
-            syn::Item::Struct(item) => entry(Group::Type, &item.ident, &item.vis),
-            syn::Item::Trait(item) => entry(Group::Type, &item.ident, &item.vis),
+            syn::Item::Struct(item) => type_entry(Kind::Struct, &item.ident, &item.vis),
+            syn::Item::Trait(item) => type_entry(Kind::Trait, &item.ident, &item.vis),
             syn::Item::Type(item) => entry(Group::Alias, &item.ident, &item.vis),
-            syn::Item::Union(item) => entry(Group::Type, &item.ident, &item.vis),
+            syn::Item::Union(item) => type_entry(Kind::Union, &item.ident, &item.vis),
             // `use` keeps the order of rustfmt: an empty name.
             syn::Item::Use(item) => {
                 Self::new(Group::Use, String::new(), is_public(&item.vis), span)
@@ -474,27 +526,25 @@ struct FolderError {
     source: io::Error,
 }
 
-/// The groups of items in a file, in the order of rule order-rust. Business order (reason 3): the
-/// checker compares the groups in this order.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-enum Group {
-    Mod,
-    Use,
-    Const,
-    Alias,
-    Type,
-    ForeignImpl,
-    Fn,
-    Test,
-}
-
 fn arm_key(head: &str) -> ArmKey {
     // The value of `10_u8`, `1_000` and `0x10` too.
     let number =
         syn::parse_str::<syn::LitInt>(head).and_then(|literal| return literal.base10_parse());
     match number {
-        Err(_) => return (true, 0, head.trim_matches('"').to_owned()),
-        Ok(number) => return (false, number, head.to_owned()),
+        Err(_) => {
+            return ArmKey {
+                is_text: true,
+                number: 0,
+                text: head.trim_matches('"').to_owned(),
+            };
+        }
+        Ok(number) => {
+            return ArmKey {
+                is_text: false,
+                number,
+                text: head.to_owned(),
+            };
+        }
     }
 }
 
@@ -583,7 +633,7 @@ fn ends_with_value(tokens: &[TokenTree]) -> bool {
     }
 }
 
-/// The entries in the order: groups, then public first, then names. Each `impl`
+/// The entries in the order: groups, then public first, then kinds, then names. Each `impl`
 /// of a type of the same list comes right after it, the inherent one first.
 fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
     let types: HashSet<&str> = entries
@@ -601,6 +651,7 @@ fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
         return (
             entry.group,
             !entry.public,
+            entry.kind,
             entry.name.clone(),
             entry.trait_name.clone(),
         );
@@ -639,6 +690,24 @@ fn is_catch_all(pat: &Pat) -> bool {
 /// The methods of rule named-exit, on a `Result` and on an `Option`.
 fn is_exit_name(name: &syn::Ident) -> bool {
     return name == "or_error" || name == "or_none";
+}
+
+/// Whether `bound` is `Fn`, `FnMut` or `FnOnce`.
+fn is_function_trait(bound: &syn::TypeParamBound) -> bool {
+    return matches!(bound, syn::TypeParamBound::Trait(bound)
+    if bound.path.segments.last().is_some_and(|segment| {
+        return ["Fn", "FnMut", "FnOnce"].iter().any(|name| return segment.ident == name);
+    }));
+}
+
+/// Whether `ty` is a `fn(…)` or a `dyn Fn(…)`, also behind a reference or a smart pointer.
+fn is_function_type(ty: &syn::Type) -> bool {
+    return matches!(ty, syn::Type::FnPtr(_))
+        || matches!(ty, syn::Type::Paren(inner) if is_function_type(&inner.elem))
+        || matches!(ty, syn::Type::Path(path) if pointed_type(path).is_some_and(is_function_type))
+        || matches!(ty, syn::Type::Reference(inner) if is_function_type(&inner.elem))
+        || matches!(ty, syn::Type::TraitObject(object)
+            if object.bounds.iter().any(is_function_trait));
 }
 
 /// Whether `expr` is a closure with a `match` at its end or with more than one statement.
@@ -734,8 +803,8 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     print_error(&format!(
-        "{} finding(s): see prompts-export/apply-guidelines-generated/rules/order-rust.md, \
-         named-exit.md, no-else.md, no-if-let.md, no-nested-match.md and option-chain.md",
+        "{} finding(s): see prompts-export/apply-guidelines-generated/rules/aliases.md, \
+         order-rust.md, named-exit.md, no-else.md, no-if-let.md, no-nested-match.md and option-chain.md",
         findings.len()
     ));
     return ExitCode::FAILURE;
@@ -806,6 +875,20 @@ fn pattern_heads(pat: &Pat) -> Option<Vec<String>> {
     }
 }
 
+/// The type in a `Box`, an `Rc` or an `Arc`.
+fn pointed_type(path: &syn::TypePath) -> Option<&syn::Type> {
+    let segment = path.path.segments.last().or_none()?;
+    if !matches!(segment.ident.to_string().as_str(), "Arc" | "Box" | "Rc") {
+        return None;
+    }
+    match &segment.arguments {
+        syn::PathArguments::AngleBracketed(arguments) => {
+            return arguments.args.iter().find_map(type_argument);
+        }
+        syn::PathArguments::None | syn::PathArguments::Parenthesized(_) => return None,
+    }
+}
+
 fn print_error(message: &str) {
     // A closed stderr has no reader, and the exit code gives the result.
     writeln!(io::stderr(), "{message}").unwrap_or_default();
@@ -865,6 +948,18 @@ fn rust_files(dir: &Path) -> Result<Vec<String>, FolderError> {
     }
     files.sort();
     return Ok(files);
+}
+
+const fn type_argument(argument: &syn::GenericArgument) -> Option<&syn::Type> {
+    match argument {
+        syn::GenericArgument::Type(ty) => return Some(ty),
+        syn::GenericArgument::AssocConst(_)
+        | syn::GenericArgument::AssocType(_)
+        | syn::GenericArgument::Const(_)
+        | syn::GenericArgument::Constraint(_)
+        | syn::GenericArgument::Lifetime(_)
+        | _ => return None,
+    }
 }
 
 fn type_name(ty: &syn::Type) -> String {

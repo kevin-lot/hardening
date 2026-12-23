@@ -2,7 +2,7 @@
 # keys of this computer: path, the checkout of the project, and languages, to replace the languages
 # that Hardening finds. A key of repo.local.toml replaces the same key here. check = false keeps a
 # project out of local:check-repos. agents = true lets the agents of the control tower open pull
-# requests in the project, each week. It needs system-packages: the Ubuntu packages of the check of
+# requests in the project. It needs system-packages: the Ubuntu packages of the check of
 # the project, or [] for none. The agents install them before they start.
 
 # Hardening has the copies of its rules. Its code is in tools/, not at the root. Its own local:check

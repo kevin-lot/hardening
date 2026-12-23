@@ -5,12 +5,6 @@ import 'package:analyzer_testing/analysis_rule/analysis_rule.dart';
 import 'package:hardening/src/rules/short_comments.dart';
 import 'package:test_reflective_loader/test_reflective_loader.dart';
 
-void main() {
-  defineReflectiveSuite(() {
-    defineReflectiveTests(ShortCommentsTest);
-  });
-}
-
 @reflectiveTest
 class ShortCommentsTest extends AnalysisRuleTest {
   @override
@@ -108,4 +102,10 @@ void f() {
 }
 ''');
   }
+}
+
+void main() {
+  defineReflectiveSuite(() {
+    defineReflectiveTests(ShortCommentsTest);
+  });
 }

@@ -10,17 +10,6 @@ import 'package:analyzer/error/error.dart';
 
 import '../generated.dart';
 
-/// Whether [statement] ends with a jump: `return`, `throw`, `rethrow`,
-/// `break` or `continue`.
-bool leaves(Statement statement) {
-  final last = statement is Block ? statement.statements.lastOrNull : statement;
-  if (last is BreakStatement || last is ContinueStatement) return true;
-  if (last is ReturnStatement) return true;
-  if (last is! ExpressionStatement) return false;
-  final expression = last.expression;
-  return expression is RethrowExpression || expression is ThrowExpression;
-}
-
 /// No `else` after an `if` statement: the special case leaves first.
 // hardening-rule: no-else
 class NoElse extends AnalysisRule {
@@ -61,4 +50,15 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (keyword == null) return;
     rule.reportAtToken(keyword);
   }
+}
+
+/// Whether [statement] ends with a jump: `return`, `throw`, `rethrow`,
+/// `break` or `continue`.
+bool leaves(Statement statement) {
+  final last = statement is Block ? statement.statements.lastOrNull : statement;
+  if (last is BreakStatement || last is ContinueStatement) return true;
+  if (last is ReturnStatement) return true;
+  if (last is! ExpressionStatement) return false;
+  final expression = last.expression;
+  return expression is RethrowExpression || expression is ThrowExpression;
 }

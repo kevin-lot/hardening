@@ -12,6 +12,37 @@ import 'package:analyzer_plugin/utilities/fixes/fixes.dart';
 import '../edit.dart';
 import '../rules/sorted_arguments.dart';
 
+/// Sorts the named arguments of the list that holds the diagnostic.
+class SortArguments extends ResolvedCorrectionProducer {
+  SortArguments({required super.context});
+
+  static const _kind = FixKind(
+    'hardening.fix.sortArguments',
+    DartFixKindPriority.standard,
+    'Sort the named arguments',
+  );
+
+  @override
+  CorrectionApplicability get applicability =>
+      CorrectionApplicability.singleLocation;
+
+  @override
+  FixKind get fixKind => _kind;
+
+  @override
+  Future<void> compute(ChangeBuilder builder) async {
+    final list = node.thisOrAncestorOfType<ArgumentList>();
+    if (list == null) return;
+    final edits = sortEdits(list, unitResult.content);
+    if (edits == null) return;
+    await builder.addDartFileEdit(file, (builder) {
+      for (final Edit(:range, :text) in edits) {
+        builder.addSimpleReplacement(range, text);
+      }
+    });
+  }
+}
+
 /// The edits that sort the named arguments of [list], with their comments.
 /// Null when a comment is at the end of a line: it would not move.
 List<Edit>? sortEdits(ArgumentList list, String content) {
@@ -69,35 +100,4 @@ Map<Argument, int>? _startsWithComments(ArgumentList list, String content) {
     starts[argument] = comment.offset;
   }
   return starts;
-}
-
-/// Sorts the named arguments of the list that holds the diagnostic.
-class SortArguments extends ResolvedCorrectionProducer {
-  SortArguments({required super.context});
-
-  static const _kind = FixKind(
-    'hardening.fix.sortArguments',
-    DartFixKindPriority.standard,
-    'Sort the named arguments',
-  );
-
-  @override
-  CorrectionApplicability get applicability =>
-      CorrectionApplicability.singleLocation;
-
-  @override
-  FixKind get fixKind => _kind;
-
-  @override
-  Future<void> compute(ChangeBuilder builder) async {
-    final list = node.thisOrAncestorOfType<ArgumentList>();
-    if (list == null) return;
-    final edits = sortEdits(list, unitResult.content);
-    if (edits == null) return;
-    await builder.addDartFileEdit(file, (builder) {
-      for (final Edit(:range, :text) in edits) {
-        builder.addSimpleReplacement(range, text);
-      }
-    });
-  }
 }
