@@ -102,7 +102,7 @@ Read the whole file `prompt.md`, next to `project/`, and follow it. You have no 
   origin/main:<file>` gives the text of a file before your change.
 - gh aw refuses the whole pull request when it changes one of these files: a file in a root folder
   that starts with a dot (`.github/`, `.claude/`), a build file or a lock file of the dependencies,
-  `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `DESIGN.md` or `SECURITY.md`. When one of them needs a
+  `AGENTS.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `DESIGN.md` or `SECURITY.md`. When one needs a
   correction, also of a link, tell it in the pull request.
 - Make one commit for each subject, in the Conventional Commits format.
 - Title of the pull request: "align the design and the docs".
