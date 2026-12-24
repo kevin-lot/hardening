@@ -8,7 +8,8 @@ paths: ["**/*"]
 # Value objects
 
 Give a type to each identifier, and to each value with a constraint. Do not use
-a number or a text for them in a parameter, a return type or a field.
+a general type for them in a parameter, a return type or a field: a number, a
+text, an address, a date or a path.
 
 The type checks the value when the code makes it. Then the value is always
 correct.
