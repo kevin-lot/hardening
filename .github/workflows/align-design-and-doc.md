@@ -11,8 +11,8 @@ imports:
   - uses: shared/project-agent.md
     with:
       branch: hardening/align-design-and-doc
-# One credit is $0.01: a run costs $5 at most.
-max-ai-credits: 500
+# One credit is $0.01. The agent has 400 credits and threat-detection 100: a run costs $5 at most.
+max-ai-credits: 400
 max-turns: 150
 on:
   workflow_dispatch:
@@ -63,6 +63,8 @@ safe-outputs:
     # The agent cannot choose another pull request.
     target: ${{ inputs.pull-request }}
     target-repo: kevin-lot/${{ inputs.project }}
+  threat-detection:
+    max-ai-credits: 100
 # The default of AWF is 6g: the daemons of Gradle and of Kotlin take 3g each, and the kernel kills
 # one. A runner of a public repository has 16 GB. gh aw ignores this key in an import.
 sandbox:
