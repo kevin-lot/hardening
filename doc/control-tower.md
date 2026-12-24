@@ -53,12 +53,15 @@ commit of its default branch. The task trusts the `mise.toml` of this clone for 
 
 ### Agents
 
-Two agents work on each project with `agents = true`. Each one opens its own pull request in the
+Three agents work on each project with `agents = true`. Each one opens its own pull request in the
 project, or adds its commits to its open one.
 
 - `apply-guidelines`, each Monday, Wednesday, Friday and Sunday: the sync, the automatic fixes,
   then the rules that no tool checks.
 - `update-dependencies`, each Monday: the tools, the dependencies and the known vulnerabilities.
+- `align-design-and-doc`: the docs become short, sorted by subject, and true.
+
+The three agents also start on the first day of each month.
 
 You can add commits to these pull requests: the next run keeps them, and merges `main`. When there is
 a conflict with `main`, the run fails: solve it, or close the pull request.

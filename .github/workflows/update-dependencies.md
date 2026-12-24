@@ -119,4 +119,6 @@ tools:
 
 Read the whole file `prompt.md`, next to `project/`, and follow it.
 
+- Do not change `CLAUDE.md`: the pull request would be refused. Tell in its text what it needs.
+
 Title of the pull request: "update the dependencies".

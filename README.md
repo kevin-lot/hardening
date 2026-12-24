@@ -35,7 +35,7 @@ The agents of the control tower use these prompts on the projects. On a computer
 ```bash
 # Bring the project closer to the rules, in a pull request.
 mise run local:hardening:prompt apply-guidelines-generated --model opus
-# Make design/ and doc/ true, with no copy, and with one index each.
+# Make the docs short, sorted by subject, and true.
 mise run local:hardening:prompt align-design-and-doc --model opus
 # Make the GitHub Actions workflows follow the models of Hardening.
 mise run local:hardening:prompt align-workflows --model opus

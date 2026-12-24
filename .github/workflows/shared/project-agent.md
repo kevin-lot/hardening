@@ -145,8 +145,7 @@ tools:
 - Format each file that you change: `cargo fmt --all -- --config imports_layout=Vertical`, `dart format
   <file>`, or for Kotlin the automatic fixes of Hardening when the workflow has them. The check of
   the project does not look at the format: only Hardening does.
-- Do not change `.github/` or `CLAUDE.md`: the pull request would be refused. Tell in its text what
-  they need.
+- Do not change `.github/`: the pull request would be refused. Tell in its text what it needs.
 - The open pull request of this branch: "${{ inputs.pull-request }}".
   - With no number, the branch starts from `main`. When the work is done, make a pull request if the
     branch has a commit that `origin/main` does not have.

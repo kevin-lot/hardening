@@ -9,10 +9,13 @@ name: Control tower
 on:
   schedule:
     # Not at the start of an hour: GitHub delays the runs of these minutes.
-    # Monday: the two agents.
+    # Monday: apply-guidelines and update-dependencies.
     - cron: "17 4 * * 1"
     # Sunday, Wednesday and Friday: apply-guidelines only, because each run costs money.
     - cron: "17 4 * * 0,3,5"
+    # The first day of the month: the three agents. At noon, after the end of the runs of the morning:
+    # an agent cannot start on a pull request that another run is about to open.
+    - cron: "47 12 1 * *"
   workflow_dispatch:
 
 permissions: {}
@@ -48,4 +51,11 @@ jobs:
         if: ${{ !cancelled() && github.event.schedule != '17 4 * * 0,3,5' }}
         name: Start update-dependencies
         run: mise run local:start-agents --workflow update-dependencies
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+        # Once a month only. A manual start of this workflow does not start it.
+        if: ${{ !cancelled() && github.event.schedule == '47 12 1 * *' }}
+        name: Start align-design-and-doc
+        run: mise run local:start-agents --workflow align-design-and-doc
     timeout-minutes: 10

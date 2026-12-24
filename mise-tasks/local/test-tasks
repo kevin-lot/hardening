@@ -209,7 +209,7 @@ test_actionlint_checks_the_workflows() {
 # what runs.
 test_agents_keep_their_settings() {
   local setting workflow
-  for workflow in apply-guidelines update-dependencies; do
+  for workflow in align-design-and-doc apply-guidelines update-dependencies; do
     # The $ names are expressions of GitHub Actions, not variables.
     # shellcheck disable=SC2016
     for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' \

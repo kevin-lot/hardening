@@ -181,18 +181,22 @@ Two folders of Hardening hold only what the sync copies into the projects. A pro
 
 ### The control tower in the CI of Hardening
 
-`control-tower.yml` runs `local:start-agents` on a schedule. It starts two gh aw workflows for each
+`control-tower.yml` runs `local:start-agents` on a schedule. It starts the gh aw workflows for each
 project with `agents = true`. Each one takes the project as an input, so all the projects share it.
 
 | Workflow | Days | What it does | Branch in the project |
 |---|---|---|---|
-| `apply-guidelines` | Monday, Wednesday, Friday, Sunday | The sync, the automatic fixes, then the agent with the prompt `apply-guidelines-generated`. | `hardening/apply-guidelines` |
-| `update-dependencies` | Monday | The agent with the prompt `update-dependencies`. | `hardening/update-dependencies` |
+| `align-design-and-doc` | The first day of the month | The agent with the prompt `align-design-and-doc`. | `hardening/align-design-and-doc` |
+| `apply-guidelines` | Monday, Wednesday, Friday, Sunday, and the first day of the month | The sync, the automatic fixes, then the agent with the prompt `apply-guidelines-generated`. | `hardening/apply-guidelines` |
+| `update-dependencies` | Monday, and the first day of the month | The agent with the prompt `update-dependencies`. | `hardening/update-dependencies` |
 
 - A run costs money also when it changes nothing, because the agent reads the project. In December
   2026, `apply-guidelines` costs about $0.30 for one project, and `update-dependencies` $0.38. So
-  they do not run each day.
-- `shared/project-agent.md` holds what the two workflows share: the checkouts, the network, the
+  they do not run each day. `align-design-and-doc` stops at $5: it reads all the docs and compares
+  them with the code.
+- A manual start of `control-tower.yml` does not start `align-design-and-doc`: `local:start-agents
+  --workflow align-design-and-doc --repo <name>` starts it on one project.
+- `shared/project-agent.md` holds what the workflows share: the checkouts, the network, the
   token.
 - Hardening and the project are side by side, in `hardening/` and `project/`. mise reads the files
   of the parent folders: a project in the folder of Hardening would get its tools and its tasks.
@@ -211,7 +215,8 @@ project with `agents = true`. Each one takes the project as an input, so all the
   tests of an IntelliJ plugin then do not start (`Argument list too long`).
 - A pull request of the GitHub App starts the CI of the project. One of `GITHUB_TOKEN` waits for an
   approval.
-- The agent cannot change `.github/` or `CLAUDE.md`: gh aw refuses the pull request.
+- The agent cannot change `.github/`: gh aw refuses the pull request. Only `align-design-and-doc` can
+  change `README.md` and `CLAUDE.md`, because they are docs.
 
 ### The prompts
 
@@ -221,7 +226,7 @@ project with `agents = true`. Each one takes the project as an input, so all the
 
   | Folder | What Claude does |
   |---|---|
-  | `prompts/align-design-and-doc` | It makes `design/` and `doc/` true. |
+  | `prompts/align-design-and-doc` | It makes the docs short, sorted by subject, and true. |
   | `prompts/align-workflows` | It makes the GitHub Actions workflows follow the models of Hardening. |
   | `prompts/update-dependencies` | It updates the tools and the dependencies. `languages/` has one file for each language. |
   | `prompts-export/apply-guidelines-generated` | It brings the project closer to the rules. With another task, it applies the rules only to the code of this task. |
