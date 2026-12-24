@@ -84,6 +84,7 @@ tools:
     # The old numbers of the decisions, and the text of the deleted files.
     - "git diff:*"
     - "git log:*"
+    - "git mv:*"
     - "git show:*"
     - "mise run local:check"
     # The check of a project whose tests open windows, as in its CI.
@@ -95,8 +96,11 @@ tools:
 Read the whole file `prompt.md`, next to `project/`, and follow it. You have no other task.
 
 - You can change `README.md` and `CLAUDE.md`: they are docs.
-- `git log --diff-filter=D --name-only --format= -- design` gives the deleted docs. `git show
+- `git log --diff-filter=D --format= --name-only --no-renames -- design` gives the deleted docs. `git show
   origin/main:<file>` gives the text of a file before your change.
-- When a link in `.github/` or in a build file needs a correction, tell it in the pull request.
+- gh aw refuses the whole pull request when it changes one of these files: a file in a root folder
+  that starts with a dot (`.github/`, `.claude/`), a build file or a lock file of the dependencies,
+  `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `DESIGN.md` or `SECURITY.md`. When one of them needs a
+  correction, also of a link, tell it in the pull request.
 - Make one commit for each subject, in the Conventional Commits format.
 - Title of the pull request: "align the design and the docs".

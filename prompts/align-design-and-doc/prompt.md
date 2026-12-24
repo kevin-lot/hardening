@@ -26,7 +26,8 @@ show. No fact goes away by accident: you keep it, or you remove it on purpose.
 | `design/feature/<subject>.md` | One file for each subject, such as the branches, and not for each behaviour. |
 | `design/decision/NNNN-<subject>.md` | One file for each decision. |
 
-- Do not create a file that has nothing to tell. A project keeps its other subjects, such as
+- `README.md`, `CLAUDE.md` and the two indexes always exist: `doc/DOC.md` also when `doc/` has no other
+  file. Do not create another file that has nothing to tell. A project keeps its other subjects, such as
   `doc/install.md` or `design/limits.md`, and its subfolders for each app.
 - There is no `docs/` or `spec/` folder at the root, and no doc in `.claude/`.
 - The docs are in simple English: short sentences, and the main point first.
@@ -62,6 +63,10 @@ One good and one bad example at least.
 - Keep only the reasons that the code does not tell, and the options that were refused.
 - A new decision is `accepted` when all the ones that it replaces are `accepted`: the merge of the
   user accepts its text. Do not group a `draft` with them, and do not change its status.
+- A `rejected` decision becomes an option in "Other options" of the decision of its subject. If its
+  subject has no other decision, it stays.
+- Delete a decision that another one already replaced. First move its reasons that are still true to
+  the decision that replaces it: write a new one if this one is `accepted`.
 
 The template, with its sections in this order:
 
@@ -87,8 +92,8 @@ What is true after the decision. The rules for new code.
 
 The docs give nothing that helps an attack: the names and the place of the secrets, the setup of the
 signing, the tokens and their rights, the tasks of the maintainer. Remove such a fact. In the pull
-request, give only the file and the subject, never the content: the pull request is public too. The
-user can then write the fact in `.memory/`.
+request and in the messages of the commits, give only the file and the subject, never the content:
+they are public too. The user can then write the fact in `.memory/`.
 
 ## How to work
 
@@ -119,7 +124,8 @@ text as it is, and tell it in the pull request.
 
 - Change only the docs and the links to them. The behaviour of the code does not change. Tell the
   user about the other problems that you see.
-- A file that the code, a test or a package names keeps its name and its place.
+- A doc that the code reads, a test checks or a package ships keeps its name and its place. A comment
+  that names a doc is only a link: correct it.
 - Do not change a generated file: it has `GENERATED` or `DO NOT EDIT` in its first lines.
 - `.memory/` is not in git, so you may not see it. Keep its import in `CLAUDE.md`.
 - A pull request has 100 files at most, the deleted ones too. Do full subjects, and leave the other
