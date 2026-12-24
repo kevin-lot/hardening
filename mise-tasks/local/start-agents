@@ -9,7 +9,7 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
 
 # The gh aw workflows that take a project. Each one has its own pull request, from its branch
 # hardening/<workflow>.
-readonly AGENT_WORKFLOWS=(apply-guidelines update-dependencies)
+readonly AGENT_WORKFLOWS=(align-design-and-doc apply-guidelines update-dependencies)
 
 # The projects with agents = true, one on each line.
 agent_names() {

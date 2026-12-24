@@ -119,5 +119,6 @@ Read the whole file `prompt.md`, next to `project/`, and follow it. You have no 
   tool can check. `mise --cd ../hardening run local:fix-repos --repo ${{ inputs.project }}` applies
   its automatic fixes, the format of each language too, and commits them. `mise run local:check`
   builds and tests the project: it does not check the format.
+- Do not change `CLAUDE.md`: the pull request would be refused. Tell in its text what it needs.
 - Make one commit for each rule, in the Conventional Commits format.
 - Title of the pull request: "apply the rules of Hardening".
