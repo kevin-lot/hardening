@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+#MISE description="Run local:check of a project on the commits of an agent, and keep the end of its errors in a file"
+set -o errexit -o nounset -o pipefail
+
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+
+# The job of the agent has no cache of the builds. A slow check is not an error that the agent can
+# correct: the CI of the project then gives the result.
+readonly TIME_LIMIT="${HARDENING_CHECK_TIME_LIMIT:-55m}"
+
+main() {
+  local branch="" correction="" errors_path="" log_path path="" pull_request="" start=origin/main status=0
+  local -a check=(mise run local:check)
+  while (($# > 0)); do
+    case "$1" in
+    --branch) branch="${2:?--branch needs a name}" ;;
+    --correction) correction="${2:?--correction needs a number}" ;;
+    --path) path="${2:?--path needs the folder of the checkout}" ;;
+    --pull-request) pull_request="${2?--pull-request needs a number, or an empty text}" ;;
+    --save-errors) errors_path="${2:?--save-errors needs a file}" ;;
+    *) fail "Unknown argument $1. Give --branch, --correction, --path, --pull-request and --save-errors." ;;
+    esac
+    shift 2
+  done
+  if [[ -z "${branch}" || -z "${correction}" || -z "${errors_path}" || -z "${path}" ]]; then
+    fail "Give --branch <name>, --correction <number>, --path <folder> and --save-errors <file>."
+  fi
+  cd "${path}"
+  # An open pull request that this run did not change gets no new correction: each one is a paid
+  # run. A correction is always checked.
+  if [[ -n "${pull_request}" && "${correction}" == 0 ]]; then
+    start="origin/${branch}"
+  fi
+  if git diff --quiet "${start}" HEAD; then
+    echo "hardening: the agent changed nothing"
+    return
+  fi
+  # The pull request has only the commits.
+  git stash push --include-untracked --quiet
+  # As in the CI of the project: with a display when the CI has one.
+  if [[ -f .github/workflows/ci.yml ]] && grep --quiet xvfb-run .github/workflows/ci.yml; then
+    check=(xvfb-run --auto-servernum "${check[@]}")
+  fi
+  log_path="$(mktemp)"
+  timeout --kill-after=30s "${TIME_LIMIT}" "${check[@]}" 2>&1 | tee "${log_path}" || status=$?
+  if ((status == 124 || status == 137)); then
+    echo "::warning::The check did not end in ${TIME_LIMIT}. See the CI of the pull request."
+    return
+  fi
+  if ((status != 0)); then
+    tail --lines=400 "${log_path}" >"${errors_path}"
+  fi
+  return "${status}"
+}
+
+main "$@"

@@ -96,29 +96,22 @@ network:
     - plugins.jetbrains.com
     - rust
     - www.jetbrains.com
-# After the agent: the check costs no token, and its result does not stop the pull request. It runs as
-# in the CI of the project, with a display when the CI has one.
+# After the agent: the check costs no token, and its result does not stop the pull request. Not with
+# `mise run`: the check of the project would get the tools and the settings of Hardening.
 post-steps:
   - continue-on-error: true
+    env:
+      BRANCH: ${{ github.aw.import-inputs.branch }}
+      CORRECTION: ${{ inputs.correction }}
+      PULL_REQUEST: ${{ inputs.pull-request }}
     id: check
     if: ${{ !cancelled() }}
     name: Check the project
-    run: |
-      set -o pipefail
-      if git diff --quiet origin/main HEAD; then
-        echo "The agent changed nothing."
-        exit 0
-      fi
-      check=(mise run local:check)
-      if grep --quiet xvfb-run .github/workflows/ci.yml; then
-        check=(xvfb-run --auto-servernum "${check[@]}")
-      fi
-      "${check[@]}" 2>&1 | tee "${RUNNER_TEMP}/check.txt"
-    timeout-minutes: 30
-    working-directory: project
-  - if: ${{ !cancelled() && steps.check.outcome == 'failure' }}
-    name: Keep the end of the errors
-    run: tail --lines=400 "${RUNNER_TEMP}/check.txt" >"${RUNNER_TEMP}/check-errors.txt"
+    run: >-
+      hardening/mise-tasks/local/check-agent-work --branch "${BRANCH}" --correction "${CORRECTION}"
+      --path "${GITHUB_WORKSPACE}/project" --pull-request "${PULL_REQUEST}"
+      --save-errors "${RUNNER_TEMP}/check-errors.txt"
+    timeout-minutes: 60
   - if: ${{ !cancelled() && steps.check.outcome == 'failure' }}
     uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
     with:
@@ -215,9 +208,11 @@ tools:
 - No user can answer you. When you have a doubt, leave the code as it is, and tell it in the pull
   request.
 - Do not run `mise run local:check`, also when `prompt.md` asks for it. The workflow runs it after you,
-  and starts you again when it fails.
+  and starts you again when it fails. Compile the code that you change with a short command that the
+  workflow allows: `cargo check`, `flutter analyze`, `./gradlew compileKotlin compileTestKotlin`.
 - When the file `check-errors.txt` is next to `project/`, this check failed on the open pull request.
-  Read it, correct only these errors, push, and stop. Do nothing else of `prompt.md`.
+  Read it, correct only these errors, push, and stop. When you cannot correct an error, undo the change
+  that causes it, and tell it in the message of the commit. Do nothing else of `prompt.md`.
 - Format each file that you change: `cargo fmt --all -- --config imports_layout=Vertical`, `dart format
   <file>`, or for Kotlin the automatic fixes of Hardening when the workflow has them. The check of
   the project does not look at the format: only Hardening does.

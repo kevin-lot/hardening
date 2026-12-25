@@ -215,7 +215,7 @@ test_agents_keep_their_settings() {
     for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' \
       'repositories: ${{ inputs.project }}' "local:hardening:prompt ${workflow}" \
       'ANTHROPIC_MODEL: claude-sonnet-5-5' 'GH_AW_MAX_TURNS: 80' 'GH_AW_MAX_AI_CREDITS="500"' \
-      'GH_AW_MAX_AI_CREDITS="100"' 'check=(mise run local:check)' \
+      'GH_AW_MAX_AI_CREDITS="100"' 'local/check-agent-work --branch' \
       '--correction "$((CORRECTION + 1))"'; do
       assert_contains "${REPO_PATH}/.github/workflows/${workflow}.lock.yml" "${setting}"
     done
@@ -1511,6 +1511,54 @@ test_start_agents_takes_the_projects_with_agents() {
     exit 1
   fi
   assert_reports "${output}" "A correction needs"
+}
+
+# A false mise is the check of the project: it fails when the file state.txt has "bad", and it is slow
+# with "slow".
+test_check_agent_work_reads_only_the_commits() {
+  local bin_path errors_path output project_path state
+  local -a arguments
+  bin_path="$(mktemp --directory "${TESTS_PATH}/bin.XXXXXX")"
+  errors_path="${bin_path}/errors.txt"
+  # shellcheck disable=SC2016 # The false mise expands them, not this test.
+  printf '%s\n' '#!/usr/bin/env bash' 'state="$(cat state.txt)"' 'echo "the check reads ${state}"' \
+    'if [[ "${state}" == slow ]]; then sleep 5; fi' '[[ "${state}" != bad ]]' >"${bin_path}/mise"
+  chmod +x "${bin_path}/mise"
+  project_path="$(new_project)"
+  git -C "${project_path}" symbolic-ref HEAD refs/heads/main
+  # git stash needs a name, and the CI has none.
+  git -C "${project_path}" config user.email test@example.com
+  git -C "${project_path}" config user.name test
+  commit_on_main "${project_path}" "first"
+  arguments=(--branch hardening/x --path "${project_path}" --save-errors "${errors_path}")
+  output="$(PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/check-agent-work" "${arguments[@]}" --correction 0 --pull-request "")"
+  assert_reports "${output}" "the agent changed nothing"
+  for state in good bad; do
+    echo "${state}" >"${project_path}/state.txt"
+    git -C "${project_path}" add state.txt
+    git -C "${project_path}" commit --message="${state}" --quiet
+  done
+  # The commit is bad: the edit that is not committed does not hide it.
+  echo good >"${project_path}/state.txt"
+  if PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/check-agent-work" "${arguments[@]}" --correction 0 --pull-request "" >/dev/null; then
+    echo "FAIL: the check reads an edit that is not committed" >&2
+    exit 1
+  fi
+  assert_contains "${errors_path}" "the check reads bad"
+  # An open pull request that the run did not change is checked only in a correction.
+  git -C "${project_path}" update-ref refs/remotes/origin/hardening/x HEAD
+  output="$(PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/check-agent-work" "${arguments[@]}" --correction 0 --pull-request 7)"
+  assert_reports "${output}" "the agent changed nothing"
+  if PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/check-agent-work" "${arguments[@]}" --correction 1 --pull-request 7 >/dev/null; then
+    echo "FAIL: a correction that changes nothing is not checked" >&2
+    exit 1
+  fi
+  # A check that is only slow is not an error.
+  echo slow >"${project_path}/state.txt"
+  git -C "${project_path}" add state.txt
+  git -C "${project_path}" commit --message="slow" --quiet
+  output="$(HARDENING_CHECK_TIME_LIMIT=1s PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/check-agent-work" "${arguments[@]}" --correction 0 --pull-request 7)"
+  assert_reports "${output}" "The check did not end in 1s"
 }
 
 # A false gh gives the open pull request from the file pull-request of its folder.

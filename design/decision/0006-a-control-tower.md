@@ -85,6 +85,7 @@ All the tasks of Hardening are in `mise-tasks/local/`, and their libraries in
 |---|---|
 | `local:list-repos` | It shows each project, its folder and its languages. |
 | `local:check-repos` | It runs `local:hardening:check-code` on each project, or on the projects of `--repo`. |
+| `local:check-agent-work` | It runs `local:check` of a project on the commits of an agent, and keeps its errors for the correction. |
 | `local:choose-agent-branch` | It chooses the branch where an agent works: the one of its open pull request, or a new one from `main`. |
 | `local:fix-repos` | It runs `local:hardening:fix-code` on the projects of `--repo`, then makes a commit. |
 | `local:install-system-packages` | It installs with `apt-get` the packages of the key `system-packages` of a project, before its agents. |
@@ -203,8 +204,11 @@ project with `agents = true`. Each one takes the project as an input, so all the
 - Hardening and the project are side by side, in `hardening/` and `project/`. mise reads the files
   of the parent folders: a project in the folder of Hardening would get its tools and its tasks.
 - The agent does not run `mise run local:check`. A step runs it after the agent (`post-steps`), when
-  the branch has a change. An agent that waits more than 5 minutes loses the cache of its model, and
-  pays its whole context again: in December 2026 a run stopped at its ceiling for this reason.
+  the run changed the branch, and only on the commits. An agent that waits more than 5 minutes loses the cache of its model, and
+  pays its whole context again: in December 2026 a run stopped at its ceiling for this reason. The
+  agents that change code can compile it with a short command.
+- This check has no cache of the builds. After 55 minutes it stops with no correction: the CI of the
+  project gives the result.
 - When this check fails, the pull request opens, and the workflow starts the agent again on it with
   the errors, one time at most. Then the job `correct` is red, and the user corrects the pull request.
 - The three agents have the same model, Claude Sonnet 5.5, and the same limit of 80 turns.

@@ -111,9 +111,12 @@ timeout-minutes: 120
 tools:
   # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.
   bash:
+    - "./gradlew compileKotlin compileTestKotlin"
+    - "cargo check:*"
     - "cargo fmt:*"
     - "cd project"
     - "dart format:*"
+    - "flutter analyze:*"
     - "mise --cd ../hardening run local:check-repos:*"
     # The Kotlin layout and the other automatic fixes, after an edit of the agent.
     - "mise --cd ../hardening run local:fix-repos:*"

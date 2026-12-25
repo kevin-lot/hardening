@@ -117,6 +117,7 @@ tools:
     - "dart format:*"
     # The code that a Dart package generates, after its update.
     - "dart run build_runner:*"
+    - "flutter analyze:*"
     - "flutter pub:*"
     - "mise install"
     - "mise latest:*"
