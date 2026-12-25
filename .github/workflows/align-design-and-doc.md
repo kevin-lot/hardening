@@ -6,14 +6,14 @@ concurrency:
   job-discriminator: ${{ inputs.project }}
 engine:
   id: claude
-  model: claude-opus-5-5
+  model: claude-sonnet-5-5
 imports:
   - uses: shared/project-agent.md
     with:
       branch: hardening/align-design-and-doc
 # One credit is $0.01. The agent has 400 credits and threat-detection 100: a run costs $5 at most.
 max-ai-credits: 400
-max-turns: 150
+max-turns: 80
 on:
   workflow_dispatch:
     inputs:

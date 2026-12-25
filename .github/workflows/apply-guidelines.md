@@ -11,8 +11,7 @@ imports:
   - uses: shared/project-agent.md
     with:
       branch: hardening/apply-guidelines
-# A low ceiling for the pilot: raise it when the logs show the turns a project needs.
-max-turns: 60
+max-turns: 80
 on:
   workflow_dispatch:
     inputs:

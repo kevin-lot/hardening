@@ -213,7 +213,8 @@ test_agents_keep_their_settings() {
     # The $ names are expressions of GitHub Actions, not variables.
     # shellcheck disable=SC2016
     for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' \
-      'repositories: ${{ inputs.project }}' "local:hardening:prompt ${workflow}"; do
+      'repositories: ${{ inputs.project }}' "local:hardening:prompt ${workflow}" \
+      'ANTHROPIC_MODEL: claude-sonnet-5-5' 'GH_AW_MAX_TURNS: 80'; do
       assert_contains "${REPO_PATH}/.github/workflows/${workflow}.lock.yml" "${setting}"
     done
   done
