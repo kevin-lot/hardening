@@ -204,9 +204,9 @@ project with `agents = true`. Each one takes the project as an input, so all the
 - Hardening and the project are side by side, in `hardening/` and `project/`. mise reads the files
   of the parent folders: a project in the folder of Hardening would get its tools and its tasks.
 - The agent does not run `mise run local:check`. A step runs it after the agent (`post-steps`), when
-  the run changed the branch, and only on the commits. An agent that waits more than 5 minutes loses the cache of its model, and
-  pays its whole context again: in December 2026 a run stopped at its ceiling for this reason. The
-  agents that change code can compile it with a short command.
+  the run changed the branch, and only on the commits. An agent that waits more than 5 minutes loses
+  the cache of its model, and pays its whole context again: in December 2026 a run stopped at its
+  ceiling for this reason. The agents that change code can compile it with a short command.
 - This check has no cache of the builds. After 55 minutes it stops with no correction: the CI of the
   project gives the result.
 - When this check fails, the pull request opens, and the workflow starts the agent again on it with
