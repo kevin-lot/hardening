@@ -1,11 +1,12 @@
 //! Checks the order of the Rust code
 //! (prompts-export/apply-guidelines-generated/rules/order-rust.md), and the rules aliases, named-exit,
-//! no-else, no-if-let, no-nested-match, no-tuple and option-chain of the same folder. It reports, and
-//! never changes the code.
+//! no-else, no-forced-value, no-if-let, no-nested-match, no-tuple and option-chain of the same folder.
+//! It reports, and never changes the code.
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
 
 // hardening-rule: named-exit
 // hardening-rule: no-else
+// hardening-rule: no-forced-value
 // hardening-rule: no-if-let
 // hardening-rule: no-nested-match
 // hardening-rule: no-tuple
@@ -64,6 +65,10 @@ const IF_LET: &str = "`if let`: write a `match` that names each case";
 
 /// The message of rule no-else for a `let … else`.
 const LET_ELSE: &str = "`let … else`: write a `match` that names each case";
+
+/// The message of rule no-forced-value.
+const LINT_OFF: &str =
+    "`expect_used` or `unwrap_used` is off: write what the code does without the value";
 
 /// The message of rule option-chain for a closure.
 const LONG_CLOSURE: &str = "`and_then`: write a function in place of this closure";
@@ -150,6 +155,26 @@ impl Checker {
         self.report(second.line, &message);
     }
 
+    /// Reports the attributes in the tokens of a macro that turn off a lint of rule no-forced-value.
+    fn check_attributes(&mut self, tokens: &[TokenTree]) {
+        for [before, token] in tokens.array_windows() {
+            match token {
+                // The `!` is the one of `#![…]`.
+                TokenTree::Group(group)
+                    if group.delimiter() == Delimiter::Bracket
+                        && (is_punct('#', before) || is_punct('!', before))
+                        && turns_off_forced_value(group.stream()) =>
+                {
+                    self.report(line(before.span()), LINT_OFF);
+                }
+                TokenTree::Group(_)
+                | TokenTree::Ident(_)
+                | TokenTree::Literal(_)
+                | TokenTree::Punct(_) => {}
+            }
+        }
+    }
+
     /// Reports each `else` in the tokens of one level of a macro. The `else` of an `if` comes after a
     /// block, and the one of a `let` does not. An `else =>` is an arm of the macro.
     fn check_elses(&mut self, tokens: &[TokenTree]) {
@@ -224,6 +249,7 @@ impl Checker {
     /// `syn` does not parse them.
     fn check_tokens(&mut self, tokens: TokenStream) {
         let tokens: Vec<_> = tokens.into_iter().collect();
+        self.check_attributes(&tokens);
         self.check_elses(&tokens);
         self.check_exits(&tokens);
         let mut in_if = false;
@@ -256,6 +282,14 @@ impl Checker {
 }
 
 impl Visit<'_> for Checker {
+    /// Reports an attribute that turns off a lint of rule no-forced-value.
+    fn visit_attribute(&mut self, i: &syn::Attribute) {
+        if turns_off_forced_value(i.meta.to_token_stream()) {
+            self.report(line(i.span()), LINT_OFF);
+        }
+        visit::visit_attribute(self, i);
+    }
+
     /// The exception of the `while` ends at each block: its body, or a closure in its condition.
     fn visit_block(&mut self, i: &syn::Block) {
         let outer = mem::replace(&mut self.in_while, false);
@@ -867,7 +901,8 @@ fn main() -> ExitCode {
     }
     print_error(&format!(
         "{} finding(s): see prompts-export/apply-guidelines-generated/rules/aliases.md, \
-         order-rust.md, named-exit.md, no-else.md, no-if-let.md, no-nested-match.md, no-tuple.md and option-chain.md",
+         order-rust.md, named-exit.md, no-else.md, no-forced-value.md, no-if-let.md, no-nested-match.md, \
+         no-tuple.md and option-chain.md",
         findings.len()
     ));
     return ExitCode::FAILURE;
@@ -1011,6 +1046,23 @@ fn rust_files(dir: &Path) -> Result<Vec<String>, FolderError> {
     }
     files.sort();
     return Ok(files);
+}
+
+/// Whether an attribute with `tokens` lowers a lint of rule no-forced-value. The group `restriction`
+/// has these lints.
+fn turns_off_forced_value(tokens: TokenStream) -> bool {
+    const KINDS: [&str; 4] = ["allow", "cfg_attr", "expect", "warn"];
+    const LINTS: [&str; 3] = [
+        "clippy::expect_used",
+        "clippy::restriction",
+        "clippy::unwrap_used",
+    ];
+    let text = tokens.to_string().replace(' ', "");
+    return tokens
+        .into_iter()
+        .next()
+        .is_some_and(|first| return KINDS.iter().any(|kind| return is_word(&first, kind)))
+        && LINTS.iter().any(|lint| return text.contains(lint));
 }
 
 const fn type_argument(argument: &syn::GenericArgument) -> Option<&syn::Type> {

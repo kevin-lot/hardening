@@ -1222,8 +1222,8 @@ test_rust_lints_are_needed() {
     echo "FAIL: a Cargo.toml without expect_used and unwrap_used passes" >&2
     exit 1
   fi
-  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' '# A panic stops the program.' 'expect_used = "deny"' \
-    'pedantic = { level = "warn", priority = -1 }' 'unwrap_used = "deny"' >"${project_path}/Cargo.toml"
+  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' '# A panic stops the program.' 'expect_used = "forbid"' \
+    'pedantic = { level = "warn", priority = -1 }' 'unwrap_used = "forbid"' >"${project_path}/Cargo.toml"
   printf '%s\n' '# A test fails with a panic.' 'allow-expect-in-tests = true' 'allow-unwrap-in-tests = true' >"${project_path}/clippy.toml"
   if run_in "${project_path}" check_rust_lints 2>/dev/null; then
     echo "FAIL: pedantic without manual_let_else = \"allow\" passes" >&2
@@ -1260,6 +1260,19 @@ test_rust_lints_can_be_skipped() {
   project_path="$(new_project rust)"
   printf '%s\n' '[env]' '# This tool stops on the first error.' 'HARDENING_SKIP = "no-forced-value"' >"${project_path}/mise.toml"
   printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' 'needless_return = "allow"' 'question_mark = "allow"' 'single_match = "allow"' >"${project_path}/Cargo.toml"
+  run_in "${project_path}" check_rust_lints
+}
+
+# With deny, an #[expect] in the code turns unwrap_used off. expect_used can stay at deny: #[tokio::test] needs it.
+test_rust_lints_forbid_unwrap() {
+  local output project_path
+  project_path="$(new_project rust)"
+  printf '%s\n' '# A test fails with a panic.' 'allow-expect-in-tests = true' 'allow-unwrap-in-tests = true' >"${project_path}/clippy.toml"
+  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' 'expect_used = "deny"' 'needless_return = "allow"' \
+    'question_mark = "allow"' 'single_match = "allow"' 'unwrap_used = "deny"' >"${project_path}/Cargo.toml"
+  output="$(run_in "${project_path}" check_rust_lints 2>&1 || true)"
+  assert_reports "${output}" 'set unwrap_used = "forbid"'
+  sed --in-place 's/^unwrap_used = "deny"/unwrap_used = "forbid"/' "${project_path}/Cargo.toml"
   run_in "${project_path}" check_rust_lints
 }
 

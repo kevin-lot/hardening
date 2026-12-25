@@ -8,6 +8,7 @@ use std::{
 use super::{
     ELSE,
     LET_ELSE,
+    LINT_OFF,
     LONG_CLOSURE,
     NESTED_MATCH,
     NONE_STAYS_NONE,
@@ -378,6 +379,25 @@ fn let_else_is_reported() {
 }
 
 #[test]
+fn lints_of_a_forced_value_stay_on() {
+    for source in [
+        "#[expect(clippy::unwrap_used)]\nfn f() {}",
+        "#[expect(clippy::expect_used, reason = \"r\")]\nfn f() {}",
+        "#[allow(clippy::panic, clippy::unwrap_used)]\nfn f() {}",
+        "#[warn(clippy::unwrap_used)]\nfn f() {}",
+        "#[cfg_attr(test, allow(clippy::unwrap_used))]\nfn f() {}",
+        "#![allow(clippy::restriction)]\nfn f() {}",
+        "fn f() {\n    #[expect(clippy::unwrap_used)]\n    let x = y.unwrap();\n}",
+        "m! {\n    #[allow(clippy::expect_used)]\n    fn f() {}\n}",
+        "m! {\n    mod a {\n        #![allow(clippy::expect_used)]\n    }\n}",
+    ] {
+        let found = findings(source);
+        assert_eq!(found.len(), 1, "{source}");
+        assert!(found.concat().ends_with(LINT_OFF), "{source}");
+    }
+}
+
+#[test]
 fn match_arms_are_sorted() {
     let source = "enum E { A, B }\nfn f(e: E) {\n    match e {\n        E::B => (),\n        E::A => (),\n    }\n}";
     assert_eq!(
@@ -405,6 +425,18 @@ fn none_that_stays_none_is_reported() {
     assert_eq!(findings(other_value), Vec::<String>::new());
     let exit = "fn f(x: Option<u8>) -> Option<u8> {\n    match x {\n        None => return None,\n        Some(n) => return g(n),\n    }\n}";
     assert_eq!(findings(exit), Vec::<String>::new());
+}
+
+#[test]
+fn other_attributes_are_accepted() {
+    for source in [
+        "#[expect(clippy::panic)]\nfn f() {}",
+        "#[deny(clippy::unwrap_used)]\nfn f() {}",
+        "#[doc = \"clippy::unwrap_used\"]\nfn f() {}",
+        "m! {\n    #[expect(clippy::panic)]\n    fn f() {}\n}",
+    ] {
+        assert_eq!(findings(source), Vec::<String>::new(), "{source}");
+    }
 }
 
 /// The places of `section` in order-rust.md, from its table or from its list.
