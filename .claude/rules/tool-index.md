@@ -22,7 +22,7 @@ a rule with `none`: read the diff for it.
 | `mise-lock` | `mise-tasks/local/lib/mise.sh` |
 | `named-exit` | `mise-tasks/local/lib/rust.sh`, `tools/rust/src/exit.rs`, `tools/rust/src/main.rs` |
 | `no-else` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_else.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoElse.kt`, `tools/rust/src/main.rs` |
-| `no-forced-value` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_forced_value.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoForcedValueRule.kt` |
+| `no-forced-value` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_forced_value.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoForcedValueRule.kt`, `tools/rust/src/main.rs` |
 | `no-if-let` | `mise-tasks/local/lib/rust.sh`, `tools/rust/src/main.rs` |
 | `no-infix` | `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoInfixDeclarationRule.kt` |
 | `no-nested-match` | `tools/rust/src/main.rs` |

@@ -19,13 +19,16 @@ check_rust_format() {
 # hardening-rule: no-forced-value
 # hardening-rule: no-if-let
 check_rust_lints() {
-  local key level lint
+  local key level
   if ! is_skipped no-forced-value; then
-    for lint in expect_used unwrap_used; do
-      if ! in_list "$(clippy_level "${lint}")" "deny forbid"; then
-        fail "Cargo.toml: set ${lint} = \"deny\" in [workspace.lints.clippy] or [lints.clippy] (rule no-forced-value)."
-      fi
-    done
+    # #[tokio::test] adds #[allow(clippy::expect_used)], which forbid refuses.
+    if ! in_list "$(clippy_level expect_used)" "deny forbid"; then
+      fail "Cargo.toml: set expect_used = \"deny\" in [workspace.lints.clippy] or [lints.clippy] (rule no-forced-value)."
+    fi
+    # With deny, an #[expect] in the code turns the lint off.
+    if [[ "$(clippy_level unwrap_used)" != forbid ]]; then
+      fail "Cargo.toml: set unwrap_used = \"forbid\" in [workspace.lints.clippy] or [lints.clippy] (rule no-forced-value)."
+    fi
     for key in allow-expect-in-tests allow-unwrap-in-tests; do
       if [[ "$(yq --input-format=toml --output-format=yaml ".\"${key}\" | ... comments = \"\"" "${PROJECT_PATH}/clippy.toml" 2>/dev/null)" != true ]]; then
         fail "clippy.toml: set ${key} = true. A test fails with a panic (rule no-forced-value)."
