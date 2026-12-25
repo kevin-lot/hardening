@@ -8,7 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 
-private const val MESSAGE = "`!!` forces a value that can be null: write `?: return`, a `when`, or `?: error(…)` with the reason"
+private const val MESSAGE = "forces a value that can be null: write `?: return`, a `when`, or `?: error(…)` with the reason"
 
 class NoForcedValueRuleTest {
     private val assertThatRule = assertThatRule { NoForcedValueRule() }
@@ -20,22 +20,27 @@ class NoForcedValueRuleTest {
 
     @ParameterizedTest
     @CsvSource(
-        "fun f(a: String?) = a!!, 22",
-        "fun f(a: String?) = a!!.length, 22",
-        "fun f(a: List<String?>) = a[0]!!, 31",
-        "fun f(a: String?) = \"\${a!!}\", 25",
+        "fun f(a: String?) = a!!, 22, !!",
+        "fun f(a: String?) = a!!.length, 22, !!",
+        "fun f(a: List<String?>) = a[0]!!, 31, !!",
+        "fun f(a: String?) = \"\${a!!}\", 25, !!",
+        "fun f(a: String?) = requireNotNull(a), 21, requireNotNull",
+        "fun f(a: String?) = kotlin.checkNotNull(a) { 1 }, 28, checkNotNull",
+        "fun f(a: List<String?>) = a.map(::requireNotNull), 35, requireNotNull",
     )
     fun `a forced value is reported`(
         code: String,
         column: Int,
+        name: String,
     ) {
-        assertThatRule("$code\n").hasLintViolationWithoutAutoCorrect(1, column, MESSAGE)
+        assertThatRule("$code\n").hasLintViolationWithoutAutoCorrect(1, column, "`$name` $MESSAGE")
     }
 
     @ParameterizedTest
     @ValueSource(
         strings = [
             "fun f(a: String?) = a ?: error(\"No a.\")",
+            "fun f(a: Int) { check(a > 0); require(a > 0) }",
             "fun f(a: String?) = a?.length ?: 0",
             "fun f(a: Boolean) = !(!a)",
             "fun f(a: Boolean) = !!a",

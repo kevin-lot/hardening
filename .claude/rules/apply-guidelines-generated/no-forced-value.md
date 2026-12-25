@@ -10,9 +10,9 @@ paths: ["Cargo.toml", "clippy.toml", "**/*.dart", "**/*.kt", "**/*.kts", "**/*.r
 
 Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
 
-Do not force a value that can be absent: no `!` after a value in Dart, no `!!` in
-Kotlin, no `unwrap()` or `expect()` in Rust. Write what the code does when the
-value is absent.
+Do not force a value that can be absent: no `!` after a value in Dart, no `!!`,
+`checkNotNull()` or `requireNotNull()` in Kotlin, no `unwrap()` or `expect()` in
+Rust. Write what the code does when the value is absent.
 
 In Dart and in Kotlin, the rule applies to the tests too.
 
