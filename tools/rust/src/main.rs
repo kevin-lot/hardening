@@ -155,6 +155,26 @@ impl Checker {
         self.report(second.line, &message);
     }
 
+    /// Reports the attributes in the tokens of a macro that turn off a lint of rule no-forced-value.
+    fn check_attributes(&mut self, tokens: &[TokenTree]) {
+        for [before, token] in tokens.array_windows() {
+            match token {
+                // The `!` is the one of `#![…]`.
+                TokenTree::Group(group)
+                    if group.delimiter() == Delimiter::Bracket
+                        && (is_punct('#', before) || is_punct('!', before))
+                        && turns_off_forced_value(group.stream()) =>
+                {
+                    self.report(line(before.span()), LINT_OFF);
+                }
+                TokenTree::Group(_)
+                | TokenTree::Ident(_)
+                | TokenTree::Literal(_)
+                | TokenTree::Punct(_) => {}
+            }
+        }
+    }
+
     /// Reports each `else` in the tokens of one level of a macro. The `else` of an `if` comes after a
     /// block, and the one of a `let` does not. An `else =>` is an arm of the macro.
     fn check_elses(&mut self, tokens: &[TokenTree]) {
@@ -229,6 +249,7 @@ impl Checker {
     /// `syn` does not parse them.
     fn check_tokens(&mut self, tokens: TokenStream) {
         let tokens: Vec<_> = tokens.into_iter().collect();
+        self.check_attributes(&tokens);
         self.check_elses(&tokens);
         self.check_exits(&tokens);
         let mut in_if = false;
@@ -263,7 +284,7 @@ impl Checker {
 impl Visit<'_> for Checker {
     /// Reports an attribute that turns off a lint of rule no-forced-value.
     fn visit_attribute(&mut self, i: &syn::Attribute) {
-        if turns_off_forced_value(i) {
+        if turns_off_forced_value(i.meta.to_token_stream()) {
             self.report(line(i.span()), LINT_OFF);
         }
         visit::visit_attribute(self, i);
@@ -1027,16 +1048,20 @@ fn rust_files(dir: &Path) -> Result<Vec<String>, FolderError> {
     return Ok(files);
 }
 
-/// Whether `attr` lowers a lint of rule no-forced-value, or the group `restriction` that has them.
-fn turns_off_forced_value(attr: &syn::Attribute) -> bool {
+/// Whether an attribute with `tokens` lowers a lint of rule no-forced-value. The group `restriction`
+/// has these lints.
+fn turns_off_forced_value(tokens: TokenStream) -> bool {
     const KINDS: [&str; 4] = ["allow", "cfg_attr", "expect", "warn"];
     const LINTS: [&str; 3] = [
         "clippy::expect_used",
         "clippy::restriction",
         "clippy::unwrap_used",
     ];
-    let text = attr.meta.to_token_stream().to_string().replace(' ', "");
-    return KINDS.iter().any(|kind| return attr.path().is_ident(kind))
+    let text = tokens.to_string().replace(' ', "");
+    return tokens
+        .into_iter()
+        .next()
+        .is_some_and(|first| return KINDS.iter().any(|kind| return is_word(&first, kind)))
         && LINTS.iter().any(|lint| return text.contains(lint));
 }
 

@@ -388,6 +388,8 @@ fn lints_of_a_forced_value_stay_on() {
         "#[cfg_attr(test, allow(clippy::unwrap_used))]\nfn f() {}",
         "#![allow(clippy::restriction)]\nfn f() {}",
         "fn f() {\n    #[expect(clippy::unwrap_used)]\n    let x = y.unwrap();\n}",
+        "m! {\n    #[allow(clippy::expect_used)]\n    fn f() {}\n}",
+        "m! {\n    mod a {\n        #![allow(clippy::expect_used)]\n    }\n}",
     ] {
         let found = findings(source);
         assert_eq!(found.len(), 1, "{source}");
@@ -431,6 +433,7 @@ fn other_attributes_are_accepted() {
         "#[expect(clippy::panic)]\nfn f() {}",
         "#[deny(clippy::unwrap_used)]\nfn f() {}",
         "#[doc = \"clippy::unwrap_used\"]\nfn f() {}",
+        "m! {\n    #[expect(clippy::panic)]\n    fn f() {}\n}",
     ] {
         assert_eq!(findings(source), Vec::<String>::new(), "{source}");
     }
