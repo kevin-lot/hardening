@@ -1492,14 +1492,14 @@ test_start_agents_takes_the_projects_with_agents() {
   fi
   assert_reports "${output}" "No agent \"other\""
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --repo two \
-    --workflow update-dependencies --correction 3 --failed-run 99 2>&1)"
-  assert_reports "${output}" "--raw-field pull-request=7 --raw-field correction=3 --raw-field failed-run=99"
+    --workflow update-dependencies --correction 1 --failed-run 99 2>&1)"
+  assert_reports "${output}" "--raw-field pull-request=7 --raw-field correction=1 --raw-field failed-run=99"
   if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --repo two \
-    --workflow update-dependencies --correction 4 --failed-run 99 2>&1)"; then
-    echo "FAIL: start-agents corrects a fourth time" >&2
+    --workflow update-dependencies --correction 2 --failed-run 99 2>&1)"; then
+    echo "FAIL: start-agents corrects a second time" >&2
     exit 1
   fi
-  assert_reports "${output}" "still fails after 3 corrections"
+  assert_reports "${output}" "still fails after 1 correction"
   if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --repo two \
     --workflow apply-guidelines --correction 1 --failed-run 99 2>&1)"; then
     echo "FAIL: start-agents corrects a pull request that does not exist" >&2

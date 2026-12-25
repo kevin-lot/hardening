@@ -12,7 +12,7 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
 readonly AGENT_WORKFLOWS=(align-design-and-doc apply-guidelines update-dependencies)
 
 # The agent corrects its work this number of times at most: each correction is a paid run.
-readonly MAX_CORRECTIONS=3
+readonly MAX_CORRECTIONS=1
 
 # The projects with agents = true, one on each line.
 agent_names() {
@@ -52,7 +52,7 @@ main() {
       fail "A correction needs --correction, --failed-run, one --repo and one --workflow."
     fi
     if ((correction > MAX_CORRECTIONS)); then
-      fail "${names[0]}: the check still fails after ${MAX_CORRECTIONS} corrections of ${workflows[0]}. Correct the pull request by hand."
+      fail "${names[0]}: the check still fails after ${MAX_CORRECTIONS} correction of ${workflows[0]}. Correct the pull request by hand."
     fi
   fi
   if ((${#workflows[@]} == 0)); then

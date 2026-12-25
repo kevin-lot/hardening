@@ -28,7 +28,7 @@ import-schema:
     type: string
 jobs:
   # A failed check starts the agent again on its pull request, with the errors. start-agents stops
-  # after 3 corrections, and this job is then red. gh aw gives no output to the job of the agent: the
+  # after 1 correction, and this job is then red. gh aw gives no output to the job of the agent: the
   # artifact check-errors tells that the check failed.
   correct:
     env:
