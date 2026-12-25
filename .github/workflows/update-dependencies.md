@@ -13,10 +13,20 @@ imports:
   - uses: shared/project-agent.md
     with:
       branch: hardening/update-dependencies
+# One credit is $0.01. The agent has 500 credits and threat-detection 100: a run costs about $6 at most.
+max-ai-credits: 500
 max-turns: 80
 on:
   workflow_dispatch:
     inputs:
+      correction:
+        default: "0"
+        description: The number of the corrections after a failed check. The workflow gives it
+        type: string
+      failed-run:
+        default: ""
+        description: The run whose check failed, or nothing. The workflow gives it
+        type: string
       project:
         description: The name of the project in repo.toml
         required: true
@@ -26,6 +36,8 @@ on:
         description: The number of the open pull request of this agent, or nothing. local:start-agents gives it
         type: string
 permissions:
+  # gh reads the errors of the failed run.
+  actions: read
   # No checkout of Hardening at the root: project/ would be in it. The repositories are public.
   contents: none
 run-name: "Update the dependencies: ${{ inputs.project }}"
@@ -71,6 +83,8 @@ safe-outputs:
     # The agent cannot choose another pull request.
     target: ${{ inputs.pull-request }}
     target-repo: kevin-lot/${{ inputs.project }}
+  threat-detection:
+    max-ai-credits: 100
 # The default of AWF is 6g: the daemons of Gradle and of Kotlin take 3g each, and the kernel kills
 # one. A runner of a public repository has 16 GB. gh aw ignores this key in an import.
 sandbox:
@@ -103,6 +117,7 @@ tools:
     - "dart format:*"
     # The code that a Dart package generates, after its update.
     - "dart run build_runner:*"
+    - "flutter analyze:*"
     - "flutter pub:*"
     - "mise install"
     - "mise latest:*"
@@ -110,9 +125,6 @@ tools:
     - "mise run generated:hardening:audit"
     # The RustSec advisories of a project that has this task.
     - "mise run local:audit"
-    - "mise run local:check"
-    # The check of a project whose tests open windows, as in its CI.
-    - "xvfb-run --auto-servernum mise run local:check"
 ---
 
 # Update the dependencies

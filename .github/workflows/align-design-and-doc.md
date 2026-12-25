@@ -6,17 +6,25 @@ concurrency:
   job-discriminator: ${{ inputs.project }}
 engine:
   id: claude
-  model: claude-opus-5-5
+  model: claude-sonnet-5-5
 imports:
   - uses: shared/project-agent.md
     with:
       branch: hardening/align-design-and-doc
-# One credit is $0.01. The agent has 400 credits and threat-detection 100: a run costs $5 at most.
-max-ai-credits: 400
-max-turns: 150
+# One credit is $0.01. The agent has 500 credits and threat-detection 100: a run costs about $6 at most.
+max-ai-credits: 500
+max-turns: 80
 on:
   workflow_dispatch:
     inputs:
+      correction:
+        default: "0"
+        description: The number of the corrections after a failed check. The workflow gives it
+        type: string
+      failed-run:
+        default: ""
+        description: The run whose check failed, or nothing. The workflow gives it
+        type: string
       project:
         description: The name of the project in repo.toml
         required: true
@@ -26,6 +34,8 @@ on:
         description: The number of the open pull request of this agent, or nothing. local:start-agents gives it
         type: string
 permissions:
+  # gh reads the errors of the failed run.
+  actions: read
   # No checkout of Hardening at the root: project/ would be in it. The repositories are public.
   contents: none
 run-name: "Align the design and the docs: ${{ inputs.project }}"
@@ -88,9 +98,6 @@ tools:
     - "git log:*"
     - "git mv:*"
     - "git show:*"
-    - "mise run local:check"
-    # The check of a project whose tests open windows, as in its CI.
-    - "xvfb-run --auto-servernum mise run local:check"
 ---
 
 # Align the design and the docs
@@ -104,5 +111,8 @@ Read the whole file `prompt.md`, next to `project/`, and follow it. You have no 
   that starts with a dot (`.github/`, `.claude/`), a build file or a lock file of the dependencies,
   `AGENTS.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `DESIGN.md` or `SECURITY.md`. When one needs a
   correction, also of a link, tell it in the pull request.
+- Do one or two subjects, then make the pull request and stop, also when work stays: you have 80 turns,
+  and each tool call is one turn. A subject is a group of decisions or of features, or the split of
+  one file. Tell in the pull request the subjects that stay: the next run does them.
 - Make one commit for each subject, in the Conventional Commits format.
 - Title of the pull request: "align the design and the docs".

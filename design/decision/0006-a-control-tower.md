@@ -85,6 +85,7 @@ All the tasks of Hardening are in `mise-tasks/local/`, and their libraries in
 |---|---|
 | `local:list-repos` | It shows each project, its folder and its languages. |
 | `local:check-repos` | It runs `local:hardening:check-code` on each project, or on the projects of `--repo`. |
+| `local:check-agent-work` | It runs `local:check` of a project on the commits of an agent, and keeps its errors for the correction. |
 | `local:choose-agent-branch` | It chooses the branch where an agent works: the one of its open pull request, or a new one from `main`. |
 | `local:fix-repos` | It runs `local:hardening:fix-code` on the projects of `--repo`, then makes a commit. |
 | `local:install-system-packages` | It installs with `apt-get` the packages of the key `system-packages` of a project, before its agents. |
@@ -192,16 +193,26 @@ project with `agents = true`. Each one takes the project as an input, so all the
 
 - A run costs money also when it changes nothing, because the agent reads the project. In December
   2026, `apply-guidelines` costs about $0.30 for one project, and `update-dependencies` $0.38. So
-  they do not run each day. `align-design-and-doc` stops at $5: it reads all the docs and compares
+  they do not run each day. `align-design-and-doc` costs more: it reads all the docs and compares
   them with the code.
+- Each run has the same ceiling: $5 for the agent and $1 for threat-detection. With the correction, the
+  worst case is $12 for one agent on one project.
 - A manual start of `control-tower.yml` does not start `align-design-and-doc`: `local:start-agents
   --workflow align-design-and-doc --repo <name>` starts it on one project.
 - `shared/project-agent.md` holds what the workflows share: the checkouts, the network, the
   token.
 - Hardening and the project are side by side, in `hardening/` and `project/`. mise reads the files
   of the parent folders: a project in the folder of Hardening would get its tools and its tasks.
-- The agent runs the commands of the project (`mise run local:check`). It does not know what they
-  do: the project owns them.
+- The agent does not run `mise run local:check`. A step runs it after the agent (`post-steps`), when
+  the run changed the branch, and only on the commits. An agent that waits more than 5 minutes loses
+  the cache of its model, and pays its whole context again: in December 2026 a run stopped at its
+  ceiling for this reason. The agents that change code can compile it with a short command.
+- This check has no cache of the builds. After 55 minutes it stops with no correction: the CI of the
+  project gives the result.
+- When this check fails, the pull request opens, and the workflow starts the agent again on it with
+  the errors, one time at most. Then the job `correct` is red, and the user corrects the pull request.
+- The three agents have the same model, Claude Sonnet 5.5, and the same limit of 80 turns.
+  `align-design-and-doc` does one or two subjects in each run, so that it ends before this limit.
 - The job of the agent runs the code of the project, and can only read. Another job opens the pull
   request, with a token of a GitHub App. The token lasts one hour at most, and works on the project
   of the run only.

@@ -13,7 +13,7 @@ checkout:
     # gh aw gives no owner to its safe-outputs container: an owner expression breaks the patch.
     repository: kevin-lot/${{ inputs.project }}
 env:
-  # A long check stays in the foreground: the agent waits for its result.
+  # A long command stays in the foreground: the agent waits for its result.
   CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
   # mise installs the tools from mise.lock: the URLs and the checksums are in it.
   MISE_LOCKED: "1"
@@ -26,6 +26,46 @@ import-schema:
     description: The branch of the pull request
     required: true
     type: string
+jobs:
+  # A failed check starts the agent again on its pull request, with the errors. start-agents stops
+  # after 1 correction, and this job is then red. gh aw gives no output to the job of the agent: the
+  # artifact check-errors tells that the check failed.
+  correct:
+    env:
+      BRANCH: ${{ github.aw.import-inputs.branch }}
+      CORRECTION: ${{ inputs.correction }}
+      GH_TOKEN: ${{ github.token }}
+      # mise run would install all the tools of Hardening: the task needs only yq.
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      PROJECT: ${{ inputs.project }}
+    if: ${{ needs.safe_outputs.result == 'success' }}
+    needs: [agent, detection, safe_outputs]
+    permissions:
+      # gh starts the workflow again.
+      actions: write
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - id: check
+        name: Look for the errors of the check
+        run: |
+          errors="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" \
+            --jq '[.artifacts[] | select(.name == "check-errors")] | length')"
+          echo "errors=${errors}" >>"${GITHUB_OUTPUT}"
+      - if: ${{ steps.check.outputs.errors != '0' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: ${{ steps.check.outputs.errors != '0' }}
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: yq
+      - if: ${{ steps.check.outputs.errors != '0' }}
+        name: Start the agent again
+        run: |
+          mise run local:start-agents --repo "${PROJECT}" --workflow "${BRANCH#hardening/}" \
+            --correction "$((CORRECTION + 1))" --failed-run "${GITHUB_RUN_ID}"
+    timeout-minutes: 10
 network:
   allowed:
     # The releases of the mise tools (mise latest).
@@ -56,6 +96,27 @@ network:
     - plugins.jetbrains.com
     - rust
     - www.jetbrains.com
+# After the agent: the check costs no token, and its result does not stop the pull request. Not with
+# `mise run`: the check of the project would get the tools and the settings of Hardening.
+post-steps:
+  - continue-on-error: true
+    env:
+      BRANCH: ${{ github.aw.import-inputs.branch }}
+      CORRECTION: ${{ inputs.correction }}
+      PULL_REQUEST: ${{ inputs.pull-request }}
+    id: check
+    if: ${{ !cancelled() }}
+    name: Check the project
+    run: >-
+      hardening/mise-tasks/local/check-agent-work --branch "${BRANCH}" --correction "${CORRECTION}"
+      --path "${GITHUB_WORKSPACE}/project" --pull-request "${PULL_REQUEST}"
+      --save-errors "${RUNNER_TEMP}/check-errors.txt"
+    timeout-minutes: 60
+  - if: ${{ !cancelled() && steps.check.outcome == 'failure' }}
+    uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+    with:
+      name: check-errors
+      path: ${{ runner.temp }}/check-errors.txt
 safe-outputs:
   # No report in an issue: the token is for the project, not for Hardening. A failed run is red.
   github-app:
@@ -122,11 +183,17 @@ steps:
     name: System packages
     run: |
       mise --cd hardening run local:install-system-packages --repo "${PROJECT}"
+  - env:
+      FAILED_RUN: ${{ inputs.failed-run }}
+      GH_TOKEN: ${{ github.token }}
+    if: ${{ inputs.failed-run != '' }}
+    name: Errors of the last check
+    run: gh run download "${FAILED_RUN}" --name check-errors --repo "${GITHUB_REPOSITORY}"
 tools:
   edit:
   # The agent reads the files of the checkout only.
   github: false
-  # The time limit of a command, in seconds. The default is 60: too short for the check.
+  # The time limit of a command, in seconds. The default is 60: too short for a build.
   timeout: 1800
 ---
 
@@ -140,8 +207,12 @@ tools:
   one at a time.
 - No user can answer you. When you have a doubt, leave the code as it is, and tell it in the pull
   request.
-- The check is `mise run local:check`. Run it as the CI of the project runs it: with
-  `xvfb-run --auto-servernum` before it when the CI has it.
+- Do not run `mise run local:check`, also when `prompt.md` asks for it. The workflow runs it after you,
+  and starts you again when it fails. Compile the code that you change with a short command that the
+  workflow allows: `cargo check`, `flutter analyze`, `./gradlew compileKotlin compileTestKotlin`.
+- When the file `check-errors.txt` is next to `project/`, this check failed on the open pull request.
+  Read it, correct only these errors, push, and stop. When you cannot correct an error, undo the change
+  that causes it, and tell it in the message of the commit. Do nothing else of `prompt.md`.
 - Format each file that you change: `cargo fmt --all -- --config imports_layout=Vertical`, `dart format
   <file>`, or for Kotlin the automatic fixes of Hardening when the workflow has them. The check of
   the project does not look at the format: only Hardening does.

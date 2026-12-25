@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Start the agents of the control tower on the projects with agents = true, or on those of --repo. All the agents, or those of --workflow"
+#MISE description="Start the agents of the control tower on the projects with agents = true, or on those of --repo. All the agents, or those of --workflow. A workflow gives --correction and --failed-run after a failed check"
 set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
@@ -11,16 +11,27 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
 # hardening/<workflow>.
 readonly AGENT_WORKFLOWS=(align-design-and-doc apply-guidelines update-dependencies)
 
+# The agent corrects its work this number of times at most: each correction is a paid run.
+readonly MAX_CORRECTIONS=1
+
 # The projects with agents = true, one on each line.
 agent_names() {
   repos_config '.repos // {} | to_entries | .[] | select(.value.agents == true) | .key' | LC_ALL=C sort
 }
 
 main() {
-  local found name pull_request workflow
-  local -a names=() workflows=()
+  local correction="" failed_run="" found name pull_request workflow
+  local -a fields names=() workflows=()
   while (($# > 0)); do
     case "$1" in
+    --correction)
+      correction="${2:?--correction needs a number}"
+      shift 2
+      ;;
+    --failed-run)
+      failed_run="${2:?--failed-run needs the number of a run}"
+      shift 2
+      ;;
     --repo)
       require_repo "${2:-}"
       names+=("$2")
@@ -36,6 +47,14 @@ main() {
     *) fail "Unknown argument $1. Give --repo <name>, --workflow <name>, or nothing for all the agents on the projects with agents = true." ;;
     esac
   done
+  if [[ -n "${correction}" || -n "${failed_run}" ]]; then
+    if [[ -z "${correction}" || -z "${failed_run}" ]] || ((${#names[@]} != 1 || ${#workflows[@]} != 1)); then
+      fail "A correction needs --correction, --failed-run, one --repo and one --workflow."
+    fi
+    if ((correction > MAX_CORRECTIONS)); then
+      fail "${names[0]}: the check still fails after ${MAX_CORRECTIONS} correction of ${workflows[0]}. Correct the pull request by hand."
+    fi
+  fi
   if ((${#workflows[@]} == 0)); then
     workflows=("${AGENT_WORKFLOWS[@]}")
   fi
@@ -57,9 +76,15 @@ main() {
   for name in "${names[@]}"; do
     for workflow in "${workflows[@]}"; do
       pull_request="$(open_pull_request "${name}" "hardening/${workflow}")"
+      fields=(--raw-field "project=${name}" --raw-field "pull-request=${pull_request}")
+      if [[ -n "${correction}" ]]; then
+        if [[ -z "${pull_request}" ]]; then
+          fail "${name}: ${workflow} has no open pull request to correct."
+        fi
+        fields+=(--raw-field "correction=${correction}" --raw-field "failed-run=${failed_run}")
+      fi
       echo "hardening: ${name}: start ${workflow}${pull_request:+ on the pull request ${pull_request}}"
-      (cd "${HARDENING_PATH}" && gh workflow run "${workflow}.lock.yml" \
-        --raw-field "project=${name}" --raw-field "pull-request=${pull_request}")
+      (cd "${HARDENING_PATH}" && gh workflow run "${workflow}.lock.yml" "${fields[@]}")
     done
   done
 }
