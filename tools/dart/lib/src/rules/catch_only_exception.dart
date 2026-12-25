@@ -55,7 +55,7 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitCatchClause(CatchClause node) {
     final type = node.exceptionType;
     if (type == null) {
-      _report(node.catchKeyword!);
+      _report(node.beginToken);
       return;
     }
     if (_isGeneral(type.type) || isError(type.type)) _report(type.beginToken);

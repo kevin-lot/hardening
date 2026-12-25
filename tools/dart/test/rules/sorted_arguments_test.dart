@@ -104,7 +104,8 @@ void main() {
 /// [source] after the fix on its first argument list.
 String? _fixed(String source) {
   final unit = parseString(content: source).unit;
-  final list = (_Lists()..visitCompilationUnit(unit)).first!;
+  final list =
+      (_Lists()..visitCompilationUnit(unit)).first ?? fail('No arguments.');
   final edits = sortEdits(list, source);
   if (edits == null) return null;
   var text = source;

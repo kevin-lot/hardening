@@ -47,21 +47,42 @@ class SortArguments extends ResolvedCorrectionProducer {
 /// Null when a comment is at the end of a line: it would not move.
 List<Edit>? sortEdits(ArgumentList list, String content) {
   if (!isSortable(list)) return null;
-  final starts = _startsWithComments(list, content);
-  if (starts == null) return null;
+  final comments = _commentsAbove(list, content);
+  if (comments == null) return null;
+  int start(Argument argument) => comments[argument] ?? argument.offset;
   final named = namedArguments(list);
   final sorted = sortedArguments(list);
   return [
     for (var i = 0; i < named.length; i++)
       if (named[i] != sorted[i])
         Edit(
-          range: SourceRange(
-            starts[named[i]]!,
-            named[i].end - starts[named[i]]!,
-          ),
-          text: content.substring(starts[sorted[i]]!, sorted[i].end),
+          range: SourceRange(start(named[i]), named[i].end - start(named[i])),
+          text: content.substring(start(sorted[i]), sorted[i].end),
         ),
   ];
+}
+
+/// The offset of the comments on the lines above an argument, for each argument
+/// that has some. Null when a comment of the list belongs to no argument.
+Map<Argument, int>? _commentsAbove(ArgumentList list, String content) {
+  final offsets = <Argument, int>{};
+  final end = list.rightParenthesis.next;
+  for (
+    var token = list.leftParenthesis.next;
+    token != null && token != end;
+    token = token.next
+  ) {
+    final comment = token.precedingComments;
+    if (comment == null) continue;
+    if (_isInside(list, token)) continue;
+    final argument = _startingAt(list, token);
+    // A comment at the end of a line belongs to the code before it.
+    if (argument == null) return null;
+    final before = content.substring(token.previous?.end ?? 0, comment.offset);
+    if (!before.contains('\n')) return null;
+    offsets[argument] = comment.offset;
+  }
+  return offsets;
 }
 
 /// Whether [token] is inside an argument of [list], after its first token:
@@ -76,28 +97,4 @@ Argument? _startingAt(ArgumentList list, Token token) {
     if (argument.beginToken == token) return argument;
   }
   return null;
-}
-
-/// The offset of each argument, or of the comments on the lines above it.
-/// Null when a comment of the list belongs to no argument.
-Map<Argument, int>? _startsWithComments(ArgumentList list, String content) {
-  final starts = {
-    for (final argument in list.arguments) argument: argument.offset,
-  };
-  for (
-    var token = list.leftParenthesis.next!;
-    token != list.rightParenthesis.next;
-    token = token.next!
-  ) {
-    final comment = token.precedingComments;
-    if (comment == null) continue;
-    if (_isInside(list, token)) continue;
-    final argument = _startingAt(list, token);
-    // A comment at the end of a line belongs to the code before it.
-    if (argument == null) return null;
-    final before = content.substring(token.previous!.end, comment.offset);
-    if (!before.contains('\n')) return null;
-    starts[argument] = comment.offset;
-  }
-  return starts;
 }

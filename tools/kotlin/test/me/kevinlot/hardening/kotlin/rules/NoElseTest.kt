@@ -41,7 +41,7 @@ class NoElseTest {
     @Test
     fun `a raw string in the else keeps its text`() {
         val code = "fun f(a: Boolean) {\n    if (a) return else {\n        val s = \"\"\"\n    keep  \n\"\"\"\n        print(s)\n    }\n}\n"
-        val fixed = fixed(code)!!
+        val fixed = fixed(code).orEmpty()
         assertEquals(true, "\n    keep  \n" in fixed, fixed)
     }
 

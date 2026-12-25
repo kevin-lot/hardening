@@ -13,10 +13,7 @@ Only what is not started. Remove an item when its work starts.
 In this order. A rule for all the languages is one general rule, not one rule for each language.
 Each one comes with its check in the tool of each language.
 
-1. No forced value: `!` of Dart and `!!` of Kotlin are forbidden, with no exception, as `unwrap` of
-   Rust. The rule gives the forms that replace them: an early return on `null`, a pattern, `??`,
-   `?:`.
-2. When the rich errors of Kotlin (KEEP-0462) are stable: `Feed | NotFound` in place of
+1. When the rich errors of Kotlin (KEEP-0462) are stable: `Feed | NotFound` in place of
    `Outcome<Feed, FeedFailure>`.
 
 ## Written rules without a tool

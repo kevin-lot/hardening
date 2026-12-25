@@ -17,7 +17,7 @@ List<Edit>? reorderEdits(
 }) {
   for (final item in items) {
     // The token before the first one of the file ends before the file.
-    final start = _tokenBefore(item).end.clamp(0, item.offset);
+    final start = (_tokenBefore(item)?.end ?? 0).clamp(0, item.offset);
     final gap = content.substring(start, item.offset);
     if (gap.contains('//') || gap.contains('/*')) return null;
   }
@@ -88,9 +88,9 @@ bool _isVariable(Declaration item) =>
 
 /// The last token before [item], its doc and its annotations: comment tokens
 /// are not in the list of tokens, annotations are.
-Token _tokenBefore(Declaration item) {
+Token? _tokenBefore(Declaration item) {
   final first = item.metadata.isEmpty
       ? item.firstTokenAfterCommentAndMetadata
       : item.metadata.first.beginToken;
-  return first.previous!;
+  return first.previous;
 }
