@@ -5,6 +5,7 @@ import me.kevinlot.hardening.kotlin.rules.AliasOnlyForFunctionRule
 import me.kevinlot.hardening.kotlin.rules.CatchOnlyExceptionRule
 import me.kevinlot.hardening.kotlin.rules.DeclarationOrderRule
 import me.kevinlot.hardening.kotlin.rules.NoElse
+import me.kevinlot.hardening.kotlin.rules.NoForcedValueRule
 import me.kevinlot.hardening.kotlin.rules.NoInfixDeclarationRule
 import me.kevinlot.hardening.kotlin.rules.NoKotlinResultRule
 import me.kevinlot.hardening.kotlin.rules.NoThrowRule
@@ -36,6 +37,7 @@ private val CHECK_RULES: List<() -> HardeningRule> = (
     + listOf(
         ::AliasOnlyForFunctionRule,
         ::CatchOnlyExceptionRule,
+        ::NoForcedValueRule,
         ::NoInfixDeclarationRule,
         ::NoKotlinResultRule,
         ::NoThrowRule,

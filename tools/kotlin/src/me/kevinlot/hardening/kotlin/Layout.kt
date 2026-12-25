@@ -79,6 +79,13 @@ private data class Edit(
     val text: String,
 )
 
+/** An operator and the code on its two sides. */
+private data class Operation(
+    val left: KtExpression,
+    val operator: KtOperationReferenceExpression,
+    val right: KtExpression,
+)
+
 /** The layout of [code], once no rule changes it. What no rule names stays as the author wrote it. */
 // hardening-rule: kotlin-layout
 fun layout(code: String): String {
@@ -543,13 +550,21 @@ private fun nextCode(leaf: PsiElement): PsiElement? {
     return generateSequence(PsiTreeUtil.nextLeaf(leaf)) { PsiTreeUtil.nextLeaf(it) }.firstOrNull { it !is PsiWhiteSpace && !inComment(it) }
 }
 
+/** The two sides of [expression]: one is absent only in code that does not parse. */
+private fun operation(expression: KtBinaryExpression): Operation? {
+    val left = expression.left ?: return null
+    val right = expression.right ?: return null
+    return Operation(left, expression.operationReference, right)
+}
+
 /** The operations of [element] with the same operator of [OPERATORS], from the first one. Empty for the start of a longer expression. */
-private fun operations(element: PsiElement): List<KtBinaryExpression> {
+private fun operations(element: PsiElement): List<Operation> {
     val last = (element as? KtBinaryExpression)?.takeIf { it.operationToken in OPERATORS } ?: return emptyList()
     val parent = last.parent as? KtBinaryExpression
     if (parent?.operationToken == last.operationToken && parent.left == last) return emptyList()
     return generateSequence(last) { it.left as? KtBinaryExpression }
         .takeWhile { it.operationToken == last.operationToken }
+        .mapNotNull { operation(it) }
         .toList()
         .reversed()
 }
@@ -557,8 +572,8 @@ private fun operations(element: PsiElement): List<KtBinaryExpression> {
 /** The code between the two sides of [operation]. */
 private fun operatorGap(
     code: String,
-    operation: KtBinaryExpression,
-): String = code.substring(operation.left!!.textRange.endOffset, operation.right!!.textRange.startOffset)
+    operation: Operation,
+): String = code.substring(operation.left.textRange.endOffset, operation.right.textRange.startOffset)
 
 /** Each operator of [element] starts a line, in parentheses for a `+`, when it is cut or too long. A comment next to an operator keeps it as it is. */
 private fun operatorLines(
@@ -568,7 +583,7 @@ private fun operatorLines(
     val operations = operations(element)
     if (!isCut(code, element) && !isLong(code, element)) return emptyList()
     if (PsiTreeUtil.getParentOfType(element, KtStringTemplateEntry::class.java) != null) return emptyList()
-    if (operations.any { operatorGap(code, it).trim() != it.operationReference.text }) return emptyList()
+    if (operations.any { operatorGap(code, it).trim() != it.operator.text }) return emptyList()
     val range = element.textRange
     val open = previousCode(element)
     val close = nextCode(PsiTreeUtil.lastChild(element))
@@ -577,7 +592,7 @@ private fun operatorLines(
     val hasParentheses = open.node.elementType == KtTokens.LPAR && close?.node?.elementType == KtTokens.RPAR
     val outer = indent(code, if (hasParentheses) open.textRange.startOffset else range.startOffset)
     val inner = if (isArgument) outer else "$outer    "
-    val isWrapped = !isArgument && !hasParentheses && operations.first().operationToken == KtTokens.PLUS
+    val isWrapped = !isArgument && !hasParentheses && operations.first().operator.text == "+"
     val edits = mutableListOf<Edit>()
     if (!isArgument && hasParentheses) {
         edits += listOfNotNull(lineBreak(after = open, text = "\n$inner"), lineBreak(after = previousCode(close), text = "\n$outer"))
@@ -587,14 +602,14 @@ private fun operatorLines(
         edits += Edit(end = range.endOffset, start = range.endOffset, text = "\n$outer)")
     }
     for (operation in operations) {
-        val text = "\n$inner${operation.operationReference.text} "
-        edits += Edit(end = operation.right!!.textRange.startOffset, start = operation.left!!.textRange.endOffset, text = text)
+        val text = "\n$inner${operation.operator.text} "
+        edits += Edit(end = operation.right.textRange.startOffset, start = operation.left.textRange.endOffset, text = text)
     }
     val first = operations
         .first()
-        .left!!
+        .left
         .takeIf { isWrapped || hasParentheses }
-    for (side in listOfNotNull(first) + operations.map { it.right!! }) {
+    for (side in listOfNotNull(first) + operations.map { it.right }) {
         edits += shift(side, inner.length - indent(code, side.textRange.startOffset).length)
     }
     return edits.filter { code.substring(it.start, it.end) != it.text }

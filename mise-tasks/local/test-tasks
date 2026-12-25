@@ -1258,7 +1258,7 @@ test_rust_lints_are_needed() {
 test_rust_lints_can_be_skipped() {
   local project_path
   project_path="$(new_project rust)"
-  printf '%s\n' '[env]' '# This tool stops on the first error.' 'HARDENING_SKIP = "no-unwrap"' >"${project_path}/mise.toml"
+  printf '%s\n' '[env]' '# This tool stops on the first error.' 'HARDENING_SKIP = "no-forced-value"' >"${project_path}/mise.toml"
   printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' 'needless_return = "allow"' 'question_mark = "allow"' 'single_match = "allow"' >"${project_path}/Cargo.toml"
   run_in "${project_path}" check_rust_lints
 }

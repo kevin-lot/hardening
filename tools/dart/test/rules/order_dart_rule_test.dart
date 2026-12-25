@@ -94,7 +94,7 @@ void main() {
       final variants = [
         for (final (index, place) in places.indexed)
           [
-            for (final code in codes[place]!)
+            for (final code in codes[place] ?? fail('No code for $place.'))
               // The names go down: only the place can give the order.
               code.replaceAll('N', String.fromCharCode(122 - index)),
           ],
@@ -112,10 +112,12 @@ void main() {
   }
 
   test('the example is in the order of the plugin', () {
-    final example = RegExp(
-      r'## Example\n\n```dart\n(.*?)```',
-      dotAll: true,
-    ).firstMatch(_rule)!.group(1)!;
+    final example =
+        RegExp(
+          r'## Example\n\n```dart\n(.*?)```',
+          dotAll: true,
+        ).firstMatch(_rule)?.group(1) ??
+        fail('No example in the rule.');
     expect(_isInOrder([example], inFile: true), isTrue);
   });
 }
@@ -144,7 +146,7 @@ List<String> _placesOf(String section) {
       r'^(?:\| \d+ \| ([^|]*) \||\d+\. (.*)$)',
       multiLine: true,
     ).allMatches(text))
-      (match.group(1) ?? match.group(2)!).split(RegExp(r'\.( |$)')).first,
+      (match.group(1) ?? match.group(2) ?? '').split(RegExp(r'\.( |$)')).first,
   ];
 }
 

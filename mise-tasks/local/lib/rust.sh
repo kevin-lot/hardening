@@ -12,23 +12,23 @@ check_rust_format() {
   fi
 }
 
-# Fails when a lint of clippy goes against a rule: no-unwrap, no-else, no-if-let or named-exit.
+# Fails when a lint of clippy goes against a rule: named-exit, no-else, no-forced-value or no-if-let.
 # The lints of Cargo.toml do the check, in the CI of the project too.
 # hardening-rule: named-exit
 # hardening-rule: no-else
+# hardening-rule: no-forced-value
 # hardening-rule: no-if-let
-# hardening-rule: no-unwrap
 check_rust_lints() {
   local key level lint
-  if ! is_skipped no-unwrap; then
+  if ! is_skipped no-forced-value; then
     for lint in expect_used unwrap_used; do
       if ! in_list "$(clippy_level "${lint}")" "deny forbid"; then
-        fail "Cargo.toml: set ${lint} = \"deny\" in [workspace.lints.clippy] or [lints.clippy] (rule no-unwrap)."
+        fail "Cargo.toml: set ${lint} = \"deny\" in [workspace.lints.clippy] or [lints.clippy] (rule no-forced-value)."
       fi
     done
     for key in allow-expect-in-tests allow-unwrap-in-tests; do
       if [[ "$(yq --input-format=toml --output-format=yaml ".\"${key}\" | ... comments = \"\"" "${PROJECT_PATH}/clippy.toml" 2>/dev/null)" != true ]]; then
-        fail "clippy.toml: set ${key} = true. A test fails with a panic (rule no-unwrap)."
+        fail "clippy.toml: set ${key} = true. A test fails with a panic (rule no-forced-value)."
       fi
     done
   fi

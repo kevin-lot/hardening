@@ -17,6 +17,7 @@ plugins:
       catch_only_exception: true
       declaration_order: true
       no_else: true
+      no_forced_value: true
       no_ignored_result: true
       no_positional_record_getter: true
       record_only_in_extension_type: true
