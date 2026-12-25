@@ -15,6 +15,14 @@ max-turns: 80
 on:
   workflow_dispatch:
     inputs:
+      correction:
+        default: "0"
+        description: The number of the corrections after a failed check. The workflow gives it
+        type: string
+      failed-run:
+        default: ""
+        description: The run whose check failed, or nothing. The workflow gives it
+        type: string
       project:
         description: The name of the project in repo.toml
         required: true
@@ -24,6 +32,8 @@ on:
         description: The number of the open pull request of this agent, or nothing. local:start-agents gives it
         type: string
 permissions:
+  # gh reads the errors of the failed run.
+  actions: read
   # No checkout of Hardening at the root: project/ would be in it. The repositories are public.
   contents: none
 run-name: "Apply the guidelines: ${{ inputs.project }}"
@@ -103,9 +113,6 @@ tools:
     - "mise --cd ../hardening run local:check-repos:*"
     # The Kotlin layout and the other automatic fixes, after an edit of the agent.
     - "mise --cd ../hardening run local:fix-repos:*"
-    - "mise run local:check"
-    # The check of a project whose tests open windows, as in its CI.
-    - "xvfb-run --auto-servernum mise run local:check"
 ---
 
 # Apply the guidelines
@@ -116,8 +123,7 @@ Read the whole file `prompt.md`, next to `project/`, and follow it. You have no 
   branch.
 - `mise --cd ../hardening run local:check-repos --repo ${{ inputs.project }}` checks the rules that a
   tool can check. `mise --cd ../hardening run local:fix-repos --repo ${{ inputs.project }}` applies
-  its automatic fixes, the format of each language too, and commits them. `mise run local:check`
-  builds and tests the project: it does not check the format.
+  its automatic fixes, the format of each language too, and commits them.
 - Do not change `CLAUDE.md`: the pull request would be refused. Tell in its text what it needs.
 - Make one commit for each rule, in the Conventional Commits format.
 - Title of the pull request: "apply the rules of Hardening".

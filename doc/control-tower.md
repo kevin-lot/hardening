@@ -59,9 +59,14 @@ project, or adds its commits to its open one.
 - `apply-guidelines`, each Monday, Wednesday, Friday and Sunday: the sync, the automatic fixes,
   then the rules that no tool checks.
 - `update-dependencies`, each Monday: the tools, the dependencies and the known vulnerabilities.
-- `align-design-and-doc`: the docs become short, sorted by subject, and true.
+- `align-design-and-doc`: the docs become short, sorted by subject, and true. It does one or two
+  subjects in each run.
 
 The three agents also start on the first day of each month.
+
+After an agent, the workflow runs `mise run local:check` on its work. When it fails, the workflow
+starts the agent again on the pull request with the errors, 2 times at most. If it still fails, the
+run is red: correct the pull request by hand.
 
 You can add commits to these pull requests: the next run keeps them, and merges `main`. When there is
 a conflict with `main`, the run fails: solve it, or close the pull request.

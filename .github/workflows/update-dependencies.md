@@ -17,6 +17,14 @@ max-turns: 80
 on:
   workflow_dispatch:
     inputs:
+      correction:
+        default: "0"
+        description: The number of the corrections after a failed check. The workflow gives it
+        type: string
+      failed-run:
+        default: ""
+        description: The run whose check failed, or nothing. The workflow gives it
+        type: string
       project:
         description: The name of the project in repo.toml
         required: true
@@ -26,6 +34,8 @@ on:
         description: The number of the open pull request of this agent, or nothing. local:start-agents gives it
         type: string
 permissions:
+  # gh reads the errors of the failed run.
+  actions: read
   # No checkout of Hardening at the root: project/ would be in it. The repositories are public.
   contents: none
 run-name: "Update the dependencies: ${{ inputs.project }}"
@@ -110,9 +120,6 @@ tools:
     - "mise run generated:hardening:audit"
     # The RustSec advisories of a project that has this task.
     - "mise run local:audit"
-    - "mise run local:check"
-    # The check of a project whose tests open windows, as in its CI.
-    - "xvfb-run --auto-servernum mise run local:check"
 ---
 
 # Update the dependencies
