@@ -11,8 +11,8 @@ imports:
   - uses: shared/project-agent.md
     with:
       branch: hardening/align-design-and-doc
-# One credit is $0.01. The agent has 400 credits and threat-detection 100: a run costs $5 at most.
-max-ai-credits: 400
+# One credit is $0.01. The agent has 500 credits and threat-detection 100: a run costs about $6 at most.
+max-ai-credits: 500
 max-turns: 80
 on:
   workflow_dispatch:

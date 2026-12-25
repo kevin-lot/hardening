@@ -12,7 +12,7 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
 readonly AGENT_WORKFLOWS=(align-design-and-doc apply-guidelines update-dependencies)
 
 # The agent corrects its work this number of times at most: each correction is a paid run.
-readonly MAX_CORRECTIONS=2
+readonly MAX_CORRECTIONS=3
 
 # The projects with agents = true, one on each line.
 agent_names() {

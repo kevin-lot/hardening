@@ -192,8 +192,10 @@ project with `agents = true`. Each one takes the project as an input, so all the
 
 - A run costs money also when it changes nothing, because the agent reads the project. In December
   2026, `apply-guidelines` costs about $0.30 for one project, and `update-dependencies` $0.38. So
-  they do not run each day. `align-design-and-doc` stops at $5: it reads all the docs and compares
+  they do not run each day. `align-design-and-doc` costs more: it reads all the docs and compares
   them with the code.
+- Each run has the same ceiling: $5 for the agent and $1 for threat-detection. With 3 corrections, the
+  worst case is $24 for one agent on one project.
 - A manual start of `control-tower.yml` does not start `align-design-and-doc`: `local:start-agents
   --workflow align-design-and-doc --repo <name>` starts it on one project.
 - `shared/project-agent.md` holds what the workflows share: the checkouts, the network, the
@@ -204,7 +206,7 @@ project with `agents = true`. Each one takes the project as an input, so all the
   the branch has a change. An agent that waits more than 5 minutes loses the cache of its model, and
   pays its whole context again: in December 2026 a run stopped at its ceiling for this reason.
 - When this check fails, the pull request opens, and the workflow starts the agent again on it with
-  the errors, 2 times at most. Then the job `correct` is red, and the user corrects the pull request.
+  the errors, 3 times at most. Then the job `correct` is red, and the user corrects the pull request.
 - The three agents have the same model, Claude Sonnet 5.5, and the same limit of 80 turns.
   `align-design-and-doc` does one or two subjects in each run, so that it ends before this limit.
 - The job of the agent runs the code of the project, and can only read. Another job opens the pull

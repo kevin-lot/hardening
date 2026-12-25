@@ -29,7 +29,7 @@ Code that the simple check accepts
 ```
 
 - After each agent, the control tower runs `mise run local:check` of the project. When it fails, the
-  pull request opens, and the agent corrects it, 2 times at most (decision 0006).
+  pull request opens, and the agent corrects it, 3 times at most (decision 0006).
 - The tests of Hardening check the invariant: on each fixture after the fix, the native tool
   alone passes.
 

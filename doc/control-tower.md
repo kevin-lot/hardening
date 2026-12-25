@@ -65,7 +65,7 @@ project, or adds its commits to its open one.
 The three agents also start on the first day of each month.
 
 After an agent, the workflow runs `mise run local:check` on its work. When it fails, the workflow
-starts the agent again on the pull request with the errors, 2 times at most. If it still fails, the
+starts the agent again on the pull request with the errors, 3 times at most. If it still fails, the
 run is red: correct the pull request by hand.
 
 You can add commits to these pull requests: the next run keeps them, and merges `main`. When there is

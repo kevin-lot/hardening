@@ -214,7 +214,8 @@ test_agents_keep_their_settings() {
     # shellcheck disable=SC2016
     for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' \
       'repositories: ${{ inputs.project }}' "local:hardening:prompt ${workflow}" \
-      'ANTHROPIC_MODEL: claude-sonnet-5-5' 'GH_AW_MAX_TURNS: 80' 'check=(mise run local:check)' \
+      'ANTHROPIC_MODEL: claude-sonnet-5-5' 'GH_AW_MAX_TURNS: 80' 'GH_AW_MAX_AI_CREDITS="500"' \
+      'GH_AW_MAX_AI_CREDITS="100"' 'check=(mise run local:check)' \
       '--correction "$((CORRECTION + 1))"'; do
       assert_contains "${REPO_PATH}/.github/workflows/${workflow}.lock.yml" "${setting}"
     done
@@ -1491,14 +1492,14 @@ test_start_agents_takes_the_projects_with_agents() {
   fi
   assert_reports "${output}" "No agent \"other\""
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --repo two \
-    --workflow update-dependencies --correction 2 --failed-run 99 2>&1)"
-  assert_reports "${output}" "--raw-field pull-request=7 --raw-field correction=2 --raw-field failed-run=99"
+    --workflow update-dependencies --correction 3 --failed-run 99 2>&1)"
+  assert_reports "${output}" "--raw-field pull-request=7 --raw-field correction=3 --raw-field failed-run=99"
   if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --repo two \
-    --workflow update-dependencies --correction 3 --failed-run 99 2>&1)"; then
-    echo "FAIL: start-agents corrects a third time" >&2
+    --workflow update-dependencies --correction 4 --failed-run 99 2>&1)"; then
+    echo "FAIL: start-agents corrects a fourth time" >&2
     exit 1
   fi
-  assert_reports "${output}" "still fails after 2 corrections"
+  assert_reports "${output}" "still fails after 3 corrections"
   if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --repo two \
     --workflow apply-guidelines --correction 1 --failed-run 99 2>&1)"; then
     echo "FAIL: start-agents corrects a pull request that does not exist" >&2
