@@ -24,6 +24,7 @@ class TypedIdentifierRuleTest {
 
     @Test
     fun `a name that is not an identifier is accepted`() {
+        assertThatRule("const val GRID: Int = 1\n").hasNoLintViolations()
         assertThatRule("fun f(\n    grid: Int,\n    isValid: String,\n) = 1\n").hasNoLintViolations()
     }
 

@@ -87,6 +87,7 @@ void f() {
 
   void test_name_that_is_not_an_identifier() async {
     await assertNoDiagnostics(r'''
+const GRID = 1;
 void f(int grid, bool isValid, int idle) {}
 ''');
   }

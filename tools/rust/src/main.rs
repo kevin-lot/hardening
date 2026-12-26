@@ -255,6 +255,15 @@ impl Checker {
         }
     }
 
+    /// Visits a function of an `impl`, without the signature that a trait asks for (rule no-tuple).
+    fn check_method(&mut self, method: &syn::ImplItemFn) {
+        if self.in_trait_impl {
+            self.visit_block(&method.block);
+            return;
+        }
+        visit::visit_impl_item_fn(self, method);
+    }
+
     /// Reports names that are not in alphabetical order.
     fn check_names(&mut self, names: &[Name], what: &str) {
         let [first, second] = match names
@@ -448,13 +457,12 @@ impl Visit<'_> for Checker {
         visit::visit_impl_item_const(self, i);
     }
 
-    /// Skips the signature of a function that a trait asks for (rule no-tuple).
+    /// Notes that a function is a test.
     fn visit_impl_item_fn(&mut self, i: &syn::ImplItemFn) {
-        if self.in_trait_impl {
-            self.visit_block(&i.block);
-            return;
-        }
-        visit::visit_impl_item_fn(self, i);
+        let outer = self.in_test;
+        self.in_test = outer || is_for_tests(&i.attrs);
+        self.check_method(i);
+        self.in_test = outer;
     }
 
     fn visit_item_const(&mut self, i: &syn::ItemConst) {
@@ -483,6 +491,14 @@ impl Visit<'_> for Checker {
         visit::visit_item_enum(self, i);
     }
 
+    /// Notes that a function is a test.
+    fn visit_item_fn(&mut self, i: &syn::ItemFn) {
+        let outer = self.in_test;
+        self.in_test = outer || is_for_tests(&i.attrs);
+        visit::visit_item_fn(self, i);
+        self.in_test = outer;
+    }
+
     fn visit_item_impl(&mut self, i: &syn::ItemImpl) {
         let entries: Vec<_> = i.items.iter().filter_map(Entry::of_impl_item).collect();
         self.check_entries(&entries);
@@ -500,7 +516,7 @@ impl Visit<'_> for Checker {
             }
         }
         let outer = self.in_test;
-        self.in_test = outer || is_test_module(i);
+        self.in_test = outer || is_for_tests(&i.attrs);
         visit::visit_item_mod(self, i);
         self.in_test = outer;
     }
@@ -566,6 +582,11 @@ impl Visit<'_> for Checker {
             syn::ReturnType::Type(_, ty) => self.check_identifier(&i.ident, ty),
         }
         visit::visit_signature(self, i);
+    }
+
+    fn visit_trait_item_const(&mut self, i: &syn::TraitItemConst) {
+        self.check_identifier(&i.ident, &i.ty);
+        visit::visit_trait_item_const(self, i);
     }
 
     /// Reports a `Result` with a general error, and `anyhow::Result` (rule typed-errors).
@@ -890,6 +911,22 @@ fn is_catch_all(pat: &Pat) -> bool {
 /// The methods of rule named-exit, on a `Result` and on an `Option`.
 fn is_exit_name(name: &syn::Ident) -> bool {
     return name == "or_error" || name == "or_none";
+}
+
+/// Whether `attrs` keep the code for the tests: `#[test]`, `#[tokio::test]` or `#[cfg(test)]`.
+fn is_for_tests(attrs: &[syn::Attribute]) -> bool {
+    return attrs.iter().any(|attr| {
+        let text = attr.meta.to_token_stream().to_string();
+        let words: Vec<_> = text
+            .split(|letter: char| return !letter.is_alphanumeric() && letter != '_')
+            .collect();
+        return attr
+            .path()
+            .segments
+            .last()
+            .is_some_and(|segment| return segment.ident == "test")
+            || attr.path().is_ident("cfg") && words.contains(&"test") && !words.contains(&"not");
+    });
 }
 
 /// Whether `bound` is `Fn`, `FnMut` or `FnOnce`.

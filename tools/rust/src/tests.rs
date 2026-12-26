@@ -95,6 +95,12 @@ fn a_general_error_is_reported() {
 }
 
 #[test]
+fn a_general_error_outside_the_tests_is_reported() {
+    let source = "#[cfg(not(test))]\nfn f() -> Result<u8, String> {}";
+    assert_eq!(findings(source), [format!("t.rs:2: {GENERAL_ERROR}")]);
+}
+
+#[test]
 fn a_general_identifier_is_reported() {
     for source in [
         "fn f(feed_id: u64) {}",
@@ -104,6 +110,7 @@ fn a_general_identifier_is_reported() {
         "const FEED_ID: &str = \"\";",
         "static FEED_ID: u8 = 1;",
         "trait T {\n    fn f(id: PathBuf);\n}",
+        "trait T {\n    const FEED_ID: u8;\n}",
         "impl S {\n    const ID: u8 = 1;\n}",
     ] {
         let line = source.lines().count().div_ceil(2);
@@ -156,6 +163,10 @@ fn a_typed_error_is_accepted() {
         "// The plugin API.\n// order-check: keep\nfn f() -> Result<u8, String> {}",
         "impl T for S {\n    fn f() -> Result<u8, String> {}\n}",
         "#[cfg(test)]\nmod tests {\n    fn f() -> Result<u8, String> {}\n}",
+        "#[cfg(test)]\nmod fixtures {\n    fn f() -> Result<u8, String> {}\n}",
+        "#[cfg(all(test, feature = \"notify\"))]\nfn f() -> Result<u8, String> {}",
+        "#[tokio::test]\nasync fn f() -> Result<(), Box<dyn Error>> {}",
+        "impl S {\n    #[cfg(test)]\n    fn f() -> Result<u8, String> {}\n}",
     ] {
         assert_eq!(findings(source), Vec::<String>::new(), "{source}");
     }

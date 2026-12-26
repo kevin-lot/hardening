@@ -1354,7 +1354,10 @@ test_shell_options_are_checked() {
     'xargs --null grep --count a'
     '# The tool reads its options in this order.'
     '# options-check: keep'
-    'tool --b --a'
+    'tool --b --a \'
+    '  | tool --d --c'
+    'cd -P a'
+    'exec -a a b'
     '"${tool}" -x'
     'f --b -- --a'
   )

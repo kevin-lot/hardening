@@ -5,8 +5,11 @@
 BEGIN {
   FS = "\t"
   # The tools without a long form for their options, on Linux or on BSD. set has only -o.
-  add(no_long, "actionlint adb awk chmod comm find jarsigner java keytool mkdir python3 rm rpmbuild ssh")
-  add(no_long, "[ command compgen declare exit export kill mapfile printf read return shopt test trap type ulimit unset wait")
+  add(no_long, "actionlint adb awk chmod comm emulator find jarsigner java keytool lsof mkdir openssl")
+  add(no_long, "python3 rm rpmbuild scp sftp ssh unzip")
+  add(no_long, "[ bind builtin cd command compgen complete declare dirs disown echo enable eval exec exit export")
+  add(no_long, "fc getopts hash history jobs kill let local mapfile popd printf pushd pwd read readarray")
+  add(no_long, "readonly return shopt suspend test trap type typeset ulimit umask unalias unset wait")
   add(no_long_option, "git:-C git:-b git:-c git:-d git:-e git:-z set:-o")
   # The place of their options has a meaning. A subcommand comes after its command.
   add(positional, "[ find git:rev-parse java keytool python3 test")
@@ -17,12 +20,12 @@ BEGIN {
   add(wrappers, "command env exec nice nohup sudo time timeout xargs")
 }
 
-# The marks of a new file.
+# The marks of a new file. A mark is for all the lines that a `\` joins: no comment can be between them.
 $1 != file {
   file = $1
   split("", kept)
   for (count = 1; (getline text <file) > 0; count++) {
-    if (text ~ /^[[:space:]]*# options-check: keep/) kept[count + 1] = 1
+    if (text ~ /^[[:space:]]*# options-check: keep/ || (count in kept && text ~ /\\$/)) kept[count + 1] = 1
   }
   close(file)
 }

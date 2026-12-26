@@ -27,8 +27,9 @@ const _general = {
   'num',
 };
 
-/// The name of an identifier: `id`, `podcastId`, `podcast_id`.
-final _identifier = RegExp(r'(^_*id|_id|I[dD])$');
+/// The name of an identifier: `id`, `podcastId`, `podcast_id`. `GRID` is not
+/// one.
+final _identifier = RegExp(r'(^_*(id|ID)|_(id|ID)|[a-z0-9]I[dD])$');
 
 /// An identifier has its own type in a parameter, a return type and a field.
 // hardening-rule: value-objects

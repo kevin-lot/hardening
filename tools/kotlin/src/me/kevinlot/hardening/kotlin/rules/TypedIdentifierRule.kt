@@ -17,8 +17,8 @@ import org.jetbrains.kotlin.psi.KtUserType
 import org.jetbrains.kotlin.psi.psiUtil.containingClass
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 
-/** The name of an identifier: `id`, `podcastId`, `podcast_id`, `PODCAST_ID`. */
-private val IDENTIFIER = Regex("(^_*id|_id|I[dD])$")
+/** The name of an identifier: `id`, `podcastId`, `podcast_id`, `PODCAST_ID`. `GRID` is not one. */
+private val IDENTIFIER = Regex("(^_*(id|ID)|_(id|ID)|[a-z0-9]I[dD])$")
 
 /**
  * Checks the rule prompts-export/apply-guidelines-generated/rules/value-objects.md: an identifier has its own type in a parameter, a return
