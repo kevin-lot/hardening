@@ -2,6 +2,7 @@ package me.kevinlot.hardening.kotlin.rules
 
 import me.kevinlot.hardening.kotlin.Emit
 import me.kevinlot.hardening.kotlin.HardeningRule
+import me.kevinlot.hardening.kotlin.RuleName
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.lexer.KtTokens
@@ -26,7 +27,7 @@ import org.jetbrains.kotlin.psi.KtWhenExpression
  */
 // hardening-rule: no-tuple
 class NoTupleRule : HardeningRule(
-    id = "hardening:no-tuple",
+    ruleName = RuleName("no_tuple"),
 ) {
     private companion object {
         const val MESSAGE = "a group of values without a name: write a data class with a name for each field"

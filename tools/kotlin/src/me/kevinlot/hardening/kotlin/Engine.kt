@@ -53,11 +53,8 @@ fun interface Emit {
 
 /** A rule that visits each node of a file, before and after its children. */
 abstract class HardeningRule(
-    id: String,
+    private val ruleName: RuleName,
 ) {
-    // `hardening:sorted-arguments` → `sorted_arguments`: the ids of Hardening are the same in each language.
-    val ruleName = RuleName(id.substringAfter(':').replace('-', '_'))
-
     /** Whether the rule reads the tests too. */
     open val readsTests = true
 

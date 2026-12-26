@@ -1,7 +1,4 @@
-//! Checks the order of the Rust code
-//! (prompts-export/apply-guidelines-generated/rules/order-rust.md), and the rules aliases, named-exit,
-//! no-else, no-forced-value, no-if-let, no-nested-match, no-tuple and option-chain of the same folder.
-//! It reports, and never changes the code.
+//! Checks the Rust code with the rules of the lines `hardening-rule`. It never changes the code.
 //! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
 
 // hardening-rule: named-exit
@@ -12,7 +9,10 @@
 // hardening-rule: no-tuple
 // hardening-rule: option-chain
 // hardening-rule: order-rust
+// hardening-rule: typed-errors
+// hardening-rule: value-objects
 
+mod comments;
 mod exit;
 
 use std::collections::HashSet;
@@ -49,6 +49,7 @@ use syn::{
     Pat,
 };
 
+use crate::comments::long_comments;
 use crate::exit::{
     OrError as _,
     OrNone as _,
@@ -59,6 +60,15 @@ const ALIAS: &str = "`type` without a function type: write a `struct`, or the ty
 
 /// The message of rule no-else.
 const ELSE: &str = "`else`: return early, in a function of its own when the code continues";
+
+/// The message of rule typed-errors.
+const GENERAL_ERROR: &str = "general error in a `Result`: write an `enum` with `thiserror`";
+
+/// The types that rule value-objects refuses for an identifier.
+const GENERAL_TYPES: [&str; 23] = [
+    "OsStr", "OsString", "Path", "PathBuf", "String", "Url", "Uuid", "char", "f32", "f64", "i128",
+    "i16", "i32", "i64", "i8", "isize", "str", "u128", "u16", "u32", "u64", "u8", "usize",
+];
 
 /// The message of rule no-if-let.
 const IF_LET: &str = "`if let`: write a `match` that names each case";
@@ -88,8 +98,11 @@ const UNNAMED_EXIT: &str = "`?`: write `.or_error()?` or `.or_none()?`";
 /// The exit code when a folder cannot be read: the code of a panic, not the code of a finding.
 const UNREADABLE: u8 = 101;
 
-/// The groups of items in a file, in the order of rule order-rust. Business order (reason 3): the
-/// checker compares the groups in this order.
+/// The message of rule value-objects.
+const UNTYPED_IDENTIFIER: &str =
+    "identifier with a general type: write a `struct` with one private field";
+
+/// The groups of items in a file. Business order (reason 3): rule order-rust compares them.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum Group {
     Mod,
@@ -125,6 +138,8 @@ struct ArmKey {
 struct Checker {
     file: String,
     findings: Vec<String>,
+    /// Whether the visit is in the tests: rule typed-errors accepts a general error there.
+    in_test: bool,
     /// Whether the visit is in the `impl` of a trait: the trait chooses the types of its
     /// constants and functions.
     in_trait_impl: bool,
@@ -232,6 +247,14 @@ impl Checker {
         self.check_names(&names, "field");
     }
 
+    /// Reports `ident` when it names an identifier and `ty` is a general type (rule value-objects).
+    fn check_identifier(&mut self, ident: &syn::Ident, ty: &syn::Type) {
+        let at = line(ident.span());
+        if is_identifier(&ident.to_string()) && is_general(ty) && !self.is_kept(at, at) {
+            self.report(at, UNTYPED_IDENTIFIER);
+        }
+    }
+
     /// Reports names that are not in alphabetical order.
     fn check_names(&mut self, names: &[Name], what: &str) {
         let [first, second] = match names
@@ -243,6 +266,31 @@ impl Checker {
         };
         let message = format!("{what} `{}` comes before `{}`", second.text, first.text);
         self.report(second.line, &message);
+    }
+
+    /// Reports the parameter of a function that is an identifier with a general type.
+    fn check_parameter(&mut self, parameter: &syn::PatType) {
+        match parameter.pat.as_ref() {
+            Pat::Ident(binding) => self.check_identifier(&binding.ident, &parameter.ty),
+            Pat::Const(_)
+            | Pat::Guard(_)
+            | Pat::Lit(_)
+            | Pat::Macro(_)
+            | Pat::Or(_)
+            | Pat::Paren(_)
+            | Pat::Path(_)
+            | Pat::Range(_)
+            | Pat::Reference(_)
+            | Pat::Rest(_)
+            | Pat::Slice(_)
+            | Pat::Struct(_)
+            | Pat::Tuple(_)
+            | Pat::TupleStruct(_)
+            | Pat::Type(_)
+            | Pat::Verbatim(_)
+            | Pat::Wild(_)
+            | _ => {}
+        }
     }
 
     /// Reports each `else`, each `if let` and each `?` without its name in the tokens of a macro:
@@ -378,12 +426,25 @@ impl Visit<'_> for Checker {
         self.visit_block(&i.body);
     }
 
+    /// Reports the field of an identifier with a general type (rule value-objects).
+    fn visit_field(&mut self, i: &syn::Field) {
+        match &i.ident {
+            None => {}
+            Some(ident) => self.check_identifier(ident, &i.ty),
+        }
+        visit::visit_field(self, i);
+    }
+
+    /// Skips a function of a C library: the library chooses the types.
+    fn visit_foreign_item_fn(&mut self, _: &syn::ForeignItemFn) {}
+
     /// Skips the type of a constant that a trait asks for (rule no-tuple).
     fn visit_impl_item_const(&mut self, i: &syn::ImplItemConst) {
         if self.in_trait_impl {
             self.visit_expr(&i.expr);
             return;
         }
+        self.check_identifier(&i.ident, &i.ty);
         visit::visit_impl_item_const(self, i);
     }
 
@@ -394,6 +455,11 @@ impl Visit<'_> for Checker {
             return;
         }
         visit::visit_impl_item_fn(self, i);
+    }
+
+    fn visit_item_const(&mut self, i: &syn::ItemConst) {
+        self.check_identifier(&i.ident, &i.ty);
+        visit::visit_item_const(self, i);
     }
 
     fn visit_item_enum(&mut self, i: &syn::ItemEnum) {
@@ -433,7 +499,15 @@ impl Visit<'_> for Checker {
                 self.check_entries(&entries);
             }
         }
+        let outer = self.in_test;
+        self.in_test = outer || is_test_module(i);
         visit::visit_item_mod(self, i);
+        self.in_test = outer;
+    }
+
+    fn visit_item_static(&mut self, i: &syn::ItemStatic) {
+        self.check_identifier(&i.ident, &i.ty);
+        visit::visit_item_static(self, i);
     }
 
     fn visit_item_struct(&mut self, i: &syn::ItemStruct) {
@@ -476,6 +550,31 @@ impl Visit<'_> for Checker {
             .collect();
         self.check_names(&names, "field");
         visit::visit_pat_struct(self, i);
+    }
+
+    /// Reports the parameters and the name of a function that are identifiers with a general type (rule
+    /// value-objects).
+    fn visit_signature(&mut self, i: &syn::Signature) {
+        for input in &i.inputs {
+            match input {
+                syn::FnArg::Receiver(_) => {}
+                syn::FnArg::Typed(typed) => self.check_parameter(typed),
+            }
+        }
+        match &i.output {
+            syn::ReturnType::Default => {}
+            syn::ReturnType::Type(_, ty) => self.check_identifier(&i.ident, ty),
+        }
+        visit::visit_signature(self, i);
+    }
+
+    /// Reports a `Result` with a general error, and `anyhow::Result` (rule typed-errors).
+    fn visit_type_path(&mut self, i: &syn::TypePath) {
+        let at = line(i.span());
+        if !self.in_test && is_general_result(i) && !self.is_kept(at, at) {
+            self.report(at, GENERAL_ERROR);
+        }
+        visit::visit_type_path(self, i);
     }
 
     /// Reports a tuple type (rule no-tuple). The unit type `()` is not a group of values.
@@ -680,6 +779,7 @@ fn check_source(file: &str, source: &str) -> Vec<String> {
     let mut checker = Checker {
         file: file.to_owned(),
         findings: Vec::new(),
+        in_test: is_test_file(file),
         in_trait_impl: false,
         in_while: false,
         kept: kept_lines(source),
@@ -694,6 +794,9 @@ fn check_source(file: &str, source: &str) -> Vec<String> {
     let entries: Vec<_> = syntax.items.iter().filter_map(Entry::of_item).collect();
     checker.check_entries(&entries);
     checker.visit_file(&syntax);
+    for comment in long_comments(source, syntax.to_token_stream()) {
+        checker.report(comment.line(), &comment.message());
+    }
     return checker.findings;
 }
 
@@ -807,6 +910,48 @@ fn is_function_type(ty: &syn::Type) -> bool {
             if object.bounds.iter().any(is_function_trait));
 }
 
+/// Whether `ty` is a type that any value of its kind can have: a number, a text or a path, also behind a
+/// reference, an `Option` or a smart pointer.
+fn is_general(ty: &syn::Type) -> bool {
+    return matches!(ty, syn::Type::Path(path)
+        if GENERAL_TYPES.contains(&type_name(ty).as_str())
+            || wrapped_type(path).is_some_and(is_general))
+        || matches!(ty, syn::Type::Reference(inner) if is_general(&inner.elem));
+}
+
+/// Whether `ty` is an error that tells nothing to the compiler: a text, a `Box<dyn Error>` or an
+/// `anyhow::Error`.
+fn is_general_error(ty: &syn::Type) -> bool {
+    return matches!(ty, syn::Type::Path(path)
+        if matches!(type_name(ty).as_str(), "String" | "str")
+            || path_text(&path.path) == "anyhow::Error"
+            || wrapped_type(path).is_some_and(is_general_error))
+        || matches!(ty, syn::Type::Reference(inner) if is_general_error(&inner.elem))
+        || matches!(ty, syn::Type::TraitObject(object)
+            if object.to_token_stream().to_string().contains("Error"));
+}
+
+/// Whether `path` is a `Result` whose error is general.
+fn is_general_result(path: &syn::TypePath) -> bool {
+    let segment = match path.path.segments.last() {
+        None => return false,
+        Some(segment) => segment,
+    };
+    if segment.ident != "Result" {
+        return false;
+    }
+    return path_text(&path.path).starts_with("anyhow::")
+        || type_arguments(segment)
+            .get(1)
+            .is_some_and(|error| return is_general_error(error));
+}
+
+/// Whether `name` names an identifier: `id`, `podcast_id` or `PODCAST_ID`.
+fn is_identifier(name: &str) -> bool {
+    let name = name.to_lowercase();
+    return name == "id" || name.ends_with("_id");
+}
+
 /// Whether `expr` is a closure with a `match` at its end or with more than one statement.
 fn is_long_closure(expr: &syn::Expr) -> bool {
     return matches!(expr, syn::Expr::Closure(closure) if ends_with_match(&closure.body)
@@ -828,6 +973,15 @@ fn is_punct(sign: char, token: &TokenTree) -> bool {
     return matches!(token, TokenTree::Punct(punct) if punct.as_char() == sign);
 }
 
+/// Whether `file` has only tests: a file of a folder `tests`, or a module `tests.rs`.
+fn is_test_file(file: &str) -> bool {
+    let path = Path::new(file);
+    return path.file_stem().is_some_and(|stem| return stem == "tests")
+        || path
+            .components()
+            .any(|component| return component.as_os_str() == "tests");
+}
+
 fn is_test_module(module: &syn::ItemMod) -> bool {
     return module.ident == "tests"
         && module.attrs.iter().any(|attr| {
@@ -841,10 +995,8 @@ fn is_word(token: &TokenTree, word: &str) -> bool {
     return matches!(token, TokenTree::Ident(ident) if ident == word);
 }
 
-/// Whether the order of the fields or of the variants of a type with `attrs` can change the
-/// behaviour: a `#[repr]` gives the layout in memory, a derived `PartialOrd` or `Ord` compares in
-/// this order (reason 3), and serde reads and writes the fields in this order (reason 2). A
-/// `cfg_attr` can give each of them.
+/// Whether the order of the fields or of the variants of a type with `attrs` has a meaning: for the
+/// layout in memory (`#[repr]`), a comparison (`Ord`) or serde. A `cfg_attr` can give each of them.
 fn keeps_order(attrs: &[syn::Attribute]) -> bool {
     const KINDS: [&str; 3] = ["cfg_attr", "derive", "repr"];
     const ORDERED: [&str; 5] = ["Deserialize", "Ord", "PartialOrd", "Serialize", "repr"];
@@ -900,9 +1052,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     print_error(&format!(
-        "{} finding(s): see prompts-export/apply-guidelines-generated/rules/aliases.md, \
-         order-rust.md, named-exit.md, no-else.md, no-forced-value.md, no-if-let.md, no-nested-match.md, \
-         no-tuple.md and option-chain.md",
+        "{} finding(s): see prompts-export/apply-guidelines-generated/rules/",
         findings.len()
     ));
     return ExitCode::FAILURE;
@@ -975,16 +1125,7 @@ fn pattern_heads(pat: &Pat) -> Option<Vec<String>> {
 
 /// The type in a `Box`, an `Rc` or an `Arc`.
 fn pointed_type(path: &syn::TypePath) -> Option<&syn::Type> {
-    let segment = path.path.segments.last().or_none()?;
-    if !matches!(segment.ident.to_string().as_str(), "Arc" | "Box" | "Rc") {
-        return None;
-    }
-    match &segment.arguments {
-        syn::PathArguments::AngleBracketed(arguments) => {
-            return arguments.args.iter().find_map(type_argument);
-        }
-        syn::PathArguments::None | syn::PathArguments::Parenthesized(_) => return None,
-    }
+    return type_inside(&["Arc", "Box", "Rc"], path);
 }
 
 fn print_error(message: &str) {
@@ -1077,6 +1218,25 @@ const fn type_argument(argument: &syn::GenericArgument) -> Option<&syn::Type> {
     }
 }
 
+/// The types in the `<…>` of `segment`.
+fn type_arguments(segment: &syn::PathSegment) -> Vec<&syn::Type> {
+    match &segment.arguments {
+        syn::PathArguments::AngleBracketed(arguments) => {
+            return arguments.args.iter().filter_map(type_argument).collect();
+        }
+        syn::PathArguments::None | syn::PathArguments::Parenthesized(_) => return Vec::new(),
+    }
+}
+
+/// The first type in the `<…>` of `path`, when its name is one of `names`.
+fn type_inside<'path>(names: &[&str], path: &'path syn::TypePath) -> Option<&'path syn::Type> {
+    let segment = path.path.segments.last().or_none()?;
+    if !names.iter().any(|name| return segment.ident == name) {
+        return None;
+    }
+    return type_arguments(segment).first().copied();
+}
+
 fn type_name(ty: &syn::Type) -> String {
     match ty {
         syn::Type::Path(named) => {
@@ -1102,6 +1262,11 @@ fn type_name(ty: &syn::Type) -> String {
         | syn::Type::Verbatim(_)
         | _ => return ty.to_token_stream().to_string(),
     }
+}
+
+/// The type in an `Option`, a `Cow` or a smart pointer.
+fn wrapped_type(path: &syn::TypePath) -> Option<&syn::Type> {
+    return type_inside(&["Arc", "Box", "Cow", "Option", "Rc"], path);
 }
 
 #[cfg(test)]

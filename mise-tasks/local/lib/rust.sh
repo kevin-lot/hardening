@@ -71,7 +71,7 @@ check_rust_lints() {
 check_rust_order() {
   local file
   local -a files=()
-  while IFS= read -r -d '' file; do
+  while IFS= read -d '' -r file; do
     if [[ -f "${file}" ]] && ! is_generated "${file}"; then
       files+=("${file}")
     fi

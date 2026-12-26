@@ -3,6 +3,7 @@ package me.kevinlot.hardening.kotlin.rules
 import me.kevinlot.hardening.kotlin.ElementType
 import me.kevinlot.hardening.kotlin.Emit
 import me.kevinlot.hardening.kotlin.HardeningRule
+import me.kevinlot.hardening.kotlin.RuleName
 import me.kevinlot.hardening.kotlin.canReorder
 import me.kevinlot.hardening.kotlin.compareKeys
 import me.kevinlot.hardening.kotlin.ifAutocorrectAllowed
@@ -39,7 +40,7 @@ private const val FILE_ORDER = "type aliases, value classes, properties, classes
  */
 // hardening-rule: order-kotlin
 class DeclarationOrderRule : HardeningRule(
-    id = "hardening:declaration-order",
+    ruleName = RuleName("declaration_order"),
 ) {
     override fun before(
         node: ASTNode,

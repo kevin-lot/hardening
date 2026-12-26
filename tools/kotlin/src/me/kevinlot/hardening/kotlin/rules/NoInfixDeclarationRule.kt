@@ -3,6 +3,7 @@ package me.kevinlot.hardening.kotlin.rules
 import me.kevinlot.hardening.kotlin.ElementType
 import me.kevinlot.hardening.kotlin.Emit
 import me.kevinlot.hardening.kotlin.HardeningRule
+import me.kevinlot.hardening.kotlin.RuleName
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
@@ -13,7 +14,7 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
  */
 // hardening-rule: no-infix
 class NoInfixDeclarationRule : HardeningRule(
-    id = "hardening:no-infix-declaration",
+    ruleName = RuleName("no_infix_declaration"),
 ) {
     override fun before(
         node: ASTNode,

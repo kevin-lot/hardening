@@ -2,6 +2,7 @@ package me.kevinlot.hardening.kotlin.rules
 
 import me.kevinlot.hardening.kotlin.Emit
 import me.kevinlot.hardening.kotlin.HardeningRule
+import me.kevinlot.hardening.kotlin.RuleName
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtUserType
@@ -17,7 +18,7 @@ private val FACTORIES = setOf("failure", "success")
  */
 // hardening-rule: typed-errors
 class NoKotlinResultRule : HardeningRule(
-    id = "hardening:no-kotlin-result",
+    ruleName = RuleName("no_kotlin_result"),
 ) {
     override fun before(
         node: ASTNode,

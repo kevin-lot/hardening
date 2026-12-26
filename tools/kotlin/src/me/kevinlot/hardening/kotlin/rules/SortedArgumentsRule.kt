@@ -3,6 +3,7 @@ package me.kevinlot.hardening.kotlin.rules
 import me.kevinlot.hardening.kotlin.ElementType
 import me.kevinlot.hardening.kotlin.Emit
 import me.kevinlot.hardening.kotlin.HardeningRule
+import me.kevinlot.hardening.kotlin.RuleName
 import me.kevinlot.hardening.kotlin.compareKeys
 import me.kevinlot.hardening.kotlin.ifAutocorrectAllowed
 import me.kevinlot.hardening.kotlin.nameKey
@@ -29,7 +30,7 @@ import org.jetbrains.kotlin.psi.KtValueArgumentList
  */
 // hardening-rule: order-kotlin
 class SortedArgumentsRule : HardeningRule(
-    id = "hardening:sorted-arguments",
+    ruleName = RuleName("sorted_arguments"),
 ) {
     override fun before(
         node: ASTNode,

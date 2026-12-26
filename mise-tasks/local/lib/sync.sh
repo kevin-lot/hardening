@@ -79,7 +79,7 @@ place_copy() {
     fi
     diff --label "${file_path} (project)" --label "${file_path} (Hardening)" --unified \
       "${file_path}" <(printf '%s\n' "${content}") >&2 || true
-    read -r -p "hardening: ${file_path} belongs to the project. Replace it? [y/N] " answer
+    read -p "hardening: ${file_path} belongs to the project. Replace it? [y/N] " -r answer
     if [[ "${answer}" != y ]]; then
       echo "hardening: ${file_path} stays as it is." >&2
       return
@@ -109,7 +109,7 @@ rule_applies() {
 # or they do not apply to the project. A file without the mark belongs to the project and stays.
 remove_old_copies() {
   local file_path folder_path="$1" wanted="$2"
-  while IFS= read -r -d '' file_path; do
+  while IFS= read -d '' -r file_path; do
     if ! in_list "${file_path##*/}" "${wanted}" && has_sync_mark "${file_path}"; then
       rm -f "${file_path}"
     fi
@@ -145,14 +145,14 @@ rule_copy() {
 # is one. A copy that Hardening does not give anymore is a difference.
 synced_differences() {
   local expected_path="$1" file_path status=0
-  while IFS= read -r -d '' file_path; do
+  while IFS= read -d '' -r file_path; do
     file_path="${file_path#"${PROJECT_PATH}/"}"
     if [[ ! -f "${expected_path}/${file_path}" ]] && has_sync_mark "${PROJECT_PATH}/${file_path}"; then
       echo "hardening: ${file_path} is not a file of Hardening anymore." >&2
       status=1
     fi
   done < <(find "${PROJECT_PATH}/${SYNC_RULES_FOLDER}" "${PROJECT_PATH}/${SYNC_TASKS_FOLDER}" -maxdepth 1 -type f -print0 2>/dev/null)
-  while IFS= read -r -d '' file_path; do
+  while IFS= read -d '' -r file_path; do
     file_path="${file_path#"${expected_path}/"}"
     if ! diff --new-file --unified "${PROJECT_PATH}/${file_path}" "${expected_path}/${file_path}"; then
       status=1

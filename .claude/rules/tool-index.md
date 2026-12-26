@@ -31,10 +31,10 @@ a rule with `none`: read the diff for it.
 | `order-dart` | `tools/dart/lib/src/rules/declaration_order.dart`, `tools/dart/lib/src/rules/sorted_arguments.dart`, `tools/dart/lib/src/rules/sorted_functions.dart`, `tools/dart/lib/src/rules/sorted_parameters.dart` |
 | `order-kotlin` | `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/DeclarationOrderRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/SortedArgumentsRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/SortedFunctionsRule.kt` |
 | `order-rust` | `tools/rust/src/main.rs` |
-| `order` | none |
+| `order` | `tools/dart/lib/src/rules/sorted_cases.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/SortedCasesRule.kt` |
 | `project-tasks` | `mise-tasks/local/lib/mise.sh` |
 | `rust-layout` | `mise-tasks/local/lib/rust.sh` |
 | `shell` | `mise-tasks/local/lib/shell.sh` |
-| `short-comments` | `tools/dart/lib/src/rules/short_comments.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/ShortCommentsRule.kt` |
-| `typed-errors` | `tools/dart/lib/src/rules/catch_only_exception.dart`, `tools/dart/lib/src/rules/no_ignored_result.dart`, `tools/dart/lib/src/rules/throw_only_error.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/CatchOnlyExceptionRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoKotlinResultRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoThrowRule.kt` |
-| `value-objects` | none |
+| `short-comments` | `tools/dart/lib/src/rules/short_comments.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/ShortCommentsRule.kt`, `tools/rust/src/comments.rs` |
+| `typed-errors` | `tools/dart/lib/src/rules/catch_only_exception.dart`, `tools/dart/lib/src/rules/no_ignored_result.dart`, `tools/dart/lib/src/rules/throw_only_error.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/CatchOnlyExceptionRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoKotlinResultRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoThrowRule.kt`, `tools/rust/src/main.rs` |
+| `value-objects` | `tools/dart/lib/src/rules/typed_identifier.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/TypedIdentifierRule.kt`, `tools/rust/src/main.rs` |

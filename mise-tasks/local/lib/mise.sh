@@ -37,7 +37,7 @@ check_project_tasks() {
 # aw lock file names its source first: the lock file is generated.
 mise_lock_findings() {
   local file prefix source suffix
-  while IFS= read -r -d '' file; do
+  while IFS= read -d '' -r file; do
     source="$(workflow_source "${file}")"
     if [[ -z "${source}" ]]; then
       continue

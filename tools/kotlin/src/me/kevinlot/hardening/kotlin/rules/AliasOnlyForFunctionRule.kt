@@ -2,6 +2,7 @@ package me.kevinlot.hardening.kotlin.rules
 
 import me.kevinlot.hardening.kotlin.Emit
 import me.kevinlot.hardening.kotlin.HardeningRule
+import me.kevinlot.hardening.kotlin.RuleName
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.psi.KtFunctionType
 import org.jetbrains.kotlin.psi.KtNullableType
@@ -13,7 +14,7 @@ import org.jetbrains.kotlin.psi.KtTypeAlias
  */
 // hardening-rule: aliases
 class AliasOnlyForFunctionRule : HardeningRule(
-    id = "hardening:alias-only-for-function",
+    ruleName = RuleName("alias_only_for_function"),
 ) {
     override fun before(
         node: ASTNode,

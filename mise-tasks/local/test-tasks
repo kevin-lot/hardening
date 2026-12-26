@@ -766,9 +766,9 @@ test_fix_repos_commits_a_tracked_file_of_an_ignored_folder() {
   cp "${project_path}/src/build/a.sh" "${project_path}/src/build/b.sh"
   config_path="$(new_tower "demo=${project_path}")"
   run_tower "${config_path}" fix-repos --repo demo >/dev/null 2>&1
-  if [[ "$(git -C "${project_path}" log -1 --format='%s' --name-only)" != $'style: apply the automatic fixes of Hardening\n\nsrc/build/a.sh' ]]; then
+  if [[ "$(git -C "${project_path}" log --format='%s' --max-count=1 --name-only)" != $'style: apply the automatic fixes of Hardening\n\nsrc/build/a.sh' ]]; then
     echo "FAIL: the commit of the fix" >&2
-    git -C "${project_path}" log -1 --stat >&2
+    git -C "${project_path}" log --max-count=1 --stat >&2
     exit 1
   fi
 }
@@ -787,9 +787,9 @@ test_fix_repos_commits_only_its_files() {
   config_path="$(new_tower "demo=${project_path}")"
   output="$(run_tower "${config_path}" fix-repos --repo demo 2>&1)"
   assert_reports "${output}" "the fix changed b.sh, which had a change before"
-  if [[ "$(git -C "${project_path}" log -1 --format='%s %D' --name-only)" != $'style: apply the automatic fixes of Hardening HEAD -> feat/work\n\na.sh' ]]; then
+  if [[ "$(git -C "${project_path}" log --format='%s %D' --max-count=1 --name-only)" != $'style: apply the automatic fixes of Hardening HEAD -> feat/work\n\na.sh' ]]; then
     echo "FAIL: the commit of the fix" >&2
-    git -C "${project_path}" log -1 --stat >&2
+    git -C "${project_path}" log --max-count=1 --stat >&2
     exit 1
   fi
   if [[ "$(git -C "${project_path}" status --short)" != " M b.sh" ]]; then
@@ -1338,6 +1338,53 @@ test_shell_layout_is_checked() {
 }
 
 # The quotes hold the text of the scripts of the test, not commands.
+# shellcheck disable=SC2016
+test_shell_options_are_checked() {
+  local expected output project_path
+  local -a lines
+  project_path="$(new_project)"
+  lines=(
+    'set -o errexit -o nounset'
+    'read -d "" -r line'
+    'awk -v a=1 "{ print }"'
+    'git -C "${a}" --no-pager log --format=%s --max-count=1'
+    'git rev-parse --path-format=absolute --git-common-dir'
+    'mise --cd "${a}" exec --env=b -- sort --reverse --unique'
+    'find . -type f -name a'
+    'xargs --null grep --count a'
+    '# The tool reads its options in this order.'
+    '# options-check: keep'
+    'tool --b --a'
+    '"${tool}" -x'
+    'f --b -- --a'
+  )
+  printf '%s\n' "${lines[@]}" >"${project_path}/good.sh"
+  output="$(run_in "${project_path}" shell_option_findings good.sh)"
+  if [[ -n "${output}" ]]; then
+    echo "FAIL: shell_option_findings reports a good script" >&2
+    echo "${output}" >&2
+    exit 1
+  fi
+  lines=(
+    'set -e'
+    'grep -q a b'
+    'sort --unique "${a}" --reverse'
+    'read -r -d "" line'
+    'xargs --null grep -c a'
+    'mise exec -- sort -u'
+    'a="$(head -1 b)"'
+  )
+  printf '%s\n' "${lines[@]}" >"${project_path}/bad.sh"
+  output="$(run_in "${project_path}" shell_option_findings bad.sh)"
+  # The backticks are text of the messages, not commands.
+  # shellcheck disable=SC2016
+  for expected in 'bad.sh:1: `set -e`' 'bad.sh:2: `grep -q`' 'bad.sh:3: `--reverse` comes before `--unique`' \
+    'bad.sh:4: `-d` comes before `-r`' 'bad.sh:5: `grep -c`' 'bad.sh:6: `sort -u`' 'bad.sh:7: `head -1`'; do
+    assert_reports "${output}" "${expected}"
+  done
+}
+
+# The quotes hold the text of the scripts of the test, not commands.
 # shellcheck disable=SC1003,SC2016
 test_shell_scripts_are_checked() {
   local project_path
@@ -1491,17 +1538,17 @@ test_start_agents_takes_the_projects_with_agents() {
     exit 1
   fi
   assert_reports "${output}" "No agent \"other\""
-  output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --repo two \
-    --workflow update-dependencies --correction 1 --failed-run 99 2>&1)"
+  output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --correction 1 \
+    --failed-run 99 --repo two --workflow update-dependencies 2>&1)"
   assert_reports "${output}" "--raw-field pull-request=7 --raw-field correction=1 --raw-field failed-run=99"
-  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --repo two \
-    --workflow update-dependencies --correction 2 --failed-run 99 2>&1)"; then
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --correction 2 \
+    --failed-run 99 --repo two --workflow update-dependencies 2>&1)"; then
     echo "FAIL: start-agents corrects a second time" >&2
     exit 1
   fi
   assert_reports "${output}" "still fails after 1 correction"
-  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --repo two \
-    --workflow apply-guidelines --correction 1 --failed-run 99 2>&1)"; then
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents --correction 1 \
+    --failed-run 99 --repo two --workflow apply-guidelines 2>&1)"; then
     echo "FAIL: start-agents corrects a pull request that does not exist" >&2
     exit 1
   fi
@@ -1679,7 +1726,7 @@ test_sync_asks_before_it_replaces_a_file() {
   output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1 || true)"
   assert_reports "${output}" "no-else.md belongs to the project" "--force"
   assert_contains "${rule_path}" "my rule"
-  run_tower "${config_path}" sync-repos --repo demo --force >/dev/null
+  run_tower "${config_path}" sync-repos --force --repo demo >/dev/null
   assert_contains "${rule_path}" "GENERATED by the Hardening project"
   # A copy with the mark is replaced without a question.
   echo "x" >>"${rule_path}"
@@ -1989,7 +2036,7 @@ test_tool_index_lists_the_markers() {
   assert_contains "${root_path}/index.md" '| `one` | `mise-tasks/local/lib/a.sh`, `tools/a/src/A.kt` |'
   assert_contains "${root_path}/index.md" '| `two` | none |'
   # The order of LC_ALL=C, in each locale: "-" comes before ".".
-  if [[ "$(grep --only-matching '^| `[a-z-]*`' "${root_path}/index.md" | tr --delete '|` ' | paste --serial --delimiters=' ')" != "one-a one two" ]]; then
+  if [[ "$(grep --only-matching '^| `[a-z-]*`' "${root_path}/index.md" | tr --delete '|` ' | paste --delimiters=' ' --serial)" != "one-a one two" ]]; then
     echo "FAIL: the rules of the tool index are not in the order of LC_ALL=C" >&2
     cat "${root_path}/index.md" >&2
     exit 1
