@@ -56,6 +56,22 @@ class NoIgnoredResult extends AnalysisRule {
   }
 }
 
+/// Finds a use of [variable] after [offset]. A write is not a use.
+class _LaterUse extends RecursiveAstVisitor<void> {
+  _LaterUse(this.variable, {required this.offset});
+
+  bool isFound = false;
+
+  final int offset;
+  final LocalVariableElement variable;
+
+  @override
+  void visitSimpleIdentifier(SimpleIdentifier node) {
+    if (node.offset <= offset || node.element != variable) return;
+    if (node.inGetterContext()) isFound = true;
+  }
+}
+
 class _Visitor extends SimpleAstVisitor<void> {
   _Visitor(this.rule, this.context);
 
@@ -193,7 +209,10 @@ class _Visitor extends SimpleAstVisitor<void> {
 
   void _checkGiven(Expression value, {required DartType? wanted}) {
     for (final branch in _branches(value)) {
-      if (dropsResult(type: branch.staticType, wanted: wanted)) _report(branch);
+      if (!dropsResult(type: branch.staticType, wanted: wanted)) continue;
+      // The variable still holds the result, and its next use has its own check.
+      if (isResult(branch.staticType) && _isUsedLater(branch)) continue;
+      _report(branch);
     }
   }
 
@@ -219,6 +238,17 @@ Iterable<Expression> _branches(Expression value) => switch (value) {
     cases.map((each) => each.expression).expand(_branches),
   _ => [value],
 };
+
+/// Whether [value] is a local variable that the code uses again after it:
+/// `await Future.any([saved, stop]); return saved;`.
+bool _isUsedLater(Expression value) {
+  if (value is! SimpleIdentifier) return false;
+  final variable = value.element;
+  if (variable is! LocalVariableElement) return false;
+  final use = _LaterUse(variable, offset: value.offset);
+  value.root.accept(use);
+  return use.isFound;
+}
 
 /// What [function] gives: a function, a closure or a method.
 DartType? _returnType(AstNode? function) => switch (function) {

@@ -148,6 +148,43 @@ void h() {
     );
   }
 
+  void test_later_read() async {
+    await assertNoDiagnostics('''
+$_start
+Future<Result<int, String>> f(Future<void> stop) async {
+  final saved = save();
+  print(<Future<void>>[saved, stop]);
+  return saved;
+}
+''');
+  }
+
+  void test_later_read_that_drops() async {
+    await _reports(
+      'void f() async {\n  final saved = save();\n'
+          '  unawaited(saved);\n  await saved;\n}',
+      'await saved',
+    );
+  }
+
+  void test_later_run_of_a_function() async {
+    await _reports(
+      'void f() {\n  final later = () => save();\n  run(later);\n'
+          '  print(later);\n}',
+      'later',
+      after: 'run(',
+    );
+  }
+
+  void test_later_write() async {
+    await _reports(
+      'void f() {\n  var saved = save();\n  unawaited(saved);\n'
+          '  saved = save();\n}',
+      'saved',
+      after: 'unawaited(',
+    );
+  }
+
   void test_list_literal() async {
     await _reports('List<void Function()> f(bool a) => [if (a) save];', 'save');
   }
@@ -195,6 +232,14 @@ Future<Result<int, String>> f() async {
 ''');
   }
 
+  void test_read_before() async {
+    await _reports(
+      'void f() async {\n  final saved = save();\n  print(await saved);\n'
+          '  unawaited(saved);\n}',
+      'saved',
+    );
+  }
+
   void test_return_in_a_void_future() async {
     await _reports('Future<void> f() {\n  return save();\n}', 'save()');
   }
@@ -226,12 +271,16 @@ Future<Result<int, String>> f() async {
     await _reports('void f() {\n  final _ = now();\n}', '_ = now()');
   }
 
-  /// The only finding in [code] is on the last [reported].
-  Future<void> _reports(String code, String reported) async {
+  /// The only finding in [code] is on the last [reported], or on the one just
+  /// [after] a text.
+  Future<void> _reports(
+    String code,
+    String reported, {
+    String after = '',
+  }) async {
     final source = '$_start\n$code\n';
-    await assertDiagnostics(source, [
-      lint(source.lastIndexOf(reported), reported.length),
-    ]);
+    final start = source.lastIndexOf('$after$reported') + after.length;
+    await assertDiagnostics(source, [lint(start, reported.length)]);
   }
 }
 
