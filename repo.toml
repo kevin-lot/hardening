@@ -30,5 +30,7 @@ url = "https://github.com/kevin-lot/lokal-drive.git"
 
 [repos.mobile-apps]
 agents = true
+# The Kotlin code is in the android/ folders of the apps and of their plugins, not at the root.
+languages = ["dart", "kotlin"]
 system-packages = []
 url = "https://github.com/kevin-lot/mobile-apps.git"
