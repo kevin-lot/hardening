@@ -56,19 +56,27 @@ class NoIgnoredResult extends AnalysisRule {
   }
 }
 
-/// Finds a use of [variable] after [offset]. A write is not a use.
-class _LaterUse extends RecursiveAstVisitor<void> {
-  _LaterUse(this.variable, {required this.offset});
+/// Finds the next use of the variable that [value] names: a read or a write.
+class _NextUse extends RecursiveAstVisitor<void> {
+  _NextUse(this.value);
 
-  bool isFound = false;
+  /// Null when the code does not use the variable again.
+  bool? isRead;
 
-  final int offset;
-  final LocalVariableElement variable;
+  final SimpleIdentifier value;
+
+  /// The code runs the right side first: `saved = next(saved)`.
+  @override
+  void visitAssignmentExpression(AssignmentExpression node) {
+    node.rightHandSide.accept(this);
+    node.leftHandSide.accept(this);
+  }
 
   @override
   void visitSimpleIdentifier(SimpleIdentifier node) {
-    if (node.offset <= offset || node.element != variable) return;
-    if (node.inGetterContext()) isFound = true;
+    if (node.offset <= value.offset || node.element != value.element) return;
+    if (_isInAnotherBranch(node, value)) return;
+    isRead ??= node.inGetterContext();
   }
 }
 
@@ -210,8 +218,8 @@ class _Visitor extends SimpleAstVisitor<void> {
   void _checkGiven(Expression value, {required DartType? wanted}) {
     for (final branch in _branches(value)) {
       if (!dropsResult(type: branch.staticType, wanted: wanted)) continue;
-      // The variable still holds the result, and its next use has its own check.
-      if (isResult(branch.staticType) && _isUsedLater(branch)) continue;
+      // The variable still holds the result, and its next read has its own check.
+      if (isResult(branch.staticType) && _isReadLater(branch)) continue;
       _report(branch);
     }
   }
@@ -239,15 +247,33 @@ Iterable<Expression> _branches(Expression value) => switch (value) {
   _ => [value],
 };
 
-/// Whether [value] is a local variable that the code uses again after it:
+/// Whether [use], after [value], is in another branch of the same `if` or
+/// `switch`: the two never run together.
+bool _isInAnotherBranch(AstNode use, AstNode value) {
+  AstNode branch = value;
+  var parent = branch.parent;
+  while (parent != null && use.offset >= parent.end) {
+    branch = parent;
+    parent = branch.parent;
+  }
+  return switch (parent) {
+    ConditionalExpression(:final thenExpression) => branch == thenExpression,
+    IfElement(:final thenElement) => branch == thenElement,
+    IfStatement(:final thenStatement) => branch == thenStatement,
+    SwitchExpression() => branch is SwitchExpressionCase,
+    SwitchStatement() => branch is SwitchMember,
+    _ => false,
+  };
+}
+
+/// Whether [value] is a variable or a parameter that the code reads again:
 /// `await Future.any([saved, stop]); return saved;`.
-bool _isUsedLater(Expression value) {
+bool _isReadLater(Expression value) {
   if (value is! SimpleIdentifier) return false;
-  final variable = value.element;
-  if (variable is! LocalVariableElement) return false;
-  final use = _LaterUse(variable, offset: value.offset);
-  value.root.accept(use);
-  return use.isFound;
+  if (value.element is! LocalElement) return false;
+  final next = _NextUse(value);
+  value.root.accept(next);
+  return next.isRead ?? false;
 }
 
 /// What [function] gives: a function, a closure or a method.

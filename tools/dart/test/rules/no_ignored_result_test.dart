@@ -159,6 +159,72 @@ Future<Result<int, String>> f(Future<void> stop) async {
 ''');
   }
 
+  void test_later_read_after_a_write() async {
+    await _reports(
+      'Future<Object> f() {\n  var saved = save();\n  unawaited(saved);\n'
+          '  saved = save();\n  return saved;\n}',
+      'saved',
+      after: 'unawaited(',
+    );
+  }
+
+  void test_later_read_in_a_write() async {
+    await assertNoDiagnostics('''
+$_start
+Future<Object> f(Future<Result<int, String>> Function(Object) next) {
+  var saved = save();
+  unawaited(saved);
+  saved = next(saved);
+  return saved;
+}
+''');
+  }
+
+  void test_later_read_in_another_branch() async {
+    await _reports(
+      'void f(bool a) async {\n  final saved = save();\n'
+          '  if (a) {\n    unawaited(saved);\n  } else {\n'
+          '    print(await saved);\n  }\n}',
+      'saved',
+      after: 'unawaited(',
+    );
+  }
+
+  void test_later_read_in_another_case() async {
+    await _reports(
+      'void f(int a) async {\n  final saved = save();\n  switch (a) {\n'
+          '    case 1:\n      unawaited(saved);\n    case _:\n'
+          '      print(await saved);\n  }\n}',
+      'saved',
+      after: 'unawaited(',
+    );
+  }
+
+  void test_later_read_in_the_same_branch() async {
+    await assertNoDiagnostics('''
+$_start
+Future<Object> f(bool a) async {
+  final saved = save();
+  if (a) {
+    unawaited(saved);
+    return saved;
+  }
+  if (!a) unawaited(saved);
+  return saved;
+}
+''');
+  }
+
+  void test_later_read_of_a_parameter() async {
+    await assertNoDiagnostics('''
+$_start
+Future<Object> f(Future<Result<int, String>> saved) {
+  unawaited(saved);
+  return saved;
+}
+''');
+  }
+
   void test_later_read_that_drops() async {
     await _reports(
       'void f() async {\n  final saved = save();\n'
