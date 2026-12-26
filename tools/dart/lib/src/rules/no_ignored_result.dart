@@ -13,6 +13,7 @@ import 'package:analyzer/error/error.dart';
 
 import '../generated.dart';
 import '../result.dart';
+import 'no_else.dart';
 
 /// No `Result` that nobody reads: its failure would be lost.
 // hardening-rule: typed-errors
@@ -53,6 +54,30 @@ class NoIgnoredResult extends AnalysisRule {
       ..addReturnStatement(this, visitor)
       ..addSetOrMapLiteral(this, visitor)
       ..addVariableDeclaration(this, visitor);
+  }
+}
+
+/// Finds the next use of the variable that [value] names: a read or a write.
+class _NextUse extends RecursiveAstVisitor<void> {
+  _NextUse(this.value);
+
+  /// Null when the code does not use the variable again.
+  bool? isRead;
+
+  final SimpleIdentifier value;
+
+  /// The code runs the right side first: `saved = next(saved)`.
+  @override
+  void visitAssignmentExpression(AssignmentExpression node) {
+    node.rightHandSide.accept(this);
+    node.leftHandSide.accept(this);
+  }
+
+  @override
+  void visitSimpleIdentifier(SimpleIdentifier node) {
+    if (node.offset <= value.offset || node.element != value.element) return;
+    if (_isOutOfReach(node, value: value)) return;
+    isRead ??= node.inGetterContext();
   }
 }
 
@@ -193,7 +218,10 @@ class _Visitor extends SimpleAstVisitor<void> {
 
   void _checkGiven(Expression value, {required DartType? wanted}) {
     for (final branch in _branches(value)) {
-      if (dropsResult(type: branch.staticType, wanted: wanted)) _report(branch);
+      if (!dropsResult(type: branch.staticType, wanted: wanted)) continue;
+      // The variable still holds the result, and its next read has its own check.
+      if (isResult(branch.staticType) && _isReadLater(branch)) continue;
+      _report(branch);
     }
   }
 
@@ -219,6 +247,52 @@ Iterable<Expression> _branches(Expression value) => switch (value) {
     cases.map((each) => each.expression).expand(_branches),
   _ => [value],
 };
+
+/// Whether the code that runs [value] never comes to [use], which is after it:
+/// it returns before, or [use] is in another branch of an `if` or a `switch`.
+bool _isOutOfReach(AstNode use, {required AstNode value}) {
+  var branch = value;
+  var isLeft = false;
+  var parent = branch.parent;
+  while (parent != null && use.offset >= parent.end) {
+    branch = parent;
+    parent = branch.parent;
+    // The return of a closure does not leave the code around it.
+    isLeft = branch is! FunctionBody && (isLeft || _returns(branch));
+  }
+  if (isLeft) return true;
+  return switch (parent) {
+    ConditionalExpression(:final thenExpression) => branch == thenExpression,
+    IfElement(:final thenElement) => branch == thenElement,
+    IfStatement(:final thenStatement) => branch == thenStatement,
+    SwitchExpression() => branch is SwitchExpressionCase,
+    SwitchStatement() => branch is SwitchMember,
+    _ => false,
+  };
+}
+
+/// Whether [value] is a variable or a parameter that the code reads again:
+/// `await Future.any([saved, stop]); return saved;`.
+bool _isReadLater(Expression value) {
+  if (value is! SimpleIdentifier) return false;
+  if (value.element is! LocalElement) return false;
+  final next = _NextUse(value);
+  value.root.accept(next);
+  return next.isRead ?? false;
+}
+
+/// Whether [node] ends with a `return` or a `throw`. After a `break`, the code
+/// below the loop runs.
+bool _returns(AstNode node) {
+  final last = switch (node) {
+    Block(:final statements) => statements.lastOrNull,
+    SwitchMember(:final statements) => statements.lastOrNull,
+    Statement() => node,
+    _ => null,
+  };
+  if (last is BreakStatement || last is ContinueStatement) return false;
+  return last != null && leaves(last);
+}
 
 /// What [function] gives: a function, a closure or a method.
 DartType? _returnType(AstNode? function) => switch (function) {
