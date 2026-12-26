@@ -1338,7 +1338,7 @@ test_shell_layout_is_checked() {
 }
 
 # The quotes hold the text of the scripts of the test, not commands.
-# shellcheck disable=SC2016
+# shellcheck disable=SC1003,SC2016
 test_shell_options_are_checked() {
   local expected output project_path
   local -a lines
