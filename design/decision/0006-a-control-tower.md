@@ -73,8 +73,9 @@ Without `languages`, a file at the root of the project gives each language:
 | `pubspec.yaml` | `dart` |
 | `settings.gradle.kts`, `build.gradle.kts`, `settings.gradle`, `build.gradle` | `kotlin` |
 
-Only the root counts: the `android/` folder of a Flutter app holds Gradle files. The `flutter` tool
-writes them, and they are not Kotlin to check.
+Only the root counts: the `flutter` tool writes Gradle files in the `android/` folder of each Flutter
+app. Thus they do not tell that the project has its own Kotlin code. A Flutter project that has some
+gives its `languages` in `repo.toml`.
 
 ### The tasks of Hardening
 
