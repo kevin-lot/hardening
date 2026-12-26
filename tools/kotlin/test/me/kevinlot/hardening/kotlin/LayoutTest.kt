@@ -82,6 +82,14 @@ class LayoutTest {
     }
 
     @Test
+    fun `a chain starts after a constructor`() {
+        assertStays("val a = b.c.D()\n")
+        assertStays("val a = B.C().d(e)\n")
+        assertLayout("val a = b.c.D()\n    .e()\n    .f()\n", "val a = b.c.D().e().f()\n")
+        assertLayout("val a = b\n    .c()\n    .D()\n", "val a = b.c().D()\n")
+    }
+
+    @Test
     fun `a chain starts after the name of a class or of a package`() {
         assertStays("val a = B.C.d()\n")
         assertLayout("val a = b.c.D\n    .e()\n    .f()\n", "val a = b.c.D.e().f()\n")

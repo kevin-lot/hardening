@@ -231,11 +231,18 @@ private fun chainLinks(chain: PsiElement): List<PsiElement> {
             .reversed()
     }
     val links = qualified(chain)
-    val type = links.indexOfLast { (it.selectorExpression as? KtNameReferenceExpression)?.text?.first()?.isUpperCase() == true }
+    val type = maxOf(constructorIndex(links), links.indexOfLast { isUpper(it.selectorExpression as? KtNameReferenceExpression) })
     val isSuper = links.firstOrNull()?.receiverExpression is KtSuperExpression
     return links
         .drop(if (isSuper) 1 else type + 1)
         .map { it.operationTokenNode.psi }
+}
+
+/** The place in [links] of a constructor after the name of its package or of its class, as `java.util.Properties()`, or -1. */
+private fun constructorIndex(links: List<KtQualifiedExpression>): Int {
+    val index = links.indexOfFirst { it.selectorExpression is KtCallExpression }
+    val call = links.getOrNull(index)?.selectorExpression as? KtCallExpression
+    return if (isUpper(call?.calleeExpression) && receiver(links.first()) is KtNameReferenceExpression) index else -1
 }
 
 /** The edits of one round. The calls wait for the other rules: their edits can touch the same line breaks. */
@@ -448,6 +455,8 @@ private fun isTooLong(
     if (PsiTreeUtil.getParentOfType(call, KtStringTemplateEntry::class.java) != null) return false
     return lineLength(code, call.containingFile, call.textRange.startOffset, call.textRange.endOffset) > MAX_WIDTH
 }
+
+private fun isUpper(name: PsiElement?): Boolean = name?.text?.first()?.isUpperCase() == true
 
 /** A constructor with a parameter, and a function with 2 parameters or more, have one parameter on each line. */
 private fun isVertical(list: KtParameterList): Boolean {
