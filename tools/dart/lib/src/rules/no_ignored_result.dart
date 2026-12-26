@@ -13,6 +13,7 @@ import 'package:analyzer/error/error.dart';
 
 import '../generated.dart';
 import '../result.dart';
+import 'no_else.dart';
 
 /// No `Result` that nobody reads: its failure would be lost.
 // hardening-rule: typed-errors
@@ -75,7 +76,7 @@ class _NextUse extends RecursiveAstVisitor<void> {
   @override
   void visitSimpleIdentifier(SimpleIdentifier node) {
     if (node.offset <= value.offset || node.element != value.element) return;
-    if (_isInAnotherBranch(node, value)) return;
+    if (_isOutOfReach(node, value: value)) return;
     isRead ??= node.inGetterContext();
   }
 }
@@ -247,15 +248,19 @@ Iterable<Expression> _branches(Expression value) => switch (value) {
   _ => [value],
 };
 
-/// Whether [use], after [value], is in another branch of the same `if` or
-/// `switch`: the two never run together.
-bool _isInAnotherBranch(AstNode use, AstNode value) {
-  AstNode branch = value;
+/// Whether the code that runs [value] never comes to [use], which is after it:
+/// it returns before, or [use] is in another branch of an `if` or a `switch`.
+bool _isOutOfReach(AstNode use, {required AstNode value}) {
+  var branch = value;
+  var isLeft = false;
   var parent = branch.parent;
   while (parent != null && use.offset >= parent.end) {
     branch = parent;
     parent = branch.parent;
+    // The return of a closure does not leave the code around it.
+    isLeft = branch is! FunctionBody && (isLeft || _returns(branch));
   }
+  if (isLeft) return true;
   return switch (parent) {
     ConditionalExpression(:final thenExpression) => branch == thenExpression,
     IfElement(:final thenElement) => branch == thenElement,
@@ -274,6 +279,19 @@ bool _isReadLater(Expression value) {
   final next = _NextUse(value);
   value.root.accept(next);
   return next.isRead ?? false;
+}
+
+/// Whether [node] ends with a `return` or a `throw`. After a `break`, the code
+/// below the loop runs.
+bool _returns(AstNode node) {
+  final last = switch (node) {
+    Block(:final statements) => statements.lastOrNull,
+    SwitchMember(:final statements) => statements.lastOrNull,
+    Statement() => node,
+    _ => null,
+  };
+  if (last is BreakStatement || last is ContinueStatement) return false;
+  return last != null && leaves(last);
 }
 
 /// What [function] gives: a function, a closure or a method.

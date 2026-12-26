@@ -159,6 +159,44 @@ Future<Result<int, String>> f(Future<void> stop) async {
 ''');
   }
 
+  void test_later_read_after_a_break() async {
+    await assertNoDiagnostics('''
+$_start
+Future<Object> f(bool a) async {
+  final saved = save();
+  while (a) {
+    unawaited(saved);
+    break;
+  }
+  run(() {
+    unawaited(saved);
+    return;
+  });
+  return saved;
+}
+''');
+  }
+
+  void test_later_read_after_a_return() async {
+    await _reports(
+      'Future<Object?> f(bool a) async {\n  final saved = save();\n'
+          '  if (a) {\n    unawaited(saved);\n    return null;\n  }\n'
+          '  return saved;\n}',
+      'saved',
+      after: 'unawaited(',
+    );
+  }
+
+  void test_later_read_after_a_return_in_a_case() async {
+    await _reports(
+      'Future<Object?> f(int a) async {\n  final saved = save();\n'
+          '  switch (a) {\n    case 1:\n      unawaited(saved);\n'
+          '      return null;\n  }\n  return saved;\n}',
+      'saved',
+      after: 'unawaited(',
+    );
+  }
+
   void test_later_read_after_a_write() async {
     await _reports(
       'Future<Object> f() {\n  var saved = save();\n  unawaited(saved);\n'
