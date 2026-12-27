@@ -5,12 +5,14 @@
 BEGIN {
   FS = "\t"
   # The tools without a long form for their options, on Linux or on BSD. set has only -o.
-  add(no_long, "actionlint adb awk chmod comm emulator find jarsigner java keytool lsof mkdir openssl")
-  add(no_long, "python3 rm rpmbuild scp sftp ssh unzip")
+  add(no_long, "actionlint adb awk chmod comm emulator find fusermount fusermount3 jarsigner java keytool lsof mkdir openssl")
+  add(no_long, "python3 rm rpmbuild scp seq sftp ssh unzip")
   add(no_long, "[ bind builtin cd command compgen complete declare dirs disown echo enable eval exec exit export")
   add(no_long, "fc getopts hash history jobs kill let local mapfile popd printf pushd pwd read readarray")
   add(no_long, "readonly return shopt suspend test trap type typeset ulimit umask unalias unset wait")
   add(no_long_option, "git:-C git:-b git:-c git:-d git:-e git:-z set:-o")
+  # The word after their options can be an image or a container: its program has its own options.
+  add(containers, "docker:exec docker:run podman:exec podman:run")
   # The place of their options has a meaning. A subcommand comes after its command.
   add(positional, "[ find git:rev-parse java keytool python3 test")
   # The options before the subcommand are apart from those after it.
@@ -19,6 +21,9 @@ BEGIN {
   # The command in their arguments has its own options.
   add(wrappers, "command env exec nice nohup sudo time timeout xargs")
 }
+
+# A script with no command gives an empty line.
+NF < 3 { next }
 
 # The marks of a new file. A mark is for all the lines that a `\` joins: no comment can be between them.
 $1 != file {
@@ -38,12 +43,13 @@ function add(set, names, list, count, i) {
 }
 
 # Checks the command whose name is the word at first.
-function check(first, command, i, last, in_command, name, word) {
+function check(first, command, i, in_command, in_container, last, name, word) {
   command = $first
   sub(/^.*\//, "", command)
   # The name comes from a variable: its options are not known.
   if (command == "") return
   in_command = !(command in subcommands)
+  in_container = 0
   last = ""
   for (i = first + 1; i <= NF; i++) {
     word = $i
@@ -60,7 +66,9 @@ function check(first, command, i, last, in_command, name, word) {
         in_command = 1
         last = ""
         if ((command ":" word) in positional) command = command ":" word
+        in_container = (command ":" word) in containers
       }
+      if (in_container) last = ""
       continue
     }
     check_length(command, word)

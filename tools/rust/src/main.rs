@@ -39,6 +39,7 @@ use proc_macro2::{
     TokenTree,
 };
 use quote::ToTokens as _;
+use syn::punctuated::Punctuated;
 use syn::spanned::Spanned as _;
 use syn::visit::{
     self,
@@ -465,6 +466,17 @@ impl Visit<'_> for Checker {
         self.in_test = outer;
     }
 
+    /// Reports a general error that the `impl` of a trait chooses, such as `Err` of `FromStr` (rule
+    /// typed-errors).
+    fn visit_impl_item_type(&mut self, i: &syn::ImplItemType) {
+        let at = line(i.span());
+        let is_error = i.ident == "Err" || i.ident == "Error";
+        if !self.in_test && is_error && is_general_error(&i.ty) && !self.is_kept(at, at) {
+            self.report(at, GENERAL_ERROR);
+        }
+        visit::visit_impl_item_type(self, i);
+    }
+
     fn visit_item_const(&mut self, i: &syn::ItemConst) {
         self.check_identifier(&i.ident, &i.ty);
         visit::visit_item_const(self, i);
@@ -503,7 +515,10 @@ impl Visit<'_> for Checker {
         let entries: Vec<_> = i.items.iter().filter_map(Entry::of_impl_item).collect();
         self.check_entries(&entries);
         let outer = mem::replace(&mut self.in_trait_impl, i.trait_.is_some());
+        let outer_test = self.in_test;
+        self.in_test = outer_test || is_for_tests(&i.attrs);
         visit::visit_item_impl(self, i);
+        self.in_test = outer_test;
         self.in_trait_impl = outer;
     }
 
@@ -540,6 +555,17 @@ impl Visit<'_> for Checker {
             self.report(line(i.ident.span()), ALIAS);
         }
         visit::visit_item_type(self, i);
+    }
+
+    /// Reports the import of a general error: `Result` alone hides that it is the one of `anyhow` (rule
+    /// typed-errors).
+    fn visit_item_use(&mut self, i: &syn::ItemUse) {
+        let at = line(i.tree.span());
+        let in_test = self.in_test || is_for_tests(&i.attrs);
+        if !in_test && imports_general_error(&i.tree) && !self.is_kept(at, at) {
+            self.report(at, GENERAL_ERROR);
+        }
+        visit::visit_item_use(self, i);
     }
 
     /// Reports a `let … else` (rule no-else): a `match` names each case.
@@ -894,6 +920,17 @@ fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
     return order;
 }
 
+/// Whether `tree` imports `Error` or `Result` of `anyhow`.
+fn imports_general_error(tree: &syn::UseTree) -> bool {
+    match tree {
+        syn::UseTree::Glob(_) | syn::UseTree::Name(_) | syn::UseTree::Rename(_) => return false,
+        syn::UseTree::Group(group) => return group.items.iter().any(imports_general_error),
+        syn::UseTree::Path(path) => {
+            return path.ident == "anyhow" && takes_general_error(&path.tree);
+        }
+    }
+}
+
 /// Whether `token` is a block `{ … }`.
 fn is_block(token: &TokenTree) -> bool {
     return matches!(token, TokenTree::Group(group) if group.delimiter() == Delimiter::Brace);
@@ -916,16 +953,16 @@ fn is_exit_name(name: &syn::Ident) -> bool {
 /// Whether `attrs` keep the code for the tests: `#[test]`, `#[tokio::test]` or `#[cfg(test)]`.
 fn is_for_tests(attrs: &[syn::Attribute]) -> bool {
     return attrs.iter().any(|attr| {
-        let text = attr.meta.to_token_stream().to_string();
-        let words: Vec<_> = text
-            .split(|letter: char| return !letter.is_alphanumeric() && letter != '_')
-            .collect();
-        return attr
+        let is_test = attr
             .path()
             .segments
             .last()
-            .is_some_and(|segment| return segment.ident == "test")
-            || attr.path().is_ident("cfg") && words.contains(&"test") && !words.contains(&"not");
+            .is_some_and(|segment| return segment.ident == "test");
+        return is_test
+            || attr.path().is_ident("cfg")
+                && attr
+                    .parse_args::<syn::Meta>()
+                    .is_ok_and(|predicate| return needs_test(&predicate));
     });
 }
 
@@ -1102,6 +1139,20 @@ fn member_name(member: &syn::Member) -> Option<Name> {
     }
 }
 
+/// Whether the `cfg` with `predicate` is true only in the tests: `test`, or an `all(…)` that has it.
+fn needs_test(predicate: &syn::Meta) -> bool {
+    match predicate {
+        syn::Meta::List(list) => {
+            return list.path.is_ident("all")
+                && list
+                    .parse_args_with(Punctuated::<syn::Meta, syn::Token![,]>::parse_terminated)
+                    .is_ok_and(|inner| return inner.iter().any(needs_test));
+        }
+        syn::Meta::NameValue(_) => return false,
+        syn::Meta::Path(path) => return path.is_ident("test"),
+    }
+}
+
 fn path_text(path: &syn::Path) -> String {
     return path.to_token_stream().to_string().replace(' ', "");
 }
@@ -1224,6 +1275,17 @@ fn rust_files(dir: &Path) -> Result<Vec<String>, FolderError> {
     }
     files.sort();
     return Ok(files);
+}
+
+/// Whether `tree`, an import of `anyhow`, takes its `Error` or its `Result`.
+fn takes_general_error(tree: &syn::UseTree) -> bool {
+    match tree {
+        syn::UseTree::Glob(_) => return true,
+        syn::UseTree::Group(group) => return group.items.iter().any(takes_general_error),
+        syn::UseTree::Name(name) => return name.ident == "Error" || name.ident == "Result",
+        syn::UseTree::Path(_) => return false,
+        syn::UseTree::Rename(rename) => return rename.ident == "Error" || rename.ident == "Result",
+    }
 }
 
 /// Whether an attribute with `tokens` lowers a lint of rule no-forced-value. The group `restriction`

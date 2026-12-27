@@ -1358,11 +1358,15 @@ test_shell_options_are_checked() {
     '  | tool --d --c'
     'cd -P a'
     'exec -a a b'
+    'docker run --rm a ls --all'
+    'seq 5 -1 1'
     '"${tool}" -x'
     'f --b -- --a'
   )
   printf '%s\n' "${lines[@]}" >"${project_path}/good.sh"
-  output="$(run_in "${project_path}" shell_option_findings good.sh)"
+  # A script with no command, after another script.
+  echo 'a=1' >"${project_path}/empty.sh"
+  output="$(run_in "${project_path}" shell_option_findings good.sh empty.sh 2>&1)"
   if [[ -n "${output}" ]]; then
     echo "FAIL: shell_option_findings reports a good script" >&2
     echo "${output}" >&2
@@ -1376,13 +1380,15 @@ test_shell_options_are_checked() {
     'xargs --null grep -c a'
     'mise exec -- sort -u'
     'a="$(head -1 b)"'
+    'podman run --rm --env=a b'
   )
   printf '%s\n' "${lines[@]}" >"${project_path}/bad.sh"
   output="$(run_in "${project_path}" shell_option_findings bad.sh)"
   # The backticks are text of the messages, not commands.
   # shellcheck disable=SC2016
   for expected in 'bad.sh:1: `set -e`' 'bad.sh:2: `grep -q`' 'bad.sh:3: `--reverse` comes before `--unique`' \
-    'bad.sh:4: `-d` comes before `-r`' 'bad.sh:5: `grep -c`' 'bad.sh:6: `sort -u`' 'bad.sh:7: `head -1`'; do
+    'bad.sh:4: `-d` comes before `-r`' 'bad.sh:5: `grep -c`' 'bad.sh:6: `sort -u`' 'bad.sh:7: `head -1`' \
+    'bad.sh:8: `--env` comes before `--rm`'; do
     assert_reports "${output}" "${expected}"
   done
 }

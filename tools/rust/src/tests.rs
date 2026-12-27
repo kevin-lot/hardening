@@ -96,8 +96,31 @@ fn a_general_error_is_reported() {
 
 #[test]
 fn a_general_error_outside_the_tests_is_reported() {
-    let source = "#[cfg(not(test))]\nfn f() -> Result<u8, String> {}";
-    assert_eq!(findings(source), [format!("t.rs:2: {GENERAL_ERROR}")]);
+    for predicate in ["not(test)", "any(test, unix)", "all(unix, not(test))"] {
+        let source = format!("#[cfg({predicate})]\nfn f() -> Result<u8, String> {{}}");
+        assert_eq!(
+            findings(&source),
+            [format!("t.rs:2: {GENERAL_ERROR}")],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn a_general_error_that_has_a_name_is_reported() {
+    for source in [
+        "use anyhow::Result;",
+        "use anyhow::{Context as _, Error as AnyError};",
+        "use anyhow::*;",
+        "impl FromStr for S { type Err = String; }",
+        "impl TryFrom<u8> for S { type Error = Box<dyn Error>; }",
+    ] {
+        assert_eq!(
+            findings(source),
+            [format!("t.rs:1: {GENERAL_ERROR}")],
+            "{source}"
+        );
+    }
 }
 
 #[test]
@@ -165,6 +188,12 @@ fn a_typed_error_is_accepted() {
         "#[cfg(test)]\nmod tests {\n    fn f() -> Result<u8, String> {}\n}",
         "#[cfg(test)]\nmod fixtures {\n    fn f() -> Result<u8, String> {}\n}",
         "#[cfg(all(test, feature = \"notify\"))]\nfn f() -> Result<u8, String> {}",
+        "#[cfg(all(test, not(windows)))]\nmod b {\n    fn f() -> Result<u8, String> {}\n}",
+        "#[cfg(test)]\nimpl S {\n    fn f() -> Result<u8, String> {}\n}",
+        "#[cfg(test)]\nuse anyhow::Result;",
+        "use anyhow::Context as _;",
+        "impl FromStr for S {\n    type Err = FeedError;\n}",
+        "impl Iterator for S {\n    type Item = String;\n}",
         "#[tokio::test]\nasync fn f() -> Result<(), Box<dyn Error>> {}",
         "impl S {\n    #[cfg(test)]\n    fn f() -> Result<u8, String> {}\n}",
     ] {
