@@ -7,14 +7,17 @@ BEGIN {
   # The tools without a long form for their options, on Linux or on BSD. set has only -o.
   add(no_long, "actionlint adb awk bash chmod comm convert crontab dash dig emulator ffmpeg")
   add(no_long, "ffprobe find fusermount fusermount3 host ifconfig ip jarsigner java jps")
-  add(no_long, "jstack keytool ksh lsof magick mkdir nc openssl perl pidof ping python")
+  add(no_long, "jstack keytool ksh lsof magick mkdir nc openssl perl pidof ping ps python")
   add(no_long, "python3 rm rpmbuild ruby scp seq sftp sh sqlite3 ssh ssh-add ssh-agent")
   add(no_long, "ssh-copy-id ssh-keygen ssh-keyscan tcpdump tmux tput unzip xprop xset xxd zsh")
   add(no_long, "[ . bind builtin cd command compgen complete declare dirs disown echo enable")
   add(no_long, "eval exec exit export fc getopts hash history jobs kill let local mapfile")
   add(no_long, "popd printf pushd pwd read readarray readonly return shopt source suspend")
   add(no_long, "test trap type typeset ulimit umask unalias unset wait")
-  add(no_long_option, "git:-C git:-b git:-c git:-d git:-e git:-z set:-o")
+  add(no_long_option, "cut:-F git:-C git:-G git:-I git:-L git:-O git:-R git:-S git:-X git:-b")
+  add(no_long_option, "git:-c git:-d git:-e git:-x git:-z grep:-I install:-D ls:-1 ls:-C ls:-S")
+  add(no_long_option, "ls:-c ls:-l ls:-t ls:-u ls:-x mktemp:-t set:-o tee:-p time:-p touch:-a")
+  add(no_long_option, "touch:-m touch:-t")
   # The place of their options has a meaning. A subcommand comes after its command.
   add(positional, "[ convert ffmpeg find git:rev-parse java keytool magick perl python python3 test")
   # They start a program: after a word, the options can be those of the program.
@@ -22,7 +25,10 @@ BEGIN {
   add(runners, "xvfb-run zsh")
   # The options before the subcommand are apart from those after it.
   add(subcommands, "adb apt-get cargo dart dnf docker flutter gh git mise npm podman systemctl")
-  add(takes_value, "adb:-s docker:--context git:-C git:-c mise:--cd mise:--env")
+  add(takes_value, "adb:-s docker:--context env:--chdir env:--unset git:-C git:-c mise:--cd")
+  add(takes_value, "mise:--env nice:--adjustment sudo:--group sudo:--user time:--format")
+  add(takes_value, "time:--output timeout:--kill-after timeout:--signal xargs:--arg-file")
+  add(takes_value, "xargs:--delimiter xargs:--max-args xargs:--max-chars xargs:--max-procs")
   # The command in their arguments has its own options.
   add(wrappers, "command env exec nice nohup sudo time timeout xargs")
 }
@@ -81,7 +87,7 @@ function check(first, command, i, in_command, last, name, word) {
       return
     }
     last = word
-    if (!in_command && (command ":" word) in takes_value) i++
+    if ((!in_command || command in wrappers) && (command ":" word) in takes_value) i++
   }
 }
 
