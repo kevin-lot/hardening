@@ -1356,6 +1356,7 @@ test_shell_options_are_checked() {
     '# options-check: keep'
     'tool --b --a \'
     '  | tool --d --c'
+    'bash -c a'
     'cd -P a'
     'exec -a a b'
     'docker compose --file=a up --build --detach'

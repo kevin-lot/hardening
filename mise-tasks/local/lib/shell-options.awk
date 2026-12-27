@@ -5,14 +5,18 @@
 BEGIN {
   FS = "\t"
   # The tools without a long form for their options, on Linux or on BSD. set has only -o.
-  add(no_long, "actionlint adb awk chmod comm emulator find fusermount fusermount3 jarsigner java keytool lsof mkdir openssl")
-  add(no_long, "python3 rm rpmbuild scp seq sftp ssh unzip")
-  add(no_long, "[ bind builtin cd command compgen complete declare dirs disown echo enable eval exec exit export")
-  add(no_long, "fc getopts hash history jobs kill let local mapfile popd printf pushd pwd read readarray")
-  add(no_long, "readonly return shopt suspend test trap type typeset ulimit umask unalias unset wait")
+  add(no_long, "actionlint adb awk bash chmod comm convert crontab dash dig emulator ffmpeg")
+  add(no_long, "ffprobe find fusermount fusermount3 host ifconfig ip jarsigner java jps")
+  add(no_long, "jstack keytool ksh lsof magick mkdir nc openssl perl pidof ping python")
+  add(no_long, "python3 rm rpmbuild ruby scp seq sftp sh sqlite3 ssh ssh-add ssh-agent")
+  add(no_long, "ssh-copy-id ssh-keygen ssh-keyscan tcpdump tmux tput unzip xprop xset xxd zsh")
+  add(no_long, "[ . bind builtin cd command compgen complete declare dirs disown echo enable")
+  add(no_long, "eval exec exit export fc getopts hash history jobs kill let local mapfile")
+  add(no_long, "popd printf pushd pwd read readarray readonly return shopt source suspend")
+  add(no_long, "test trap type typeset ulimit umask unalias unset wait")
   add(no_long_option, "git:-C git:-b git:-c git:-d git:-e git:-z set:-o")
   # The place of their options has a meaning. A subcommand comes after its command.
-  add(positional, "[ find git:rev-parse java keytool python3 test")
+  add(positional, "[ convert ffmpeg find git:rev-parse java keytool magick perl python python3 test")
   # They start a program: after a word, the options can be those of the program.
   add(runners, "bash dart dbus-run-session docker flock jbang mise npm npx podman setsid sh systemd-run uv")
   add(runners, "xvfb-run zsh")
