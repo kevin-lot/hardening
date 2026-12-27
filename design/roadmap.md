@@ -13,7 +13,9 @@ Only what is not started. Remove an item when its work starts.
 In this order. A rule for all the languages is one general rule, not one rule for each language.
 Each one comes with its check in the tool of each language.
 
-1. When the rich errors of Kotlin (KEEP-0462) are stable: `Feed | NotFound` in place of
+1. Decide what to do with `andThen` in Dart and Kotlin, and with `and_then` in Rust: keep it, limit
+   it or replace it. Today the rule `option-chain` asks for `and_then` in place of `None => None`.
+2. When the rich errors of Kotlin (KEEP-0462) are stable: `Feed | NotFound` in place of
    `Outcome<Feed, FeedFailure>`.
 
 ## Tool rules
