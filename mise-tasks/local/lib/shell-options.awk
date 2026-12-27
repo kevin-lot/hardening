@@ -11,10 +11,11 @@ BEGIN {
   add(no_long, "fc getopts hash history jobs kill let local mapfile popd printf pushd pwd read readarray")
   add(no_long, "readonly return shopt suspend test trap type typeset ulimit umask unalias unset wait")
   add(no_long_option, "git:-C git:-b git:-c git:-d git:-e git:-z set:-o")
-  # After exec or run, a word can be an image or a container: its program has its own options.
-  add(containers, "docker podman")
   # The place of their options has a meaning. A subcommand comes after its command.
   add(positional, "[ find git:rev-parse java keytool python3 test")
+  # They start a program: after a word, the options can be those of the program.
+  add(runners, "bash dart dbus-run-session docker flock jbang mise npm npx podman setsid sh systemd-run uv")
+  add(runners, "xvfb-run zsh")
   # The options before the subcommand are apart from those after it.
   add(subcommands, "adb apt-get cargo dart dnf docker flutter gh git mise npm podman systemctl")
   add(takes_value, "adb:-s docker:--context git:-C git:-c mise:--cd mise:--env")
@@ -43,13 +44,12 @@ function add(set, names, list, count, i) {
 }
 
 # Checks the command whose name is the word at first.
-function check(first, command, i, in_command, in_container, last, name, word) {
+function check(first, command, i, in_command, last, name, word) {
   command = $first
   sub(/^.*\//, "", command)
   # The name comes from a variable: its options are not known.
   if (command == "") return
   in_command = !(command in subcommands)
-  in_container = 0
   last = ""
   for (i = first + 1; i <= NF; i++) {
     word = $i
@@ -67,8 +67,7 @@ function check(first, command, i, in_command, in_container, last, name, word) {
         last = ""
         if ((command ":" word) in positional) command = command ":" word
       }
-      if (command in containers && word ~ /^(exec|run)$/) in_container = 1
-      if (in_container) last = ""
+      if (command in runners) last = ""
       continue
     }
     check_length(command, word)

@@ -1358,8 +1358,10 @@ test_shell_options_are_checked() {
     '  | tool --d --c'
     'cd -P a'
     'exec -a a b'
-    'docker compose run --rm a ls --all'
+    'docker compose --file=a up --build --detach'
     'docker run --rm a ls --all'
+    'jbang --quiet a.kt --all'
+    'mise run --quiet a --all'
     'seq 5 -1 1'
     '"${tool}" -x'
     'f --b -- --a'
@@ -1382,6 +1384,7 @@ test_shell_options_are_checked() {
     'mise exec -- sort -u'
     'a="$(head -1 b)"'
     'podman run --rm --env=a b'
+    'mise run --quiet a --d --c'
   )
   printf '%s\n' "${lines[@]}" >"${project_path}/bad.sh"
   output="$(run_in "${project_path}" shell_option_findings bad.sh)"
@@ -1389,7 +1392,7 @@ test_shell_options_are_checked() {
   # shellcheck disable=SC2016
   for expected in 'bad.sh:1: `set -e`' 'bad.sh:2: `grep -q`' 'bad.sh:3: `--reverse` comes before `--unique`' \
     'bad.sh:4: `-d` comes before `-r`' 'bad.sh:5: `grep -c`' 'bad.sh:6: `sort -u`' 'bad.sh:7: `head -1`' \
-    'bad.sh:8: `--env` comes before `--rm`'; do
+    'bad.sh:8: `--env` comes before `--rm`' 'bad.sh:9: `--c` comes before `--d`'; do
     assert_reports "${output}" "${expected}"
   done
 }
