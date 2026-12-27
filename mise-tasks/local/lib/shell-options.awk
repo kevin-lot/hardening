@@ -11,8 +11,8 @@ BEGIN {
   add(no_long, "fc getopts hash history jobs kill let local mapfile popd printf pushd pwd read readarray")
   add(no_long, "readonly return shopt suspend test trap type typeset ulimit umask unalias unset wait")
   add(no_long_option, "git:-C git:-b git:-c git:-d git:-e git:-z set:-o")
-  # The word after their options can be an image or a container: its program has its own options.
-  add(containers, "docker:exec docker:run podman:exec podman:run")
+  # After exec or run, a word can be an image or a container: its program has its own options.
+  add(containers, "docker podman")
   # The place of their options has a meaning. A subcommand comes after its command.
   add(positional, "[ find git:rev-parse java keytool python3 test")
   # The options before the subcommand are apart from those after it.
@@ -66,8 +66,8 @@ function check(first, command, i, in_command, in_container, last, name, word) {
         in_command = 1
         last = ""
         if ((command ":" word) in positional) command = command ":" word
-        in_container = (command ":" word) in containers
       }
+      if (command in containers && word ~ /^(exec|run)$/) in_container = 1
       if (in_container) last = ""
       continue
     }

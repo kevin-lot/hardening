@@ -1358,6 +1358,7 @@ test_shell_options_are_checked() {
     '  | tool --d --c'
     'cd -P a'
     'exec -a a b'
+    'docker compose run --rm a ls --all'
     'docker run --rm a ls --all'
     'seq 5 -1 1'
     '"${tool}" -x'

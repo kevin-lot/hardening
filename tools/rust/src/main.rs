@@ -256,15 +256,6 @@ impl Checker {
         }
     }
 
-    /// Visits a function of an `impl`, without the signature that a trait asks for (rule no-tuple).
-    fn check_method(&mut self, method: &syn::ImplItemFn) {
-        if self.in_trait_impl {
-            self.visit_block(&method.block);
-            return;
-        }
-        visit::visit_impl_item_fn(self, method);
-    }
-
     /// Reports names that are not in alphabetical order.
     fn check_names(&mut self, names: &[Name], what: &str) {
         let [first, second] = match names
@@ -325,6 +316,12 @@ impl Checker {
                 TokenTree::Ident(_) | TokenTree::Literal(_) | TokenTree::Punct(_) => {}
             }
         }
+    }
+
+    /// Notes whether `attrs` keep an item for the tests, and gives the value to put back after it.
+    fn enter(&mut self, attrs: &[syn::Attribute]) -> bool {
+        let in_test = self.in_test || is_for_tests(attrs);
+        return mem::replace(&mut self.in_test, in_test);
     }
 
     /// Whether a comment `// order-check: keep` is just above one of the lines from `first` to
@@ -448,6 +445,12 @@ impl Visit<'_> for Checker {
     /// Skips a function of a C library: the library chooses the types.
     fn visit_foreign_item_fn(&mut self, _: &syn::ForeignItemFn) {}
 
+    fn visit_impl_item(&mut self, i: &syn::ImplItem) {
+        let outer = self.enter(impl_item_attributes(i));
+        visit::visit_impl_item(self, i);
+        self.in_test = outer;
+    }
+
     /// Skips the type of a constant that a trait asks for (rule no-tuple).
     fn visit_impl_item_const(&mut self, i: &syn::ImplItemConst) {
         if self.in_trait_impl {
@@ -458,12 +461,13 @@ impl Visit<'_> for Checker {
         visit::visit_impl_item_const(self, i);
     }
 
-    /// Notes that a function is a test.
+    /// Skips the signature of a function that a trait asks for (rule no-tuple).
     fn visit_impl_item_fn(&mut self, i: &syn::ImplItemFn) {
-        let outer = self.in_test;
-        self.in_test = outer || is_for_tests(&i.attrs);
-        self.check_method(i);
-        self.in_test = outer;
+        if self.in_trait_impl {
+            self.visit_block(&i.block);
+            return;
+        }
+        visit::visit_impl_item_fn(self, i);
     }
 
     /// Reports a general error that the `impl` of a trait chooses, such as `Err` of `FromStr` (rule
@@ -475,6 +479,12 @@ impl Visit<'_> for Checker {
             self.report(at, GENERAL_ERROR);
         }
         visit::visit_impl_item_type(self, i);
+    }
+
+    fn visit_item(&mut self, i: &syn::Item) {
+        let outer = self.enter(item_attributes(i));
+        visit::visit_item(self, i);
+        self.in_test = outer;
     }
 
     fn visit_item_const(&mut self, i: &syn::ItemConst) {
@@ -503,22 +513,11 @@ impl Visit<'_> for Checker {
         visit::visit_item_enum(self, i);
     }
 
-    /// Notes that a function is a test.
-    fn visit_item_fn(&mut self, i: &syn::ItemFn) {
-        let outer = self.in_test;
-        self.in_test = outer || is_for_tests(&i.attrs);
-        visit::visit_item_fn(self, i);
-        self.in_test = outer;
-    }
-
     fn visit_item_impl(&mut self, i: &syn::ItemImpl) {
         let entries: Vec<_> = i.items.iter().filter_map(Entry::of_impl_item).collect();
         self.check_entries(&entries);
         let outer = mem::replace(&mut self.in_trait_impl, i.trait_.is_some());
-        let outer_test = self.in_test;
-        self.in_test = outer_test || is_for_tests(&i.attrs);
         visit::visit_item_impl(self, i);
-        self.in_test = outer_test;
         self.in_trait_impl = outer;
     }
 
@@ -530,10 +529,7 @@ impl Visit<'_> for Checker {
                 self.check_entries(&entries);
             }
         }
-        let outer = self.in_test;
-        self.in_test = outer || is_for_tests(&i.attrs);
         visit::visit_item_mod(self, i);
-        self.in_test = outer;
     }
 
     fn visit_item_static(&mut self, i: &syn::ItemStatic) {
@@ -561,8 +557,7 @@ impl Visit<'_> for Checker {
     /// typed-errors).
     fn visit_item_use(&mut self, i: &syn::ItemUse) {
         let at = line(i.tree.span());
-        let in_test = self.in_test || is_for_tests(&i.attrs);
-        if !in_test && imports_general_error(&i.tree) && !self.is_kept(at, at) {
+        if !self.in_test && imports_general_error(&i.tree) && !self.is_kept(at, at) {
             self.report(at, GENERAL_ERROR);
         }
         visit::visit_item_use(self, i);
@@ -608,6 +603,12 @@ impl Visit<'_> for Checker {
             syn::ReturnType::Type(_, ty) => self.check_identifier(&i.ident, ty),
         }
         visit::visit_signature(self, i);
+    }
+
+    fn visit_trait_item(&mut self, i: &syn::TraitItem) {
+        let outer = self.enter(trait_item_attributes(i));
+        visit::visit_trait_item(self, i);
+        self.in_test = outer;
     }
 
     fn visit_trait_item_const(&mut self, i: &syn::TraitItemConst) {
@@ -920,6 +921,16 @@ fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
     return order;
 }
 
+fn impl_item_attributes(item: &syn::ImplItem) -> &[syn::Attribute] {
+    match item {
+        syn::ImplItem::Const(item) => return &item.attrs,
+        syn::ImplItem::Fn(item) => return &item.attrs,
+        syn::ImplItem::Macro(item) => return &item.attrs,
+        syn::ImplItem::Type(item) => return &item.attrs,
+        syn::ImplItem::Verbatim(_) | _ => return &[],
+    }
+}
+
 /// Whether `tree` imports `Error` or `Result` of `anyhow`.
 fn imports_general_error(tree: &syn::UseTree) -> bool {
     match tree {
@@ -1067,6 +1078,27 @@ fn is_test_module(module: &syn::ItemMod) -> bool {
 /// Whether `token` is the word `word`.
 fn is_word(token: &TokenTree, word: &str) -> bool {
     return matches!(token, TokenTree::Ident(ident) if ident == word);
+}
+
+fn item_attributes(item: &syn::Item) -> &[syn::Attribute] {
+    match item {
+        syn::Item::Const(item) => return &item.attrs,
+        syn::Item::Enum(item) => return &item.attrs,
+        syn::Item::ExternCrate(item) => return &item.attrs,
+        syn::Item::Fn(item) => return &item.attrs,
+        syn::Item::ForeignMod(item) => return &item.attrs,
+        syn::Item::Impl(item) => return &item.attrs,
+        syn::Item::Macro(item) => return &item.attrs,
+        syn::Item::Mod(item) => return &item.attrs,
+        syn::Item::Static(item) => return &item.attrs,
+        syn::Item::Struct(item) => return &item.attrs,
+        syn::Item::Trait(item) => return &item.attrs,
+        syn::Item::TraitAlias(item) => return &item.attrs,
+        syn::Item::Type(item) => return &item.attrs,
+        syn::Item::Union(item) => return &item.attrs,
+        syn::Item::Use(item) => return &item.attrs,
+        syn::Item::Verbatim(_) | _ => return &[],
+    }
 }
 
 /// Whether the order of the fields or of the variants of a type with `attrs` has a meaning: for the
@@ -1285,6 +1317,16 @@ fn takes_general_error(tree: &syn::UseTree) -> bool {
         syn::UseTree::Name(name) => return name.ident == "Error" || name.ident == "Result",
         syn::UseTree::Path(_) => return false,
         syn::UseTree::Rename(rename) => return rename.ident == "Error" || rename.ident == "Result",
+    }
+}
+
+fn trait_item_attributes(item: &syn::TraitItem) -> &[syn::Attribute] {
+    match item {
+        syn::TraitItem::Const(item) => return &item.attrs,
+        syn::TraitItem::Fn(item) => return &item.attrs,
+        syn::TraitItem::Macro(item) => return &item.attrs,
+        syn::TraitItem::Type(item) => return &item.attrs,
+        syn::TraitItem::Verbatim(_) | _ => return &[],
     }
 }
 
