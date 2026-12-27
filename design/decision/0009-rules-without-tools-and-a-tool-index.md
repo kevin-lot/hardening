@@ -37,7 +37,7 @@ The code that checks a rule has one line for each rule, below its doc comment:
 ```kotlin
 /** Sorts the functions of a file and of a class. */
 // hardening-rule: order-kotlin
-class SortedFunctionsRule : HardeningRule(id = "hardening:sorted-functions") {
+class SortedFunctionsRule : HardeningRule(ruleName = RuleName("sorted_functions")) {
 ```
 
 In shell, the line starts with `#`. The line has one strict form, so a `git grep` finds it:

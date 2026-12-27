@@ -131,7 +131,7 @@ uses_flutter() {
 # the disk does not. The names end with a NUL.
 written_dart_files() {
   local file
-  while IFS= read -r -d '' file; do
+  while IFS= read -d '' -r file; do
     if [[ -f "${file}" ]] && ! is_generated "${file}"; then
       printf '%s\0' "${file}"
     fi

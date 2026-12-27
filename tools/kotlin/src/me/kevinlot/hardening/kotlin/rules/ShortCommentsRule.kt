@@ -4,6 +4,7 @@ import me.kevinlot.hardening.kotlin.DIRECTIVE
 import me.kevinlot.hardening.kotlin.ElementType
 import me.kevinlot.hardening.kotlin.Emit
 import me.kevinlot.hardening.kotlin.HardeningRule
+import me.kevinlot.hardening.kotlin.RuleName
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
@@ -17,7 +18,7 @@ private val PREFIX = Regex("^(/\\*+|\\*/|\\*|//)\\s?")
 /** Checks the rule prompts-export/apply-guidelines-generated/rules/short-comments.md of Hardening. Code blocks do not count. */
 // hardening-rule: short-comments
 class ShortCommentsRule : HardeningRule(
-    id = "hardening:short-comments",
+    ruleName = RuleName("short_comments"),
 ) {
     override fun before(
         node: ASTNode,

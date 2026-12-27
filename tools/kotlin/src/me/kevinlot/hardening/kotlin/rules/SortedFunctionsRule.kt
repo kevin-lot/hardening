@@ -3,6 +3,7 @@ package me.kevinlot.hardening.kotlin.rules
 import me.kevinlot.hardening.kotlin.ElementType
 import me.kevinlot.hardening.kotlin.Emit
 import me.kevinlot.hardening.kotlin.HardeningRule
+import me.kevinlot.hardening.kotlin.RuleName
 import me.kevinlot.hardening.kotlin.canReorder
 import me.kevinlot.hardening.kotlin.compareKeys
 import me.kevinlot.hardening.kotlin.ifAutocorrectAllowed
@@ -28,7 +29,7 @@ private val ORDER = GROUPS.joinToString(", ")
  */
 // hardening-rule: order-kotlin
 class SortedFunctionsRule : HardeningRule(
-    id = "hardening:sorted-functions",
+    ruleName = RuleName("sorted_functions"),
 ) {
     override fun before(
         node: ASTNode,

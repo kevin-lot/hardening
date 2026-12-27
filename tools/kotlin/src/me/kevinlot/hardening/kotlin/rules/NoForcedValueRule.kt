@@ -2,6 +2,7 @@ package me.kevinlot.hardening.kotlin.rules
 
 import me.kevinlot.hardening.kotlin.Emit
 import me.kevinlot.hardening.kotlin.HardeningRule
+import me.kevinlot.hardening.kotlin.RuleName
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtCallExpression
@@ -18,7 +19,7 @@ private val FUNCTIONS = setOf("checkNotNull", "requireNotNull")
  */
 // hardening-rule: no-forced-value
 class NoForcedValueRule : HardeningRule(
-    id = "hardening:no-forced-value",
+    ruleName = RuleName("no_forced_value"),
 ) {
     override fun before(
         node: ASTNode,

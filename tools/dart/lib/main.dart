@@ -18,9 +18,11 @@ import 'src/rules/no_positional_record_getter.dart';
 import 'src/rules/record_only_in_extension_type.dart';
 import 'src/rules/short_comments.dart';
 import 'src/rules/sorted_arguments.dart';
+import 'src/rules/sorted_cases.dart';
 import 'src/rules/sorted_functions.dart';
 import 'src/rules/sorted_parameters.dart';
 import 'src/rules/throw_only_error.dart';
+import 'src/rules/typed_identifier.dart';
 import 'src/rules/typedef_only_for_function.dart';
 
 final plugin = HardeningPlugin();
@@ -46,9 +48,11 @@ class HardeningPlugin extends Plugin {
       ..registerLintRule(RecordOnlyInExtensionType())
       ..registerLintRule(ShortComments())
       ..registerLintRule(SortedArguments())
+      ..registerLintRule(SortedCases())
       ..registerLintRule(SortedFunctions())
       ..registerLintRule(SortedParameters())
       ..registerLintRule(ThrowOnlyError())
+      ..registerLintRule(TypedIdentifier())
       ..registerLintRule(TypedefOnlyForFunction());
   }
 }

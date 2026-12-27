@@ -16,21 +16,6 @@ Each one comes with its check in the tool of each language.
 1. When the rich errors of Kotlin (KEEP-0462) are stable: `Feed | NotFound` in place of
    `Outcome<Feed, FeedFailure>`.
 
-## Written rules without a tool
-
-The rule exists, but only the review checks it. Write its check in the tool of the language.
-
-| Rule | What a tool can check | Dart | Kotlin | Rust |
-|---|---|---|---|---|
-| `value-objects` | A name that ends with `Id` or `_id` has a general type. | to do | to do | to do |
-| `typed-errors` | The error of a `Result` is a `String`, a `&str`, a `Box<dyn Error>` or an `anyhow::Error`. | | | to do |
-| `short-comments` | A comment has more than 2 lines. | done | done | to do |
-| `order` | The cases of a `switch` or a `when` that cannot overlap are not sorted. | to do | to do | done |
-| `shell` | An option is short, or the options are not in alphabetical order. An ast-grep rule, with the BSD exceptions. | | | |
-
-A tool cannot decide the rest: if a comment tells why, if a value has a constraint, if a name is
-clear.
-
 ## Tool rules
 
 Hardening takes the strictest form of a rule. Write a tool rule when a tool can decide it. Leave the
@@ -47,3 +32,5 @@ reads all the languages costs too much.
   `when` without `else` on an enum or a sealed class.
 - Kotlin: `expression_body` in `tools/kotlin` again: a block with one `return` becomes `= x`,
   when it fits on one line. The layout already does the opposite for a line that is too long.
+- Shell: check the options in the `run` steps of the workflows too. Today the check reads only the
+  scripts.

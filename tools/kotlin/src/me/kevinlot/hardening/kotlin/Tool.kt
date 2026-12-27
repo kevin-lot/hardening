@@ -12,7 +12,9 @@ import me.kevinlot.hardening.kotlin.rules.NoThrowRule
 import me.kevinlot.hardening.kotlin.rules.NoTupleRule
 import me.kevinlot.hardening.kotlin.rules.ShortCommentsRule
 import me.kevinlot.hardening.kotlin.rules.SortedArgumentsRule
+import me.kevinlot.hardening.kotlin.rules.SortedCasesRule
 import me.kevinlot.hardening.kotlin.rules.SortedFunctionsRule
+import me.kevinlot.hardening.kotlin.rules.TypedIdentifierRule
 import org.jetbrains.kotlin.com.intellij.psi.PsiErrorElement
 import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 
@@ -43,6 +45,8 @@ private val CHECK_RULES: List<() -> HardeningRule> = (
         ::NoThrowRule,
         ::NoTupleRule,
         ::ShortCommentsRule,
+        ::SortedCasesRule,
+        ::TypedIdentifierRule,
     )
 )
 

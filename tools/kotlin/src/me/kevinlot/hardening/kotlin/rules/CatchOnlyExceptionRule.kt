@@ -2,6 +2,7 @@ package me.kevinlot.hardening.kotlin.rules
 
 import me.kevinlot.hardening.kotlin.Emit
 import me.kevinlot.hardening.kotlin.HardeningRule
+import me.kevinlot.hardening.kotlin.RuleName
 import org.jetbrains.kotlin.com.intellij.lang.ASTNode
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCatchClause
@@ -37,7 +38,7 @@ private val EXCEPTIONS = setOf(
  */
 // hardening-rule: typed-errors
 class CatchOnlyExceptionRule : HardeningRule(
-    id = "hardening:catch-only-exception",
+    ruleName = RuleName("catch_only_exception"),
 ) {
     override fun before(
         node: ASTNode,

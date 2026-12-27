@@ -7,12 +7,14 @@ use std::{
 
 use super::{
     ELSE,
+    GENERAL_ERROR,
     LET_ELSE,
     LINT_OFF,
     LONG_CLOSURE,
     NESTED_MATCH,
     NONE_STAYS_NONE,
     TUPLE,
+    UNTYPED_IDENTIFIER,
     check_file,
     check_source,
     rust_files,
@@ -28,6 +30,23 @@ struct Place {
 fn a_catch_all_arm_stays_last() {
     let source = "fn f(x: u8) { match x { 2 => (), 10 => (), _ => () } }";
     assert_eq!(findings(source), Vec::<String>::new());
+}
+
+#[test]
+fn a_comment_of_two_lines_is_accepted() {
+    for source in [
+        "// One.\n// Two.\nfn f() {}",
+        "/// One.\n/// Two.\n// Why.\nfn f() {}",
+        "/// One.\n/// ```\n/// a();\n/// b();\n/// ```\nfn f() {}",
+        "/// One.\n/// Two.\n///\n/// # Errors\n///\n/// Three.\n/// Four.\nfn f() {}",
+        "// Why.\n// order-check: keep\n// hardening-rule: order\nfn f() {}",
+        "// One.\n// Two.\n\n// Three.\nfn f() {}",
+        "/*\n One.\n Two.\n*/\nfn f() {}",
+        "const A: &str = \"\n// 1\n// 2\n// 3\n\";",
+        "fn f() {\n    a(); // One.\n    b(); // Two.\n    c(); // Three.\n}",
+    ] {
+        assert_eq!(findings(source), Vec::<String>::new(), "{source}");
+    }
 }
 
 #[test]
@@ -57,6 +76,93 @@ fn a_folder_that_cannot_be_read_is_an_error() {
 }
 
 #[test]
+fn a_general_error_is_reported() {
+    for ty in [
+        "Result<u8, String>",
+        "Result<u8, &'static str>",
+        "Result<(), Box<dyn std::error::Error + Send>>",
+        "Result<u8, Cow<'static, str>>",
+        "io::Result<Result<u8, anyhow::Error>>",
+        "anyhow::Result<u8>",
+    ] {
+        let source = format!("fn f() -> {ty} {{}}");
+        assert_eq!(
+            findings(&source),
+            [format!("t.rs:1: {GENERAL_ERROR}")],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn a_general_error_outside_the_tests_is_reported() {
+    for predicate in ["not(test)", "any(test, unix)", "all(unix, not(test))"] {
+        let source = format!("#[cfg({predicate})]\nfn f() -> Result<u8, String> {{}}");
+        assert_eq!(
+            findings(&source),
+            [format!("t.rs:2: {GENERAL_ERROR}")],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn a_general_error_that_has_a_name_is_reported() {
+    for source in [
+        "use anyhow::Result;",
+        "use anyhow::{Context as _, Error as AnyError};",
+        "use anyhow::*;",
+        "impl FromStr for S { type Err = String; }",
+        "impl TryFrom<u8> for S { type Error = Box<dyn Error>; }",
+    ] {
+        assert_eq!(
+            findings(source),
+            [format!("t.rs:1: {GENERAL_ERROR}")],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn a_general_identifier_is_reported() {
+    for source in [
+        "fn f(feed_id: u64) {}",
+        "fn f(id: Option<&str>) {}",
+        "fn feed_id() -> Box<str> {}",
+        "struct S {\n    id: String,\n}",
+        "const FEED_ID: &str = \"\";",
+        "static FEED_ID: u8 = 1;",
+        "trait T {\n    fn f(id: PathBuf);\n}",
+        "trait T {\n    const FEED_ID: u8;\n}",
+        "impl S {\n    const ID: u8 = 1;\n}",
+    ] {
+        let line = source.lines().count().div_ceil(2);
+        assert_eq!(
+            findings(source),
+            [format!("t.rs:{line}: {UNTYPED_IDENTIFIER}")],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn a_long_comment_is_reported() {
+    for source in [
+        "fn a() {}\n// One.\n// Two.\n// Three.\nfn f() {}",
+        "fn a() {}\n/// One.\n///\n/// Three.\nfn f() {}",
+        "fn a() {}\n/// One.\n///\n/// # Errors\n///\n/// 1\n/// 2\n/// 3\nfn f() {}",
+        "fn a() {}\n/* One.\n Two.\n Three. */\nfn f() {}",
+        "fn a() {}\n/** One.\n Two.\n Three. */\nfn f() {}",
+    ] {
+        assert_eq!(
+            findings(source),
+            ["t.rs:2: comment of 3 lines: write 2 at most, that tell why"],
+            "{source}"
+        );
+    }
+}
+
+#[test]
 fn a_match_before_the_end_of_an_arm_is_accepted() {
     let source = "fn f(x: A) {\n    match x {\n        A(n) => {\n            let m = match n {\n                None => return,\n                Some(m) => m,\n            };\n            g(m);\n        }\n        _ => {}\n    }\n}";
     assert_eq!(findings(source), Vec::<String>::new());
@@ -70,6 +176,49 @@ fn a_match_in_an_arm_is_reported() {
     assert_eq!(findings(returned), [format!("t.rs:3: {NESTED_MATCH}")]);
     let after_a_let = "fn f(x: A) {\n    match x {\n        A(n) => {\n            let m = g(n);\n            match m {\n                0 => h(),\n                _ => {}\n            }\n        }\n        _ => {}\n    }\n}";
     assert_eq!(findings(after_a_let), [format!("t.rs:3: {NESTED_MATCH}")]);
+}
+
+#[test]
+fn a_typed_error_is_accepted() {
+    for source in [
+        "fn f() -> Result<String, FeedError> {}",
+        "fn f() -> io::Result<String> {}",
+        "// The plugin API.\n// order-check: keep\nfn f() -> Result<u8, String> {}",
+        "impl T for S {\n    fn f() -> Result<u8, String> {}\n}",
+        "#[cfg(test)]\nmod tests {\n    fn f() -> Result<u8, String> {}\n}",
+        "#[cfg(test)]\nmod fixtures {\n    fn f() -> Result<u8, String> {}\n}",
+        "#[cfg(all(test, feature = \"notify\"))]\nfn f() -> Result<u8, String> {}",
+        "#[cfg(all(test, not(windows)))]\nmod b {\n    fn f() -> Result<u8, String> {}\n}",
+        "#[cfg(test)]\nimpl S {\n    fn f() -> Result<u8, String> {}\n}",
+        "#[cfg(test)]\nstruct S {\n    result: Result<u8, String>,\n}",
+        "#[cfg(test)]\nuse anyhow::Result;",
+        "trait T {\n    #[cfg(test)]\n    fn f() -> Result<u8, String>;\n}",
+        "use anyhow::Context as _;",
+        "impl FromStr for S {\n    type Err = FeedError;\n}",
+        "impl Iterator for S {\n    type Item = String;\n}",
+        "#[tokio::test]\nasync fn f() -> Result<(), Box<dyn Error>> {}",
+        "impl S {\n    #[cfg(test)]\n    fn f() -> Result<u8, String> {}\n}",
+    ] {
+        assert_eq!(findings(source), Vec::<String>::new(), "{source}");
+    }
+    let in_a_test = "fn f() -> Result<u8, String> {}";
+    for file in ["crates/a/tests/b.rs", "src/tests.rs"] {
+        assert_eq!(check_source(file, in_a_test), Vec::<String>::new());
+    }
+}
+
+#[test]
+fn a_typed_identifier_is_accepted() {
+    for source in [
+        "fn f(feed_id: FeedId, grid: u8, valid: bool) {}",
+        "struct FeedId(u64);",
+        "// The format of the server.\n// order-check: keep\nfn f(feed_id: u64) {}",
+        "impl T for S {\n    const ID: u8 = 1;\n    fn f(id: u8) {}\n}",
+        "extern \"C\" {\n    fn f(id: u8);\n}",
+        "fn f() {\n    let id: u8 = 1;\n    g(id);\n}",
+    ] {
+        assert_eq!(findings(source), Vec::<String>::new(), "{source}");
+    }
 }
 
 #[test]
@@ -351,10 +500,10 @@ fn layout_and_serde_keep_the_order_of_fields() {
     let layout = "#[repr(C)]\nstruct Header { size: u32, kind: u8 }";
     assert_eq!(findings(layout), Vec::<String>::new());
     let serde =
-        "#[derive(serde::Deserialize, serde::Serialize)]\nstruct Row { name: String, id: u8 }";
+        "#[derive(serde::Deserialize, serde::Serialize)]\nstruct Row { name: String, age: u8 }";
     assert_eq!(findings(serde), Vec::<String>::new());
     let conditional =
-        "#[cfg_attr(feature = \"serde\", derive(Serialize))]\nstruct Row { name: String, id: u8 }";
+        "#[cfg_attr(feature = \"serde\", derive(Serialize))]\nstruct Row { name: String, age: u8 }";
     assert_eq!(findings(conditional), Vec::<String>::new());
     let other_condition = "#[cfg_attr(test, derive(Debug))]\nstruct S { b: u8, a: u8 }";
     assert_eq!(

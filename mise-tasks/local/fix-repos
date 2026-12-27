@@ -38,7 +38,7 @@ commit_fixes() {
   # build. The list comes from ls-files --exclude-standard: it has no untracked ignored file.
   git -C "${folder_path}" add --force -- "${fixed[@]}"
   git -C "${folder_path}" commit --message="${COMMIT_MESSAGE}" --quiet -- "${fixed[@]}"
-  echo "hardening: ${folder_path}: $(git -C "${folder_path}" log -1 --format='%h %s')"
+  echo "hardening: ${folder_path}: $(git -C "${folder_path}" log --format='%h %s' --max-count=1)"
 }
 
 # Each file with the hash of its content, or "-" when it is not on the disk.

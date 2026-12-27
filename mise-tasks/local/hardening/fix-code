@@ -43,7 +43,7 @@ fix_files() {
 fix_shell() {
   local file
   local -a files=()
-  while IFS= read -r -d '' file; do
+  while IFS= read -d '' -r file; do
     files+=("${file}")
   done < <(shell_scripts)
   if ((${#files[@]} > 0)); then

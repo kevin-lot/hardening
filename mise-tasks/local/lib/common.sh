@@ -68,7 +68,7 @@ package_folders() {
       last="${folder}"
     fi
   done < <(
-    while IFS= read -r -d '' file; do
+    while IFS= read -d '' -r file; do
       if [[ -f "${PROJECT_PATH}/${file}" ]]; then
         echo "${PROJECT_PATH}/${file%"$1"}"
       fi
@@ -115,7 +115,7 @@ run_task() {
   local project_path="$1" task_path="$2"
   local -a tools=()
   shift 2
-  read -r -a tools <<<"$(task_tools "${task_path}")"
+  read -a tools -r <<<"$(task_tools "${task_path}")"
   # The lock file of the project does not have the tools of Hardening: with MISE_LOCKED, mise does not
   # find them. The header gives their exact versions.
   MISE_LOCKED=0 MISE_PROJECT_ROOT="${project_path}" mise --cd "${project_path}" exec "${tools[@]}" -- "${task_path}" "$@"

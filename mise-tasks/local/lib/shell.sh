@@ -2,12 +2,13 @@
 # A task sources it after common.sh.
 # shellcheck shell=bash
 
-# Runs shellcheck and shfmt, and checks the place of main in the shell scripts (rule shell).
+# Runs shellcheck and shfmt, and checks the place of main and the options in the shell scripts (rule
+# shell).
 # hardening-rule: shell
 check_shell() {
   local file found
   local -a files=()
-  while IFS= read -r -d '' file; do
+  while IFS= read -d '' -r file; do
     files+=("${file}")
   done < <(shell_scripts)
   if ((${#files[@]} == 0)); then
@@ -20,10 +21,14 @@ check_shell() {
     fail "A shell script is not in the format of shfmt. Run mise run local:fix-repos in Hardening (rule shell)."
   fi
   found="$(cd "${PROJECT_PATH}" && shell_layout_findings "${files[@]}")"
+  if [[ -n "${found}" ]]; then
+    fail "main is not at the end of a shell script (rule shell):"$'\n'"${found}"
+  fi
+  found="$(cd "${PROJECT_PATH}" && shell_option_findings "${files[@]}")"
   if [[ -z "${found}" ]]; then
     return
   fi
-  fail "main is not at the end of a shell script (rule shell):"$'\n'"${found}"
+  fail "An option is short, or the options are not in alphabetical order (rule shell):"$'\n'"${found}"
 }
 
 # A shell script: the extension .sh or .bash, or a shebang of bash or sh.
@@ -64,6 +69,25 @@ shell_layout_findings() {
   ' "$@"
 }
 
+# The short options that have a long form, and the options that are not in alphabetical order. A
+# comment options-check: keep above a command keeps its options.
+shell_option_findings() {
+  local file
+  for file in "$@"; do
+    shell_words "${file}"
+  done | awk -f "${HARDENING_PATH}/mise-tasks/local/lib/shell-options.awk"
+}
+
+# The commands of a script, one on each line: the file, the line, then the words. A word that does not
+# start with a literal text is empty.
+shell_words() {
+  local tree
+  tree="$(shfmt --to-json <"$1")"
+  FILE="$1" yq --input-format=json --output-format=tsv '
+    [.. | select(tag == "!!map" and .Type == "CallExpr" and .Args)
+      | [strenv(FILE), .Pos.Line, (.Args[].Parts[0] | (select(.Type == "Lit") | .Value) // "")]]' <<<"${tree}"
+}
+
 # The shell scripts in git, without the generated files, the Gradle wrapper,
 # which Gradle writes, and the folders of HARDENING_SHELL_EXCLUDE. The names
 # end with a NUL.
@@ -74,7 +98,7 @@ shell_scripts() {
   for folder in ${excluded}; do
     pathspecs+=(":(exclude)${folder}")
   done
-  while IFS= read -r -d '' file; do
+  while IFS= read -d '' -r file; do
     if [[ "${file##*/}" == gradlew ]]; then
       continue
     fi

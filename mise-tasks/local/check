@@ -49,7 +49,7 @@ check_kotlin() {
   cd "${KOTLIN_PATH}"
   jbang --quiet test.kt
   # The tool checks its own code, as check-code checks a project.
-  git ls-files -z -- '*.kt' | xargs -0 jbang --quiet hardening-kotlin.kt check
+  git ls-files -z -- '*.kt' | xargs --null jbang --quiet hardening-kotlin.kt check
 }
 
 check_rust() {

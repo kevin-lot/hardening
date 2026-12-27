@@ -25,7 +25,7 @@ main() {
   # The GITHUB_TOKEN of the CI cannot read the settings of the administration.
   require_local
   cd "${PROJECT_PATH}"
-  repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
+  repo="$(gh repo view --jq .nameWithOwner --json nameWithOwner)"
   expect sha_pinning_required "$(gh api "repos/${repo}/actions/permissions" --jq .sha_pinning_required)" true
   expect default_workflow_permissions "$(gh api "repos/${repo}/actions/permissions/workflow" --jq .default_workflow_permissions)" read
   expect can_approve_pull_request_reviews "$(gh api "repos/${repo}/actions/permissions/workflow" --jq .can_approve_pull_request_reviews)" false

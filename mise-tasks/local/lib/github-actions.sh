@@ -7,7 +7,7 @@
 check_actionlint() {
   local file
   local -a files=()
-  while IFS= read -r -d '' file; do
+  while IFS= read -d '' -r file; do
     if ! is_generated "${PROJECT_PATH}/${file}"; then
       files+=("${file}")
     fi
@@ -38,7 +38,7 @@ check_ci() {
 check_workflow_order() {
   local file found
   found="$(
-    while IFS= read -r -d '' file; do
+    while IFS= read -d '' -r file; do
       if is_generated "${PROJECT_PATH}/${file}"; then
         continue
       fi
@@ -70,7 +70,7 @@ check_workflows() {
 # the concurrency, in ci.yml (rule github-actions-ci).
 ci_findings() {
   local file
-  while IFS= read -r -d '' file; do
+  while IFS= read -d '' -r file; do
     if is_generated "${PROJECT_PATH}/${file}"; then
       continue
     fi
