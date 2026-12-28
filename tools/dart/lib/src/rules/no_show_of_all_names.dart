@@ -13,19 +13,19 @@ import 'package:analyzer/error/error.dart';
 import '../generated.dart';
 import '../shows.dart';
 
-/// No `show` when the file imports all the names of the library.
+/// No `show` when the file imports or exports all the names of the library.
 // hardening-rule: one-import
 class NoShowOfAllNames extends AnalysisRule {
   NoShowOfAllNames()
     : super(
-        description: 'No show when the imports take all the names.',
+        description: 'No show when the directives take all the names.',
         name: 'no_show_of_all_names',
       );
 
   static const code = LintCode(
     'no_show_of_all_names',
-    'The imports of this library show all its names.',
-    correctionMessage: 'Try one import without show.',
+    'The directives of this library show all its names.',
+    correctionMessage: 'Try one directive without show.',
   );
 
   @override
@@ -53,20 +53,28 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (isGenerated(content: unit.content, path: unit.file.path)) return;
     for (final group in showGroups(node)) {
       final first = group.first;
-      if (first is! ImportDirective) continue;
       // A condition can give another library, with other names.
       if (first.configurations.isNotEmpty) continue;
-      final library = first.libraryImport?.importedLibrary;
+      final library = _library(first);
       if (library == null) continue;
+      final names = _names(library);
+      // The analyzer gives an empty library for a file that does not exist.
+      if (names.isEmpty) continue;
       final shown = {
         for (final directive in group)
           for (final name in shownNames(directive)) name.name,
       };
-      if (!shown.containsAll(_names(library))) continue;
+      if (!shown.containsAll(names)) continue;
       rule.reportAtNode(first.uri);
     }
   }
 }
+
+/// The library that [directive] takes. Null when its URI is not valid.
+LibraryElement? _library(NamespaceDirective directive) => switch (directive) {
+  ExportDirective() => directive.libraryExport?.exportedLibrary,
+  ImportDirective() => directive.libraryImport?.importedLibrary,
+};
 
 /// The names that an import of [library] can show. A setter has the name of
 /// its getter.

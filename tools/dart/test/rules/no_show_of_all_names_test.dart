@@ -42,11 +42,14 @@ import 'a.dart' if (dart.library.io) 'a.dart' show C;
   }
 
   void test_export() async {
-    await assertNoDiagnostics(r'''
+    await assertDiagnostics(
+      r'''
 export 'a.dart' show a;
 export 'a.dart' show B;
 export 'a.dart' show C;
-''');
+''',
+      [lint(7, 8)],
+    );
   }
 
   void test_generated_file() async {
@@ -56,6 +59,13 @@ export 'a.dart' show C;
 import 'a.dart' show a;
 import 'a.dart' show B;
 import 'a.dart' show C;
+''');
+  }
+
+  void test_missing_file() async {
+    await assertNoDiagnostics(r'''
+// ignore_for_file: uri_does_not_exist
+import 'missing.dart' show A;
 ''');
   }
 

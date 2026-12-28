@@ -37,6 +37,7 @@ import 'a.dart'
     as p
     show d, _e, C;
 import 'a.dart' show A;
+import 'c.dart'; // Why.
 import 'b.dart' show b;
 import 'b.dart' show c, a;
 export 'a.dart' show B, A;
@@ -56,6 +57,7 @@ import 'a.dart'
     as p
     show _e;
 import 'a.dart' show A;
+import 'c.dart'; // Why.
 import 'b.dart' show a;
 import 'b.dart' show b;
 import 'b.dart' show c;
@@ -76,7 +78,10 @@ export 'a.dart' show B;
       "import 'a.dart' show B, A; // ignore: implementation_imports\n",
       "// ignore: hardening/one_import\nimport 'a.dart' show B, A;\n",
       "import 'a.dart' show B;\n// Why.\nimport 'a.dart' show A;\n",
+      "import 'a.dart' show B /* Why. */;\nimport 'a.dart' show A;\n",
       "import 'a.dart' show B; // Why.\nimport 'a.dart' show A;\n",
+      "// Why.\nimport 'a.dart' show B;\nimport 'a.dart' show A;\n",
+      "/* Why.\n */\nimport 'a.dart' show B;\nimport 'a.dart' show A;\n",
       "// ignore: hardening/sorted_shows\nimport 'a.dart' show B;\n"
           "import 'a.dart' show A;\n",
     ]) {

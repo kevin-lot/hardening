@@ -86,16 +86,24 @@ clippy_level() {
     "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
 }
 
-# Writes `use a;` in place of `use a::{self};`, which cargo fmt gives and clippy refuses. The format
-# comes before, to split the lists, and after, to sort the lines.
+# Writes `use a;` in place of `use a::{self};`, which cargo fmt gives and clippy refuses. order-check
+# gives the lines: the same text in a string or in a macro stays.
 fix_rust_imports() {
-  local -a files=()
+  local finding output status=0
   format_rust
-  mapfile -d '' -t files < <(written_rust_files)
-  if ((${#files[@]} == 0)); then
-    return
+  output="$(check_rust_order 2>&1)" || status=$?
+  # 1 means findings. More is an error of the tool or of its build.
+  if ((status > 1)); then
+    fail "${output}"
   fi
-  sed --in-place --regexp-extended 's/^( *(pub(\([^)]*\))? )?use .*)::\{self( as [A-Za-z0-9_]+)?\};/\1\4;/' "${files[@]}"
+  while IFS= read -r finding; do
+    if [[ "${finding}" =~ ^(.+):([0-9]+):\ list\ of\ imports ]]; then
+      sed --in-place --regexp-extended \
+        "${BASH_REMATCH[2]}"'s/^( *(pub(\([^)]*\))? )?use .*)::\{self( as [A-Za-z0-9_#]+)?\};/\1\4;/' \
+        "${BASH_REMATCH[1]}"
+    fi
+  done <<<"${output}"
+  # Sorts the new lines.
   format_rust
 }
 

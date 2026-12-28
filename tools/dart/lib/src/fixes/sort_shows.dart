@@ -49,17 +49,7 @@ class SortShows extends ResolvedCorrectionProducer {
 /// The edits that sort the names of [group]: its directives differ only by
 /// their name. Null when a comment is near one of them: it would not move.
 List<Edit>? sortShowsEdits(List<NamespaceDirective> group, String content) {
-  final first = group.first;
-  final last = group.last;
-  final between = content.substring(
-    first.firstTokenAfterCommentAndMetadata.offset,
-    last.end,
-  );
-  final after = content.substring(last.end).split('\n').first;
-  if (RegExp(r'^\s*(//|/\*)|;\s*(//|/\*)', multiLine: true).hasMatch(between)) {
-    return null;
-  }
-  if (after.contains('//') || after.contains('/*')) return null;
+  if (group.any((directive) => _hasComment(directive, content))) return null;
   if (group.any((directive) => directive.metadata.isNotEmpty)) return null;
   final names = [for (final directive in group) ...shownNames(directive)];
   final sorted = sortedNames(names);
@@ -71,4 +61,19 @@ List<Edit>? sortShowsEdits(List<NamespaceDirective> group, String content) {
           text: sorted[i].name,
         ),
   ];
+}
+
+/// Whether a comment is on the line above [directive], inside it, or after it
+/// on its line. A blank line separates a comment from the directive.
+bool _hasComment(NamespaceDirective directive, String content) {
+  final start = directive.firstTokenAfterCommentAndMetadata.offset;
+  final above = content.substring(0, start).split('\n');
+  final after = content.substring(directive.end).split('\n').first;
+  final aboveLine = above.length > 1 ? above[above.length - 2] : '';
+  if (RegExp(r'^\s*(//|/\*)|\*/\s*$').hasMatch(aboveLine)) return true;
+  return [
+    above.last,
+    content.substring(start, directive.end),
+    after,
+  ].any(RegExp(r'//|/\*').hasMatch);
 }
