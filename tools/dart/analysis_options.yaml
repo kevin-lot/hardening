@@ -20,10 +20,13 @@ plugins:
       no_forced_value: true
       no_ignored_result: true
       no_positional_record_getter: true
+      no_show_of_all_names: true
+      one_import: true
       record_only_in_extension_type: true
       short_comments: true
       sorted_arguments: true
       sorted_functions: true
       sorted_parameters: true
+      sorted_shows: true
       throw_only_error: true
       typedef_only_for_function: true

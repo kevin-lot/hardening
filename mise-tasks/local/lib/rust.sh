@@ -5,10 +5,11 @@
 readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
 
 # Fails when a Rust file is not as format_rust writes it.
+# hardening-rule: one-import
 # hardening-rule: rust-layout
 check_rust_format() {
   if ! format_rust --check; then
-    fail "This Rust code is not in the format of cargo fmt, with one import on each line (rule rust-layout)."
+    fail "This Rust code is not in the format of cargo fmt, with one import on each line (rules one-import and rust-layout)."
   fi
 }
 
@@ -66,16 +67,10 @@ check_rust_lints() {
 }
 
 # Checks the Rust files of git with order-check: their order, and the rules
-# named-exit, no-else, no-if-let, no-nested-match and option-chain.
-# It skips the generated files, and the files of git that are not on the disk.
+# named-exit, no-else, no-if-let, no-nested-match, one-import and option-chain.
 check_rust_order() {
-  local file
   local -a files=()
-  while IFS= read -d '' -r file; do
-    if [[ -f "${file}" ]] && ! is_generated "${file}"; then
-      files+=("${file}")
-    fi
-  done < <(git ls-files -z -- '*.rs')
+  mapfile -d '' -t files < <(written_rust_files)
   if ((${#files[@]} == 0)); then
     return
   fi
@@ -91,15 +86,47 @@ clippy_level() {
     "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
 }
 
+# Writes `use a;` in place of `use a::{self};`, which cargo fmt gives and clippy refuses. order-check
+# gives the lines: the same text in a string or in a macro stays.
+fix_rust_imports() {
+  local finding output status=0
+  format_rust
+  output="$(check_rust_order 2>&1)" || status=$?
+  # 1 means findings. More is an error of the tool or of its build.
+  if ((status > 1)); then
+    fail "${output}"
+  fi
+  while IFS= read -r finding; do
+    if [[ "${finding}" =~ ^(.+):([0-9]+):\ list\ of\ imports ]]; then
+      sed --in-place --regexp-extended \
+        "${BASH_REMATCH[2]}"'s/^( *(pub(\([^)]*\))? )?use .*)::\{self( as [A-Za-z0-9_#]+)?\};/\1\4;/' \
+        "${BASH_REMATCH[1]}"
+    fi
+  done <<<"${output}"
+  # Sorts the new lines.
+  format_rust
+}
+
 # Formats all the packages of the project, with one import on each line. cargo fmt takes no file: it
-# reads the edition of each package. A stable rustfmt accepts imports_layout only on the command line,
-# not in rustfmt.toml.
+# reads the edition of each package. A stable rustfmt accepts imports_granularity only on the command
+# line, not in rustfmt.toml.
 format_rust() {
   local folder_path status=0
   local -a folder_paths=()
   mapfile -t folder_paths < <(package_folders Cargo.toml)
   for folder_path in "${folder_paths[@]}"; do
-    (cd "${folder_path}" && cargo fmt --all "$@" -- --config imports_layout=Vertical) || status=1
+    (cd "${folder_path}" && cargo fmt --all "$@" -- --config imports_granularity=Item) || status=1
   done
   return "${status}"
+}
+
+# The Rust files of git that a person wrote: not the generated ones, and not those that git has but
+# the disk does not. The names end with a NUL.
+written_rust_files() {
+  local file
+  while IFS= read -d '' -r file; do
+    if [[ -f "${file}" ]] && ! is_generated "${file}"; then
+      printf '%s\0' "${file}"
+    fi
+  done < <(git ls-files -z -- '*.rs')
 }

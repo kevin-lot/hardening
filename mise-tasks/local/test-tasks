@@ -1207,16 +1207,17 @@ test_rust_format_is_fixed_and_checked() {
 }
 
 # A new version of Rust can refuse the option of the imports: this test finds it.
-test_rust_imports_are_vertical() {
+test_rust_imports_have_one_line_each() {
   local output project_path
   project_path="$(new_project rust)"
   printf '[package]\nedition = "2024"\nname = "p"\n\n[lib]\npath = "lib.rs"\n' >"${project_path}/Cargo.toml"
-  printf 'use std::fs;\nuse std::path::{Path, PathBuf};\n' >"${project_path}/lib.rs"
+  printf 'use std::path::{self, Path, PathBuf};\nuse std::fmt::{self as format};\nconst T: &str = "\nuse a::{self};\n";\n' >"${project_path}/lib.rs"
+  git -C "${project_path}" add lib.rs
   output="$(run_in "${project_path}" check_rust_format 2>&1 || true)"
-  assert_reports "${output}" "rule rust-layout"
+  assert_reports "${output}" "rules one-import and rust-layout"
   MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/rust/fix-code"
-  if [[ "$(cat "${project_path}/lib.rs")" != $'use std::fs;\nuse std::path::{\n    Path,\n    PathBuf,\n};' ]]; then
-    echo "FAIL: the imports are not vertical" >&2
+  if [[ "$(cat "${project_path}/lib.rs")" != $'use std::fmt as format;\nuse std::path;\nuse std::path::Path;\nuse std::path::PathBuf;\nconst T: &str = "\nuse a::{self};\n";' ]]; then
+    echo "FAIL: the imports do not have one line each, or the fix changed a string" >&2
     cat "${project_path}/lib.rs" >&2
     exit 1
   fi

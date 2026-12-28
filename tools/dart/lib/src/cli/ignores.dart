@@ -6,7 +6,7 @@ library;
 bool isIgnored(String text, int offset, String rule) {
   final name = RegExp.escape('hardening/$rule');
   if (RegExp('//\\s*ignore_for_file:.*\\b$name\\b').hasMatch(text)) return true;
-  final start = text.lastIndexOf('\n', offset - 1) + 1;
+  final start = offset == 0 ? 0 : text.lastIndexOf('\n', offset - 1) + 1;
   final end = text.indexOf('\n', offset);
   final line = text.substring(start, end == -1 ? text.length : end);
   final above = start == 0

@@ -4,10 +4,8 @@
 
 use std::collections::HashSet;
 
-use proc_macro2::{
-    TokenStream,
-    TokenTree,
-};
+use proc_macro2::TokenStream;
+use proc_macro2::TokenTree;
 
 /// The most lines that a comment can have.
 const MAX_LINES: usize = 2;
