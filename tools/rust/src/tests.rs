@@ -1,24 +1,21 @@
+use std::env;
+use std::fs;
 use std::io::ErrorKind;
-use std::{
-    env,
-    fs,
-    process,
-};
+use std::process;
 
-use super::{
-    ELSE,
-    GENERAL_ERROR,
-    LET_ELSE,
-    LINT_OFF,
-    LONG_CLOSURE,
-    NESTED_MATCH,
-    NONE_STAYS_NONE,
-    TUPLE,
-    UNTYPED_IDENTIFIER,
-    check_file,
-    check_source,
-    rust_files,
-};
+use super::ELSE;
+use super::GENERAL_ERROR;
+use super::LET_ELSE;
+use super::LINT_OFF;
+use super::LIST_OF_IMPORTS;
+use super::LONG_CLOSURE;
+use super::NESTED_MATCH;
+use super::NONE_STAYS_NONE;
+use super::TUPLE;
+use super::UNTYPED_IDENTIFIER;
+use super::check_file;
+use super::check_source;
+use super::rust_files;
 
 /// A place of order-rust.md, with a code for it, where `N` is the name.
 struct Place {
@@ -110,7 +107,7 @@ fn a_general_error_outside_the_tests_is_reported() {
 fn a_general_error_that_has_a_name_is_reported() {
     for source in [
         "use anyhow::Result;",
-        "use anyhow::{Context as _, Error as AnyError};",
+        "use anyhow::Context as _; use anyhow::Error as AnyError;",
         "use anyhow::*;",
         "impl FromStr for S { type Err = String; }",
         "impl TryFrom<u8> for S { type Error = Box<dyn Error>; }",
@@ -140,6 +137,26 @@ fn a_general_identifier_is_reported() {
         assert_eq!(
             findings(source),
             [format!("t.rs:{line}: {UNTYPED_IDENTIFIER}")],
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn a_list_of_imports_is_reported() {
+    for source in [
+        "use a::{b, c};",
+        "use a::{b};",
+        "use {a, b};",
+        "use a::{self, b};",
+        "use a::{self};",
+        "use a::b::{c::{d, e}};",
+        "pub use a::{\n    // Why.\n    b,\n    c,\n};",
+        "fn f() { use a::{b, c}; }",
+    ] {
+        assert_eq!(
+            findings(source),
+            [format!("t.rs:1: {LIST_OF_IMPORTS}")],
             "{source}"
         );
     }
@@ -268,6 +285,20 @@ fn an_impl_comes_right_after_its_type() {
         findings(unsorted),
         ["t.rs:1: `B` (line 1) is out of order: `impl A` (line 1) comes here"]
     );
+}
+
+#[test]
+fn an_import_of_one_name_is_accepted() {
+    for source in [
+        "use a::b;\nuse a::c;",
+        "use a::*;",
+        "use a::b as _;",
+        "use std::io;",
+        "// The table of the server.\n#[rustfmt::skip]\nuse a::{b, c};",
+        "// The table of the server.\n// order-check: keep\nuse a::{b, c};",
+    ] {
+        assert_eq!(findings(source), Vec::<String>::new(), "{source}");
+    }
 }
 
 #[test]

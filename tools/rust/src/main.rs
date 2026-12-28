@@ -7,6 +7,7 @@
 // hardening-rule: no-if-let
 // hardening-rule: no-nested-match
 // hardening-rule: no-tuple
+// hardening-rule: one-import
 // hardening-rule: option-chain
 // hardening-rule: order-rust
 // hardening-rule: typed-errors
@@ -16,45 +17,31 @@ mod comments;
 mod exit;
 
 use std::collections::HashSet;
-use std::io::{
-    self,
-    Write as _,
-};
-use std::path::{
-    Path,
-    PathBuf,
-};
+use std::env;
+use std::fs;
+use std::io;
+use std::io::Write as _;
+use std::mem;
+use std::path::Path;
+use std::path::PathBuf;
 use std::process::ExitCode;
-use std::{
-    env,
-    fs,
-    mem,
-    ptr,
-};
+use std::ptr;
 
-use proc_macro2::{
-    Delimiter,
-    Span,
-    TokenStream,
-    TokenTree,
-};
+use proc_macro2::Delimiter;
+use proc_macro2::Span;
+use proc_macro2::TokenStream;
+use proc_macro2::TokenTree;
 use quote::ToTokens as _;
+use syn::Arm;
+use syn::Pat;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned as _;
-use syn::visit::{
-    self,
-    Visit,
-};
-use syn::{
-    Arm,
-    Pat,
-};
+use syn::visit;
+use syn::visit::Visit;
 
 use crate::comments::long_comments;
-use crate::exit::{
-    OrError as _,
-    OrNone as _,
-};
+use crate::exit::OrError as _;
+use crate::exit::OrNone as _;
 
 /// The message of rule aliases.
 const ALIAS: &str = "`type` without a function type: write a `struct`, or the type itself";
@@ -80,6 +67,9 @@ const LET_ELSE: &str = "`let … else`: write a `match` that names each case";
 /// The message of rule no-forced-value.
 const LINT_OFF: &str =
     "`expect_used` or `unwrap_used` is off: write what the code does without the value";
+
+/// The message of rule one-import.
+const LIST_OF_IMPORTS: &str = "list of imports: write one `use` for each name";
 
 /// The message of rule option-chain for a closure.
 const LONG_CLOSURE: &str = "`and_then`: write a function in place of this closure";
@@ -553,10 +543,13 @@ impl Visit<'_> for Checker {
         visit::visit_item_type(self, i);
     }
 
-    /// Reports the import of a general error: `Result` alone hides that it is the one of `anyhow` (rule
-    /// typed-errors).
+    /// Reports the import of a general error (rule typed-errors): `Result` alone hides that it is the
+    /// one of `anyhow`. Reports a list of names (rule one-import): `cargo fmt` keeps one with a comment.
     fn visit_item_use(&mut self, i: &syn::ItemUse) {
         let at = line(i.tree.span());
+        if has_list(&i.tree) && !skips_format(&i.attrs) && !self.is_kept(line(i.span()), at) {
+            self.report(at, LIST_OF_IMPORTS);
+        }
         if !self.in_test && imports_general_error(&i.tree) && !self.is_kept(at, at) {
             self.report(at, GENERAL_ERROR);
         }
@@ -919,6 +912,15 @@ fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
         order.extend(impls);
     }
     return order;
+}
+
+/// Whether `tree` has a list `{ … }`, also of one name: `cargo fmt` writes `{self}`.
+fn has_list(tree: &syn::UseTree) -> bool {
+    match tree {
+        syn::UseTree::Glob(_) | syn::UseTree::Name(_) | syn::UseTree::Rename(_) => return false,
+        syn::UseTree::Group(_) => return true,
+        syn::UseTree::Path(path) => return has_list(&path.tree),
+    }
 }
 
 fn impl_item_attributes(item: &syn::ImplItem) -> &[syn::Attribute] {
@@ -1307,6 +1309,13 @@ fn rust_files(dir: &Path) -> Result<Vec<String>, FolderError> {
     }
     files.sort();
     return Ok(files);
+}
+
+/// Whether `attrs` have `#[rustfmt::skip]`.
+fn skips_format(attrs: &[syn::Attribute]) -> bool {
+    return attrs
+        .iter()
+        .any(|attr| return path_text(attr.path()) == "rustfmt::skip");
 }
 
 /// Whether `tree`, an import of `anyhow`, takes its `Error` or its `Result`.

@@ -10,10 +10,13 @@ import '../fixes/drop_else.dart';
 import '../fixes/order_declarations.dart';
 import '../fixes/sort_functions.dart';
 import '../fixes/sort_parameters.dart';
+import '../fixes/sort_shows.dart';
+import '../fixes/split_import.dart';
 import '../generated.dart';
 import '../rules/declaration_order.dart';
 import '../rules/sorted_functions.dart';
 import '../rules/sorted_parameters.dart';
+import '../shows.dart';
 import 'ignores.dart';
 import 'sort_file.dart';
 
@@ -39,11 +42,13 @@ class _ParameterLists extends RecursiveAstVisitor<void> {
   }
 }
 
-/// [source] with the fixes of no_else, declaration_order, sorted_functions,
-/// sorted_parameters and sorted_arguments. A generated file stays as it is.
+/// [source] with each fix of the folder `fixes`. A generated file stays as it
+/// is.
 String fixFile(String source, {required String path}) {
   if (isGenerated(content: source, path: path)) return source;
-  final dropped = _applyAll(source, _dropElseEdits);
+  final split = _applyAll(source, _splitImportEdits);
+  final imports = _applyAll(split, _sortShowsEdits);
+  final dropped = _applyAll(imports, _dropElseEdits);
   final ordered = _applyAll(dropped, _orderDeclarationsEdits);
   final sorted = _applyAll(ordered, _sortFunctionsEdits);
   final parameters = _applyAll(sorted, _sortParametersEdits);
@@ -116,6 +121,14 @@ bool _parametersIgnored(FormalParameterList list, String text) {
   return isIgnored(text, name.offset, 'sorted_parameters');
 }
 
+/// Whether an `ignore` comment keeps the order of the names of [group].
+bool _showsIgnored(List<NamespaceDirective> group, String text) {
+  final names = [for (final directive in group) ...shownNames(directive)];
+  final first = _firstMismatch(names, sortedNames(names));
+  if (first == null) return false;
+  return isIgnored(text, first.offset, 'sorted_shows');
+}
+
 /// The edits that sort the functions of the first container out of order.
 List<Edit> _sortFunctionsEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
@@ -139,5 +152,28 @@ List<Edit> _sortParametersEdits(String text) {
   return [
     for (final list in lists.found)
       if (!_parametersIgnored(list, text)) ...?sortParametersEdits(list, text),
+  ];
+}
+
+/// The edits that sort the imports of each library by name.
+List<Edit> _sortShowsEdits(String text) {
+  final unit = parseString(content: text, throwIfDiagnostics: false).unit;
+  return [
+    for (final group in showGroups(unit))
+      if (!_showsIgnored(group, text)) ...?sortShowsEdits(group, text),
+  ];
+}
+
+/// The edits that write one directive for each name of a `show`.
+List<Edit> _splitImportEdits(String text) {
+  final unit = parseString(content: text, throwIfDiagnostics: false).unit;
+  return [
+    for (final directive in unit.directives.whereType<NamespaceDirective>())
+      if (!isIgnored(
+        text,
+        directive.firstTokenAfterCommentAndMetadata.offset,
+        'one_import',
+      ))
+        ?splitImportEdit(directive, text),
   ];
 }

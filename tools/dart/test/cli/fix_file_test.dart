@@ -28,6 +28,62 @@ void b(int x) {
     );
   });
 
+  test('writes one import for each name, in order', () {
+    expect(
+      fixFile('''
+import 'a.dart' show B;
+import 'a.dart'
+    if (dart.library.io) 'c.dart'
+    as p
+    show d, _e, C;
+import 'a.dart' show A;
+import 'b.dart' show b;
+import 'b.dart' show c, a;
+export 'a.dart' show B, A;
+''', path: 'x.dart'),
+      '''
+import 'a.dart' show B;
+import 'a.dart'
+    if (dart.library.io) 'c.dart'
+    as p
+    show C;
+import 'a.dart'
+    if (dart.library.io) 'c.dart'
+    as p
+    show d;
+import 'a.dart'
+    if (dart.library.io) 'c.dart'
+    as p
+    show _e;
+import 'a.dart' show A;
+import 'b.dart' show a;
+import 'b.dart' show b;
+import 'b.dart' show c;
+export 'a.dart' show A;
+export 'a.dart' show B;
+''',
+    );
+  });
+
+  test('keeps the imports that it cannot split or sort', () {
+    for (final source in [
+      "import 'a.dart' hide B, A;\n",
+      "import 'a.dart' deferred as p show B, A;\n",
+      "import 'a.dart' show B, A hide B;\n",
+      "import 'a.dart' show B, /* Why. */ A;\n",
+      "@Deprecated('')\nimport 'a.dart' show B, A;\n",
+      "// ignore: implementation_imports\nimport 'a.dart' show B, A;\n",
+      "import 'a.dart' show B, A; // ignore: implementation_imports\n",
+      "// ignore: hardening/one_import\nimport 'a.dart' show B, A;\n",
+      "import 'a.dart' show B;\n// Why.\nimport 'a.dart' show A;\n",
+      "import 'a.dart' show B; // Why.\nimport 'a.dart' show A;\n",
+      "// ignore: hardening/sorted_shows\nimport 'a.dart' show B;\n"
+          "import 'a.dart' show A;\n",
+    ]) {
+      expect(fixFile(source, path: 'x.dart'), source);
+    }
+  });
+
   test('drops an else inside an else', () {
     expect(
       fixFile('''
