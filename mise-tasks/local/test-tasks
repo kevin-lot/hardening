@@ -2063,7 +2063,10 @@ test_tool_index_lists_the_markers() {
 
 main() {
   local test_name
-  TESTS_PATH="$(mktemp --directory)"
+  # The real path, as git gives it: on macOS, the temporary folder is behind a link.
+  TESTS_PATH="$(realpath "$(mktemp --directory)")"
+  # The git configuration of the user can sign the tags, which then need a message.
+  export GIT_CONFIG_GLOBAL=/dev/null
   # mise reads the mise.local.toml of a test project only when it trusts it.
   export MISE_TRUSTED_CONFIG_PATHS="${TESTS_PATH}"
   trap 'rm -rf "${TESTS_PATH}"' EXIT
