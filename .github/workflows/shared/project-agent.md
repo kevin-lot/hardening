@@ -222,9 +222,13 @@ tools:
 - When the file `check-errors.txt` is next to `project/`, this check failed on the open pull request.
   Read it, correct only these errors, push, and stop. When you cannot correct an error, undo the change
   that causes it, and tell it in the message of the commit. Do nothing else of `prompt.md`.
-- Format each file that you change: `cargo fmt --all -- --config imports_granularity=Item`, `dart format
-  <file>`, or for Kotlin the automatic fixes of Hardening when the workflow has them. The check of
-  the project does not look at the format: only Hardening does.
+- Format each file that you change: `dart format <file>`, or for Kotlin the automatic fixes of Hardening
+  when the workflow has them. For Rust, the rules of the project are in
+  `.claude/rules/apply-guidelines-generated/`:
+  - With `rust-layout.md` and `one-import.md`: `cargo fmt --all -- --config imports_granularity=Item`.
+  - With `rust-layout.md` only: `cargo fmt --all`.
+  - Without `rust-layout.md`: do not run `cargo fmt`.
+- The check of the project does not look at the format: only Hardening does.
 - Do not change `.github/`: the pull request would be refused. Tell in its text what it needs.
 - The open pull request of this branch: "${{ inputs.pull-request }}".
   - With no number, the branch starts from `main`. When the work is done, make a pull request if the

@@ -17,6 +17,19 @@ class ToolTest {
     }
 
     @Test
+    fun `a file keeps the line ends of Windows without the layout`() {
+        val source = "fun b() = 1\r\n\r\nfun a() = 1\r\n"
+        val path = file(source)
+        val none = ActiveRules(emptySet())
+        assertEquals(0, run(listOf(path), active = none, write = false))
+        assertEquals(0, run(listOf(path), active = none, write = true))
+        assertEquals(source, Files.readString(Path.of(path)))
+        val order = ActiveRules(setOf(RuleName("sorted_functions")))
+        assertEquals(0, run(listOf(path), active = order, write = true))
+        assertEquals("fun a() = 1\r\n\r\nfun b() = 1\r\n", Files.readString(Path.of(path)))
+    }
+
+    @Test
     fun `a file with the line ends of Windows gets those of Unix`() {
         val path = file("val a = 1\r\n\r\nfun f() = 1\r\n")
         assertEquals(1, run(listOf(path), write = false))

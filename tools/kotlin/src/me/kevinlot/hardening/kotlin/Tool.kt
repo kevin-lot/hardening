@@ -132,6 +132,8 @@ fun run(
         // The parser refuses the line ends of Windows.
         val code = source.replace("\r\n", "\n")
         if (isGenerated(content = code, path = path)) continue
+        // Without the layout, the line ends of the file are not a finding.
+        val expected = if (active.has(LAYOUT)) source else code
         val fixed = when (val outcome = fix(file.name, code, active)) {
             is Outcome.Err -> {
                 problems++
@@ -140,8 +142,8 @@ fun run(
             }
             is Outcome.Ok -> outcome.value
         }
-        if (fixed != source && write) file.writeText(fixed)
-        if (fixed != source && !write) {
+        if (fixed != expected && write) file.writeText(if (expected == source) fixed else fixed.replace("\n", "\r\n"))
+        if (fixed != expected && !write) {
             problems++
             println("$path: not in the layout of Hardening: run local:fix-repos in Hardening")
         }
