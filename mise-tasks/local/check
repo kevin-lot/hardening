@@ -20,6 +20,8 @@ check_repository_rules() {
   source mise-tasks/local/lib/gradle.sh
   # shellcheck source=mise-tasks/local/lib/mise.sh
   source mise-tasks/local/lib/mise.sh
+  # shellcheck source=mise-tasks/local/lib/kotlin.sh
+  source mise-tasks/local/lib/kotlin.sh
   # shellcheck source=mise-tasks/local/lib/rules.sh
   source mise-tasks/local/lib/rules.sh
   # shellcheck source=mise-tasks/local/lib/shell.sh

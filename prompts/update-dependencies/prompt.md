@@ -26,7 +26,7 @@ test when the behaviour can change.
    The tool argument keeps the other tools as they are: without a token, their checks of the GitHub
    API reach its limit.
 2. The dependencies: the section below for the language of the project.
-3. The advisories. Run `mise run generated:hardening:audit`. For each vulnerability that has a fixed
+3. The advisories, only when the project has the task `generated:hardening:audit`: run it. For each vulnerability that has a fixed
    version, update the dependency. The message is `fix(deps): <name> <version> (<advisory ID>)`. If an
    accepted advisory does not apply anymore, remove it from `osv-scanner.toml`.
 

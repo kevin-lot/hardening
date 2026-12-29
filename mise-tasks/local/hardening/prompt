@@ -32,7 +32,7 @@ prompt_text() {
 }
 
 main() {
-  local allowed checkout_path folder languages prompt_path repo="${usage_repo:-${HARDENING_REPO}}" text
+  local allowed checkout_path claude_path folder languages prompt_path repo="${usage_repo:-${HARDENING_REPO}}" text
   # mise has no option for two flags that exclude each other.
   if [[ -n "${usage_model:-}" && -n "${usage_save_prompt:-}" ]]; then
     fail "Give --model or --save-prompt, not both: --save-prompt does not run Claude."
@@ -63,9 +63,12 @@ main() {
   if [[ ! -t 0 || ! -t 1 ]]; then
     fail "Run Claude in a terminal. In a script or in the CI, use --save-prompt."
   fi
-  cd "${checkout_path}"
-  # The prompt is the first message: Claude starts at once, and the user can answer its questions.
-  exec claude --model "${usage_model:?}" "${text}"
+  # Before mise exec, which can put another claude first in PATH.
+  claude_path="$(command -v claude)" || fail "claude is not in PATH."
+  # The prompt is the first message: Claude starts at once, and the user can answer its questions. mise
+  # gives the tools of the project, but keeps the variables that mise run set for Hardening.
+  exec env --unset=JAVA_HOME --unset=MISE_PROJECT_ROOT --unset=RUSTUP_TOOLCHAIN \
+    mise --cd "${checkout_path}" exec -- "${claude_path}" --model "${usage_model:?}" "${text}"
 }
 
 main "$@"

@@ -11,6 +11,8 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/dart.sh"
 source "${HARDENING_PATH}/mise-tasks/local/lib/github-actions.sh"
 # shellcheck source=mise-tasks/local/lib/gradle.sh
 source "${HARDENING_PATH}/mise-tasks/local/lib/gradle.sh"
+# shellcheck source=mise-tasks/local/lib/kotlin.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/kotlin.sh"
 # shellcheck source=mise-tasks/local/lib/mise.sh
 source "${HARDENING_PATH}/mise-tasks/local/lib/mise.sh"
 # shellcheck source=mise-tasks/local/lib/rules.sh

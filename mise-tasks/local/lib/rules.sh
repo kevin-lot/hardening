@@ -1,6 +1,6 @@
 # The rules of the repository that run, and the reasons of the rules that are off.
-# A task sources it after common.sh. check_repository also needs github-actions.sh, gradle.sh,
-# mise.sh, shell.sh and sync.sh.
+# A task sources it after common.sh and kotlin.sh. check_repository also needs github-actions.sh,
+# gradle.sh, mise.sh, shell.sh and sync.sh.
 # shellcheck shell=bash
 
 # Fails when a rule of Hardening is off without a reason. The reason is a
@@ -62,23 +62,25 @@ has_reason() {
   ' "${file_path}"
 }
 
-# The ids of the Kotlin rules of Hardening, joined with '|'.
-kotlin_rule_ids() {
-  grep --extended-regexp --no-filename --only-matching --recursive \
-    'RuleName\("[a-z_]+"\)' "${HARDENING_PATH}/tools/kotlin/src" \
-    | sed 's/.*"\(.*\)".*/\1/' | sort --unique | paste --delimiters='|' --serial -
-}
-
-# Each line that turns a rule of Hardening off, as file:line:text.
+# Each line that turns a rule of Hardening off, as file:line:text. A project can have @Suppress and
+# zizmor: ignore without Hardening: they count only when their rule is active.
 rules_turned_off() {
-  # The Kotlin tool takes each of these forms: "all", "no_else", "hardening:no_else", "hardening.no_else".
+  local kotlin_rules
+  local -a patterns=()
+  kotlin_rules="$(active_kotlin_rules)"
+  if [[ -n "${kotlin_rules}" ]]; then
+    # The Kotlin tool takes each of these forms: "all", "no_else", "hardening:no_else", "hardening.no_else".
+    patterns+=(-e "Suppress(Warnings)?\\(.*\"(all|ALL|All|(hardening[:.])?(${kotlin_rules// /|}))\"")
+  fi
+  if ! is_skipped github-actions-security; then
+    patterns+=(-e 'zizmor: ignore')
+  fi
   git -C "${PROJECT_PATH}" grep \
     -e 'ignore(_for_file)?:.*hardening/' \
-    -e "Suppress(Warnings)?\\(.*\"(all|ALL|All|(hardening[:.])?($(kotlin_rule_ids)))\"" \
     -e '^HARDENING_(AUDIT|KOTLIN|SHELL)_EXCLUDE' \
     -e '(//|#) (options|order)-check: keep' \
     -e '^HARDENING_SKIP' \
-    -e 'zizmor: ignore' \
+    "${patterns[@]}" \
     --extended-regexp --line-number \
     -- . ':!*.md' || true
 }

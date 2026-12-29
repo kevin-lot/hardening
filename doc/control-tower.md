@@ -10,7 +10,7 @@ Write the projects in `mise.local.toml`, at the root of Hardening. Git ignores t
 ```toml
 # mise.local.toml
 [_.repos.my-app]
-agents = true              # Optional: the agents work on the project. It needs committed = true.
+agents = true              # Optional: the agents work on the project. It needs committed, system-packages and url.
 allow = ["no-else", "order"] # The rules of the project.
 check = false              # Optional: local:check-repos skips the project.
 committed = true           # Optional: the project has the copies of Hardening in its git.
@@ -33,9 +33,10 @@ url = "https://github.com/my-user/my-app.git"
 To keep a rule in your own project but turn off its check, write `HARDENING_SKIP` in its `mise.toml`,
 with the reason.
 
-For the agents, write the same tables without `path` in the variable `HARDENING_REPOS` of the
-repository on GitHub: "Settings", "Secrets and variables", "Actions", "Variables". Without it, the
-workflow `control-tower.yml` fails.
+For the agents, write the tables of the projects with `agents = true`, without `path`, in the variable
+`HARDENING_REPOS` of the repository on GitHub: "Settings", "Secrets and variables", "Actions", "Variables". Without it, the
+workflow `control-tower.yml` fails. The logs of the workflows show this variable, and anyone can read
+them: do not write a private project there.
 
 Do not add Hardening: it is always a project. The sync writes its copies of the rules and of the
 tasks, as in the other projects, in the checkout that runs the task. Its own `local:check` checks it.

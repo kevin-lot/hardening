@@ -68,10 +68,15 @@ listed_names() {
 }
 
 # The number of the open pull request of a branch in a project. Empty without one. A fork can have a
-# branch with the same name: its pull request does not count.
+# branch with the same name: its pull request does not count. Without a url, gh would look in Hardening.
 open_pull_request() {
+  local url
+  url="$(repo_value "$1" url)"
+  if [[ -z "${url}" ]]; then
+    fail "$1: no key url in mise.local.toml. The agents need it."
+  fi
   gh pr list --head "$2" --jq '[.[] | select(.isCrossRepository | not)][0].number // empty' \
-    --json isCrossRepository,number --repo "$(repo_value "$1" url)" --state open
+    --json isCrossRepository,number --repo "${url}" --state open
 }
 
 # The rules of the key allow of a project, on one line. Hardening has all the rules. A project without
@@ -180,6 +185,19 @@ repos_config() {
     file=/dev/null
   fi
   yq --input-format=toml --output-format=yaml "._ // {} | $1" "${file}"
+}
+
+# Fails when a project for the agents does not have one of the keys that they need. Without committed,
+# the pull request of an agent would never have the copies.
+require_agent_keys() {
+  project_allowed_rules "$1" >/dev/null
+  if ! repo_commits_copies "$1"; then
+    fail "$1: no committed = true in mise.local.toml. The agents need it."
+  fi
+  if [[ -z "$(repo_value "$1" url)" ]]; then
+    fail "$1: no key url in mise.local.toml. The agents need it."
+  fi
+  require_system_packages "$1"
 }
 
 # Fails when the list does not know the project. Hardening needs no list.

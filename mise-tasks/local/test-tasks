@@ -300,6 +300,25 @@ test_check_needs_a_reason_for_each_form_of_suppression() {
   run_in "${project_path}" check_reasons
 }
 
+# A project can have these comments without Hardening.
+test_check_needs_a_reason_only_for_the_allowed_rules() {
+  local output project_path
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/.github/workflows"
+  printf '%s\n' 'on: push # zizmor: ignore[dangerous-triggers]' >"${project_path}/.github/workflows/ci.yml"
+  printf '%s\n' '@Suppress("all")' 'fun f() = 1' '' '@Suppress("no_throw")' 'fun g() = 1' >"${project_path}/A.kt"
+  git -C "${project_path}" add .
+  HARDENING_ALLOWED_RULES=order-rust run_in "${project_path}" check_reasons
+  output="$(HARDENING_ALLOWED_RULES=github-actions-security run_in "${project_path}" check_reasons 2>&1 || true)"
+  assert_reports "${output}" ".github/workflows/ci.yml:1"
+  output="$(HARDENING_ALLOWED_RULES=no-else run_in "${project_path}" check_reasons 2>&1 || true)"
+  assert_reports "${output}" "A.kt:1"
+  if [[ "${output}" == *A.kt:4* || "${output}" == *ci.yml* ]]; then
+    echo "FAIL: a rule that is not allowed needs a reason: ${output}" >&2
+    exit 1
+  fi
+}
+
 test_check_skips_a_generated_file() {
   local project_path
   project_path="$(new_project)"
@@ -1236,13 +1255,14 @@ test_prompt_starts_claude() {
     echo "FAIL: the prompt is not the first message of an interactive session" >&2
     exit 1
   fi
-  # With --repo, Claude works in the checkout of the project.
+  # With --repo, Claude works in the checkout of the project, without the variables of Hardening.
   project_path="$(new_project)"
   config_path="$(new_tower "demo=${project_path}")"
-  printf '#!/usr/bin/env bash\npwd >"%s"\n' "${arguments_path}" >"${bin_path}/claude"
-  HARDENING_REPOS_CONFIG="${config_path}" PATH="${bin_path}:${PATH}" usage_model=opus usage_name=align-workflows usage_repo=demo \
+  # shellcheck disable=SC2016
+  printf '#!/usr/bin/env bash\necho "${PWD} ${MISE_PROJECT_ROOT:-} ${RUSTUP_TOOLCHAIN:-}" >"%s"\n' "${arguments_path}" >"${bin_path}/claude"
+  HARDENING_REPOS_CONFIG="${config_path}" MISE_PROJECT_ROOT=hardening PATH="${bin_path}:${PATH}" RUSTUP_TOOLCHAIN=hardening usage_model=opus usage_name=align-workflows usage_repo=demo \
     python3 -c 'import pty, sys; pty.spawn(sys.argv[1])' "${task_path}" </dev/null
-  if [[ "$(cat "${arguments_path}")" != "${project_path}" ]]; then
+  if [[ "$(cat "${arguments_path}")" != "${project_path} "* || "$(cat "${arguments_path}")" == *" hardening"* ]]; then
     echo "FAIL: Claude does not start in the checkout of the project" >&2
     exit 1
   fi
@@ -1590,6 +1610,26 @@ test_start_agents_takes_the_projects_with_agents() {
   assert_reports "${output}" "No project has agents = true"
   sed '/^\[_.repos.two\]$/a agents = true' "${config_path}/mise.local.toml" >"${config_path}/mise.local.toml.new"
   mv "${config_path}/mise.local.toml.new" "${config_path}/mise.local.toml"
+  # Without committed, a pull request never has the copies.
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"; then
+    echo "FAIL: start-agents passes for a project without committed = true" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "two: no committed = true"
+  sed --in-place 's/^allow = .*/&\ncommitted = true/' "${config_path}/mise.local.toml"
+  # Without a url, gh looks for the pull request in Hardening.
+  cp "${config_path}/mise.local.toml" "${config_path}/with-url"
+  sed --in-place '/^url = /d' "${config_path}/mise.local.toml"
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"; then
+    echo "FAIL: start-agents passes for a project without the key url" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "two: no key url"
+  if PATH="${bin_path}:${PATH}" HARDENING_REPOS_CONFIG="${config_path}" run_in "${config_path}" open_pull_request two x 2>/dev/null; then
+    echo "FAIL: gh looks for the pull request of a project without a url" >&2
+    exit 1
+  fi
+  mv "${config_path}/with-url" "${config_path}/mise.local.toml"
   if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"; then
     echo "FAIL: start-agents passes for a project without the key system-packages" >&2
     exit 1

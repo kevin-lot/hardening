@@ -48,7 +48,7 @@ url = "https://github.com/my-user/my-flutter-app.git"
 | `agents` | `true` lets the agents of the control tower open pull requests in the project. |
 | `allow` | The rules of the project. The sync and the check need this key. |
 | `check` | `false` keeps the project out of `local:check-repos`. |
-| `committed` | `true` when the project has the copies in its git. Without this key, the sync hides them from git. |
+| `committed` | `true` when the project has the copies in its git. Without this key, the sync hides them from git. The agents need this key. |
 | `languages` | The languages to check. Without this key, Hardening finds them. |
 | `path` | The checkout of the project on this computer. |
 | `system-packages` | The Ubuntu packages that the check of the project builds with, or `[]`. The agents need this key. |
@@ -319,8 +319,9 @@ write the plugin only while they run:
 ## Consequences
 
 - To add a project, add its table to `mise.local.toml` on each computer that works on it. For the
-  agents, add it to the variable `HARDENING_REPOS` too, with `agents = true` and `system-packages`,
-  and install the GitHub App on the project.
+  agents, add it to the variable `HARDENING_REPOS` too, with `agents = true`, `committed = true`,
+  `system-packages` and `url`, and install the GitHub App on the project. The logs of the workflows show
+  this variable: do not write a private project there.
 - No history shows the changes of the list, and no copy of it changes the others.
 - A project of a new language needs a file in `prompts/update-dependencies/languages/`, its commands
   and its hosts in the workflows, and its build files in `protected-files`.

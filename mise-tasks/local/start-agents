@@ -71,7 +71,7 @@ main() {
     if [[ "${name}" == "${HARDENING_REPO}" ]]; then
       fail "The agents do not work on ${HARDENING_REPO}."
     fi
-    require_system_packages "${name}"
+    require_agent_keys "${name}"
   done
   for name in "${names[@]}"; do
     for workflow in "${workflows[@]}"; do
