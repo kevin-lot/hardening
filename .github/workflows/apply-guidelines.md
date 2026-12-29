@@ -26,7 +26,7 @@ on:
         description: The run whose check failed, or nothing. The workflow gives it
         type: string
       project:
-        description: The name of the project in repo.toml
+        description: The name of the project in the variable HARDENING_REPOS
         required: true
         type: string
       pull-request:
@@ -96,17 +96,20 @@ steps:
     name: Sync and fix the project
     run: |
       mise --cd hardening install
-      printf '[repos.%s]\npath = "%s"\n' "${PROJECT}" "${GITHUB_WORKSPACE}/project" >hardening/repo.local.toml
+      PROJECT_PATH="${GITHUB_WORKSPACE}/project" mise --cd hardening exec -- \
+        yq --inplace '._.repos[strenv(PROJECT)].path = strenv(PROJECT_PATH)' mise.local.toml
       mise --cd hardening run local:sync-repos --repo "${PROJECT}"
       git -C project add --all
       if ! git -C project diff --cached --quiet; then
         git -C project commit --message="build: sync the copies of Hardening" --quiet
       fi
       mise --cd hardening run local:fix-repos --repo "${PROJECT}"
-  - name: Write the prompt in one file
+  - env:
+      PROJECT: ${{ inputs.project }}
+    name: Write the prompt in one file
     run: >-
       mise --cd hardening run local:hardening:prompt apply-guidelines-generated
-      --save-prompt "${GITHUB_WORKSPACE}/prompt.md"
+      --repo "${PROJECT}" --save-prompt "${GITHUB_WORKSPACE}/prompt.md"
 timeout-minutes: 120
 tools:
   # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.

@@ -53,7 +53,7 @@ fun interface Emit {
 
 /** A rule that visits each node of a file, before and after its children. */
 abstract class HardeningRule(
-    private val ruleName: RuleName,
+    val ruleName: RuleName,
 ) {
     /** Whether the rule reads the tests too. */
     open val readsTests = true

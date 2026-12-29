@@ -99,6 +99,8 @@ jobs:
 
 - The top of the file: the trigger, `concurrency` with its queue, `MISE_LOCKED` and `permissions`.
 - The jobs `create-tag`, `ci` and `create-release`, with these names.
+- The tasks `generated:hardening:*` of these jobs are in git. A project that does not have them in git
+  has no `release.yml` of this model: tell it to the user.
 - Only `create-tag` chooses the tag. `ci` gets its `version`, and `create-release` gets its `tag`:
   no other task looks for the tag again.
 - The release has all the files of the artifacts `dist-*`. `generated:hardening:create-release`

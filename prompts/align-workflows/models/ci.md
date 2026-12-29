@@ -133,7 +133,8 @@ jobs:
   `main` needs `check-all-jobs`.
 - `audit` runs `mise run generated:hardening:audit`, and installs only its tool, with
   `MISE_ENABLE_TOOLS`. The version of osv-scanner is in the copy of the task, from Hardening, not in
-  the `mise.toml` of the project.
+  the `mise.toml` of the project. A project without this task in git has no job
+  `audit`: the CI cannot run a task that git ignores.
 - `check` runs `mise run local:check`, the same command as on a computer. The checks are in the
   task, not in the workflow.
 - `package` runs `mise run local:package`. The task writes the files of the release in `dist/`, and

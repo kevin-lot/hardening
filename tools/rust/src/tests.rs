@@ -3,6 +3,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::process;
 
+use super::ActiveRules;
 use super::ELSE;
 use super::GENERAL_ERROR;
 use super::LET_ELSE;
@@ -50,7 +51,7 @@ fn a_comment_of_two_lines_is_accepted() {
 fn a_file_that_cannot_be_read_is_reported() {
     let file = env::temp_dir().join(format!("order-check-none-{}.rs", process::id()));
     let name = file.display().to_string();
-    let found = check_file(&name);
+    let found = check_file(&name, &ActiveRules::All);
     assert_eq!(found.len(), 1);
     assert!(
         found[0].starts_with(&format!("{name}: cannot read: ")),
@@ -220,7 +221,10 @@ fn a_typed_error_is_accepted() {
     }
     let in_a_test = "fn f() -> Result<u8, String> {}";
     for file in ["crates/a/tests/b.rs", "src/tests.rs"] {
-        assert_eq!(check_source(file, in_a_test), Vec::<String>::new());
+        assert_eq!(
+            check_source(file, in_a_test, &ActiveRules::All),
+            Vec::<String>::new()
+        );
     }
 }
 
@@ -357,6 +361,21 @@ fn derived_comparisons_keep_the_business_order() {
 }
 
 #[test]
+fn each_marker_has_its_rule() {
+    let main = include_str!("main.rs");
+    let markers = main
+        .lines()
+        .chain(include_str!("comments.rs").lines())
+        .filter_map(|line| return line.trim_start().strip_prefix("// hardening-rule: "));
+    for marker in markers {
+        assert!(
+            main.contains(&format!("=> return \"{marker}\",")),
+            "{marker}"
+        );
+    }
+}
+
+#[test]
 fn early_returns_are_accepted() {
     let source = "fn f(a: bool) -> u8 {\n    if a {\n        return 1;\n    }\n    return 2;\n}";
     assert_eq!(findings(source), Vec::<String>::new());
@@ -452,7 +471,7 @@ fn explicit_discriminants_keep_the_order_of_variants() {
 
 /// The findings in `source`, as the file `t.rs`.
 fn findings(source: &str) -> Vec<String> {
-    return check_source("t.rs", source);
+    return check_source("t.rs", source, &ActiveRules::All);
 }
 
 #[test]
@@ -605,6 +624,24 @@ fn none_that_stays_none_is_reported() {
     assert_eq!(findings(other_value), Vec::<String>::new());
     let exit = "fn f(x: Option<u8>) -> Option<u8> {\n    match x {\n        None => return None,\n        Some(n) => return g(n),\n    }\n}";
     assert_eq!(findings(exit), Vec::<String>::new());
+}
+
+#[test]
+fn only_the_active_rules_report() {
+    let source = "fn b() { if a { c(); } else { d()?; } }\nfn a() {}";
+    let all = check_source("t.rs", source, &ActiveRules::All);
+    assert_eq!(all.len(), 3, "{all:?}");
+    // The list can have rules of other tools.
+    let arguments = ["--rules=no-else,order-kotlin".to_owned(), "t.rs".to_owned()];
+    let active = ActiveRules::of_arguments(&arguments);
+    assert_eq!(
+        check_source("t.rs", source, &active),
+        [format!("t.rs:1: {ELSE}")]
+    );
+    let none = ActiveRules::of_arguments(&["--rules=".to_owned()]);
+    assert_eq!(check_source("t.rs", source, &none), Vec::<String>::new());
+    // Without the rules, a file that does not parse is still an error.
+    assert_eq!(check_source("t.rs", "fn", &none).len(), 1);
 }
 
 #[test]

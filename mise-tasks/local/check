@@ -8,7 +8,7 @@ RUST_PATH="tools/rust"
 
 # The repository rules of Hardening apply to Hardening too: the workflows, the
 # Gradle checksum, mise.lock, the place of the tasks, the shell scripts. Hardening
-# is a project of repo.toml: its copies of the rules and the tasks follow the source.
+# is a project too: its copies of the rules and the tasks follow the source.
 check_repository_rules() {
   MISE_PROJECT_ROOT="$(pwd)"
   export MISE_PROJECT_ROOT
@@ -20,6 +20,8 @@ check_repository_rules() {
   source mise-tasks/local/lib/gradle.sh
   # shellcheck source=mise-tasks/local/lib/mise.sh
   source mise-tasks/local/lib/mise.sh
+  # shellcheck source=mise-tasks/local/lib/kotlin.sh
+  source mise-tasks/local/lib/kotlin.sh
   # shellcheck source=mise-tasks/local/lib/rules.sh
   source mise-tasks/local/lib/rules.sh
   # shellcheck source=mise-tasks/local/lib/shell.sh

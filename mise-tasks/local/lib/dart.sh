@@ -6,13 +6,28 @@
 readonly DART_CANARY_PATH="${PROJECT_PATH}/hardening_canary_$$.dart"
 readonly DART_OPTIONS_PATH="${PROJECT_PATH}/analysis_options.yaml"
 
-# Adds the Dart plugin to analysis_options.yaml, only while a task runs:
+# The rules of the Dart plugin that are active in the project, on one line.
+active_dart_rules() {
+  local active guideline rule
+  local -a rules=()
+  active="$(active_rules)"
+  for rule in $(dart_rules); do
+    # The callers run this function in $(...), where set -e is off.
+    guideline="$(rule_of_file "${HARDENING_PATH}/tools/dart/lib/src/rules/${rule}.dart")" || return
+    if in_list "${guideline}" "${active}"; then
+      rules+=("${rule}")
+    fi
+  done
+  echo "${rules[*]}"
+}
+
+# Adds the Dart plugin with the rules given to analysis_options.yaml, only while a task runs:
 # remove_dart_block removes it. Without a plugins key, the block has this key.
 add_dart_block() {
   local tmp_path
   tmp_path="$(mktemp)"
   touch "${DART_OPTIONS_PATH}"
-  BLOCK="$(dart_block)" awk -v begin="${BEGIN_MARK}" -v end="${END_MARK}" '
+  BLOCK="$(dart_block "$1")" awk -v begin="${BEGIN_MARK}" -v end="${END_MARK}" '
     { print }
     !done && /^plugins:[[:space:]]*(#.*)?$/ { print_block("  "); done = 1 }
     END { if (!done) print_block("") }
@@ -60,11 +75,11 @@ check_dart_format() {
   fi
 }
 
-# The Dart plugin in the clone, with all its rules on.
+# The Dart plugin in the clone, with the rules given.
 dart_block() {
   local rule
   printf '%s\n' "  hardening:" "    path: ${HARDENING_PATH}/tools/dart" "    diagnostics:"
-  for rule in $(dart_rules); do
+  for rule in $1; do
     printf '      %s: true\n' "${rule}"
   done
 }
@@ -110,6 +125,9 @@ get_dart_packages() {
 # other line.
 remove_dart_block() {
   local tmp_path
+  if ! has_block "${DART_OPTIONS_PATH}"; then
+    return
+  fi
   tmp_path="$(mktemp)"
   awk -v begin="${BEGIN_REGEX}" -v end="${END_REGEX}" '
     $0 ~ begin { skip = 1 }

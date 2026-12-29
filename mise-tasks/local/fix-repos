@@ -58,10 +58,10 @@ file_hashes() {
 
 # Fixes a project on the current branch of its checkout, or of the worktree given.
 fix_repo() {
-  local before branch checkout_path folder_path hashes languages name="$1" worktree="$2"
+  local allowed before branch checkout_path folder_path hashes languages name="$1" worktree="$2"
   checkout_path="$(repo_checkout "${name}")"
   if [[ -z "${checkout_path}" || ! -d "${checkout_path}" ]]; then
-    fail "${name}: no checkout on this computer. Give its path in repo.local.toml: the fix writes only in the work of the user."
+    fail "${name}: no checkout on this computer. Give its path in mise.local.toml: the fix writes only in the work of the user."
   fi
   folder_path="${checkout_path}"
   if [[ -n "${worktree}" ]]; then
@@ -75,7 +75,8 @@ fix_repo() {
   echo "hardening: ${name}: ${folder_path}, branch ${branch} (languages: ${languages:-none})"
   before="$(changed_files "${folder_path}")"
   hashes="$(file_hashes "${folder_path}" "${before}")"
-  HARDENING_LANGUAGES="${languages}" run_task "${folder_path}" "${HARDENING_PATH}/mise-tasks/local/hardening/fix-code"
+  allowed="$(project_allowed_rules "${name}")"
+  HARDENING_ALLOWED_RULES="${allowed}" HARDENING_LANGUAGES="${languages}" run_task "${folder_path}" "${HARDENING_PATH}/mise-tasks/local/hardening/fix-code"
   commit_fixes "${folder_path}" "${before}" "${hashes}"
 }
 

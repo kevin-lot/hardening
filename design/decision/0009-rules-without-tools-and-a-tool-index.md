@@ -32,7 +32,8 @@ the project. Claude could not run them, and the text was noise.
 
 ### A marker in the code of the tool
 
-The code that checks a rule has one line for each rule, below its doc comment:
+The code that checks a rule, and a task that the sync copies for a rule, has one line for each rule,
+below its doc comment:
 
 ```kotlin
 /** Sorts the functions of a file and of a class. */
@@ -76,4 +77,4 @@ names a rule that does not exist.
 - `mise run local:sync-repos --repo hardening` writes the index again after a change of a marker or
   of a rule.
 - The exceptions of a rule still name the keys of the project: `HARDENING_SKIP`,
-  `HARDENING_KOTLIN_EXCLUDE`, `HARDENING_SHELL_EXCLUDE`. To move them to `repo.toml` is open.
+  `HARDENING_KOTLIN_EXCLUDE`, `HARDENING_SHELL_EXCLUDE`. To move them to the list of the projects is open.

@@ -59,6 +59,18 @@ check_with_a_bad_source() {
   check_synced_files
 }
 
+# A list of rules of a tool, as its callers take it, when no file has a marker. Give it to run_in.
+list_without_markers() {
+  local rules
+  # The function of the argument calls it.
+  # shellcheck disable=SC2329
+  rule_of_file() {
+    return 1
+  }
+  rules="$("$1")" || return
+  echo "${rules}"
+}
+
 # Commits with the message in a project of new_release_project, and moves origin/main.
 commit_on_main() {
   local project_path="$1"
@@ -106,13 +118,15 @@ new_release_project() {
 }
 
 # A list of projects for the tasks of the control tower, in its own folder. Each argument is
-# name=path. The tasks read it from HARDENING_REPOS_CONFIG.
+# name=path. Each project allows all the rules. The tasks read it from HARDENING_REPOS_CONFIG.
 new_tower() {
-  local config_path entry
+  local allowed config_path entry
+  allowed="$(cd "${REPO_PATH}/prompts-export/apply-guidelines-generated/rules" && printf '"%s", ' *.md | sed 's/\.md"/"/g')"
   config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
   for entry in "$@"; do
-    printf '[repos.%s]\nurl = "https://example.invalid/%s.git"\n' "${entry%%=*}" "${entry%%=*}" >>"${config_path}/repo.toml"
-    printf '[repos.%s]\npath = "%s"\n' "${entry%%=*}" "${entry#*=}" >>"${config_path}/repo.local.toml"
+    printf '[_.repos.%s]\nallow = [%s]\npath = "%s"\nurl = "https://example.invalid/%s.git"\n' \
+      "${entry%%=*}" "${allowed%, }" "${entry#*=}" "${entry%%=*}" \
+      >>"${config_path}/mise.local.toml"
   done
   echo "${config_path}"
 }
@@ -298,6 +312,25 @@ test_check_needs_a_reason_for_each_form_of_suppression() {
   run_in "${project_path}" check_reasons
 }
 
+# A project can have these comments without Hardening.
+test_check_needs_a_reason_only_for_the_allowed_rules() {
+  local output project_path
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/.github/workflows"
+  printf '%s\n' 'on: push # zizmor: ignore[dangerous-triggers]' >"${project_path}/.github/workflows/ci.yml"
+  printf '%s\n' '@Suppress("all")' 'fun f() = 1' '' '@Suppress("no_throw")' 'fun g() = 1' >"${project_path}/A.kt"
+  git -C "${project_path}" add .
+  HARDENING_ALLOWED_RULES=order-rust run_in "${project_path}" check_reasons
+  output="$(HARDENING_ALLOWED_RULES=github-actions-security run_in "${project_path}" check_reasons 2>&1 || true)"
+  assert_reports "${output}" ".github/workflows/ci.yml:1"
+  output="$(HARDENING_ALLOWED_RULES=no-else run_in "${project_path}" check_reasons 2>&1 || true)"
+  assert_reports "${output}" "A.kt:1"
+  if [[ "${output}" == *A.kt:4* || "${output}" == *ci.yml* ]]; then
+    echo "FAIL: a rule that is not allowed needs a reason: ${output}" >&2
+    exit 1
+  fi
+}
+
 test_check_skips_a_generated_file() {
   local project_path
   project_path="$(new_project)"
@@ -397,7 +430,7 @@ test_control_tower_checks_a_clone() {
   git -C "${project_path}" add .
   commit_on_main "${project_path}" "chore: first commit"
   config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
-  printf '[repos.remote]\nurl = "file://%s"\n' "${project_path}" >"${config_path}/repo.toml"
+  printf '[_.repos.remote]\nallow = ["shell"]\nurl = "file://%s"\n' "${project_path}" >"${config_path}/mise.local.toml"
   run_tower "${config_path}" check-repos --repo remote >/dev/null
   assert_contains "${TESTS_PATH}/cache/hardening/repos/remote/run.sh" "echo a"
   printf '#!/usr/bin/env bash\nif true;then\necho b\nfi\n' >"${project_path}/run.sh"
@@ -405,8 +438,8 @@ test_control_tower_checks_a_clone() {
   commit_on_main "${project_path}" "chore: bad format"
   output="$(run_tower "${config_path}" check-repos 2>&1 || true)"
   assert_reports "${output}" "not in the format of shfmt" "The check fails in: remote."
-  # The clone follows the url of repo.toml.
-  printf '[repos.remote]\nurl = "file://%s/"\n' "${project_path}" >"${config_path}/repo.toml"
+  # The clone follows the url of the list.
+  printf '[_.repos.remote]\nallow = ["shell"]\nurl = "file://%s/"\n' "${project_path}" >"${config_path}/mise.local.toml"
   run_tower "${config_path}" check-repos >/dev/null 2>&1 || true
   if [[ "$(git -C "${TESTS_PATH}/cache/hardening/repos/remote" remote get-url origin)" != "file://${project_path}/" ]]; then
     echo "FAIL: the clone keeps the old url" >&2
@@ -417,19 +450,19 @@ test_control_tower_checks_a_clone() {
   output="$(run_tower "${config_path}" check-repos 2>&1 || true)"
   assert_reports "${output}" "git cannot move" "The check fails in: remote."
   # check = false keeps the project out of the check.
-  printf 'check = false\n' >>"${config_path}/repo.toml"
+  printf 'check = false\n' >>"${config_path}/mise.local.toml"
   output="$(run_tower "${config_path}" check-repos 2>&1)"
-  assert_reports "${output}" "remote: skipped, check = false"
+  assert_reports "${output}" "remote: skipped, local:check-repos does not check it"
 }
 
 # A list of projects that yq cannot read, or with no project, stops each task.
 test_control_tower_fails_without_a_list() {
   local config_path content output task
   config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
-  for content in '[repos.demo\n' '# No project.\n'; do
+  for content in '[_.repos.demo\n' '# No project.\n'; do
     # The content is a format of printf.
     # shellcheck disable=SC2059
-    printf "${content}" >"${config_path}/repo.toml"
+    printf "${content}" >"${config_path}/mise.local.toml"
     for task in check-repos list-repos sync-repos; do
       if run_tower "${config_path}" "${task}" >/dev/null 2>&1; then
         echo "FAIL: ${task} passes with the list ${content}" >&2
@@ -437,12 +470,26 @@ test_control_tower_fails_without_a_list() {
       fi
     done
   done
-  # A folder without git is not a checkout to sync.
-  printf '[repos.demo]\nurl = "https://example.invalid/demo.git"\n' >"${config_path}/repo.toml"
-  mkdir "${config_path}/notes"
-  output="$(run_tower "${config_path}" sync-repos --path "${config_path}/notes" 2>&1 || true)"
-  assert_reports "${output}" "is not in a git repository"
-  assert_missing "${config_path}/notes/mise.local.toml"
+}
+
+# Without a mise.local.toml: Hardening needs no list.
+test_control_tower_needs_no_list_for_hardening() {
+  local config_path output project_path
+  project_path="$(new_project rust)"
+  config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
+  if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" project_languages hardening "${REPO_PATH}")" != "dart kotlin rust" ]]; then
+    echo "FAIL: the languages of Hardening without a list" >&2
+    exit 1
+  fi
+  if ! HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" require_repo hardening; then
+    echo "FAIL: Hardening needs a list" >&2
+    exit 1
+  fi
+  if output="$(run_tower "${config_path}" list-repos 2>&1)"; then
+    echo "FAIL: list-repos passes without a list" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "Add a table [_.repos.<name>]"
 }
 
 test_control_tower_finds_the_languages() {
@@ -455,9 +502,9 @@ test_control_tower_finds_the_languages() {
     echo "FAIL: the languages of the files at the root" >&2
     exit 1
   fi
-  printf 'languages = ["kotlin"]\n' >>"${config_path}/repo.local.toml"
+  printf 'languages = ["kotlin"]\n' >>"${config_path}/mise.local.toml"
   if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" project_languages demo "${project_path}")" != "kotlin" ]]; then
-    echo "FAIL: the languages of repo.local.toml" >&2
+    echo "FAIL: the languages of mise.local.toml" >&2
     exit 1
   fi
   if [[ "$(HARDENING_LANGUAGES="" run_in "${project_path}" languages)" != "" ]]; then
@@ -466,16 +513,11 @@ test_control_tower_finds_the_languages() {
   fi
 }
 
-test_control_tower_finds_the_project_of_a_worktree() {
-  local config_path project_path
+test_control_tower_finds_a_worktree() {
+  local project_path
   project_path="$(new_project)"
   commit_on_main "${project_path}" "chore: first commit"
   git -C "${project_path}" worktree add -b feat/x --quiet "${project_path}-x"
-  config_path="$(new_tower "demo=${project_path}")"
-  if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" repo_of_folder "${project_path}-x")" != demo ]]; then
-    echo "FAIL: the project of a worktree" >&2
-    exit 1
-  fi
   if [[ "$(run_in "${project_path}" worktree_folder "${project_path}" feat/x)" != "${project_path}-x" ]]; then
     echo "FAIL: the worktree of a branch" >&2
     exit 1
@@ -672,7 +714,7 @@ test_dart_block_left_by_a_stop_fails() {
   local project_path
   project_path="$(new_project dart)"
   run_in "${project_path}" check_dart_block_removed
-  run_in "${project_path}" add_dart_block
+  run_in "${project_path}" add_dart_block "no_else one_import"
   if run_in "${project_path}" check_dart_block_removed 2>/dev/null; then
     echo "FAIL: a block in analysis_options.yaml passes" >&2
     exit 1
@@ -687,7 +729,7 @@ test_dart_block_makes_its_key() {
   options_path="${project_path}/analysis_options.yaml"
   printf '%s\n' 'include: package:lints/recommended.yaml' '' 'linter:' '  rules:' '    - prefer_final_locals' >"${options_path}"
   before="$(cat "${options_path}")"
-  run_in "${project_path}" add_dart_block
+  run_in "${project_path}" add_dart_block "no_else one_import"
   if [[ "$(yq '.plugins.hardening.diagnostics.no_else' "${options_path}")" != "true" ]]; then
     echo "FAIL: the plugin of Hardening is not in plugins" >&2
     cat "${options_path}" >&2
@@ -701,12 +743,36 @@ test_dart_block_makes_its_key() {
   fi
 }
 
+# The canary needs no_else, and the analysis of the project has only its rules.
+test_dart_block_has_only_the_allowed_rules() {
+  local project_path rules
+  project_path="$(new_project dart)"
+  mkdir "${project_path}/bin"
+  # The false dart keeps the rules of each run.
+  # shellcheck disable=SC2016
+  printf '%s\n' '#!/usr/bin/env bash' 'if [[ "$1" == analyze ]]; then' \
+    '  yq ".plugins.hardening.diagnostics // {} | keys | join(\" \")" analysis_options.yaml >>runs.txt 2>/dev/null || echo none >>runs.txt' \
+    'fi' 'echo NO_ELSE' >"${project_path}/bin/dart"
+  chmod +x "${project_path}/bin/dart"
+  for rules in "aliases order-rust" no-if-let; do
+    HARDENING_ALLOWED_RULES="${rules}" MISE_PROJECT_ROOT="${project_path}" PATH="${project_path}/bin:${PATH}" \
+      "${REPO_PATH}/mise-tasks/local/hardening/dart/check-code" >/dev/null
+  done
+  assert_contains <(sed --quiet 1p "${project_path}/runs.txt") "no_else"
+  if [[ "$(sed --quiet '2p;4p' "${project_path}/runs.txt")" != $'typedef_only_for_function\nnone' ]]; then
+    echo "FAIL: the rules of the analysis of the project" >&2
+    cat "${project_path}/runs.txt" >&2
+    exit 1
+  fi
+  assert_missing "${project_path}/analysis_options.yaml"
+}
+
 test_dart_block_stays_with_the_other_plugins() {
   local options_path project_path
   project_path="$(new_project dart)"
   options_path="${project_path}/analysis_options.yaml"
   printf '%s\n' 'plugins:' '  riverpod_lint: ^3.2.0' >"${options_path}"
-  run_in "${project_path}" add_dart_block
+  run_in "${project_path}" add_dart_block "no_else one_import"
   if [[ "$(yq '.plugins | keys | join(" ")' "${options_path}")" != "hardening riverpod_lint" ]]; then
     echo "FAIL: plugins does not have the two plugins" >&2
     cat "${options_path}" >&2
@@ -1088,6 +1154,7 @@ test_project_tasks_take_the_task_of_the_tower() {
   project_path="$(new_project)"
   printf '[task_config]\nincludes = ["mise-tasks"]\n' >"${project_path}/mise.toml"
   config_path="$(new_tower "demo=${project_path}")"
+  printf 'committed = true\n' >>"${config_path}/mise.local.toml"
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
   git -C "${project_path}" add .
   run_in "${project_path}" check_project_tasks
@@ -1121,6 +1188,28 @@ test_project_tasks_take_the_task_of_the_tower() {
   assert_reports "${output}" "mise-tasks/generated/deploy/run: generated:deploy:run"
 }
 
+# The prompt for a project has the rules that the sync copies into it.
+test_prompt_has_only_the_rules_of_the_project() {
+  local config_path output output_path="${TESTS_PATH}/prompt.md" project_path
+  project_path="$(new_project rust)"
+  config_path="$(new_tower "demo=${project_path}")"
+  sed --in-place 's/^allow = .*/allow = ["no-else", "order-kotlin"]/' "${config_path}/mise.local.toml"
+  HARDENING_REPOS_CONFIG="${config_path}" mise --cd "${REPO_PATH}" run local:hardening:prompt \
+    apply-guidelines-generated --repo demo --save-prompt "${output_path}"
+  # order-kotlin is not a rule of a Rust project.
+  if [[ "$(grep '^id: ' "${output_path}")" != "id: no-else" ]]; then
+    echo "FAIL: the prompt does not have only the rules of the project" >&2
+    exit 1
+  fi
+  assert_contains "${output_path}" "## Goal"
+  if output="$(HARDENING_REPOS_CONFIG="${config_path}" usage_name=align-workflows usage_repo=missing \
+    usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt" 2>&1)"; then
+    echo "FAIL: a prompt for an unknown project passes" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "No project missing in mise.local.toml"
+}
+
 # mise reads the options of the task: only a run with mise checks them.
 test_prompt_needs_a_model_or_a_file() {
   local output project_path
@@ -1148,7 +1237,7 @@ test_prompt_puts_the_goal_first() {
   done
   usage_name=align-workflows usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
   assert_contains "${output_path}" "check-all-jobs:"
-  # The prompt holds its rules: it reads nothing of the project.
+  # Without --repo, the prompt has all the rules: those of Hardening.
   usage_name=apply-guidelines-generated usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt"
   assert_contains "${output_path}" "id: no-else"
   if usage_name=missing usage_save_prompt="${output_path}" "${REPO_PATH}/mise-tasks/local/hardening/prompt" 2>/dev/null; then
@@ -1159,7 +1248,7 @@ test_prompt_puts_the_goal_first() {
 
 # A false claude writes its arguments, one after the other.
 test_prompt_starts_claude() {
-  local arguments_path="${TESTS_PATH}/arguments" bin_path="${TESTS_PATH}/bin" task_path
+  local arguments_path="${TESTS_PATH}/arguments" bin_path="${TESTS_PATH}/bin" config_path project_path task_path
   task_path="${REPO_PATH}/mise-tasks/local/hardening/prompt"
   mkdir -p "${bin_path}"
   # The false claude expands its arguments, not this script.
@@ -1176,6 +1265,17 @@ test_prompt_starts_claude() {
     python3 -c 'import pty, sys; pty.spawn(sys.argv[1])' "${task_path}" </dev/null
   if [[ "$(head --lines=3 "${arguments_path}")" != $'--model\nopus\n# Align the workflows' ]]; then
     echo "FAIL: the prompt is not the first message of an interactive session" >&2
+    exit 1
+  fi
+  # With --repo, Claude works in the checkout of the project, without the variables of Hardening.
+  project_path="$(new_project)"
+  config_path="$(new_tower "demo=${project_path}")"
+  # shellcheck disable=SC2016
+  printf '#!/usr/bin/env bash\necho "${PWD} ${MISE_PROJECT_ROOT:-} ${RUSTUP_TOOLCHAIN:-}" >"%s"\n' "${arguments_path}" >"${bin_path}/claude"
+  HARDENING_REPOS_CONFIG="${config_path}" MISE_PROJECT_ROOT=hardening PATH="${bin_path}:${PATH}" RUSTUP_TOOLCHAIN=hardening usage_model=opus usage_name=align-workflows usage_repo=demo \
+    python3 -c 'import pty, sys; pty.spawn(sys.argv[1])' "${task_path}" </dev/null
+  if [[ "$(cat "${arguments_path}")" != "${project_path} "* || "$(cat "${arguments_path}")" == *" hardening"* ]]; then
+    echo "FAIL: Claude does not start in the checkout of the project" >&2
     exit 1
   fi
 }
@@ -1520,8 +1620,28 @@ test_start_agents_takes_the_projects_with_agents() {
     exit 1
   fi
   assert_reports "${output}" "No project has agents = true"
-  sed '/^\[repos.two\]$/a agents = true' "${config_path}/repo.toml" >"${config_path}/repo.toml.new"
-  mv "${config_path}/repo.toml.new" "${config_path}/repo.toml"
+  sed '/^\[_.repos.two\]$/a agents = true' "${config_path}/mise.local.toml" >"${config_path}/mise.local.toml.new"
+  mv "${config_path}/mise.local.toml.new" "${config_path}/mise.local.toml"
+  # Without committed, a pull request never has the copies.
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"; then
+    echo "FAIL: start-agents passes for a project without committed = true" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "two: no committed = true"
+  sed --in-place 's/^allow = .*/&\ncommitted = true/' "${config_path}/mise.local.toml"
+  # Without a url, gh looks for the pull request in Hardening.
+  cp "${config_path}/mise.local.toml" "${config_path}/with-url"
+  sed --in-place '/^url = /d' "${config_path}/mise.local.toml"
+  if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"; then
+    echo "FAIL: start-agents passes for a project without the key url" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "two: no key url"
+  if PATH="${bin_path}:${PATH}" HARDENING_REPOS_CONFIG="${config_path}" run_in "${config_path}" open_pull_request two x 2>/dev/null; then
+    echo "FAIL: gh looks for the pull request of a project without a url" >&2
+    exit 1
+  fi
+  mv "${config_path}/with-url" "${config_path}/mise.local.toml"
   if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"; then
     echo "FAIL: start-agents passes for a project without the key system-packages" >&2
     exit 1
@@ -1531,9 +1651,9 @@ test_start_agents_takes_the_projects_with_agents() {
     echo "FAIL: start-agents starts a workflow before it checks the key system-packages" >&2
     exit 1
   fi
-  sed --expression='/^\[repos.one\]$/a system-packages = []' \
-    --expression='/^\[repos.two\]$/a system-packages = []' "${config_path}/repo.toml" >"${config_path}/repo.toml.new"
-  mv "${config_path}/repo.toml.new" "${config_path}/repo.toml"
+  sed --expression='/^\[_.repos.one\]$/a system-packages = []' \
+    --expression='/^\[_.repos.two\]$/a system-packages = []' "${config_path}/mise.local.toml" >"${config_path}/mise.local.toml.new"
+  mv "${config_path}/mise.local.toml.new" "${config_path}/mise.local.toml"
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"
   assert_reports "${output}" "start apply-guidelines" \
     "gh workflow run apply-guidelines.lock.yml --raw-field project=two --raw-field pull-request="
@@ -1697,10 +1817,10 @@ test_install_system_packages_takes_the_key_of_the_project() {
   printf '%s\n' '#!/usr/bin/env bash' 'echo "sudo $*"' >"${bin_path}/sudo"
   chmod +x "${bin_path}/sudo"
   config_path="$(new_tower one=/one two=/two four=/four)"
-  sed --expression='/^\[repos.one\]$/a system-packages = []' \
-    --expression='/^\[repos.two\]$/a system-packages = ["libgtk-4-dev", "libadwaita-1-dev"]' \
-    "${config_path}/repo.toml" >"${config_path}/repo.toml.new"
-  mv "${config_path}/repo.toml.new" "${config_path}/repo.toml"
+  sed --expression='/^\[_.repos.one\]$/a system-packages = []' \
+    --expression='/^\[_.repos.two\]$/a system-packages = ["libgtk-4-dev", "libadwaita-1-dev"]' \
+    "${config_path}/mise.local.toml" >"${config_path}/mise.local.toml.new"
+  mv "${config_path}/mise.local.toml.new" "${config_path}/mise.local.toml"
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages --repo two 2>&1)"
   assert_reports "${output}" "sudo apt-get --quiet=2 install --yes -- libgtk-4-dev libadwaita-1-dev"
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages --repo one 2>&1)"
@@ -1717,10 +1837,10 @@ test_install_system_packages_takes_the_key_of_the_project() {
   assert_reports "${output}" "four: no key system-packages"
   if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages \
     --repo three 2>&1)"; then
-    echo "FAIL: install-system-packages passes for a project that repo.toml does not know" >&2
+    echo "FAIL: install-system-packages passes for a project that mise.local.toml does not know" >&2
     exit 1
   fi
-  assert_reports "${output}" "No project three in repo.toml"
+  assert_reports "${output}" "No project three in mise.local.toml"
 }
 
 test_start_agents_refuses_hardening() {
@@ -1734,6 +1854,49 @@ test_start_agents_refuses_hardening() {
 }
 
 # A file with the name of a copy and without the mark belongs to the project.
+test_sync_stops_when_a_file_calls_a_missing_task() {
+  local config_path output project_path
+  project_path="$(new_project)"
+  config_path="$(new_tower "demo=${project_path}")"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  mkdir -p "${project_path}/.github/workflows"
+  printf '        run: mise run generated:hardening:create-tag\n' >"${project_path}/.github/workflows/release.yml"
+  git -C "${project_path}" add .github
+  # Git ignores the task: the CI would not have it.
+  if output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1)"; then
+    echo "FAIL: the sync hides a task that a workflow calls" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "generated:hardening:create-tag" "no committed = true" ".github/workflows/release.yml"
+  sed --in-place '$a committed = true' "${config_path}/mise.local.toml"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  git -C "${project_path}" add .
+  # A doc and a copy can name a task.
+  git -C "${project_path}" rm --cached --quiet .github/workflows/release.yml
+  printf 'Run generated:hardening:create-tag.\n' >"${project_path}/README.md"
+  git -C "${project_path}" add README.md
+  cp "${config_path}/mise.local.toml" "${config_path}/all-rules"
+  sed --in-place 's/^allow = .*/allow = ["no-else"]/' "${config_path}/mise.local.toml"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  mv "${config_path}/all-rules" "${config_path}/mise.local.toml"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  # A task of the project calls the task too.
+  mkdir -p "${project_path}/mise-tasks/local"
+  printf 'mise run generated:hardening:audit\n' >"${project_path}/mise-tasks/local/check"
+  git -C "${project_path}" add .
+  sed --in-place 's/^allow = .*/allow = ["github-actions-ci"]/' "${config_path}/mise.local.toml"
+  output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1 || true)"
+  assert_reports "${output}" "generated:hardening:audit" "dependency-audit" "mise-tasks/local/check"
+  git -C "${project_path}" rm --cached --quiet mise-tasks/local/check
+  sed --in-place 's/^allow = .*/allow = ["no-else"]/' "${config_path}/mise.local.toml"
+  if output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1)"; then
+    echo "FAIL: the sync removes a task that a workflow calls" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "generated:hardening:create-tag" "github-actions-ci" ".github/workflows/release.yml"
+  assert_contains "${project_path}/mise-tasks/generated/hardening/create-tag" "GENERATED"
+}
+
 test_sync_asks_before_it_replaces_a_file() {
   local config_path output project_path rule_path
   project_path="$(new_project)"
@@ -1859,6 +2022,95 @@ test_sync_copies_the_tasks_of_the_ci() {
   assert_contains "${tasks_path}/mine" "echo mine"
 }
 
+# A project has only the rules of its key allow: for the sync, the check and order-check.
+test_sync_and_check_keep_only_the_allowed_rules() {
+  local config_path output project_path rules_path task
+  project_path="$(new_project rust)"
+  rules_path="${project_path}/.claude/rules/apply-guidelines-generated"
+  config_path="$(new_tower "demo=${project_path}")"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  assert_contains "${rules_path}/named-exit.md" "GENERATED by the Hardening project"
+  assert_contains "${project_path}/mise-tasks/generated/hardening/audit" "hardening-rule: dependency-audit"
+  # The languages still count: the same list can go to each project.
+  assert_missing "${rules_path}/order-kotlin.md"
+  sed --in-place 's/^allow = .*/allow = ["no-else", "order-kotlin"]/' "${config_path}/mise.local.toml"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  if [[ "$(cd "${rules_path}" && echo *)" != no-else.md ]]; then
+    echo "FAIL: the rules of the project are not those of allow: $(cd "${rules_path}" && echo *)" >&2
+    exit 1
+  fi
+  # The tasks of the other rules go away too.
+  for task in audit create-release create-tag; do
+    assert_missing "${project_path}/mise-tasks/generated/hardening/${task}"
+  done
+  HARDENING_ALLOWED_RULES="no-else order-kotlin" HARDENING_LANGUAGES=rust run_in "${project_path}" check_synced_files
+  sed --in-place 's/^allow = .*/allow = ["dependency-audit", "no-else"]/' "${config_path}/mise.local.toml"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  if [[ "$(cd "${project_path}/mise-tasks/generated/hardening" && echo *)" != audit ]]; then
+    echo "FAIL: the tasks of the project are not those of its rules" >&2
+    exit 1
+  fi
+  HARDENING_ALLOWED_RULES=no-else run_in "${project_path}" is_skipped github-actions-ci
+  printf 'fn f() -> Option<u8> {\n    return Some(g()?);\n}\n' >"${project_path}/lib.rs"
+  HARDENING_ALLOWED_RULES=no-else run_in "${project_path}" check_rust_order
+  if output="$(HARDENING_ALLOWED_RULES=named-exit run_in "${project_path}" check_rust_order 2>&1)"; then
+    echo "FAIL: a ? without its name passes" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "lib.rs:2: "
+  sed --in-place 's/"no-else"/"no-elses"/' "${config_path}/mise.local.toml"
+  if output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1)"; then
+    echo "FAIL: an unknown rule in allow passes" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "unknown rule no-elses"
+}
+
+# Each tool gets only the allowed rules, without those of HARDENING_SKIP.
+test_tools_get_only_the_allowed_rules() {
+  local output project_path
+  project_path="$(new_project rust)"
+  printf '%s\n' '[env]' '# A reason.' 'HARDENING_SKIP = "no-tuple"' >"${project_path}/mise.toml"
+  output="$(HARDENING_ALLOWED_RULES="kotlin-layout no-else no-tuple order-kotlin" run_in "${project_path}" active_kotlin_rules)"
+  if [[ "$(tr ' ' '\n' <<<"${output}" | LC_ALL=C sort | paste --delimiters=' ' --serial)" != "declaration_order kotlin_layout no_else sorted_arguments sorted_functions" ]]; then
+    echo "FAIL: the rules of the Kotlin tool: ${output}" >&2
+    exit 1
+  fi
+  # Each file of a rule has one marker: without it, the list of the rules fails, also in $(...).
+  run_in "${project_path}" active_dart_rules >/dev/null
+  if output="$(run_in "${project_path}" list_without_markers active_dart_rules 2>/dev/null)" \
+    || output="$(run_in "${project_path}" list_without_markers active_kotlin_rules 2>/dev/null)"; then
+    echo "FAIL: a rule of a tool without its marker passes: ${output}" >&2
+    exit 1
+  fi
+  # No lint of Cargo.toml and no format without their rules.
+  printf 'fn b( ) { if a { c(); } else { d(); } }\nfn a() {}\n' >"${project_path}/lib.rs"
+  HARDENING_ALLOWED_RULES=order run_in "${project_path}" check_rust_lints
+  HARDENING_ALLOWED_RULES=order run_in "${project_path}" check_rust_format
+  HARDENING_ALLOWED_RULES=order run_in "${project_path}" check_rust_order
+  output="$(HARDENING_ALLOWED_RULES=no-else run_in "${project_path}" check_rust_order 2>&1 || true)"
+  assert_reports "${output}" "1 finding(s)" "lib.rs:1: \`else\`"
+  output="$(HARDENING_ALLOWED_RULES=no-if-let run_in "${project_path}" check_rust_lints 2>&1 || true)"
+  assert_reports "${output}" "(rule no-if-let)"
+}
+
+# Without the key allow, Hardening does not know the rules of the project.
+test_sync_and_check_need_the_key_allow() {
+  local config_path output project_path task
+  project_path="$(new_project)"
+  config_path="$(new_tower "demo=${project_path}")"
+  sed --in-place '/^allow/d' "${config_path}/mise.local.toml"
+  for task in check-repos sync-repos; do
+    if output="$(run_tower "${config_path}" "${task}" --repo demo 2>&1)"; then
+      echo "FAIL: ${task} passes without the key allow" >&2
+      exit 1
+    fi
+    assert_reports "${output}" "demo: no key allow in mise.local.toml"
+  done
+  assert_missing "${project_path}/.claude"
+  assert_missing "${project_path}/mise-tasks"
+}
+
 test_sync_check_finds_a_change() {
   local config_path output project_path rules_path
   project_path="$(new_project rust)"
@@ -1882,7 +2134,7 @@ test_sync_check_finds_a_change() {
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
   output="$(HARDENING_LANGUAGES=dart run_in "${project_path}" check_synced_files 2>&1 || true)"
   assert_reports "${output}" "order-rust.md is not a file of Hardening anymore"
-  printf 'languages = ["dart"]\n' >>"${config_path}/repo.local.toml"
+  printf 'languages = ["dart"]\n' >>"${config_path}/mise.local.toml"
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
   assert_missing "${rules_path}/order-rust.md"
   assert_contains "${rules_path}/order-dart.md" "GENERATED by the Hardening project"
@@ -1908,6 +2160,53 @@ test_sync_check_finds_a_change() {
   assert_reports "${output}" "mise-tasks/generated/hardening/audit is not executable"
 }
 
+# Without the key committed, git does not see the copies, also through a link and in a worktree. The
+# lines of the user in .git/info/exclude stay.
+test_sync_hides_the_copies() {
+  local config_path exclude_path output project_path
+  project_path="$(new_project rust)"
+  exclude_path="${project_path}/.git/info/exclude"
+  mkdir -p "${project_path}/.agents/rules" "${project_path}/.claude" "${project_path}/.git/info"
+  ln --symbolic ../.agents/rules "${project_path}/.claude/rules"
+  printf 'A rule of the team.\n' >"${project_path}/.agents/rules/team.md"
+  printf 'notes.txt' >"${exclude_path}"
+  git -C "${project_path}" add .
+  commit_on_main "${project_path}" "chore: the rules of the team"
+  config_path="$(new_tower "demo=${project_path}")"
+  output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1)"
+  assert_reports "${output}" "Git does not see them."
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  assert_contains "${project_path}/.agents/rules/apply-guidelines-generated/no-else.md" "GENERATED by the Hardening project"
+  if [[ -n "$(git -C "${project_path}" status --porcelain --untracked-files=all)" ]]; then
+    echo "FAIL: git sees the copies" >&2
+    git -C "${project_path}" status --porcelain --untracked-files=all >&2
+    exit 1
+  fi
+  if [[ "$(head --lines=1 "${exclude_path}")" != notes.txt || "$(wc --lines <"${exclude_path}")" -ne 4 ]]; then
+    echo "FAIL: the lines of .git/info/exclude after two syncs" >&2
+    cat "${exclude_path}" >&2
+    exit 1
+  fi
+  git -C "${project_path}" worktree add --detach --quiet "${project_path}-worktree"
+  mkdir -p "${project_path}-worktree/mise-tasks/generated/hardening"
+  touch "${project_path}-worktree/mise-tasks/generated/hardening/audit"
+  cp --recursive "${project_path}/.agents/rules/apply-guidelines-generated" "${project_path}-worktree/.agents/rules"
+  if [[ -n "$(git -C "${project_path}-worktree" status --porcelain --untracked-files=all)" ]]; then
+    echo "FAIL: git sees the copies in a worktree" >&2
+    exit 1
+  fi
+  # With the key, git sees the copies again.
+  printf 'committed = true\n' >>"${config_path}/mise.local.toml"
+  output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1)"
+  assert_reports "${output}" "Review them, then commit them."
+  if [[ "$(cat "${exclude_path}")" != notes.txt ]]; then
+    echo "FAIL: the sync of a project with committed = true hides the copies" >&2
+    exit 1
+  fi
+  assert_reports "$(git -C "${project_path}" status --porcelain --untracked-files=all)" \
+    ".agents/rules/apply-guidelines-generated/no-else.md" "mise-tasks/generated/hardening/audit"
+}
+
 # Hardening writes in the project only its copies: the files of the project stay as they are.
 test_sync_keeps_the_files_of_the_project() {
   local config_path project_path
@@ -1923,10 +2222,68 @@ test_sync_keeps_the_files_of_the_project() {
   assert_missing "${project_path}/mise-tasks/generated/hardening/update"
 }
 
+# Git has the copies, and the list does not say it: the sync writes nothing, and gives the two ways out.
+test_sync_refuses_committed_copies_without_the_key() {
+  local config_path output project_path rule_path
+  project_path="$(new_project)"
+  config_path="$(new_tower "demo=${project_path}")"
+  rule_path="${project_path}/.claude/rules/apply-guidelines-generated/no-else.md"
+  sed --in-place '$a committed = true' "${config_path}/mise.local.toml"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  printf '#!/usr/bin/env bash\necho mine\n' >"${project_path}/mise-tasks/generated/hardening/mine"
+  git -C "${project_path}" add .
+  commit_on_main "${project_path}" "build: sync the copies of Hardening"
+  sed --in-place '/^committed/d' "${config_path}/mise.local.toml"
+  echo "x" >>"${rule_path}"
+  if output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1)"; then
+    echo "FAIL: the sync hides copies that git has" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "add committed = true" \
+    "rm --cached --quiet -- '.claude/rules/apply-guidelines-generated/" "'mise-tasks/generated/hardening/audit'"
+  # A file of the project in the folder of the copies stays in git.
+  if [[ "${output}" == *hardening/mine* ]]; then
+    echo "FAIL: the command takes a file of the project out of git" >&2
+    exit 1
+  fi
+  if [[ "$(tail --lines=1 "${rule_path}")" != x ]]; then
+    echo "FAIL: the refused sync writes a copy" >&2
+    exit 1
+  fi
+  if grep --quiet hardening "${project_path}/.git/info/exclude" 2>/dev/null; then
+    echo "FAIL: the refused sync writes .git/info/exclude" >&2
+    exit 1
+  fi
+  # The command of the message, then a commit: the sync passes.
+  bash -c "$(grep 'rm --cached' <<<"${output}")"
+  commit_on_main "${project_path}" "build: remove the copies of Hardening"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  assert_contains "${rule_path}" "GENERATED by the Hardening project"
+  if [[ -n "$(git -C "${project_path}" status --porcelain --untracked-files=all)" ]]; then
+    echo "FAIL: git sees the copies after their removal from git" >&2
+    exit 1
+  fi
+}
+
+# A .gitignore of the project that shows the copies again stops the sync before the copies.
+test_sync_refuses_a_gitignore_that_shows_the_copies() {
+  local config_path output project_path
+  project_path="$(new_project)"
+  printf '!/mise-tasks/generated/hardening/\n' >"${project_path}/.gitignore"
+  config_path="$(new_tower "demo=${project_path}")"
+  if output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1)"; then
+    echo "FAIL: the sync passes when git shows the copies" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "git would show the copies of Hardening"
+  assert_missing "${project_path}/.claude"
+  assert_missing "${project_path}/mise-tasks"
+}
+
 # Another checkout of Hardening can have other rules: the sync from this checkout writes nothing in
 # it, because its check compares the copies and the tool index with its own sources.
 test_sync_refuses_another_hardening() {
-  local config_path output project_path tower_path
+  local config_path output project_path
   project_path="$(new_project)"
   mkdir -p "${project_path}/prompts-export/apply-guidelines-generated/rules" \
     "${project_path}/mise-tasks/local/lib"
@@ -1940,21 +2297,6 @@ test_sync_refuses_another_hardening() {
   assert_reports "${output}" "is another checkout of Hardening"
   assert_missing "${project_path}/mise-tasks/generated"
   assert_missing "${project_path}/.claude/rules/tool-index.md"
-  # A worktree of an old branch of Hardening, without the folders of the copies.
-  tower_path="$(mktemp --directory "${TESTS_PATH}/hardening.XXXXXX")"
-  git -C "${tower_path}" init --quiet
-  GIT_AUTHOR_EMAIL=test@example.com GIT_AUTHOR_NAME=test GIT_COMMITTER_EMAIL=test@example.com \
-    GIT_COMMITTER_NAME=test git -C "${tower_path}" commit --allow-empty --message=old --quiet
-  git -C "${tower_path}" worktree add --detach --quiet "${tower_path}-old"
-  cp --recursive "${REPO_PATH}/mise-tasks" "${REPO_PATH}/mise-tasks-export" "${REPO_PATH}/prompts-export" "${tower_path}"
-  config_path="$(new_tower "hardening=${tower_path}")"
-  if output="$(CI="" HARDENING_REPOS_CONFIG="${config_path}" \
-    "${tower_path}/mise-tasks/local/sync-repos" --path "${tower_path}-old" 2>&1 </dev/null)"; then
-    echo "FAIL: the sync of an old branch of Hardening passes" >&2
-    exit 1
-  fi
-  assert_reports "${output}" "is another checkout of Hardening"
-  assert_missing "${tower_path}-old/mise-tasks"
 }
 
 test_task_tools_come_from_the_header() {

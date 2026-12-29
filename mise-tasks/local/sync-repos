@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Write the rules and the tasks of Hardening in each project of repo.toml, in the projects of --repo, or in the checkout of --path"
+#MISE description="Write the rules and the tasks of Hardening in each project of mise.local.toml, or in the projects of --repo"
 #MISE raw=true
 set -o errexit -o nounset -o pipefail
 
@@ -10,26 +10,38 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
 # shellcheck source=mise-tasks/local/lib/sync.sh
 source "${HARDENING_PATH}/mise-tasks/local/lib/sync.sh"
 
-# Writes the files of Hardening in a checkout. The user reviews them, then commits them.
+# Writes the files of Hardening in a checkout. Git does not see them, or, with the key committed, the
+# user reviews them, then commits them.
 # Another checkout of Hardening can have other rules: its copies and its tool index come from it.
-# An old branch of Hardening can have another layout, so the name of the project counts too.
 sync_folder() {
-  local folder_path="$2" force="$3" languages name="$1"
-  if { [[ "${name}" == "${HARDENING_REPO}" ]] || is_hardening "${folder_path}"; } \
-    && [[ "$(realpath "${folder_path}")" != "$(realpath "${HARDENING_PATH}")" ]]; then
+  local allowed committed="" folder_path="$2" force="$3" languages name="$1" next_step=""
+  if is_hardening "${folder_path}" && [[ "$(realpath "${folder_path}")" != "$(realpath "${HARDENING_PATH}")" ]]; then
     fail "${folder_path} is another checkout of Hardening. In this checkout, run mise run local:sync-repos --repo hardening."
   fi
   languages="$(project_languages "${name}" "${folder_path}")"
-  HARDENING_LANGUAGES="${languages}" write_synced_files "${folder_path}" "${force}"
+  allowed="$(project_allowed_rules "${name}")"
+  if repo_commits_copies "${name}"; then
+    committed=true
+  fi
+  HARDENING_ALLOWED_RULES="${allowed}" HARDENING_LANGUAGES="${languages}" check_called_tasks "${folder_path}" "${committed}"
+  if [[ -n "${committed}" ]]; then
+    next_step="Review them, then commit them."
+    show_copies "${folder_path}"
+  fi
+  if [[ -z "${next_step}" ]]; then
+    next_step="Git does not see them."
+    hide_copies "${folder_path}"
+  fi
+  HARDENING_ALLOWED_RULES="${allowed}" HARDENING_LANGUAGES="${languages}" write_synced_files "${folder_path}" "${force}"
   # The tool index reads the sources of the rules and the tools, not their copies.
   if is_hardening "${folder_path}"; then
     write_tool_index "${folder_path}"
   fi
-  echo "hardening: ${name:-${folder_path##*/}}: the files of Hardening are in ${folder_path} (languages: ${languages:-none}). Review them, then commit them."
+  echo "hardening: ${name}: the files of Hardening are in ${folder_path} (languages: ${languages:-none}). ${next_step}"
 }
 
 main() {
-  local all_names checkout_path force="" folder_path="" name
+  local all_names checkout_path force="" name
   local -a names=()
   while (($# > 0)); do
     case "$1" in
@@ -37,23 +49,14 @@ main() {
       force=1
       shift
       ;;
-    --path)
-      folder_path="$(realpath "${2:?--path needs the folder of a checkout}")"
-      shift 2
-      ;;
     --repo)
       require_repo "${2:-}"
       names+=("$2")
       shift 2
       ;;
-    *) fail "Unknown argument $1. Give --repo <name> or --path <folder>, and --force to replace the files of the project." ;;
+    *) fail "Unknown argument $1. Give --repo <name>, and --force to replace the files of the project." ;;
     esac
   done
-  if [[ -n "${folder_path}" ]]; then
-    name="$(repo_of_folder "${folder_path}")"
-    sync_folder "${name}" "${folder_path}" "${force}"
-    return
-  fi
   if ((${#names[@]} == 0)); then
     all_names="$(repo_names)"
     mapfile -t names <<<"${all_names}"
@@ -61,7 +64,7 @@ main() {
   for name in "${names[@]}"; do
     checkout_path="$(repo_checkout "${name}")"
     if [[ -z "${checkout_path}" || ! -d "${checkout_path}" ]]; then
-      echo "hardening: ${name}: skipped, no checkout on this computer (path in repo.local.toml)." >&2
+      echo "hardening: ${name}: skipped, no checkout on this computer (path in mise.local.toml)." >&2
       continue
     fi
     sync_folder "${name}" "${checkout_path}" "${force}"

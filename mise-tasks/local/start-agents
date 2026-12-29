@@ -61,7 +61,7 @@ main() {
   if ((${#names[@]} == 0)); then
     found="$(agent_names)"
     if [[ -z "${found}" ]]; then
-      fail "No project has agents = true in ${REPOS_CONFIG_PATH}/repo.toml."
+      fail "No project has agents = true in ${REPOS_CONFIG_PATH}/mise.local.toml."
     fi
     mapfile -t names <<<"${found}"
   fi
@@ -71,7 +71,7 @@ main() {
     if [[ "${name}" == "${HARDENING_REPO}" ]]; then
       fail "The agents do not work on ${HARDENING_REPO}."
     fi
-    require_system_packages "${name}"
+    require_agent_keys "${name}"
   done
   for name in "${names[@]}"; do
     for workflow in "${workflows[@]}"; do

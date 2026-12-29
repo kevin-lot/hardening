@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Install with apt-get the system packages of a project: its key system-packages in repo.toml"
+#MISE description="Install with apt-get the system packages of a project: its key system-packages in mise.local.toml"
 set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh

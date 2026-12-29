@@ -17,6 +17,22 @@ class ToolTest {
     }
 
     @Test
+    fun `a file keeps the line ends of Windows without the layout`() {
+        val source = "fun b() = 1\r\n\r\nfun a() = 1\r\n"
+        val path = file(source)
+        val none = ActiveRules(emptySet())
+        assertEquals(0, run(listOf(path), active = none, write = false))
+        assertEquals(0, run(listOf(path), active = none, write = true))
+        assertEquals(source, Files.readString(Path.of(path)))
+        val order = ActiveRules(setOf(RuleName("sorted_functions")))
+        assertEquals(0, run(listOf(path), active = order, write = true))
+        assertEquals("fun a() = 1\r\n\r\nfun b() = 1\r\n", Files.readString(Path.of(path)))
+        val mixed = file("fun b() = 1\n\nfun a() = 1\r\n")
+        assertEquals(0, run(listOf(mixed), active = order, write = true))
+        assertEquals("fun a() = 1\n\nfun b() = 1\n", Files.readString(Path.of(mixed)))
+    }
+
+    @Test
     fun `a file with the line ends of Windows gets those of Unix`() {
         val path = file("val a = 1\r\n\r\nfun f() = 1\r\n")
         assertEquals(1, run(listOf(path), write = false))
@@ -58,6 +74,18 @@ class ToolTest {
     @Test
     fun `code that does not parse fails the fix`() {
         assertInstanceOf(FixFailure.Parse::class.java, (fix("A.kt", "fun f( {\n") as Outcome.Err).failure)
+    }
+
+    @Test
+    fun `only the active rules run`() {
+        val code = "fun b(): Int {\n    if (a) { return 1 } else { return 2 }\n}\n\nfun a() = 1\n"
+        val none = ActiveRules(emptySet())
+        assertEquals(0, run(listOf(file(code)), active = none, write = false))
+        assertEquals(code, (fix("A.kt", code, none) as Outcome.Ok).value)
+        val order = ActiveRules(setOf(RuleName("sorted_functions")))
+        assertEquals(listOf("sorted_functions"), findings("T.kt", code, order).map { it.rule }.distinct())
+        val sorted = (fix("A.kt", code, order) as Outcome.Ok).value
+        assertEquals(true, sorted.startsWith("fun a()") && "else" in sorted)
     }
 
     @Test

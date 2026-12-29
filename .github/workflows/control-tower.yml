@@ -1,4 +1,4 @@
-# Starts the agents on each project with `agents = true` in repo.toml (decision 0006).
+# Starts the agents on each project with `agents = true` in HARDENING_REPOS (decision 0006).
 
 concurrency:
   cancel-in-progress: false
@@ -38,6 +38,10 @@ jobs:
         with:
           # The only tool that the task needs.
           install_args: yq
+      - env:
+          HARDENING_REPOS: ${{ vars.HARDENING_REPOS }}
+        name: Write the list of the projects
+        run: printf '%s\n' "${HARDENING_REPOS}" >mise.local.toml
       - env:
           GH_TOKEN: ${{ github.token }}
           # mise run would install all the tools of Hardening.

@@ -9,6 +9,7 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/dart.sh"
 
 # dart fix does not apply the fixes of a plugin: the fix tool does it.
 main() {
+  local rules
   local -a files=("$@")
   cd "${PROJECT_PATH}"
   if (($# == 0)); then
@@ -18,7 +19,8 @@ main() {
     return
   fi
   dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
-  dart "${HARDENING_PATH}/tools/dart/bin/fix.dart" "${files[@]}"
+  rules="$(active_dart_rules)"
+  dart "${HARDENING_PATH}/tools/dart/bin/fix.dart" "--rules=${rules// /,}" "${files[@]}"
   # After the fixes: they move code, and do not format it.
   format_dart "${files[@]}"
 }

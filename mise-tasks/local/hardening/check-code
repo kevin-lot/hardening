@@ -11,6 +11,8 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/dart.sh"
 source "${HARDENING_PATH}/mise-tasks/local/lib/github-actions.sh"
 # shellcheck source=mise-tasks/local/lib/gradle.sh
 source "${HARDENING_PATH}/mise-tasks/local/lib/gradle.sh"
+# shellcheck source=mise-tasks/local/lib/kotlin.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/kotlin.sh"
 # shellcheck source=mise-tasks/local/lib/mise.sh
 source "${HARDENING_PATH}/mise-tasks/local/lib/mise.sh"
 # shellcheck source=mise-tasks/local/lib/rules.sh
@@ -27,6 +29,7 @@ main() {
   require_languages
   cd "${PROJECT_PATH}"
   echo "hardening: languages: $(languages)"
+  echo "hardening: rules: ${HARDENING_ALLOWED_RULES-all}"
   check_dart_block_removed
   check_reasons
   check_repository

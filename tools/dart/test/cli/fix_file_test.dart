@@ -208,4 +208,21 @@ class C {
 ''',
     );
   });
+
+  test('applies only the fixes of the rules given', () {
+    const source = '''
+void b() {}
+void a(bool c) {
+  if (c) {
+    return;
+  } else {
+    b();
+  }
+}
+''';
+    expect(fixFile(source, path: 'a.dart', rules: {}), source);
+    final fixed = fixFile(source, path: 'a.dart', rules: {'no_else'});
+    expect(fixed, isNot(contains('else')));
+    expect(fixed, startsWith('void b()'));
+  });
 }

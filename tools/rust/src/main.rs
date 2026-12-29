@@ -1,5 +1,5 @@
 //! Checks the Rust code with the rules of the lines `hardening-rule`. It never changes the code.
-//! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
+//! Usage: `cargo run -- [--rules=RULE,…] [FILE…]`. By default: all the rules, the files of `crates/`.
 
 // hardening-rule: named-exit
 // hardening-rule: no-else
@@ -80,6 +80,9 @@ const NESTED_MATCH: &str = "`match` in the arm of a `match`: write a function";
 /// The message of rule option-chain for a `match`.
 const NONE_STAYS_NONE: &str = "`None => None`: write `and_then`, or a function with `.or_none()?`";
 
+/// The option that gives the rules to check.
+const RULES_OPTION: &str = "--rules=";
+
 /// The message of rule no-tuple.
 const TUPLE: &str = "tuple type: write a `struct` with a name for each field";
 
@@ -92,6 +95,33 @@ const UNREADABLE: u8 = 101;
 /// The message of rule value-objects.
 const UNTYPED_IDENTIFIER: &str =
     "identifier with a general type: write a `struct` with one private field";
+
+/// The rules to check.
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum ActiveRules {
+    All,
+    Listed(Vec<String>),
+}
+
+impl ActiveRules {
+    fn has(&self, rule: Rule) -> bool {
+        match self {
+            Self::All => return true,
+            Self::Listed(slugs) => return slugs.iter().any(|slug| return slug == rule.slug()),
+        }
+    }
+
+    /// The rules of the option `--rules=` in `arguments`. The list can have rules of other tools.
+    fn of_arguments(arguments: &[String]) -> Self {
+        match arguments
+            .iter()
+            .find_map(|argument| return argument.strip_prefix(RULES_OPTION))
+        {
+            None => return Self::All,
+            Some(slugs) => return Self::Listed(slugs.split(',').map(str::to_owned).collect()),
+        }
+    }
+}
 
 /// The groups of items in a file. Business order (reason 3): rule order-rust compares them.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -116,6 +146,45 @@ enum Kind {
     Union,
 }
 
+/// The rules that this tool checks.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Rule {
+    Aliases,
+    NamedExit,
+    NoElse,
+    NoForcedValue,
+    NoIfLet,
+    NoNestedMatch,
+    NoTuple,
+    OneImport,
+    OptionChain,
+    OrderRust,
+    ShortComments,
+    TypedErrors,
+    ValueObjects,
+}
+
+impl Rule {
+    /// The name of the file of the rule, without `.md`.
+    const fn slug(self) -> &'static str {
+        match self {
+            Self::Aliases => return "aliases",
+            Self::NamedExit => return "named-exit",
+            Self::NoElse => return "no-else",
+            Self::NoForcedValue => return "no-forced-value",
+            Self::NoIfLet => return "no-if-let",
+            Self::NoNestedMatch => return "no-nested-match",
+            Self::NoTuple => return "no-tuple",
+            Self::OneImport => return "one-import",
+            Self::OptionChain => return "option-chain",
+            Self::OrderRust => return "order-rust",
+            Self::ShortComments => return "short-comments",
+            Self::TypedErrors => return "typed-errors",
+            Self::ValueObjects => return "value-objects",
+        }
+    }
+}
+
 /// The sort key of a match arm: integers by value, then the other patterns by text. Business order
 /// (reason 3): the comparison reads the fields in this order.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -126,7 +195,8 @@ struct ArmKey {
 }
 
 /// The findings in one file.
-struct Checker {
+struct Checker<'rules> {
+    active: &'rules ActiveRules,
     file: String,
     findings: Vec<String>,
     /// Whether the visit is in the tests: rule typed-errors accepts a general error there.
@@ -140,7 +210,7 @@ struct Checker {
     kept: HashSet<usize>,
 }
 
-impl Checker {
+impl Checker<'_> {
     /// Reports the arms of a match that are not in order.
     fn check_arms(&mut self, arms: &[Arm]) {
         let keys = match arm_keys(arms) {
@@ -158,7 +228,7 @@ impl Checker {
             "match arm `{}` comes before `{}`",
             second.key.text, first.key.text
         );
-        self.report(second.line, &message);
+        self.report(Rule::OrderRust, second.line, &message);
     }
 
     /// Reports the attributes in the tokens of a macro that turn off a lint of rule no-forced-value.
@@ -171,7 +241,7 @@ impl Checker {
                         && (is_punct('#', before) || is_punct('!', before))
                         && turns_off_forced_value(group.stream()) =>
                 {
-                    self.report(line(before.span()), LINT_OFF);
+                    self.report(Rule::NoForcedValue, line(before.span()), LINT_OFF);
                 }
                 TokenTree::Group(_)
                 | TokenTree::Ident(_)
@@ -189,11 +259,11 @@ impl Checker {
                 continue;
             }
             if is_block(before) {
-                self.report(line(token.span()), ELSE);
+                self.report(Rule::NoElse, line(token.span()), ELSE);
                 continue;
             }
             if is_block(after) {
-                self.report(line(token.span()), LET_ELSE);
+                self.report(Rule::NoElse, line(token.span()), LET_ELSE);
             }
         }
     }
@@ -214,7 +284,7 @@ impl Checker {
             found.label(),
             wanted.label()
         );
-        self.report(found.line, &message);
+        self.report(Rule::OrderRust, found.line, &message);
     }
 
     /// Reports each `?` without its name in the tokens of one level of a macro. A `?` that does not
@@ -223,7 +293,7 @@ impl Checker {
         for (index, token) in tokens.iter().enumerate() {
             let before = tokens.get(..index).unwrap_or_default();
             if is_punct('?', token) && ends_with_value(before) && !ends_with_name(before) {
-                self.report(line(token.span()), UNNAMED_EXIT);
+                self.report(Rule::NamedExit, line(token.span()), UNNAMED_EXIT);
             }
         }
     }
@@ -242,7 +312,7 @@ impl Checker {
     fn check_identifier(&mut self, ident: &syn::Ident, ty: &syn::Type) {
         let at = line(ident.span());
         if is_identifier(&ident.to_string()) && is_general(ty) && !self.is_kept(at, at) {
-            self.report(at, UNTYPED_IDENTIFIER);
+            self.report(Rule::ValueObjects, at, UNTYPED_IDENTIFIER);
         }
     }
 
@@ -256,7 +326,7 @@ impl Checker {
             Some(pair) => pair,
         };
         let message = format!("{what} `{}` comes before `{}`", second.text, first.text);
-        self.report(second.line, &message);
+        self.report(Rule::OrderRust, second.line, &message);
     }
 
     /// Reports the parameter of a function that is an identifier with a general type.
@@ -301,7 +371,7 @@ impl Checker {
                 }
                 TokenTree::Ident(ident) if ident == "if" => in_if = true,
                 TokenTree::Ident(ident) if ident == "let" && in_if => {
-                    self.report(line(ident.span()), IF_LET);
+                    self.report(Rule::NoIfLet, line(ident.span()), IF_LET);
                 }
                 TokenTree::Ident(_) | TokenTree::Literal(_) | TokenTree::Punct(_) => {}
             }
@@ -320,17 +390,21 @@ impl Checker {
         return (first..=last).any(|at| return self.kept.contains(&at.saturating_sub(1)));
     }
 
-    fn report(&mut self, line: usize, message: &str) {
+    /// Reports a finding of an active rule.
+    fn report(&mut self, rule: Rule, line: usize, message: &str) {
+        if !self.active.has(rule) {
+            return;
+        }
         self.findings
             .push(format!("{}:{line}: {message}", self.file));
     }
 }
 
-impl Visit<'_> for Checker {
+impl Visit<'_> for Checker<'_> {
     /// Reports an attribute that turns off a lint of rule no-forced-value.
     fn visit_attribute(&mut self, i: &syn::Attribute) {
         if turns_off_forced_value(i.meta.to_token_stream()) {
-            self.report(line(i.span()), LINT_OFF);
+            self.report(Rule::NoForcedValue, line(i.span()), LINT_OFF);
         }
         visit::visit_attribute(self, i);
     }
@@ -346,7 +420,7 @@ impl Visit<'_> for Checker {
     fn visit_expr_if(&mut self, i: &syn::ExprIf) {
         match &i.else_branch {
             None => {}
-            Some((keyword, _)) => self.report(line(keyword.span), ELSE),
+            Some((keyword, _)) => self.report(Rule::NoElse, line(keyword.span), ELSE),
         }
         visit::visit_expr_if(self, i);
     }
@@ -354,7 +428,7 @@ impl Visit<'_> for Checker {
     /// Reports an `if let` (rule no-if-let): a `match` names each case.
     fn visit_expr_let(&mut self, i: &syn::ExprLet) {
         if !self.in_while {
-            self.report(line(i.let_token.span), IF_LET);
+            self.report(Rule::NoIfLet, line(i.let_token.span), IF_LET);
         }
         visit::visit_expr_let(self, i);
     }
@@ -368,10 +442,10 @@ impl Visit<'_> for Checker {
         }
         for arm in &i.arms {
             if ends_with_match(&arm.body) {
-                self.report(line(arm.pat.span()), NESTED_MATCH);
+                self.report(Rule::NoNestedMatch, line(arm.pat.span()), NESTED_MATCH);
             }
             if is_none_to_none(arm) {
-                self.report(line(arm.pat.span()), NONE_STAYS_NONE);
+                self.report(Rule::OptionChain, line(arm.pat.span()), NONE_STAYS_NONE);
             }
         }
         visit::visit_expr_match(self, i);
@@ -380,7 +454,7 @@ impl Visit<'_> for Checker {
     /// Reports the closure of an `and_then` that is not one expression (rule option-chain).
     fn visit_expr_method_call(&mut self, i: &syn::ExprMethodCall) {
         if i.method == "and_then" && i.args.iter().any(is_long_closure) {
-            self.report(line(i.method.span()), LONG_CLOSURE);
+            self.report(Rule::OptionChain, line(i.method.span()), LONG_CLOSURE);
         }
         visit::visit_expr_method_call(self, i);
     }
@@ -411,7 +485,7 @@ impl Visit<'_> for Checker {
             syn::Expr::MethodCall(call) if call.args.is_empty() && is_exit_name(&call.method)
         );
         if !named {
-            self.report(line(i.question_token.span()), UNNAMED_EXIT);
+            self.report(Rule::NamedExit, line(i.question_token.span()), UNNAMED_EXIT);
         }
         visit::visit_expr_try(self, i);
     }
@@ -466,7 +540,7 @@ impl Visit<'_> for Checker {
         let at = line(i.span());
         let is_error = i.ident == "Err" || i.ident == "Error";
         if !self.in_test && is_error && is_general_error(&i.ty) && !self.is_kept(at, at) {
-            self.report(at, GENERAL_ERROR);
+            self.report(Rule::TypedErrors, at, GENERAL_ERROR);
         }
         visit::visit_impl_item_type(self, i);
     }
@@ -538,7 +612,7 @@ impl Visit<'_> for Checker {
     // hardening-rule: aliases
     fn visit_item_type(&mut self, i: &syn::ItemType) {
         if !is_function_type(&i.ty) {
-            self.report(line(i.ident.span()), ALIAS);
+            self.report(Rule::Aliases, line(i.ident.span()), ALIAS);
         }
         visit::visit_item_type(self, i);
     }
@@ -548,10 +622,10 @@ impl Visit<'_> for Checker {
     fn visit_item_use(&mut self, i: &syn::ItemUse) {
         let at = line(i.tree.span());
         if has_list(&i.tree) && !skips_format(&i.attrs) && !self.is_kept(line(i.span()), at) {
-            self.report(at, LIST_OF_IMPORTS);
+            self.report(Rule::OneImport, at, LIST_OF_IMPORTS);
         }
         if !self.in_test && imports_general_error(&i.tree) && !self.is_kept(at, at) {
-            self.report(at, GENERAL_ERROR);
+            self.report(Rule::TypedErrors, at, GENERAL_ERROR);
         }
         visit::visit_item_use(self, i);
     }
@@ -562,7 +636,7 @@ impl Visit<'_> for Checker {
             .as_ref()
             .is_some_and(|init| return init.diverge.is_some())
         {
-            self.report(line(i.let_token.span), LET_ELSE);
+            self.report(Rule::NoElse, line(i.let_token.span), LET_ELSE);
         }
         visit::visit_local(self, i);
     }
@@ -613,7 +687,7 @@ impl Visit<'_> for Checker {
     fn visit_type_path(&mut self, i: &syn::TypePath) {
         let at = line(i.span());
         if !self.in_test && is_general_result(i) && !self.is_kept(at, at) {
-            self.report(at, GENERAL_ERROR);
+            self.report(Rule::TypedErrors, at, GENERAL_ERROR);
         }
         visit::visit_type_path(self, i);
     }
@@ -621,7 +695,7 @@ impl Visit<'_> for Checker {
     /// Reports a tuple type (rule no-tuple). The unit type `()` is not a group of values.
     fn visit_type_tuple(&mut self, i: &syn::TypeTuple) {
         if !i.elems.is_empty() {
-            self.report(line(i.span()), TUPLE);
+            self.report(Rule::NoTuple, line(i.span()), TUPLE);
         }
         visit::visit_type_tuple(self, i);
     }
@@ -808,16 +882,17 @@ fn arm_keys(arms: &[Arm]) -> Option<Vec<KeyedArm>> {
 }
 
 /// The findings in `file`. A file that cannot be read is a finding: the tool did not check it.
-fn check_file(file: &str) -> Vec<String> {
+fn check_file(file: &str, active: &ActiveRules) -> Vec<String> {
     match fs::read_to_string(file) {
         Err(error) => return vec![format!("{file}: cannot read: {error}")],
-        Ok(source) => return check_source(file, &source),
+        Ok(source) => return check_source(file, &source, active),
     }
 }
 
 /// The findings in `source`, read from `file`.
-fn check_source(file: &str, source: &str) -> Vec<String> {
+fn check_source(file: &str, source: &str, active: &ActiveRules) -> Vec<String> {
     let mut checker = Checker {
+        active,
         file: file.to_owned(),
         findings: Vec::new(),
         in_test: is_test_file(file),
@@ -827,8 +902,10 @@ fn check_source(file: &str, source: &str) -> Vec<String> {
     };
     let syntax = match syn::parse_file(source) {
         Err(error) => {
-            checker.report(line(error.span()), &format!("cannot parse: {error}"));
-            return checker.findings;
+            return vec![format!(
+                "{file}:{}: cannot parse: {error}",
+                line(error.span())
+            )];
         }
         Ok(syntax) => syntax,
     };
@@ -836,7 +913,7 @@ fn check_source(file: &str, source: &str) -> Vec<String> {
     checker.check_entries(&entries);
     checker.visit_file(&syntax);
     for comment in long_comments(source, syntax.to_token_stream()) {
-        checker.report(comment.line(), &comment.message());
+        checker.report(Rule::ShortComments, comment.line(), &comment.message());
     }
     return checker.findings;
 }
@@ -1135,6 +1212,8 @@ fn line(span: Span) -> usize {
 
 fn main() -> ExitCode {
     let mut files: Vec<String> = env::args().skip(1).collect();
+    let active = ActiveRules::of_arguments(&files);
+    files.retain(|file| return !file.starts_with(RULES_OPTION));
     if files.is_empty() {
         files = match rust_files(Path::new("crates")) {
             Err(error) => {
@@ -1151,7 +1230,7 @@ fn main() -> ExitCode {
     }
     let mut findings = Vec::new();
     for file in &files {
-        findings.extend(check_file(file));
+        findings.extend(check_file(file, &active));
     }
     for finding in &findings {
         print_error(finding);

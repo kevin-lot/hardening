@@ -11,10 +11,10 @@ tell there how to turn a rule off. The other docs are in [doc/DOC.md](doc/DOC.md
 
 Hardening works on the projects from its own folder: the projects do not include it.
 
-1. Add the project to `repo.toml`, and its folder on this computer to `repo.local.toml`.
+1. Add the project and its folder to `mise.local.toml`: see [the list of projects](doc/control-tower.md#the-list-of-projects).
 2. Run `mise run local:sync-repos --repo <project>`. It writes the rules in
    `.claude/rules/apply-guidelines-generated/` and the tasks `generated:hardening:*` in the project.
-   Commit them.
+   Git does not see them. To commit them, add `committed = true` to the project first.
 3. Run `mise run local:fix-repos --repo <project>`, then `mise run local:check-repos`.
 
 The tools do not check generated files: `GENERATED`, `DO NOT EDIT` or `DO NOT MODIFY` in a comment
@@ -30,13 +30,14 @@ The control tower is in [doc/DOC.md](doc/DOC.md).
 ## Use it with Claude
 
 The agents of the control tower use these prompts on the projects. On a computer,
-`local:hardening:prompt` works on the checkout where it runs.
+`local:hardening:prompt` works on Hardening, or with `--repo <project>` on the checkout of this
+project, with only its rules.
 
 ```bash
 # Bring the project closer to the rules, in a pull request.
-mise run local:hardening:prompt apply-guidelines-generated --model opus
+mise run local:hardening:prompt apply-guidelines-generated --model opus --repo my-app
 # Make the docs short, sorted by subject, and true.
-mise run local:hardening:prompt align-design-and-doc --model opus
+mise run local:hardening:prompt align-design-and-doc --model opus --repo my-app
 # Make the GitHub Actions workflows follow the models of Hardening.
-mise run local:hardening:prompt align-workflows --model opus
+mise run local:hardening:prompt align-workflows --model opus --repo my-app
 ```

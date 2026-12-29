@@ -16,6 +16,23 @@ readonly BEGIN_REGEX="^[[:space:]]*(#|<!--) ${BEGIN_MARK}( -->)?[[:space:]]*\$"
 # dart.sh and kotlin.sh use it.
 # shellcheck disable=SC2034
 readonly END_REGEX="^[[:space:]]*(#|<!--) ${END_MARK}( -->)?[[:space:]]*\$"
+# The rules of the prompt apply-guidelines-generated. repos.sh and sync.sh use it.
+# shellcheck disable=SC2034
+readonly SYNC_RULES_SOURCE="prompts-export/apply-guidelines-generated/rules"
+
+# The rules that the project allows and does not turn off, on one line: the checks and the fixes of
+# these rules run.
+active_rules() {
+  local rule skipped
+  local -a rules=()
+  skipped="$(turned_off_rules)"
+  for rule in $(rule_names); do
+    if is_allowed "${rule}" && ! in_list "${rule}" "${skipped}"; then
+      rules+=("${rule}")
+    fi
+  done
+  echo "${rules[*]}"
+}
 
 # Whether the file has a managed block.
 has_block() {
@@ -37,6 +54,15 @@ in_list() {
   return 1
 }
 
+# Whether the key allow of the project has the rule: the tasks of the control tower give its rules in
+# HARDENING_ALLOWED_RULES. Without it, for Hardening, each rule is allowed.
+is_allowed() {
+  if [[ -z "${HARDENING_ALLOWED_RULES+set}" ]]; then
+    return
+  fi
+  in_list "$1" "${HARDENING_ALLOWED_RULES}"
+}
+
 # Whether a tool wrote the file: a mark in its first 10 lines, as the
 # rules of the tools find it. Not a pipe: grep stops at the mark, and pipefail
 # would give the SIGPIPE of head when the 10 lines are long.
@@ -44,10 +70,12 @@ is_generated() {
   grep --extended-regexp --quiet '(//|#).*(GENERATED|DO NOT (EDIT|MODIFY))' <(head --lines=10 "$1")
 }
 
-# Whether HARDENING_SKIP, in the [env] of mise.toml, has the rule. The
-# file is read, not the environment.
+# Whether the rule is off: the project does not allow it, or turns it off.
 is_skipped() {
-  in_list "$1" "$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true)"
+  if ! is_allowed "$1"; then
+    return
+  fi
+  in_list "$1" "$(turned_off_rules)"
 }
 
 # The languages of the project: the tasks of the control tower give them in HARDENING_LANGUAGES.
@@ -101,6 +129,28 @@ require_local() {
   fail "This task runs only on a computer, not in the CI."
 }
 
+# The rule of a file of a tool or of a copied task, from its marker. A file without one fails: it would
+# go to each project.
+rule_of_file() {
+  local rule
+  rule="$(sed --quiet --regexp-extended 's,^(//|#) hardening-rule: ,,p' "$1")"
+  if [[ -z "${rule}" ]]; then
+    fail "$1 has no line // hardening-rule: <id> or # hardening-rule: <id>."
+  fi
+  echo "${rule}"
+}
+
+# The names of all the rules, on one line.
+rule_names() {
+  local rule_path
+  local -a names=()
+  for rule_path in "${HARDENING_PATH}/${SYNC_RULES_SOURCE}"/*.md; do
+    rule_path="${rule_path##*/}"
+    names+=("${rule_path%.md}")
+  done
+  echo "${names[*]}"
+}
+
 # Runs a task of a language from its file, in the folder of the project. The files are the files to
 # fix, when there are some.
 run_language_task() {
@@ -126,6 +176,11 @@ task_tools() {
   sed --quiet 's/^#MISE tools={\(.*\)}$/\1/p' "$1" \
     | grep --extended-regexp --only-matching '[a-z0-9_-]+="[^"]*"' \
     | sed 's/="/@/; s/"$//' | paste --delimiters=' ' --serial
+}
+
+# The rules of HARDENING_SKIP, in the [env] of mise.toml: this file is read, not its environment.
+turned_off_rules() {
+  mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true
 }
 
 # The workflows in git. The names end with a NUL.

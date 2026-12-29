@@ -33,7 +33,7 @@ class NoElse : KtTreeVisitorVoid() {
     }
 
     // The ids of Hardening are the same in each language, as `no_else` in Dart.
-    private val ruleName = RuleName("no_else")
+    val ruleName = RuleName("no_else")
 
     // The fix changes the text after the visit: a change of the tree would move the offsets of the next `if`.
     private val fixes = mutableListOf<Fix>()
