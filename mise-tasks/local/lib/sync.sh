@@ -25,6 +25,22 @@ readonly TOOL_INDEX=".claude/rules/tool-index.md"
 # The line that names the rule of a check, below its doc comment.
 readonly TOOL_MARKER_REGEX='^[[:space:]]*(//|#) hardening-rule: [a-z0-9-]+$'
 
+# Fails when a workflow of the folder calls a task that the sync does not give to the project: the sync
+# would remove the task, and the workflow would fail.
+check_called_tasks() {
+  local called folder_path="$1" task_path
+  for task_path in "${HARDENING_PATH}/${SYNC_TASKS_SOURCE}/generated/hardening"/*; do
+    if task_applies "${task_path}"; then
+      continue
+    fi
+    called="$(git -C "${folder_path}" grep --files-with-matches --word-regexp "generated:hardening:${task_path##*/}" \
+      -- '.github/workflows/*.yml' '.github/workflows/*.yaml' || true)"
+    if [[ -n "${called}" ]]; then
+      fail "${folder_path}: these workflows call generated:hardening:${task_path##*/}, but the key allow of the project does not have the rule $(rule_of_file "${task_path}"). Add the rule, or remove the call. The sync changed nothing."$'\n'"${called}"
+    fi
+  done
+}
+
 # Fails when a project that has the files of the control tower does not have them as
 # local:sync-repos writes them.
 check_synced_files() {
@@ -300,6 +316,14 @@ tool_index() {
   done < <(printf '%s\n' "${root_path}/${SYNC_RULES_SOURCE}"/*.md | LC_ALL=C sort)
 }
 
+# Whether the sync gives the task to the project: the project has the rule of its marker.
+task_applies() {
+  local rule
+  # A caller can run this function in a condition, where set -e is off.
+  rule="$(rule_of_file "$1")" || exit
+  rule_applies "${HARDENING_PATH}/${SYNC_RULES_SOURCE}/${rule}.md"
+}
+
 # The folders of the copies that the git of the folder has, on one line.
 tracked_copy_folders() {
   git -C "$1" ls-files -- ":(glob)${SYNC_RULES_PATTERN}/**" ":(glob)${SYNC_TASKS_PATTERN}/**" \
@@ -309,7 +333,7 @@ tracked_copy_folders() {
 # Writes the copies in the folder: the rules for Claude, and the tasks that these rules use.
 # With force, a copy replaces a file of the project.
 write_synced_files() {
-  local content folder_path="$1" force="$2" rule rule_path rules_path task_path tasks_path wanted=""
+  local content folder_path="$1" force="$2" rule_path rules_path task_path tasks_path wanted=""
   rules_path="${folder_path}/${SYNC_RULES_FOLDER}"
   for rule_path in "${HARDENING_PATH}/${SYNC_RULES_SOURCE}"/*.md; do
     if rule_applies "${rule_path}"; then
@@ -323,8 +347,7 @@ write_synced_files() {
   tasks_path="${folder_path}/${SYNC_TASKS_FOLDER}"
   wanted=""
   for task_path in "${HARDENING_PATH}/${SYNC_TASKS_SOURCE}/generated/hardening"/*; do
-    rule="$(rule_of_file "${task_path}")"
-    if ! rule_applies "${HARDENING_PATH}/${SYNC_RULES_SOURCE}/${rule}.md"; then
+    if ! task_applies "${task_path}"; then
       continue
     fi
     # An assignment, so that set -e stops on a library that task_copy cannot copy.

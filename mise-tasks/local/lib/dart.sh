@@ -12,7 +12,8 @@ active_dart_rules() {
   local -a rules=()
   active="$(active_rules)"
   for rule in $(dart_rules); do
-    guideline="$(rule_of_file "${HARDENING_PATH}/tools/dart/lib/src/rules/${rule}.dart")"
+    # The callers run this function in $(...), where set -e is off.
+    guideline="$(rule_of_file "${HARDENING_PATH}/tools/dart/lib/src/rules/${rule}.dart")" || return
     if in_list "${guideline}" "${active}"; then
       rules+=("${rule}")
     fi

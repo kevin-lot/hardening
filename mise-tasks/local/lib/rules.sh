@@ -6,13 +6,15 @@
 # Fails when a rule of Hardening is off without a reason. The reason is a
 # comment in the lines just above, with no blank line between them.
 check_reasons() {
-  local file line missing=""
+  local file found line missing=""
+  # An assignment: set -e does not see the failure of a process substitution.
+  found="$(rules_turned_off)"
   while IFS=: read -r file line _; do
-    if is_generated "${PROJECT_PATH}/${file}" || has_reason "${PROJECT_PATH}/${file}" "${line}"; then
+    if [[ -z "${file}" ]] || is_generated "${PROJECT_PATH}/${file}" || has_reason "${PROJECT_PATH}/${file}" "${line}"; then
       continue
     fi
     missing="${missing}  ${file}:${line}"$'\n'
-  done < <(rules_turned_off)
+  done <<<"${found}"
   if [[ -z "${missing}" ]]; then
     return
   fi
@@ -67,7 +69,7 @@ has_reason() {
 rules_turned_off() {
   local kotlin_rules
   local -a patterns=()
-  kotlin_rules="$(active_kotlin_rules)"
+  kotlin_rules="$(active_kotlin_rules)" || return
   if [[ -n "${kotlin_rules}" ]]; then
     # The Kotlin tool takes each of these forms: "all", "no_else", "hardening:no_else", "hardening.no_else".
     patterns+=(-e "Suppress(Warnings)?\\(.*\"(all|ALL|All|(hardening[:.])?(${kotlin_rules// /|}))\"")

@@ -59,6 +59,18 @@ check_with_a_bad_source() {
   check_synced_files
 }
 
+# A list of rules of a tool, as its callers take it, when no file has a marker. Give it to run_in.
+list_without_markers() {
+  local rules
+  # The function of the argument calls it.
+  # shellcheck disable=SC2329
+  rule_of_file() {
+    return 1
+  }
+  rules="$("$1")" || return
+  echo "${rules}"
+}
+
 # Commits with the message in a project of new_release_project, and moves origin/main.
 commit_on_main() {
   local project_path="$1"
@@ -1842,6 +1854,24 @@ test_start_agents_refuses_hardening() {
 }
 
 # A file with the name of a copy and without the mark belongs to the project.
+test_sync_stops_when_a_workflow_calls_a_task_without_its_rule() {
+  local config_path output project_path
+  project_path="$(new_project)"
+  config_path="$(new_tower "demo=${project_path}")"
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  mkdir -p "${project_path}/.github/workflows"
+  printf '        run: mise run generated:hardening:create-tag\n' >"${project_path}/.github/workflows/release.yml"
+  git -C "${project_path}" add .github
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  sed --in-place 's/^allow = .*/allow = ["no-else"]/' "${config_path}/mise.local.toml"
+  if output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1)"; then
+    echo "FAIL: the sync removes a task that a workflow calls" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "generated:hardening:create-tag" "github-actions-ci" ".github/workflows/release.yml"
+  assert_contains "${project_path}/mise-tasks/generated/hardening/create-tag" "GENERATED"
+}
+
 test_sync_asks_before_it_replaces_a_file() {
   local config_path output project_path rule_path
   project_path="$(new_project)"
@@ -2021,8 +2051,13 @@ test_tools_get_only_the_allowed_rules() {
     echo "FAIL: the rules of the Kotlin tool: ${output}" >&2
     exit 1
   fi
-  # Each file of a rule has one marker: without it, active_rules fails.
+  # Each file of a rule has one marker: without it, the list of the rules fails, also in $(...).
   run_in "${project_path}" active_dart_rules >/dev/null
+  if output="$(run_in "${project_path}" list_without_markers active_dart_rules 2>/dev/null)" \
+    || output="$(run_in "${project_path}" list_without_markers active_kotlin_rules 2>/dev/null)"; then
+    echo "FAIL: a rule of a tool without its marker passes: ${output}" >&2
+    exit 1
+  fi
   # No lint of Cargo.toml and no format without their rules.
   printf 'fn b( ) { if a { c(); } else { d(); } }\nfn a() {}\n' >"${project_path}/lib.rs"
   HARDENING_ALLOWED_RULES=order run_in "${project_path}" check_rust_lints

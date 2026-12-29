@@ -11,7 +11,8 @@ active_kotlin_rules() {
   local -a rules=()
   active="$(active_rules)"
   while IFS= read -r rule_path; do
-    guideline="$(rule_of_file "${rule_path}")"
+    # The callers run this function in $(...), where set -e is off.
+    guideline="$(rule_of_file "${rule_path}")" || return
     if in_list "${guideline}" "${active}"; then
       rules+=("$(sed --quiet 's/.*RuleName("\([a-z_]*\)").*/\1/p' "${rule_path}")")
     fi
