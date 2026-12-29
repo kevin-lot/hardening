@@ -1,10 +1,12 @@
-# The projects of the control tower: repo.toml, with the keys of repo.local.toml over it
-# (decision 0006). A task sources it after common.sh.
+# The projects of the control tower: the tables _.repos.<name> of mise.local.toml (decision 0006).
+# A task sources it after common.sh.
 # shellcheck shell=bash
 
-# The name of Hardening in repo.toml.
+# Hardening is always a project. Its code is in tools/, not at the root: no file there gives its
+# languages.
 readonly HARDENING_REPO="hardening"
-# The folder of repo.toml and repo.local.toml. The tests give another folder.
+readonly HARDENING_REPO_LANGUAGES="dart kotlin rust"
+# The folder of mise.local.toml. The tests give another folder.
 readonly REPOS_CONFIG_PATH="${HARDENING_REPOS_CONFIG:-${HARDENING_PATH}}"
 # The clones of the projects that have no path on this computer.
 readonly REPOS_CACHE_PATH="${XDG_CACHE_HOME:-${HOME}/.cache}/hardening/repos"
@@ -15,13 +17,13 @@ cached_clone() {
   local clone_path="${REPOS_CACHE_PATH}/$1" url
   url="$(repo_value "$1" url)"
   if [[ -z "${url}" ]]; then
-    fail "$1: no path in repo.local.toml, and no url in repo.toml."
+    fail "$1: no path and no url in mise.local.toml."
   fi
   if [[ ! -d "${clone_path}/.git" ]]; then
     mkdir -p "${REPOS_CACHE_PATH}"
     git clone --quiet -- "${url}" "${clone_path}" >&2 || fail "$1: git cannot clone ${url}."
   fi
-  # repo.toml can give a new url to a project.
+  # The list can give a new url to a project.
   git -C "${clone_path}" remote set-url origin "${url}"
   git -C "${clone_path}" fetch --quiet origin || fail "$1: git cannot fetch ${url}."
   # check-repos runs this function where set -e does not stop it.
@@ -60,6 +62,11 @@ expand_home() {
   echo "$1"
 }
 
+# The names of the projects of the list, one on each line. Empty without a project.
+listed_names() {
+  repos_config '.repos // {} | keys | .[]' | LC_ALL=C sort
+}
+
 # The number of the open pull request of a branch in a project. Empty without one. A fork can have a
 # branch with the same name: its pull request does not count.
 open_pull_request() {
@@ -68,9 +75,13 @@ open_pull_request() {
 }
 
 # The languages of a project: the key languages, else the files of its folder. Without a name, the
-# folder of a checkout that repo.toml does not know.
+# folder of a checkout that the list does not know.
 project_languages() {
   local folder_path="$2" name="$1"
+  if [[ "${name}" == "${HARDENING_REPO}" ]]; then
+    echo "${HARDENING_REPO_LANGUAGES}"
+    return
+  fi
   if [[ -n "${name}" ]] && [[ "$(NAME="${name}" repos_config '.repos[strenv(NAME)] | has("languages")')" == true ]]; then
     NAME="${name}" repos_config '.repos[strenv(NAME)].languages | join(" ")'
     return
@@ -102,30 +113,31 @@ repo_folder() {
     return
   fi
   if [[ ! -d "${checkout_path}" ]]; then
-    fail "$1: ${checkout_path} is not a folder. Change the path in repo.local.toml."
+    fail "$1: ${checkout_path} is not a folder. Change the path in mise.local.toml."
   fi
   echo "${checkout_path}"
 }
 
-# The names of the projects, one on each line, in the order of the names. Fails without a project.
-# Take them in an assignment: set -e does not see the failure of a process substitution.
+# The names of the projects and of Hardening, one on each line, in the order of the names. Fails
+# without a project in the list. Take them in an assignment: set -e does not see the failure of a
+# process substitution.
 repo_names() {
   local names
-  names="$(repos_config '.repos // {} | keys | .[]' | LC_ALL=C sort)"
+  names="$(listed_names)"
   if [[ -z "${names}" ]]; then
-    fail "No project in ${REPOS_CONFIG_PATH}/repo.toml."
+    fail "No project in ${REPOS_CONFIG_PATH}/mise.local.toml. Add a table [_.repos.<name>]."
   fi
-  echo "${names}"
+  printf '%s\n' "${HARDENING_REPO}" "${names}" | LC_ALL=C sort --unique
 }
 
 # The project of a checkout or of one of its worktrees: the project whose path has the same git
-# folder. Empty when repo.toml does not know it.
+# folder. Empty when the list does not know it, or when there is no list.
 repo_of_folder() {
   local checkout_path common name names
   common="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
     || fail "$1 is not in a git repository."
-  names="$(repo_names)"
-  for name in ${names}; do
+  names="$(listed_names)"
+  for name in "${HARDENING_REPO}" ${names}; do
     checkout_path="$(repo_checkout "${name}")"
     if [[ -n "${checkout_path}" && -d "${checkout_path}" ]] \
       && [[ "$(git -C "${checkout_path}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" == "${common}" ]]; then
@@ -140,33 +152,31 @@ repo_value() {
   NAME="$1" KEY="$2" repos_config '.repos[strenv(NAME)][strenv(KEY)] // ""'
 }
 
-# Whether local:check-repos checks the project: the key check is not false.
+# Whether local:check-repos checks the project: the key check is not false. Hardening has its own
+# local:check: its tests and its tools hold the comments that turn a rule off, as text.
 repo_is_checked() {
+  if [[ "$1" == "${HARDENING_REPO}" ]]; then
+    return 1
+  fi
   [[ "$(NAME="$1" repos_config '.repos[strenv(NAME)].check == false')" != true ]]
 }
 
-# Runs a yq expression on repo.toml, with the keys of repo.local.toml over it.
+# Runs a yq expression on the table _ of mise.local.toml, which mise does not read. Without the file,
+# the table is empty.
 repos_config() {
-  local file
-  local -a files=()
-  for file in repo.toml repo.local.toml; do
-    if [[ -f "${REPOS_CONFIG_PATH}/${file}" ]]; then
-      files+=("${REPOS_CONFIG_PATH}/${file}")
-    fi
-  done
-  if ((${#files[@]} == 0)); then
-    fail "No repo.toml in ${REPOS_CONFIG_PATH}."
+  local file="${REPOS_CONFIG_PATH}/mise.local.toml"
+  if [[ ! -f "${file}" ]]; then
+    file=/dev/null
   fi
-  yq eval-all --input-format=toml --output-format=yaml \
-    ". as \$file ireduce ({}; . * \$file) | $1" "${files[@]}"
+  yq --input-format=toml --output-format=yaml "._ // {} | $1" "${file}"
 }
 
-# Fails when repo.toml does not know the project.
+# Fails when the list does not know the project. Hardening needs no list.
 require_repo() {
-  if in_list "$1" "$(repo_names)"; then
+  if [[ "$1" == "${HARDENING_REPO}" ]] || in_list "$1" "$(repo_names)"; then
     return
   fi
-  fail "No project $1 in repo.toml. The projects: $(repo_names | paste --delimiters=' ' --serial)."
+  fail "No project $1 in mise.local.toml. The projects: $(repo_names | paste --delimiters=' ' --serial)."
 }
 
 # Fails when a project for the agents has no key system-packages. An empty list says that the
@@ -175,7 +185,7 @@ require_system_packages() {
   if [[ "$(NAME="$1" repos_config '.repos[strenv(NAME)] | has("system-packages")')" == true ]]; then
     return
   fi
-  fail "$1: no key system-packages in repo.toml. Give the Ubuntu packages of its check, or []."
+  fail "$1: no key system-packages in mise.local.toml. Give the Ubuntu packages of its check, or []."
 }
 
 # The folder of a worktree of the checkout: the worktree with this path, folder name or branch.

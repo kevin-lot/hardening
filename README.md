@@ -11,7 +11,7 @@ tell there how to turn a rule off. The other docs are in [doc/DOC.md](doc/DOC.md
 
 Hardening works on the projects from its own folder: the projects do not include it.
 
-1. Add the project to `repo.toml`, and its folder on this computer to `repo.local.toml`.
+1. Add the project and its folder to `mise.local.toml`: see [the list of projects](doc/control-tower.md#the-list-of-projects).
 2. Run `mise run local:sync-repos --repo <project>`. It writes the rules in
    `.claude/rules/apply-guidelines-generated/` and the tasks `generated:hardening:*` in the project.
    Commit them.

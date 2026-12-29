@@ -61,7 +61,7 @@ main() {
   if ((${#names[@]} == 0)); then
     found="$(agent_names)"
     if [[ -z "${found}" ]]; then
-      fail "No project has agents = true in ${REPOS_CONFIG_PATH}/repo.toml."
+      fail "No project has agents = true in ${REPOS_CONFIG_PATH}/mise.local.toml."
     fi
     mapfile -t names <<<"${found}"
   fi

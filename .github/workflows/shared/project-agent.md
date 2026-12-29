@@ -60,6 +60,11 @@ jobs:
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: yq
+      - env:
+          HARDENING_REPOS: ${{ vars.HARDENING_REPOS }}
+        if: ${{ steps.check.outputs.errors != '0' }}
+        name: Write the list of the projects
+        run: printf '%s\n' "${HARDENING_REPOS}" >mise.local.toml
       - if: ${{ steps.check.outputs.errors != '0' }}
         name: Start the agent again
         run: |
@@ -157,6 +162,10 @@ steps:
       export_path: false
       install: false
       working_directory: hardening
+  - env:
+      HARDENING_REPOS: ${{ vars.HARDENING_REPOS }}
+    name: Write the list of the projects
+    run: printf '%s\n' "${HARDENING_REPOS}" >hardening/mise.local.toml
   - env:
       BRANCH: ${{ github.aw.import-inputs.branch }}
       GH_TOKEN: ${{ github.token }}

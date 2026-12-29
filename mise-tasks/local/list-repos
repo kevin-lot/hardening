@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Show each project of repo.toml, its folder and its languages"
+#MISE description="Show each project of mise.local.toml, its folder and its languages"
 set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh

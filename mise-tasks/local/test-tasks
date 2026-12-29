@@ -111,8 +111,8 @@ new_tower() {
   local config_path entry
   config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
   for entry in "$@"; do
-    printf '[repos.%s]\nurl = "https://example.invalid/%s.git"\n' "${entry%%=*}" "${entry%%=*}" >>"${config_path}/repo.toml"
-    printf '[repos.%s]\npath = "%s"\n' "${entry%%=*}" "${entry#*=}" >>"${config_path}/repo.local.toml"
+    printf '[_.repos.%s]\npath = "%s"\nurl = "https://example.invalid/%s.git"\n' "${entry%%=*}" "${entry#*=}" "${entry%%=*}" \
+      >>"${config_path}/mise.local.toml"
   done
   echo "${config_path}"
 }
@@ -397,7 +397,7 @@ test_control_tower_checks_a_clone() {
   git -C "${project_path}" add .
   commit_on_main "${project_path}" "chore: first commit"
   config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
-  printf '[repos.remote]\nurl = "file://%s"\n' "${project_path}" >"${config_path}/repo.toml"
+  printf '[_.repos.remote]\nurl = "file://%s"\n' "${project_path}" >"${config_path}/mise.local.toml"
   run_tower "${config_path}" check-repos --repo remote >/dev/null
   assert_contains "${TESTS_PATH}/cache/hardening/repos/remote/run.sh" "echo a"
   printf '#!/usr/bin/env bash\nif true;then\necho b\nfi\n' >"${project_path}/run.sh"
@@ -405,8 +405,8 @@ test_control_tower_checks_a_clone() {
   commit_on_main "${project_path}" "chore: bad format"
   output="$(run_tower "${config_path}" check-repos 2>&1 || true)"
   assert_reports "${output}" "not in the format of shfmt" "The check fails in: remote."
-  # The clone follows the url of repo.toml.
-  printf '[repos.remote]\nurl = "file://%s/"\n' "${project_path}" >"${config_path}/repo.toml"
+  # The clone follows the url of the list.
+  printf '[_.repos.remote]\nurl = "file://%s/"\n' "${project_path}" >"${config_path}/mise.local.toml"
   run_tower "${config_path}" check-repos >/dev/null 2>&1 || true
   if [[ "$(git -C "${TESTS_PATH}/cache/hardening/repos/remote" remote get-url origin)" != "file://${project_path}/" ]]; then
     echo "FAIL: the clone keeps the old url" >&2
@@ -417,19 +417,19 @@ test_control_tower_checks_a_clone() {
   output="$(run_tower "${config_path}" check-repos 2>&1 || true)"
   assert_reports "${output}" "git cannot move" "The check fails in: remote."
   # check = false keeps the project out of the check.
-  printf 'check = false\n' >>"${config_path}/repo.toml"
+  printf 'check = false\n' >>"${config_path}/mise.local.toml"
   output="$(run_tower "${config_path}" check-repos 2>&1)"
-  assert_reports "${output}" "remote: skipped, check = false"
+  assert_reports "${output}" "remote: skipped, local:check-repos does not check it"
 }
 
 # A list of projects that yq cannot read, or with no project, stops each task.
 test_control_tower_fails_without_a_list() {
   local config_path content output task
   config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
-  for content in '[repos.demo\n' '# No project.\n'; do
+  for content in '[_.repos.demo\n' '# No project.\n'; do
     # The content is a format of printf.
     # shellcheck disable=SC2059
-    printf "${content}" >"${config_path}/repo.toml"
+    printf "${content}" >"${config_path}/mise.local.toml"
     for task in check-repos list-repos sync-repos; do
       if run_tower "${config_path}" "${task}" >/dev/null 2>&1; then
         echo "FAIL: ${task} passes with the list ${content}" >&2
@@ -438,11 +438,33 @@ test_control_tower_fails_without_a_list() {
     done
   done
   # A folder without git is not a checkout to sync.
-  printf '[repos.demo]\nurl = "https://example.invalid/demo.git"\n' >"${config_path}/repo.toml"
+  printf '[_.repos.demo]\nurl = "https://example.invalid/demo.git"\n' >"${config_path}/mise.local.toml"
   mkdir "${config_path}/notes"
   output="$(run_tower "${config_path}" sync-repos --path "${config_path}/notes" 2>&1 || true)"
   assert_reports "${output}" "is not in a git repository"
   assert_missing "${config_path}/notes/mise.local.toml"
+}
+
+# Without a mise.local.toml: Hardening and the checkout of --path need no list.
+test_control_tower_needs_no_list_for_a_path() {
+  local config_path output project_path
+  project_path="$(new_project rust)"
+  config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
+  output="$(run_tower "${config_path}" sync-repos --path "${project_path}" 2>&1)"
+  assert_reports "${output}" "(languages: rust)"
+  if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" project_languages hardening "${REPO_PATH}")" != "dart kotlin rust" ]]; then
+    echo "FAIL: the languages of Hardening without a list" >&2
+    exit 1
+  fi
+  if ! HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" require_repo hardening; then
+    echo "FAIL: Hardening needs a list" >&2
+    exit 1
+  fi
+  if output="$(run_tower "${config_path}" list-repos 2>&1)"; then
+    echo "FAIL: list-repos passes without a list" >&2
+    exit 1
+  fi
+  assert_reports "${output}" "Add a table [_.repos.<name>]"
 }
 
 test_control_tower_finds_the_languages() {
@@ -455,9 +477,9 @@ test_control_tower_finds_the_languages() {
     echo "FAIL: the languages of the files at the root" >&2
     exit 1
   fi
-  printf 'languages = ["kotlin"]\n' >>"${config_path}/repo.local.toml"
+  printf 'languages = ["kotlin"]\n' >>"${config_path}/mise.local.toml"
   if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" project_languages demo "${project_path}")" != "kotlin" ]]; then
-    echo "FAIL: the languages of repo.local.toml" >&2
+    echo "FAIL: the languages of mise.local.toml" >&2
     exit 1
   fi
   if [[ "$(HARDENING_LANGUAGES="" run_in "${project_path}" languages)" != "" ]]; then
@@ -1520,8 +1542,8 @@ test_start_agents_takes_the_projects_with_agents() {
     exit 1
   fi
   assert_reports "${output}" "No project has agents = true"
-  sed '/^\[repos.two\]$/a agents = true' "${config_path}/repo.toml" >"${config_path}/repo.toml.new"
-  mv "${config_path}/repo.toml.new" "${config_path}/repo.toml"
+  sed '/^\[_.repos.two\]$/a agents = true' "${config_path}/mise.local.toml" >"${config_path}/mise.local.toml.new"
+  mv "${config_path}/mise.local.toml.new" "${config_path}/mise.local.toml"
   if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"; then
     echo "FAIL: start-agents passes for a project without the key system-packages" >&2
     exit 1
@@ -1531,9 +1553,9 @@ test_start_agents_takes_the_projects_with_agents() {
     echo "FAIL: start-agents starts a workflow before it checks the key system-packages" >&2
     exit 1
   fi
-  sed --expression='/^\[repos.one\]$/a system-packages = []' \
-    --expression='/^\[repos.two\]$/a system-packages = []' "${config_path}/repo.toml" >"${config_path}/repo.toml.new"
-  mv "${config_path}/repo.toml.new" "${config_path}/repo.toml"
+  sed --expression='/^\[_.repos.one\]$/a system-packages = []' \
+    --expression='/^\[_.repos.two\]$/a system-packages = []' "${config_path}/mise.local.toml" >"${config_path}/mise.local.toml.new"
+  mv "${config_path}/mise.local.toml.new" "${config_path}/mise.local.toml"
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" start-agents 2>&1)"
   assert_reports "${output}" "start apply-guidelines" \
     "gh workflow run apply-guidelines.lock.yml --raw-field project=two --raw-field pull-request="
@@ -1697,10 +1719,10 @@ test_install_system_packages_takes_the_key_of_the_project() {
   printf '%s\n' '#!/usr/bin/env bash' 'echo "sudo $*"' >"${bin_path}/sudo"
   chmod +x "${bin_path}/sudo"
   config_path="$(new_tower one=/one two=/two four=/four)"
-  sed --expression='/^\[repos.one\]$/a system-packages = []' \
-    --expression='/^\[repos.two\]$/a system-packages = ["libgtk-4-dev", "libadwaita-1-dev"]' \
-    "${config_path}/repo.toml" >"${config_path}/repo.toml.new"
-  mv "${config_path}/repo.toml.new" "${config_path}/repo.toml"
+  sed --expression='/^\[_.repos.one\]$/a system-packages = []' \
+    --expression='/^\[_.repos.two\]$/a system-packages = ["libgtk-4-dev", "libadwaita-1-dev"]' \
+    "${config_path}/mise.local.toml" >"${config_path}/mise.local.toml.new"
+  mv "${config_path}/mise.local.toml.new" "${config_path}/mise.local.toml"
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages --repo two 2>&1)"
   assert_reports "${output}" "sudo apt-get --quiet=2 install --yes -- libgtk-4-dev libadwaita-1-dev"
   output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages --repo one 2>&1)"
@@ -1717,10 +1739,10 @@ test_install_system_packages_takes_the_key_of_the_project() {
   assert_reports "${output}" "four: no key system-packages"
   if output="$(PATH="${bin_path}:${PATH}" run_tower "${config_path}" install-system-packages \
     --repo three 2>&1)"; then
-    echo "FAIL: install-system-packages passes for a project that repo.toml does not know" >&2
+    echo "FAIL: install-system-packages passes for a project that mise.local.toml does not know" >&2
     exit 1
   fi
-  assert_reports "${output}" "No project three in repo.toml"
+  assert_reports "${output}" "No project three in mise.local.toml"
 }
 
 test_start_agents_refuses_hardening() {
@@ -1882,7 +1904,7 @@ test_sync_check_finds_a_change() {
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
   output="$(HARDENING_LANGUAGES=dart run_in "${project_path}" check_synced_files 2>&1 || true)"
   assert_reports "${output}" "order-rust.md is not a file of Hardening anymore"
-  printf 'languages = ["dart"]\n' >>"${config_path}/repo.local.toml"
+  printf 'languages = ["dart"]\n' >>"${config_path}/mise.local.toml"
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
   assert_missing "${rules_path}/order-rust.md"
   assert_contains "${rules_path}/order-dart.md" "GENERATED by the Hardening project"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Write the rules and the tasks of Hardening in each project of repo.toml, in the projects of --repo, or in the checkout of --path"
+#MISE description="Write the rules and the tasks of Hardening in each project of mise.local.toml, in the projects of --repo, or in the checkout of --path"
 #MISE raw=true
 set -o errexit -o nounset -o pipefail
 
@@ -61,7 +61,7 @@ main() {
   for name in "${names[@]}"; do
     checkout_path="$(repo_checkout "${name}")"
     if [[ -z "${checkout_path}" || ! -d "${checkout_path}" ]]; then
-      echo "hardening: ${name}: skipped, no checkout on this computer (path in repo.local.toml)." >&2
+      echo "hardening: ${name}: skipped, no checkout on this computer (path in mise.local.toml)." >&2
       continue
     fi
     sync_folder "${name}" "${checkout_path}" "${force}"

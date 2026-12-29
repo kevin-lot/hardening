@@ -28,7 +28,7 @@ on:
         description: The run whose check failed, or nothing. The workflow gives it
         type: string
       project:
-        description: The name of the project in repo.toml
+        description: The name of the project in the variable HARDENING_REPOS
         required: true
         type: string
       pull-request:

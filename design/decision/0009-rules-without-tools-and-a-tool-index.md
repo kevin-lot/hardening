@@ -76,4 +76,4 @@ names a rule that does not exist.
 - `mise run local:sync-repos --repo hardening` writes the index again after a change of a marker or
   of a rule.
 - The exceptions of a rule still name the keys of the project: `HARDENING_SKIP`,
-  `HARDENING_KOTLIN_EXCLUDE`, `HARDENING_SHELL_EXCLUDE`. To move them to `repo.toml` is open.
+  `HARDENING_KOTLIN_EXCLUDE`, `HARDENING_SHELL_EXCLUDE`. To move them to the list of the projects is open.

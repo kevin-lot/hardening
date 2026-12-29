@@ -26,42 +26,39 @@ files in them. A project never reads Hardening.
 
 ### The list of the projects
 
-Two TOML files at the root of Hardening give the projects:
-
-| File | In git | Content |
-|---|---|---|
-| `repo.toml` | yes | Each project with its GitHub URL. |
-| `repo.local.toml` | no | The keys of this computer. Each key replaces the key of `repo.toml`. |
+The projects are tables of `mise.local.toml`, at the root of Hardening. Git ignores this file: each
+computer has its own list.
 
 ```toml
-# repo.toml
-[repos.my-app]
-url = "https://github.com/my-user/my-app.git"
-```
-
-```toml
-# repo.local.toml
-[repos.my-app]
+# mise.local.toml
+[_.repos.my-app]
 path = "~/dev/my-app"
+url = "https://github.com/my-user/my-app.git"
 
-[repos.my-flutter-app]
-path = "~/dev/my-flutter-app"
+[_.repos.my-flutter-app]
 languages = ["dart"]
+path = "~/dev/my-flutter-app"
+url = "https://github.com/my-user/my-flutter-app.git"
 ```
 
 | Key | Meaning |
 |---|---|
-| `url` | The repository to clone when the project has no `path`. |
-| `path` | The checkout of the project on this computer. Hardening has no `path`: it is the checkout that runs the task, so a worktree syncs itself. |
-| `languages` | The languages to check. Without this key, Hardening finds them. |
-| `check` | `false` keeps the project out of `local:check-repos`. |
 | `agents` | `true` lets the agents of the control tower open pull requests in the project. |
+| `check` | `false` keeps the project out of `local:check-repos`. |
+| `languages` | The languages to check. Without this key, Hardening finds them. |
+| `path` | The checkout of the project on this computer. |
+| `system-packages` | The Ubuntu packages that the check of the project builds with, or `[]`. The agents need this key. |
+| `url` | The repository to clone when the project has no `path`. The agents need this key. |
 
-- `repo.toml` is configuration, not a doc: it names the projects. They are public.
-- The tasks read the two files with yq, which reads TOML.
-- Hardening is a project of `repo.toml` too. Its code is in `tools/`, not at the root, so its
-  `languages` are in `repo.toml`. `check = false` keeps it out of `local:check-repos`: its tests
-  and its tools hold, as text, the comments that turn a rule off. Its own `local:check` checks it.
+- mise keeps the table `_` for the data of the user, and does not read it
+  ([its doc](https://mise.jdx.dev/configuration.html)). The tasks read it with yq.
+- On GitHub, the variable `HARDENING_REPOS` of the repository holds the same TOML, without the
+  `path`. The workflows write it in `mise.local.toml` before they run a task.
+- Hardening is always a project, without a table. Its code is in `tools/`, not at the root, so
+  `repos.sh` gives its languages. It has no `path`: it is the checkout that runs the task, so a
+  worktree syncs itself. `local:check-repos` skips it: its tests and its tools hold, as text, the
+  comments that turn a rule off. Its own `local:check` checks it.
+- `local:sync-repos --path` works without a list.
 
 ### The languages
 
@@ -75,7 +72,7 @@ Without `languages`, a file at the root of the project gives each language:
 
 Only the root counts: the `flutter` tool writes Gradle files in the `android/` folder of each Flutter
 app. Thus they do not tell that the project has its own Kotlin code. A Flutter project that has some
-gives its `languages` in `repo.toml`.
+gives its `languages` in the list.
 
 ### The tasks of Hardening
 
@@ -295,14 +292,18 @@ write the plugin only while they run:
 - The import of the prompt by gh aw (`imports:`, `{{#runtime-import}}`): it reads only `.github/` and
   `.agents/`, takes no folder, and refuses the `${{ }}` of the examples of the rules.
 - A personal access token: it lasts for months, and the same token writes in all the projects.
+- A `repo.toml` in git for the list of the projects, with a `repo.local.toml` for the paths: two files
+  to read together, and Hardening is public, so it names each project.
+- An environment variable for the list on a computer: its value is TOML in a TOML string.
 - YAML for the list of the projects: it has traps (`no` and `on` are booleans), and the projects
   already use TOML for mise and Cargo.
 
 ## Consequences
 
-- To add a project, add its URL to `repo.toml`, and its `path` to `repo.local.toml`. For the agents,
-  add `agents = true` and `system-packages`, and install the GitHub App on the project.
-  `system-packages` gives the Ubuntu packages that the check builds with, or `[]` for none.
+- To add a project, add its table to `mise.local.toml` on each computer that works on it. For the
+  agents, add it to the variable `HARDENING_REPOS` too, with `agents = true` and `system-packages`,
+  and install the GitHub App on the project.
+- No history shows the changes of the list, and no copy of it changes the others.
 - A project of a new language needs a file in `prompts/update-dependencies/languages/`, its commands
   and its hosts in the workflows, and its build files in `protected-files`.
 - A stricter rule runs on all the projects with `mise run local:check-repos`, before its merge.

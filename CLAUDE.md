@@ -19,7 +19,7 @@ sync, the copies or the prompts, and the roadmap before you add a tool rule.
   `.claude/rules/tool-index.md`: the tools of each rule.
 - Each tool rule has tests: one good and one bad example at least, and one for each exception.
 - Before the merge of a stricter tool rule, run `mise run local:check-repos` on the projects of
-  `repo.toml`. Give the user the number of findings for each one.
+  `mise.local.toml`. Give the user the number of findings for each one.
 - A fix changes only the order or the layout, never the behaviour.
 - The `prompt.md` of a prompt gives a goal, a result and limits, not a list of steps: Claude chooses
   how to work.
