@@ -61,7 +61,7 @@ fix_repo() {
   local allowed before branch checkout_path folder_path hashes languages name="$1" worktree="$2"
   checkout_path="$(repo_checkout "${name}")"
   if [[ -z "${checkout_path}" || ! -d "${checkout_path}" ]]; then
-    fail "${name}: no checkout on this computer. Give its path in mise.local.toml: the fix writes only in the work of the user."
+    fail "${name}: no checkout on this computer. Give its path in repo.local.toml: the fix writes only in the work of the user."
   fi
   folder_path="${checkout_path}"
   if [[ -n "${worktree}" ]]; then

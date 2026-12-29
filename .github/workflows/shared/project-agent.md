@@ -15,6 +15,8 @@ checkout:
 env:
   # A long command stays in the foreground: the agent waits for its result.
   CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+  # The copies of the rules in the project can be older than Hardening: only the user syncs them.
+  HARDENING_KEEP_COPIES: "1"
   # mise installs the tools from mise.lock: the URLs and the checksums are in it.
   MISE_LOCKED: "1"
   MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
@@ -32,6 +34,7 @@ jobs:
   # artifact check-errors tells that the check failed.
   correct:
     env:
+      AGENT_PROJECTS: ${{ vars.AGENT_PROJECTS }}
       BRANCH: ${{ github.aw.import-inputs.branch }}
       CORRECTION: ${{ inputs.correction }}
       GH_TOKEN: ${{ github.token }}
@@ -60,11 +63,6 @@ jobs:
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: yq
-      - env:
-          HARDENING_REPOS: ${{ vars.HARDENING_REPOS }}
-        if: ${{ steps.check.outputs.errors != '0' }}
-        name: Write the list of the projects
-        run: printf '%s\n' "${HARDENING_REPOS}" >mise.local.toml
       - if: ${{ steps.check.outputs.errors != '0' }}
         name: Start the agent again
         run: |
@@ -163,10 +161,7 @@ steps:
       install: false
       working_directory: hardening
   - env:
-      HARDENING_REPOS: ${{ vars.HARDENING_REPOS }}
-    name: Write the list of the projects
-    run: printf '%s\n' "${HARDENING_REPOS}" >hardening/mise.local.toml
-  - env:
+      AGENT_PROJECTS: ${{ vars.AGENT_PROJECTS }}
       BRANCH: ${{ github.aw.import-inputs.branch }}
       GH_TOKEN: ${{ github.token }}
       # mise run would install all the tools of Hardening: the task needs only yq.
@@ -187,6 +182,7 @@ steps:
       working_directory: project
   # The libraries that the check of the project builds, as in the CI of the project.
   - env:
+      AGENT_PROJECTS: ${{ vars.AGENT_PROJECTS }}
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       PROJECT: ${{ inputs.project }}
     name: System packages

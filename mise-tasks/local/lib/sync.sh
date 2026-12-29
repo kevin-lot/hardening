@@ -33,7 +33,7 @@ check_called_tasks() {
   for task_path in "${HARDENING_PATH}/${SYNC_TASKS_SOURCE}/generated/hardening"/*; do
     reason=""
     if [[ "${committed}" != true ]]; then
-      reason="the project has no committed = true in mise.local.toml, so its git does not have the task"
+      reason="the project has no committed = true in repo.local.toml, so its git does not have the task"
     fi
     if ! task_applies "${task_path}"; then
       reason="the key allow of the project does not have the rule $(rule_of_file "${task_path}")"
@@ -50,10 +50,11 @@ check_called_tasks() {
 }
 
 # Fails when a project that has the files of the control tower does not have them as
-# local:sync-repos writes them.
+# local:sync-repos writes them. With HARDENING_KEEP_COPIES, for the agents, they can be older: only the
+# user syncs them.
 check_synced_files() {
   local expected_path
-  if ! is_synced "${PROJECT_PATH}"; then
+  if [[ -n "${HARDENING_KEEP_COPIES:-}" ]] || ! is_synced "${PROJECT_PATH}"; then
     return
   fi
   expected_path="$(mktemp --directory)"
@@ -107,7 +108,7 @@ hide_copies() {
   local content exclude_path folder folder_path="$1" tracked
   tracked="$(tracked_copies "${folder_path}")"
   if [[ -n "${tracked}" ]]; then
-    fail "${folder_path}: git already has copies of Hardening, and the project has no committed = true in mise.local.toml. The sync changed nothing.
+    fail "${folder_path}: git already has copies of Hardening, and the project has no committed = true in repo.local.toml. The sync changed nothing.
 To keep them in git, add committed = true to the table of the project.
 To take them out of git, run this command, commit, then run the sync again. The files stay on the disk:
   git -C '${folder_path}' rm --cached --quiet -- ${tracked}"

@@ -1,5 +1,5 @@
 ---
-# Brings a project closer to the rules of Hardening: the sync, the automatic fixes, then the agent.
+# Brings a project closer to the rules of Hardening: the automatic fixes, then the agent.
 # The workflow control-tower.yml starts it. Compile with `gh aw compile apply-guidelines`.
 concurrency:
   group: apply-guidelines-${{ inputs.project }}
@@ -26,7 +26,7 @@ on:
         description: The run whose check failed, or nothing. The workflow gives it
         type: string
       project:
-        description: The name of the project in the variable HARDENING_REPOS
+        description: The name of the project in the variable AGENT_PROJECTS
         required: true
         type: string
       pull-request:
@@ -45,8 +45,9 @@ safe-outputs:
     fallback-as-issue: false
     if-no-changes: ignore
     preserve-branch-name: true
-    # The sync writes the rules in .claude/. The build files of Cargo, Gradle and pub follow a rule
-    # too. The other protected files (.github/, CLAUDE.md) stay blocked.
+    # An open pull request gets the copies of the rules in .claude/ with the merge of main. The build
+    # files of Cargo, Gradle and pub follow a rule. The other protected files (.github/, CLAUDE.md)
+    # stay blocked.
     protected-files:
       exclude:
         - .claude/
@@ -92,17 +93,13 @@ sandbox:
     memory: 12g
 steps:
   - env:
+      AGENT_PROJECTS: ${{ vars.AGENT_PROJECTS }}
       PROJECT: ${{ inputs.project }}
-    name: Sync and fix the project
+    name: Fix the project
     run: |
       mise --cd hardening install
-      PROJECT_PATH="${GITHUB_WORKSPACE}/project" mise --cd hardening exec -- \
-        yq --inplace '._.repos[strenv(PROJECT)].path = strenv(PROJECT_PATH)' mise.local.toml
-      mise --cd hardening run local:sync-repos --repo "${PROJECT}"
-      git -C project add --all
-      if ! git -C project diff --cached --quiet; then
-        git -C project commit --message="build: sync the copies of Hardening" --quiet
-      fi
+      mise --cd hardening run local:prepare-agent-project --path "${GITHUB_WORKSPACE}/project" \
+        --repo "${PROJECT}"
       mise --cd hardening run local:fix-repos --repo "${PROJECT}"
   - env:
       PROJECT: ${{ inputs.project }}
@@ -129,8 +126,9 @@ tools:
 
 Read the whole file `prompt.md`, next to `project/`, and follow it. You have no other task.
 
-- The copies of the rules are up to date, and the automatic fixes are done: their commits are on the
-  branch.
+- The automatic fixes are done: their commit is on the branch.
+- Do not change the copies of the rules in `.claude/rules/apply-guidelines-generated/`: only the user
+  updates them.
 - `mise --cd ../hardening run local:check-repos --repo ${{ inputs.project }}` checks the rules that a
   tool can check. `mise --cd ../hardening run local:fix-repos --repo ${{ inputs.project }}` applies
   its automatic fixes, the format of each language too, and commits them.

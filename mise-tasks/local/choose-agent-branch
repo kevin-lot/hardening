@@ -4,18 +4,19 @@ set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
-# shellcheck source=mise-tasks/local/lib/repos.sh
-source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
+# shellcheck source=mise-tasks/local/lib/agents.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/agents.sh"
 
 main() {
   local branch="" found name="" path="" pull_request=""
+  load_agent_projects
   while (($# > 0)); do
     case "$1" in
     --branch) branch="${2:?--branch needs a name}" ;;
     --path) path="${2:?--path needs the folder of the checkout}" ;;
     --pull-request) pull_request="${2?--pull-request needs a number, or an empty text}" ;;
     --repo)
-      require_repo "${2:-}"
+      require_agent_project "${2:-}"
       name="$2"
       ;;
     *) fail "Unknown argument $1. Give --branch, --path, --pull-request and --repo." ;;

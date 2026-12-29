@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+#MISE description="Send the tables agents.<name> of repo.local.toml to the variable AGENT_PROJECTS of GitHub, after a yes in the terminal"
+#MISE raw=true
+set -o errexit -o nounset -o pipefail
+
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/agents.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/agents.sh"
+# shellcheck source=mise-tasks/local/lib/repos.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
+
+main() {
+  local answer=""
+  require_local
+  if (($# > 0)); then
+    fail "Unknown argument $1. The task takes none."
+  fi
+  AGENT_PROJECTS="$(repos_config '.agents // {}' | yq --input-format=yaml --output-format=json)"
+  check_agent_projects
+  echo "hardening: the variable AGENT_PROJECTS of GitHub gets this text. The logs of the workflows show it:"
+  echo "${AGENT_PROJECTS}"
+  # No option replaces the answer: another task or a script must not send the list of another computer.
+  if [[ ! -t 0 ]]; then
+    fail "Run the task in a terminal: it needs your answer. Nothing is sent."
+  fi
+  read -p "hardening: Send it to GitHub? [y/N] " -r answer
+  if [[ "${answer}" != y ]]; then
+    echo "hardening: nothing is sent."
+    return
+  fi
+  (cd "${HARDENING_PATH}" && gh variable set AGENT_PROJECTS --body "${AGENT_PROJECTS}")
+}
+
+main "$@"

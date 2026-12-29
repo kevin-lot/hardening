@@ -1,0 +1,41 @@
+# Hardening as a project of the control tower (decision 0006). Git ignores repo.local.toml: it has the
+# projects and the agents of this computer.
+
+# Its code is in tools/, not at the root: no file there gives its languages. Its own local:check checks
+# it: its tests and its tools hold, as text, the comments that turn a rule off.
+[repos.hardening]
+allow = [
+  "aliases",
+  "dependency-audit",
+  "github-actions-ci",
+  "github-actions-order",
+  "github-actions-security",
+  "github-settings",
+  "gradle-checksum",
+  "kotlin-layout",
+  "mise-lock",
+  "named-exit",
+  "no-else",
+  "no-forced-value",
+  "no-if-let",
+  "no-infix",
+  "no-nested-match",
+  "no-tuple",
+  "one-import",
+  "option-chain",
+  "order",
+  "order-dart",
+  "order-kotlin",
+  "order-rust",
+  "positive-condition",
+  "project-tasks",
+  "rust-layout",
+  "shell",
+  "short-comments",
+  "typed-errors",
+  "value-objects",
+]
+check = false
+committed = true
+languages = ["dart", "kotlin", "rust"]
+path = "."

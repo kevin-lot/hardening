@@ -2,7 +2,7 @@
 #MISE description="Run Claude with a prompt of Hardening, or save this prompt in a file"
 #USAGE arg "<name>" help="The prompt folder, for example apply-guidelines-generated"
 #USAGE flag "--model <model>" help="The model of Claude, for example opus" required_unless="--save-prompt"
-#USAGE flag "--repo <repo>" help="The project of mise.local.toml where Claude works: the prompt has only its rules. Without it, Hardening"
+#USAGE flag "--repo <repo>" help="The project of repo.local.toml where Claude works: the prompt has only its rules. Without it, Hardening"
 #USAGE flag "--save-prompt <file>" help="Write the prompt to the file, and do not run Claude"
 set -o errexit -o nounset -o pipefail
 
@@ -32,7 +32,7 @@ prompt_text() {
 }
 
 main() {
-  local allowed checkout_path claude_path folder languages prompt_path repo="${usage_repo:-${HARDENING_REPO}}" text
+  local allowed checkout_path claude_path folder languages prompt_path repo="${usage_repo:-}" text
   # mise has no option for two flags that exclude each other.
   if [[ -n "${usage_model:-}" && -n "${usage_save_prompt:-}" ]]; then
     fail "Give --model or --save-prompt, not both: --save-prompt does not run Claude."
@@ -47,10 +47,13 @@ main() {
   if [[ -z "${prompt_path}" ]]; then
     fail "No prompt ${usage_name}. The prompts: $(find "${PROMPTS_PATHS[@]}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | paste --delimiters=' ' --serial)"
   fi
+  if [[ -z "${repo}" ]]; then
+    repo="$(hardening_name)"
+  fi
   require_repo "${repo}"
   checkout_path="$(repo_checkout "${repo}")"
   if [[ -z "${checkout_path}" || ! -d "${checkout_path}" ]]; then
-    fail "${repo}: no checkout on this computer. Give its path in mise.local.toml."
+    fail "${repo}: no checkout on this computer. Give its path in repo.local.toml."
   fi
   allowed="$(project_allowed_rules "${repo}")"
   languages="$(project_languages "${repo}" "${checkout_path}")"
