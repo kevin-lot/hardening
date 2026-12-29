@@ -4,6 +4,21 @@
 
 readonly KOTLIN_TOOL="${HARDENING_PATH}/tools/kotlin/hardening-kotlin.kt"
 
+# The rules of the Kotlin tool that are active in the project, on one line: the file of each rule has its
+# name and its marker.
+active_kotlin_rules() {
+  local active guideline rule_path
+  local -a rules=()
+  active="$(active_rules)"
+  while IFS= read -r rule_path; do
+    guideline="$(rule_of_file "${rule_path}")"
+    if in_list "${guideline}" "${active}"; then
+      rules+=("$(sed --quiet 's/.*RuleName("\([a-z_]*\)").*/\1/p' "${rule_path}")")
+    fi
+  done < <(grep --files-with-matches --recursive 'RuleName("' "${HARDENING_PATH}/tools/kotlin/src" | LC_ALL=C sort)
+  echo "${rules[*]}"
+}
+
 # The Kotlin files of the project that git does not ignore, one per line: the files given, else
 # all, without the paths of HARDENING_KOTLIN_EXCLUDE, as `*/upstream/*`.
 project_kotlin_files() {
@@ -23,7 +38,10 @@ project_kotlin_files() {
 }
 
 # Runs the Kotlin tool from its sources: jbang builds it again only after a change. The arguments
-# go to the tool: fix or check, then the files.
+# go to the tool: fix or check, then the files. Only the active rules run.
 run_kotlin_tool() {
-  jbang --quiet "${KOTLIN_TOOL}" "$@"
+  local mode="$1" rules
+  shift
+  rules="$(active_kotlin_rules)"
+  jbang --quiet "${KOTLIN_TOOL}" "${mode}" "--rules=${rules// /,}" "$@"
 }

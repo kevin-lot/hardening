@@ -8,6 +8,9 @@ readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
 # hardening-rule: one-import
 # hardening-rule: rust-layout
 check_rust_format() {
+  if is_skipped rust-layout; then
+    return
+  fi
   if ! format_rust --check; then
     fail "This Rust code is not in the format of cargo fmt, with one import on each line (rules one-import and rust-layout)."
   fi
@@ -36,20 +39,11 @@ check_rust_lints() {
       fi
     done
   fi
-  # pedantic turns on manual_let_else, which asks for let … else.
-  level="$(clippy_level manual_let_else)"
-  if [[ -z "${level}" ]]; then
-    level="$(clippy_level pedantic)"
-  fi
-  if in_list "${level}" "deny forbid warn"; then
-    fail "Cargo.toml: set manual_let_else = \"allow\". It asks for let … else (rule no-else)."
-  fi
-  # needless_return is on by default, and refuses the return at the end of a function.
-  if [[ "$(clippy_level needless_return)" != allow ]]; then
-    fail "Cargo.toml: set needless_return = \"allow\". It refuses the last return (rule no-else)."
+  if ! is_skipped no-else; then
+    check_rust_lints_of_no_else
   fi
   # single_match is on by default, and asks for if let.
-  if [[ "$(clippy_level single_match)" != allow ]]; then
+  if ! is_skipped no-if-let && [[ "$(clippy_level single_match)" != allow ]]; then
     fail "Cargo.toml: set single_match = \"allow\". It asks for if let (rule no-if-let)."
   fi
   if is_skipped named-exit; then
@@ -69,18 +63,33 @@ check_rust_lints() {
   fi
 }
 
-# Checks the Rust files of git with order-check: their order, and the rules
-# named-exit, no-else, no-if-let, no-nested-match, one-import and option-chain.
+# Fails when a lint of clippy asks for code that rule no-else refuses.
+check_rust_lints_of_no_else() {
+  local level
+  # pedantic turns on manual_let_else, which asks for let … else.
+  level="$(clippy_level manual_let_else)"
+  if [[ -z "${level}" ]]; then
+    level="$(clippy_level pedantic)"
+  fi
+  if in_list "${level}" "deny forbid warn"; then
+    fail "Cargo.toml: set manual_let_else = \"allow\". It asks for let … else (rule no-else)."
+  fi
+  # needless_return is on by default, and refuses the return at the end of a function.
+  if [[ "$(clippy_level needless_return)" != allow ]]; then
+    fail "Cargo.toml: set needless_return = \"allow\". It refuses the last return (rule no-else)."
+  fi
+}
+
+# Checks the Rust files of git with order-check, with the active rules only.
 check_rust_order() {
-  local -a files=() options=()
+  local rules
+  local -a files=()
   mapfile -d '' -t files < <(written_rust_files)
   if ((${#files[@]} == 0)); then
     return
   fi
-  if is_skipped named-exit; then
-    options+=(--no-named-exit)
-  fi
-  cargo run --locked --manifest-path="${RUST_PATH}/Cargo.toml" --quiet -- "${options[@]}" "${files[@]}"
+  rules="$(active_rules)"
+  cargo run --locked --manifest-path="${RUST_PATH}/Cargo.toml" --quiet -- "--rules=${rules// /,}" "${files[@]}"
 }
 
 # The level of a clippy lint in the Cargo.toml of the project: its value,
@@ -93,9 +102,13 @@ clippy_level() {
 }
 
 # Writes `use a;` in place of `use a::{self};`, which cargo fmt gives and clippy refuses. order-check
-# gives the lines: the same text in a string or in a macro stays.
+# gives the lines: the same text in a string or in a macro stays. cargo fmt writes the full layout, so
+# nothing runs without rule rust-layout.
 fix_rust_imports() {
   local finding output status=0
+  if is_skipped rust-layout; then
+    return
+  fi
   format_rust
   output="$(check_rust_order 2>&1)" || status=$?
   # 1 means findings. More is an error of the tool or of its build.
@@ -113,15 +126,18 @@ fix_rust_imports() {
   format_rust
 }
 
-# Formats all the packages of the project, with one import on each line. cargo fmt takes no file: it
-# reads the edition of each package. A stable rustfmt accepts imports_granularity only on the command
-# line, not in rustfmt.toml.
+# Formats all the packages of the project, with one import on each line (rule one-import). cargo fmt
+# takes no file: it reads the edition of each package. A stable rustfmt accepts imports_granularity
+# only on the command line, not in rustfmt.toml.
 format_rust() {
   local folder_path status=0
-  local -a folder_paths=()
+  local -a folder_paths=() options=()
   mapfile -t folder_paths < <(package_folders Cargo.toml)
+  if ! is_skipped one-import; then
+    options=(--config imports_granularity=Item)
+  fi
   for folder_path in "${folder_paths[@]}"; do
-    (cd "${folder_path}" && cargo fmt --all "$@" -- --config imports_granularity=Item) || status=1
+    (cd "${folder_path}" && cargo fmt --all "$@" -- "${options[@]}") || status=1
   done
   return "${status}"
 }

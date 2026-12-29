@@ -683,7 +683,7 @@ test_dart_block_left_by_a_stop_fails() {
   local project_path
   project_path="$(new_project dart)"
   run_in "${project_path}" check_dart_block_removed
-  run_in "${project_path}" add_dart_block
+  run_in "${project_path}" add_dart_block "no_else one_import"
   if run_in "${project_path}" check_dart_block_removed 2>/dev/null; then
     echo "FAIL: a block in analysis_options.yaml passes" >&2
     exit 1
@@ -698,7 +698,7 @@ test_dart_block_makes_its_key() {
   options_path="${project_path}/analysis_options.yaml"
   printf '%s\n' 'include: package:lints/recommended.yaml' '' 'linter:' '  rules:' '    - prefer_final_locals' >"${options_path}"
   before="$(cat "${options_path}")"
-  run_in "${project_path}" add_dart_block
+  run_in "${project_path}" add_dart_block "no_else one_import"
   if [[ "$(yq '.plugins.hardening.diagnostics.no_else' "${options_path}")" != "true" ]]; then
     echo "FAIL: the plugin of Hardening is not in plugins" >&2
     cat "${options_path}" >&2
@@ -712,12 +712,36 @@ test_dart_block_makes_its_key() {
   fi
 }
 
+# The canary needs no_else, and the analysis of the project has only its rules.
+test_dart_block_has_only_the_allowed_rules() {
+  local project_path rules
+  project_path="$(new_project dart)"
+  mkdir "${project_path}/bin"
+  # The false dart keeps the rules of each run.
+  # shellcheck disable=SC2016
+  printf '%s\n' '#!/usr/bin/env bash' 'if [[ "$1" == analyze ]]; then' \
+    '  yq ".plugins.hardening.diagnostics // {} | keys | join(\" \")" analysis_options.yaml >>runs.txt 2>/dev/null || echo none >>runs.txt' \
+    'fi' 'echo NO_ELSE' >"${project_path}/bin/dart"
+  chmod +x "${project_path}/bin/dart"
+  for rules in "aliases order-rust" no-if-let; do
+    HARDENING_ALLOWED_RULES="${rules}" MISE_PROJECT_ROOT="${project_path}" PATH="${project_path}/bin:${PATH}" \
+      "${REPO_PATH}/mise-tasks/local/hardening/dart/check-code" >/dev/null
+  done
+  assert_contains <(sed --quiet 1p "${project_path}/runs.txt") "no_else"
+  if [[ "$(sed --quiet '2p;4p' "${project_path}/runs.txt")" != $'typedef_only_for_function\nnone' ]]; then
+    echo "FAIL: the rules of the analysis of the project" >&2
+    cat "${project_path}/runs.txt" >&2
+    exit 1
+  fi
+  assert_missing "${project_path}/analysis_options.yaml"
+}
+
 test_dart_block_stays_with_the_other_plugins() {
   local options_path project_path
   project_path="$(new_project dart)"
   options_path="${project_path}/analysis_options.yaml"
   printf '%s\n' 'plugins:' '  riverpod_lint: ^3.2.0' >"${options_path}"
-  run_in "${project_path}" add_dart_block
+  run_in "${project_path}" add_dart_block "no_else one_import"
   if [[ "$(yq '.plugins | keys | join(" ")' "${options_path}")" != "hardening riverpod_lint" ]]; then
     echo "FAIL: plugins does not have the two plugins" >&2
     cat "${options_path}" >&2
@@ -1902,6 +1926,29 @@ test_sync_and_check_keep_only_the_allowed_rules() {
     exit 1
   fi
   assert_reports "${output}" "unknown rule no-elses"
+}
+
+# Each tool gets only the allowed rules, without those of HARDENING_SKIP.
+test_tools_get_only_the_allowed_rules() {
+  local output project_path
+  project_path="$(new_project rust)"
+  printf '%s\n' '[env]' '# A reason.' 'HARDENING_SKIP = "no-tuple"' >"${project_path}/mise.toml"
+  output="$(HARDENING_ALLOWED_RULES="kotlin-layout no-else no-tuple order-kotlin" run_in "${project_path}" active_kotlin_rules)"
+  if [[ "$(tr ' ' '\n' <<<"${output}" | LC_ALL=C sort | paste --delimiters=' ' --serial)" != "declaration_order kotlin_layout no_else sorted_arguments sorted_functions" ]]; then
+    echo "FAIL: the rules of the Kotlin tool: ${output}" >&2
+    exit 1
+  fi
+  # Each file of a rule has one marker: without it, active_rules fails.
+  run_in "${project_path}" active_dart_rules >/dev/null
+  # No lint of Cargo.toml and no format without their rules.
+  printf 'fn b( ) { if a { c(); } else { d(); } }\nfn a() {}\n' >"${project_path}/lib.rs"
+  HARDENING_ALLOWED_RULES=order run_in "${project_path}" check_rust_lints
+  HARDENING_ALLOWED_RULES=order run_in "${project_path}" check_rust_format
+  HARDENING_ALLOWED_RULES=order run_in "${project_path}" check_rust_order
+  output="$(HARDENING_ALLOWED_RULES=no-else run_in "${project_path}" check_rust_order 2>&1 || true)"
+  assert_reports "${output}" "1 finding(s)" "lib.rs:1: \`else\`"
+  output="$(HARDENING_ALLOWED_RULES=no-if-let run_in "${project_path}" check_rust_lints 2>&1 || true)"
+  assert_reports "${output}" "(rule no-if-let)"
 }
 
 # Without the key allow, Hardening does not know the rules of the project.

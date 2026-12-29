@@ -221,14 +221,3 @@ worktree_folder() {
   done < <(git -C "${checkout_path}" worktree list --porcelain && echo)
   fail "No worktree ${wanted} in ${checkout_path}. See git worktree list."
 }
-
-# The names of all the rules, on one line.
-rule_names() {
-  local rule_path
-  local -a names=()
-  for rule_path in "${HARDENING_PATH}/${SYNC_RULES_SOURCE}"/*.md; do
-    rule_path="${rule_path##*/}"
-    names+=("${rule_path%.md}")
-  done
-  echo "${names[*]}"
-}

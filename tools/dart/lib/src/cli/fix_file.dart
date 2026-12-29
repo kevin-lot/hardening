@@ -42,17 +42,34 @@ class _ParameterLists extends RecursiveAstVisitor<void> {
   }
 }
 
-/// [source] with each fix of the folder `fixes`. A generated file stays as it
-/// is.
-String fixFile(String source, {required String path}) {
+/// [source] with the fixes of [rules], or with each fix of the folder `fixes`
+/// when it is null. A generated file stays as it is.
+String fixFile(String source, {required String path, Set<String>? rules}) {
   if (isGenerated(content: source, path: path)) return source;
-  final split = _applyAll(source, _splitImportEdits);
-  final imports = _applyAll(split, _sortShowsEdits);
-  final dropped = _applyAll(imports, _dropElseEdits);
-  final ordered = _applyAll(dropped, _orderDeclarationsEdits);
-  final sorted = _applyAll(ordered, _sortFunctionsEdits);
-  final parameters = _applyAll(sorted, _sortParametersEdits);
-  return sortFile(parameters, path: path);
+  bool runs(String rule) => rules == null || rules.contains(rule);
+  var text = source;
+  if (runs('one_import')) {
+    text = _applyAll(text, _splitImportEdits);
+  }
+  if (runs('sorted_shows')) {
+    text = _applyAll(text, _sortShowsEdits);
+  }
+  if (runs('no_else')) {
+    text = _applyAll(text, _dropElseEdits);
+  }
+  if (runs('declaration_order')) {
+    text = _applyAll(text, _orderDeclarationsEdits);
+  }
+  if (runs('sorted_functions')) {
+    text = _applyAll(text, _sortFunctionsEdits);
+  }
+  if (runs('sorted_parameters')) {
+    text = _applyAll(text, _sortParametersEdits);
+  }
+  if (runs('sorted_arguments')) {
+    text = sortFile(text, path: path);
+  }
+  return text;
 }
 
 /// Applies the edits of [find] until it finds none: an `else` can hold

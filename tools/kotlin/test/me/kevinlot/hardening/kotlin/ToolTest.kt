@@ -61,6 +61,18 @@ class ToolTest {
     }
 
     @Test
+    fun `only the active rules run`() {
+        val code = "fun b(): Int {\n    if (a) { return 1 } else { return 2 }\n}\n\nfun a() = 1\n"
+        val none = ActiveRules(emptySet())
+        assertEquals(0, run(listOf(file(code)), active = none, write = false))
+        assertEquals(code, (fix("A.kt", code, none) as Outcome.Ok).value)
+        val order = ActiveRules(setOf(RuleName("sorted_functions")))
+        assertEquals(listOf("sorted_functions"), findings("T.kt", code, order).map { it.rule }.distinct())
+        val sorted = (fix("A.kt", code, order) as Outcome.Ok).value
+        assertEquals(true, sorted.startsWith("fun a()") && "else" in sorted)
+    }
+
+    @Test
     fun `the check fails on a problem`() {
         assertEquals(1, exitCode(problems = 1, write = false))
         assertEquals(0, exitCode(problems = 0, write = false))

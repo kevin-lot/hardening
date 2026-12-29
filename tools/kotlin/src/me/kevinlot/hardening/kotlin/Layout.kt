@@ -72,6 +72,9 @@ private val LISTS = setOf(
 /** The operators that start a line when their expression is cut. Only a `+` there needs parentheses: else it starts a new statement. */
 private val OPERATORS = setOf(KtTokens.ANDAND, KtTokens.OROR, KtTokens.PLUS)
 
+/** The id of the layout, for the rules that run. */
+val LAYOUT = RuleName("kotlin_layout")
+
 /** A text to put in the place of a range. An empty range is an insertion. */
 private data class Edit(
     val end: Int,

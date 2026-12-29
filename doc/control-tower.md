@@ -27,12 +27,11 @@ url = "https://github.com/my-user/my-app.git"
 - **`committed`:** without `true`, the sync hides the copies in `.git/info/exclude` of the checkout: the
   team of the project does not see them.
 
-`local:check-repos` can turn off only the rules `github-actions-ci`, `github-actions-order`,
-`github-actions-security`, `gradle-checksum`, `mise-lock`, `named-exit`, `no-forced-value`,
-`project-tasks` and `shell`. It still checks the other rules, also when `allow` does not have them.
+`local:check-repos` and `local:fix-repos` use only the rules of `allow` too. The format of
+`dart format` has no rule: they always apply it.
 
-To turn off the check of one of these rules in your own project, write `HARDENING_SKIP` in its
-`mise.toml`, with the reason.
+To keep a rule in your own project but turn off its check, write `HARDENING_SKIP` in its `mise.toml`,
+with the reason.
 
 For the agents, write the same tables without `path` in the variable `HARDENING_REPOS` of the
 repository on GitHub: "Settings", "Secrets and variables", "Actions", "Variables". Without it, the

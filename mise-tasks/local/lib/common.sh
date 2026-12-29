@@ -20,6 +20,20 @@ readonly END_REGEX="^[[:space:]]*(#|<!--) ${END_MARK}( -->)?[[:space:]]*\$"
 # shellcheck disable=SC2034
 readonly SYNC_RULES_SOURCE="prompts-export/apply-guidelines-generated/rules"
 
+# The rules that the project allows and does not turn off, on one line: the checks and the fixes of
+# these rules run.
+active_rules() {
+  local rule skipped
+  local -a rules=()
+  skipped="$(turned_off_rules)"
+  for rule in $(rule_names); do
+    if is_allowed "${rule}" && ! in_list "${rule}" "${skipped}"; then
+      rules+=("${rule}")
+    fi
+  done
+  echo "${rules[*]}"
+}
+
 # Whether the file has a managed block.
 has_block() {
   grep --extended-regexp --quiet -- "${BEGIN_REGEX}" "$1" 2>/dev/null
@@ -56,13 +70,12 @@ is_generated() {
   grep --extended-regexp --quiet '(//|#).*(GENERATED|DO NOT (EDIT|MODIFY))' <(head --lines=10 "$1")
 }
 
-# Whether the rule is off: it is in HARDENING_SKIP, in the [env] of mise.toml, or the project does not
-# allow it. mise.toml is read, not its environment.
+# Whether the rule is off: the project does not allow it, or turns it off.
 is_skipped() {
   if ! is_allowed "$1"; then
     return
   fi
-  in_list "$1" "$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true)"
+  in_list "$1" "$(turned_off_rules)"
 }
 
 # The languages of the project: the tasks of the control tower give them in HARDENING_LANGUAGES.
@@ -116,6 +129,28 @@ require_local() {
   fail "This task runs only on a computer, not in the CI."
 }
 
+# The rule that a file of a tool checks, from its marker. A file without one fails: its check would run
+# in each project.
+rule_of_file() {
+  local rule
+  rule="$(sed --quiet 's#^// hardening-rule: ##p' "$1")"
+  if [[ -z "${rule}" ]]; then
+    fail "$1 has no line // hardening-rule: <id>."
+  fi
+  echo "${rule}"
+}
+
+# The names of all the rules, on one line.
+rule_names() {
+  local rule_path
+  local -a names=()
+  for rule_path in "${HARDENING_PATH}/${SYNC_RULES_SOURCE}"/*.md; do
+    rule_path="${rule_path##*/}"
+    names+=("${rule_path%.md}")
+  done
+  echo "${names[*]}"
+}
+
 # Runs a task of a language from its file, in the folder of the project. The files are the files to
 # fix, when there are some.
 run_language_task() {
@@ -141,6 +176,11 @@ task_tools() {
   sed --quiet 's/^#MISE tools={\(.*\)}$/\1/p' "$1" \
     | grep --extended-regexp --only-matching '[a-z0-9_-]+="[^"]*"' \
     | sed 's/="/@/; s/"$//' | paste --delimiters=' ' --serial
+}
+
+# The rules of HARDENING_SKIP, in the [env] of mise.toml: this file is read, not its environment.
+turned_off_rules() {
+  mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true
 }
 
 # The workflows in git. The names end with a NUL.

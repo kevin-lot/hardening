@@ -78,34 +78,37 @@ fun exitCode(
     return 1
 }
 
-/** The findings of all the rules on [code], the text of the file at [path]. */
+/** The findings of the [active] rules on [code], the text of the file at [path]. */
 fun findings(
     path: String,
     code: String,
+    active: ActiveRules = ActiveRules(null),
 ): List<Finding> {
     val file = parse(File(path).name, code)
     val findings = mutableListOf<Finding>()
     CHECK_RULES
         .map { it() }
-        .filter { it.readsTests || !isTest(path) }
+        .filter { active.has(it.ruleName) && (it.readsTests || !isTest(path)) }
         .forEach { it.run(file, findings = findings, fix = false) }
     val noElse = NoElse()
+    if (!active.has(noElse.ruleName)) return findings
     noElse.run(file, fix = false)
     return findings + noElse.findings
 }
 
-/** The fixed text of [code], once it does not change more. Fails when two rules undo each other. */
+/** The text of [code] with the fixes of the [active] rules, once it does not change more. Fails when two rules undo each other. */
 fun fix(
     name: String,
     code: String,
+    active: ActiveRules = ActiveRules(null),
 ): Outcome<String, FixFailure> {
     var current = code
     repeat(
         MAX_RUNS,
     ) {
-        val next = when (val ruled = rules(name, current)) {
+        val next = when (val ruled = rules(name, current, active)) {
             is Outcome.Err -> return ruled
-            is Outcome.Ok -> layout(ruled.value)
+            is Outcome.Ok -> if (active.has(LAYOUT)) layout(ruled.value) else ruled.value
         }
         if (next == current) return Outcome.Ok(current)
         current = next
@@ -115,11 +118,12 @@ fun fix(
 
 /**
  * Fixes or checks each file of [paths], and gives the number of problems. The fix writes the files and gives what it cannot fix. The check
- * gives each finding, and each file that the fix would change.
+ * gives each finding, and each file that the fix would change. Only the [active] rules run.
  */
 fun run(
     paths: List<String>,
     write: Boolean,
+    active: ActiveRules = ActiveRules(null),
 ): Int {
     var problems = 0
     for (path in paths) {
@@ -128,7 +132,7 @@ fun run(
         // The parser refuses the line ends of Windows.
         val code = source.replace("\r\n", "\n")
         if (isGenerated(content = code, path = path)) continue
-        val fixed = when (val outcome = fix(file.name, code)) {
+        val fixed = when (val outcome = fix(file.name, code, active)) {
             is Outcome.Err -> {
                 problems++
                 println("$path: the fix failed: ${outcome.failure.message}")
@@ -142,7 +146,7 @@ fun run(
             println("$path: not in the layout of Hardening: run local:fix-repos in Hardening")
         }
         val text = if (write) fixed else code
-        for (finding in findings(path, text).filter { !write || !it.fixable }) {
+        for (finding in findings(path, text, active).filter { !write || !it.fixable }) {
             problems++
             println("$path:${position(text, finding.offset)}: ${finding.message} [${finding.rule}]")
         }
@@ -174,6 +178,7 @@ private fun position(
 private fun rules(
     name: String,
     code: String,
+    active: ActiveRules,
 ): Outcome<String, FixFailure> {
     val file = parse(name, code)
     // The parser gives a tree for broken code too: a fix of this tree could damage the file.
@@ -181,6 +186,11 @@ private fun rules(
     if (broken != null) {
         return Outcome.Err(FixFailure.Parse(description = broken.errorDescription, position = position(code, broken.textRange.startOffset)))
     }
-    for (rule in FIX_RULES) rule().run(file, fix = true, findings = mutableListOf())
-    return Outcome.Ok(NoElse().run(parse(name, file.text), fix = true))
+    FIX_RULES
+        .map { it() }
+        .filter { active.has(it.ruleName) }
+        .forEach { it.run(file, fix = true, findings = mutableListOf()) }
+    val noElse = NoElse()
+    if (!active.has(noElse.ruleName)) return Outcome.Ok(file.text)
+    return Outcome.Ok(noElse.run(parse(name, file.text), fix = true))
 }
