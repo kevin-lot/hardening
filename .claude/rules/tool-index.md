@@ -33,6 +33,7 @@ a rule with `none`: read the diff for it.
 | `order-kotlin` | `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/DeclarationOrderRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/SortedArgumentsRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/SortedFunctionsRule.kt` |
 | `order-rust` | `tools/rust/src/main.rs` |
 | `order` | `tools/dart/lib/src/rules/sorted_cases.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/SortedCasesRule.kt` |
+| `positive-condition` | none |
 | `project-tasks` | `mise-tasks/local/lib/mise.sh` |
 | `rust-layout` | `mise-tasks/local/lib/rust.sh` |
 | `shell` | `mise-tasks/local/lib/shell.sh` |
