@@ -205,9 +205,13 @@ task_copy() {
 # shellcheck disable=SC2016
 tool_index() {
   local file files id markers root_path="$1" rule_path unknown
+  # git grep gives 1 when no file has a marker: only a higher status is an error.
   markers="$(git -C "${root_path}" grep --extended-regexp --no-color "${TOOL_MARKER_REGEX}" \
-    -- "${SYNC_TASKS_SOURCE}" mise-tasks tools ':(exclude,glob)tools/*/test/**' \
-    | sed --regexp-extended 's/^([^:]+):.* hardening-rule: ([a-z0-9-]+)$/\2 \1/' | LC_ALL=C sort --unique || true)"
+    -- "${SYNC_TASKS_SOURCE}" mise-tasks tools ':(exclude,glob)tools/*/test/**')" \
+    || (($? == 1)) || fail "git grep cannot read the markers of the tools."
+  markers="$(sed --regexp-extended 's/^([^:]+):.* hardening-rule: ([a-z0-9-]+)$/\2 \1/' <<<"${markers}" \
+    | LC_ALL=C sort --unique)" \
+    || fail "sed or sort failed on the markers of the tools. On macOS, put the GNU tools first in the PATH."
   markers="$(while read -r id file; do
     if [[ -n "${id}" ]] && ! has_sync_mark "${root_path}/${file}"; then
       echo "${id} ${file}"
