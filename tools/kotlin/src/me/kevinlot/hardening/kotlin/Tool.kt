@@ -142,7 +142,7 @@ fun run(
             }
             is Outcome.Ok -> outcome.value
         }
-        if (fixed != expected && write) file.writeText(if (expected == source) fixed else fixed.replace("\n", "\r\n"))
+        if (fixed != expected && write) file.writeText(if (active.has(LAYOUT)) fixed else withLineEndsOf(source, fixed))
         if (fixed != expected && !write) {
             problems++
             println("$path: not in the layout of Hardening: run local:fix-repos in Hardening")
@@ -195,4 +195,14 @@ private fun rules(
     val noElse = NoElse()
     if (!active.has(noElse.ruleName)) return Outcome.Ok(file.text)
     return Outcome.Ok(noElse.run(parse(name, file.text), fix = true))
+}
+
+/** The [code] with the line end that [source] has the most. */
+private fun withLineEndsOf(
+    source: String,
+    code: String,
+): String {
+    val windows = source.split("\r\n").size - 1
+    val unix = source.count { it == '\n' } - windows
+    return if (windows > unix) code.replace("\n", "\r\n") else code
 }

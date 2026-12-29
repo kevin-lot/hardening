@@ -25,18 +25,26 @@ readonly TOOL_INDEX=".claude/rules/tool-index.md"
 # The line that names the rule of a check, below its doc comment.
 readonly TOOL_MARKER_REGEX='^[[:space:]]*(//|#) hardening-rule: [a-z0-9-]+$'
 
-# Fails when a workflow of the folder calls a task that the sync does not give to the project: the sync
-# would remove the task, and the workflow would fail.
+# Fails when a file in the git of the folder calls a task that its git or the project will not have: the
+# task would be missing on the computer or in the CI. The value committed is true when the project has the
+# copies in git.
 check_called_tasks() {
-  local called folder_path="$1" task_path
+  local called committed="$2" folder_path="$1" reason task_path
   for task_path in "${HARDENING_PATH}/${SYNC_TASKS_SOURCE}/generated/hardening"/*; do
-    if task_applies "${task_path}"; then
+    reason=""
+    if [[ "${committed}" != true ]]; then
+      reason="the project has no committed = true in mise.local.toml, so its git does not have the task"
+    fi
+    if ! task_applies "${task_path}"; then
+      reason="the key allow of the project does not have the rule $(rule_of_file "${task_path}")"
+    fi
+    if [[ -z "${reason}" ]]; then
       continue
     fi
     called="$(git -C "${folder_path}" grep --files-with-matches --word-regexp "generated:hardening:${task_path##*/}" \
-      -- '.github/workflows/*.yml' '.github/workflows/*.yaml' || true)"
+      -- . ':(exclude)*.md' ":(exclude,glob)${SYNC_TASKS_PATTERN}/**" || true)"
     if [[ -n "${called}" ]]; then
-      fail "${folder_path}: these workflows call generated:hardening:${task_path##*/}, but the key allow of the project does not have the rule $(rule_of_file "${task_path}"). Add the rule, or remove the call. The sync changed nothing."$'\n'"${called}"
+      fail "${folder_path}: these files call generated:hardening:${task_path##*/}, but ${reason}. Add it, or remove the call. The sync changed nothing."$'\n'"${called}"
     fi
   done
 }
@@ -97,21 +105,22 @@ has_sync_mark() {
 # Fails too when a .gitignore of the project shows the copies again.
 hide_copies() {
   local content exclude_path folder folder_path="$1" tracked
-  tracked="$(tracked_copy_folders "${folder_path}")"
+  tracked="$(tracked_copies "${folder_path}")"
   if [[ -n "${tracked}" ]]; then
     fail "${folder_path}: git already has copies of Hardening, and the project has no committed = true in mise.local.toml. The sync changed nothing.
 To keep them in git, add committed = true to the table of the project.
 To take them out of git, run this command, commit, then run the sync again. The files stay on the disk:
-  git -C '${folder_path}' rm -r --cached --quiet -- ${tracked}"
+  git -C '${folder_path}' rm --cached --quiet -- ${tracked}"
   fi
   exclude_path="$(git -C "${folder_path}" rev-parse --path-format=absolute --git-path info/exclude)"
   content="$(exclude_without_copies "${exclude_path}")"
   mkdir -p "$(dirname "${exclude_path}")"
   printf '%s\n' "${content:+${content}$'\n'}${SYNC_EXCLUDE_LINES}" >"${exclude_path}"
   for folder in "${SYNC_RULES_FOLDER}" "${SYNC_TASKS_FOLDER}"; do
-    # git refuses a path that goes through a link.
+    # git refuses a path that goes through a link. With --no-index, a tracked file of the project in the
+    # folder does not count.
     folder="$(realpath --canonicalize-missing "${folder_path}/${folder}")"
-    if ! git -C "${folder_path}" check-ignore --quiet "${folder}/"; then
+    if ! git -C "${folder_path}" check-ignore --no-index --quiet "${folder}/"; then
       fail "${folder}: git would show the copies of Hardening. A .gitignore of the project shows this folder again, or the folder is out of the project. The sync wrote no copy."
     fi
   done
@@ -324,10 +333,17 @@ task_applies() {
   rule_applies "${HARDENING_PATH}/${SYNC_RULES_SOURCE}/${rule}.md"
 }
 
-# The folders of the copies that the git of the folder has, on one line.
-tracked_copy_folders() {
-  git -C "$1" ls-files -- ":(glob)${SYNC_RULES_PATTERN}/**" ":(glob)${SYNC_TASKS_PATTERN}/**" \
-    | sed 's#/[^/]*$##' | LC_ALL=C sort --unique | paste --delimiters=' ' --serial
+# The copies that the git of the folder has, as arguments of a command. A file without the mark belongs to
+# the project.
+tracked_copies() {
+  local file
+  local -a copies=()
+  while IFS= read -d '' -r file; do
+    if has_sync_mark <(git -C "$1" show ":${file}"); then
+      copies+=("${file@Q}")
+    fi
+  done < <(git -C "$1" ls-files -z -- ":(glob)${SYNC_RULES_PATTERN}/**" ":(glob)${SYNC_TASKS_PATTERN}/**")
+  echo "${copies[*]}"
 }
 
 # Writes the copies in the folder: the rules for Claude, and the tasks that these rules use.

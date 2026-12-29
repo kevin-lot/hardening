@@ -27,6 +27,9 @@ class ToolTest {
         val order = ActiveRules(setOf(RuleName("sorted_functions")))
         assertEquals(0, run(listOf(path), active = order, write = true))
         assertEquals("fun a() = 1\r\n\r\nfun b() = 1\r\n", Files.readString(Path.of(path)))
+        val mixed = file("fun b() = 1\n\nfun a() = 1\r\n")
+        assertEquals(0, run(listOf(mixed), active = order, write = true))
+        assertEquals("fun a() = 1\n\nfun b() = 1\n", Files.readString(Path.of(mixed)))
     }
 
     @Test

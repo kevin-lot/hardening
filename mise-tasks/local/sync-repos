@@ -14,14 +14,17 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/sync.sh"
 # user reviews them, then commits them.
 # Another checkout of Hardening can have other rules: its copies and its tool index come from it.
 sync_folder() {
-  local allowed folder_path="$2" force="$3" languages name="$1" next_step=""
+  local allowed committed="" folder_path="$2" force="$3" languages name="$1" next_step=""
   if is_hardening "${folder_path}" && [[ "$(realpath "${folder_path}")" != "$(realpath "${HARDENING_PATH}")" ]]; then
     fail "${folder_path} is another checkout of Hardening. In this checkout, run mise run local:sync-repos --repo hardening."
   fi
   languages="$(project_languages "${name}" "${folder_path}")"
   allowed="$(project_allowed_rules "${name}")"
-  HARDENING_ALLOWED_RULES="${allowed}" HARDENING_LANGUAGES="${languages}" check_called_tasks "${folder_path}"
   if repo_commits_copies "${name}"; then
+    committed=true
+  fi
+  HARDENING_ALLOWED_RULES="${allowed}" HARDENING_LANGUAGES="${languages}" check_called_tasks "${folder_path}" "${committed}"
+  if [[ -n "${committed}" ]]; then
     next_step="Review them, then commit them."
     show_copies "${folder_path}"
   fi

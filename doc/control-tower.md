@@ -117,8 +117,8 @@ The sync stops, and writes no copy, when git already has copies and the project 
 - **Take them out of git:** run the `git rm --cached` command of the message, commit, then run the sync
   again. The files stay on your disk. This commit removes them from the disk of the other persons.
 
-The sync also stops when a workflow calls a task whose rule is not in `allow`: add the rule, or remove
-the call.
+The sync also stops when a file in git, for example a workflow, calls a task that the project does not
+get: its rule is not in `allow`, or the project has no `committed = true`. Add it, or remove the call.
 
 After the first sync, `local:hardening:check-code` fails when:
 
