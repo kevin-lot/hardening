@@ -14,7 +14,7 @@ Hardening works on the projects from its own folder: the projects do not include
 1. Add the project and its folder to `mise.local.toml`: see [the list of projects](doc/control-tower.md#the-list-of-projects).
 2. Run `mise run local:sync-repos --repo <project>`. It writes the rules in
    `.claude/rules/apply-guidelines-generated/` and the tasks `generated:hardening:*` in the project.
-   Commit them.
+   Git does not see them. To commit them, add `committed = true` to the project first.
 3. Run `mise run local:fix-repos --repo <project>`, then `mise run local:check-repos`.
 
 The tools do not check generated files: `GENERATED`, `DO NOT EDIT` or `DO NOT MODIFY` in a comment

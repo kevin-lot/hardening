@@ -32,10 +32,12 @@ computer has its own list.
 ```toml
 # mise.local.toml
 [_.repos.my-app]
+allow = ["no-else", "order", "order-rust"]
 path = "~/dev/my-app"
 url = "https://github.com/my-user/my-app.git"
 
 [_.repos.my-flutter-app]
+allow = ["no-else", "order", "order-dart"]
 languages = ["dart"]
 path = "~/dev/my-flutter-app"
 url = "https://github.com/my-user/my-flutter-app.git"
@@ -44,10 +46,11 @@ url = "https://github.com/my-user/my-flutter-app.git"
 | Key | Meaning |
 |---|---|
 | `agents` | `true` lets the agents of the control tower open pull requests in the project. |
+| `allow` | The rules of the project. The sync and the check need this key. |
 | `check` | `false` keeps the project out of `local:check-repos`. |
+| `committed` | `true` when the project has the copies in its git. Without this key, the sync hides them from git. |
 | `languages` | The languages to check. Without this key, Hardening finds them. |
 | `path` | The checkout of the project on this computer. |
-| `skip` | The rules that are off for the project: the sync does not copy them, and the check does not run them when it can turn them off. |
 | `system-packages` | The Ubuntu packages that the check of the project builds with, or `[]`. The agents need this key. |
 | `url` | The repository to clone when the project has no `path`. The agents need this key. |
 
@@ -59,9 +62,17 @@ url = "https://github.com/my-user/my-flutter-app.git"
   `repos.sh` gives its languages. It has no `path`: it is the checkout that runs the task, so a
   worktree syncs itself. `local:check-repos` skips it: its tests and its tools hold, as text, the
   comments that turn a rule off. Its own `local:check` checks it.
-- `local:sync-repos --path` works without a list.
-- `skip` is for a project of a team: `HARDENING_SKIP` would be in its git. In a project of the user,
-  `HARDENING_SKIP` stays the way: the reason is next to it, and git keeps it.
+- A task takes a project by its name, with `--repo`. The list gives its `path`, or its `url`.
+- A project has only the rules of `allow`, and a new rule goes to no project before the user adds it.
+  The list is long, but it tells all the rules of the project in one place.
+- `committed` is off by default, for a project of a team, which must not see Hardening: a forgotten
+  key hides the copies.
+- `HARDENING_SKIP` still turns a rule off in a project of the user: the reason is next to it, and git
+  keeps it.
+- The sync hides the copies in `.git/info/exclude`, not in the global ignore file of git: that file
+  would hide them also in the projects that commit them.
+- When git already has copies and the project has no `committed = true`, the sync stops: git would hide
+  a new rule without a word.
 
 ### The languages
 

@@ -27,9 +27,7 @@ main() {
   require_languages
   cd "${PROJECT_PATH}"
   echo "hardening: languages: $(languages)"
-  if [[ -n "$(skipped_rules)" ]]; then
-    echo "hardening: rules off: $(skipped_rules)"
-  fi
+  echo "hardening: rules: ${HARDENING_ALLOWED_RULES-all}"
   check_dart_block_removed
   check_reasons
   check_repository

@@ -40,6 +40,15 @@ in_list() {
   return 1
 }
 
+# Whether the key allow of the project has the rule: the tasks of the control tower give its rules in
+# HARDENING_ALLOWED_RULES. Without it, for Hardening, each rule is allowed.
+is_allowed() {
+  if [[ -z "${HARDENING_ALLOWED_RULES+set}" ]]; then
+    return
+  fi
+  in_list "$1" "${HARDENING_ALLOWED_RULES}"
+}
+
 # Whether a tool wrote the file: a mark in its first 10 lines, as the
 # rules of the tools find it. Not a pipe: grep stops at the mark, and pipefail
 # would give the SIGPIPE of head when the 10 lines are long.
@@ -47,10 +56,10 @@ is_generated() {
   grep --extended-regexp --quiet '(//|#).*(GENERATED|DO NOT (EDIT|MODIFY))' <(head --lines=10 "$1")
 }
 
-# Whether the rule is off: in HARDENING_SKIP, in the [env] of mise.toml, or in the key skip of the
-# list of the projects. mise.toml is read, not its environment.
+# Whether the rule is off: it is in HARDENING_SKIP, in the [env] of mise.toml, or the project does not
+# allow it. mise.toml is read, not its environment.
 is_skipped() {
-  if in_list "$1" "$(skipped_rules)"; then
+  if ! is_allowed "$1"; then
     return
   fi
   in_list "$1" "$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true)"
@@ -125,12 +134,6 @@ run_task() {
   # The lock file of the project does not have the tools of Hardening: with MISE_LOCKED, mise does not
   # find them. The header gives their exact versions.
   MISE_LOCKED=0 MISE_PROJECT_ROOT="${project_path}" mise --cd "${project_path}" exec "${tools[@]}" -- "${task_path}" "$@"
-}
-
-# The rules of the key skip of the project: the tasks of the control tower give them in
-# HARDENING_SKIPPED_RULES.
-skipped_rules() {
-  echo "${HARDENING_SKIPPED_RULES:-}"
 }
 
 # The tools of the #MISE tools= header of a task, as tool@version.

@@ -12,6 +12,14 @@ readonly SYNC_RULES_FOLDER=".claude/rules/apply-guidelines-generated"
 # mise-tasks/generated/ of the project, so their names start with generated: (rule project-tasks).
 readonly SYNC_TASKS_SOURCE="mise-tasks-export"
 readonly SYNC_TASKS_FOLDER="mise-tasks/generated/hardening"
+# The folders of the copies, for .git/info/exclude and as pathspecs. They start with **: git looks at
+# the real path, and .claude/rules can be a link to another folder.
+readonly SYNC_RULES_PATTERN="**/rules/apply-guidelines-generated"
+readonly SYNC_TASKS_PATTERN="**/${SYNC_TASKS_FOLDER}"
+# The lines of .git/info/exclude that hide the copies.
+readonly SYNC_EXCLUDE_LINES="# The copies of the Hardening project.
+${SYNC_RULES_PATTERN}/
+${SYNC_TASKS_PATTERN}/"
 # The tools of each rule, for Claude in Hardening only: the projects do not have these tools.
 readonly TOOL_INDEX=".claude/rules/tool-index.md"
 # The line that names the rule of a check, below its doc comment.
@@ -30,7 +38,7 @@ check_synced_files() {
     trap 'rm -rf "${expected_path}"' EXIT
     write_synced_files "${expected_path}" ""
     if ! synced_differences "${expected_path}"; then
-      fail "A file of Hardening is not as local:sync-repos writes it. In Hardening, run mise run local:sync-repos on the checkout of the project, then commit the copies."
+      fail "A file of Hardening is not as local:sync-repos writes it. In Hardening, run mise run local:sync-repos on the checkout of the project. If the project has the copies in git, commit them."
     fi
   )
 }
@@ -44,6 +52,17 @@ check_tool_index() {
   fi
 }
 
+# The content of the file .git/info/exclude given, without the lines that hide the copies.
+exclude_without_copies() {
+  if [[ ! -f "$1" ]]; then
+    return
+  fi
+  HIDDEN="${SYNC_EXCLUDE_LINES}" awk '
+    BEGIN { count = split(ENVIRON["HIDDEN"], lines, "\n"); for (i = 1; i <= count; i++) hidden[lines[i]] = 1 }
+    !($0 in hidden)
+  ' "$1"
+}
+
 # Whether the file is a copy of the control tower: the mark as a comment line in its first 10 lines
 # after its front matter. Claude Code reads the front matter of a rule, so the mark comes after it.
 # The whole line counts: sync.sh holds the text of the mark in its code.
@@ -55,6 +74,31 @@ has_sync_mark() {
     $0 == "# " ENVIRON["MARK"] || $0 == "<!-- " ENVIRON["MARK"] " -->" { found = 1; exit }
     END { exit !found }
   ' "$1"
+}
+
+# Hides the copies from the git of the folder, in .git/info/exclude: git never commits this file, and
+# its worktrees share it. Fails when git already has copies: it would hide a new rule without a word.
+# Fails too when a .gitignore of the project shows the copies again.
+hide_copies() {
+  local content exclude_path folder folder_path="$1" tracked
+  tracked="$(tracked_copy_folders "${folder_path}")"
+  if [[ -n "${tracked}" ]]; then
+    fail "${folder_path}: git already has copies of Hardening, and the project has no committed = true in mise.local.toml. The sync changed nothing.
+To keep them in git, add committed = true to the table of the project.
+To take them out of git, run this command, commit, then run the sync again. The files stay on the disk:
+  git -C '${folder_path}' rm -r --cached --quiet -- ${tracked}"
+  fi
+  exclude_path="$(git -C "${folder_path}" rev-parse --path-format=absolute --git-path info/exclude)"
+  content="$(exclude_without_copies "${exclude_path}")"
+  mkdir -p "$(dirname "${exclude_path}")"
+  printf '%s\n' "${content:+${content}$'\n'}${SYNC_EXCLUDE_LINES}" >"${exclude_path}"
+  for folder in "${SYNC_RULES_FOLDER}" "${SYNC_TASKS_FOLDER}"; do
+    # git refuses a path that goes through a link.
+    folder="$(realpath --canonicalize-missing "${folder_path}/${folder}")"
+    if ! git -C "${folder_path}" check-ignore --quiet "${folder}/"; then
+      fail "${folder}: git would show the copies of Hardening. A .gitignore of the project shows this folder again, or the folder is out of the project. The sync wrote no copy."
+    fi
+  done
 }
 
 # Whether the folder is a checkout of Hardening, this one or another: it gets the tool index too.
@@ -89,11 +133,11 @@ place_copy() {
 }
 
 # Whether a rule applies to the project: a rule of all the code, of the repository, or of one of
-# its languages, that the key skip does not have. A rule without languages fails: else it goes out
-# of each project without a word.
+# its languages, that the project allows. A rule without languages fails: else it goes out of each
+# project without a word.
 rule_applies() {
   local language languages rule="${1##*/}"
-  if in_list "${rule%.md}" "$(skipped_rules)"; then
+  if ! is_allowed "${rule%.md}"; then
     return 1
   fi
   languages="$(yq --front-matter=extract '.languages[]' "$1")" || fail "yq cannot read the front matter of ${1##*/}."
@@ -142,6 +186,17 @@ rule_copy() {
     !front && !titled && /^# / { titled = 1; print ""; print ENVIRON["LEVEL"] }
     END { exit !titled }
   ' "$1" || fail "${1##*/} has no title: a line that starts with \"# \"."
+}
+
+# Shows the copies to the git of the folder: the project commits them.
+show_copies() {
+  local content exclude_path
+  exclude_path="$(git -C "$1" rev-parse --path-format=absolute --git-path info/exclude)"
+  if ! grep --fixed-strings --line-regexp --quiet -- "${SYNC_EXCLUDE_LINES}" "${exclude_path}" 2>/dev/null; then
+    return
+  fi
+  content="$(exclude_without_copies "${exclude_path}")"
+  printf '%s' "${content:+${content}$'\n'}" >"${exclude_path}"
 }
 
 # Shows each difference between the files of the project and the expected files. Fails when there
@@ -243,6 +298,12 @@ tool_index() {
     files="$(awk -v id="${id}" '$1 == id { printf "%s`%s`", (n++ ? ", " : ""), $2 }' <<<"${markers}")"
     echo "| \`${id}\` | ${files:-none} |"
   done < <(printf '%s\n' "${root_path}/${SYNC_RULES_SOURCE}"/*.md | LC_ALL=C sort)
+}
+
+# The folders of the copies that the git of the folder has, on one line.
+tracked_copy_folders() {
+  git -C "$1" ls-files -- ":(glob)${SYNC_RULES_PATTERN}/**" ":(glob)${SYNC_TASKS_PATTERN}/**" \
+    | sed 's#/[^/]*$##' | LC_ALL=C sort --unique | paste --delimiters=' ' --serial
 }
 
 # Writes the copies in the folder: the rules for Claude, and the tasks of local:hardening.

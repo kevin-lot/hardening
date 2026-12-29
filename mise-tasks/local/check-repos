@@ -11,15 +11,15 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
 # each step stops it with its status. mise trusts the configuration of a clone of the cache for
 # this check only.
 check_repo() {
-  local folder_path languages name="$1" skipped trusted="${MISE_TRUSTED_CONFIG_PATHS:-}"
+  local allowed folder_path languages name="$1" trusted="${MISE_TRUSTED_CONFIG_PATHS:-}"
   folder_path="$(repo_folder "${name}")" || return 1
   languages="$(project_languages "${name}" "${folder_path}")" || return 1
-  skipped="$(project_skipped_rules "${name}")" || return 1
+  allowed="$(project_allowed_rules "${name}")" || return 1
   echo "hardening: ${name}: ${folder_path} (languages: ${languages:-none})"
   if [[ "${folder_path}" == "${REPOS_CACHE_PATH}/"* ]]; then
     trusted="${folder_path}${trusted:+:${trusted}}"
   fi
-  export HARDENING_LANGUAGES="${languages}" HARDENING_SKIPPED_RULES="${skipped}" MISE_TRUSTED_CONFIG_PATHS="${trusted}"
+  export HARDENING_ALLOWED_RULES="${allowed}" HARDENING_LANGUAGES="${languages}" MISE_TRUSTED_CONFIG_PATHS="${trusted}"
   run_task "${folder_path}" "${HARDENING_PATH}/mise-tasks/local/hardening/check-code"
 }
 

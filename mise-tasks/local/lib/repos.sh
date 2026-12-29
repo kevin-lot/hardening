@@ -74,35 +74,38 @@ open_pull_request() {
     --json isCrossRepository,number --repo "$(repo_value "$1" url)" --state open
 }
 
-# The languages of a project: the key languages, else the files of its folder. Without a name, the
-# folder of a checkout that the list does not know.
+# The rules of the key allow of a project, on one line. Hardening has all the rules. A project without
+# the key fails, and an unknown rule too: a wrong name would keep the rule off without a word.
+project_allowed_rules() {
+  local name="$1" rule rules
+  if [[ "${name}" == "${HARDENING_REPO}" ]]; then
+    rule_names
+    return
+  fi
+  if [[ "$(NAME="${name}" repos_config '.repos[strenv(NAME)] | has("allow")')" != true ]]; then
+    fail "${name}: no key allow in mise.local.toml. List the rules of the project. All the rules: $(rule_names)."
+  fi
+  rules="$(NAME="${name}" repos_config '.repos[strenv(NAME)].allow | join(" ")')" || return
+  for rule in ${rules}; do
+    if ! in_list "${rule}" "$(rule_names)"; then
+      fail "${name}: the key allow in mise.local.toml has the unknown rule ${rule}. All the rules: $(rule_names)."
+    fi
+  done
+  echo "${rules}"
+}
+
+# The languages of a project: the key languages, else the files of its folder.
 project_languages() {
   local folder_path="$2" name="$1"
   if [[ "${name}" == "${HARDENING_REPO}" ]]; then
     echo "${HARDENING_REPO_LANGUAGES}"
     return
   fi
-  if [[ -n "${name}" ]] && [[ "$(NAME="${name}" repos_config '.repos[strenv(NAME)] | has("languages")')" == true ]]; then
+  if [[ "$(NAME="${name}" repos_config '.repos[strenv(NAME)] | has("languages")')" == true ]]; then
     NAME="${name}" repos_config '.repos[strenv(NAME)].languages | join(" ")'
     return
   fi
   detect_languages "${folder_path}"
-}
-
-# The rules of the key skip of a project, on one line. Empty without the key or without a name. An
-# unknown rule fails: a wrong name would keep the rule on without a word.
-project_skipped_rules() {
-  local rule rules
-  if [[ -z "$1" ]]; then
-    return
-  fi
-  rules="$(NAME="$1" repos_config '.repos[strenv(NAME)].skip // [] | join(" ")')"
-  for rule in ${rules}; do
-    if [[ ! -f "${HARDENING_PATH}/${SYNC_RULES_SOURCE}/${rule}.md" ]]; then
-      fail "$1: the key skip in mise.local.toml has the unknown rule ${rule}. The rules are in ${SYNC_RULES_SOURCE}."
-    fi
-  done
-  echo "${rules}"
 }
 
 # The folder of the checkout of a project, from the key path. Empty without the key. Hardening is
@@ -146,26 +149,18 @@ repo_names() {
   printf '%s\n' "${HARDENING_REPO}" "${names}" | LC_ALL=C sort --unique
 }
 
-# The project of a checkout or of one of its worktrees: the project whose path has the same git
-# folder. Empty when the list does not know it, or when there is no list.
-repo_of_folder() {
-  local checkout_path common name names
-  common="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
-    || fail "$1 is not in a git repository."
-  names="$(listed_names)"
-  for name in "${HARDENING_REPO}" ${names}; do
-    checkout_path="$(repo_checkout "${name}")"
-    if [[ -n "${checkout_path}" && -d "${checkout_path}" ]] \
-      && [[ "$(git -C "${checkout_path}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" == "${common}" ]]; then
-      echo "${name}"
-      return
-    fi
-  done
-}
-
 # A text key of a project, empty without the key.
 repo_value() {
   NAME="$1" KEY="$2" repos_config '.repos[strenv(NAME)][strenv(KEY)] // ""'
+}
+
+# Whether the project has the copies of Hardening in its git: the key committed is true. Hardening
+# commits its copies.
+repo_commits_copies() {
+  if [[ "$1" == "${HARDENING_REPO}" ]]; then
+    return
+  fi
+  [[ "$(NAME="$1" repos_config '.repos[strenv(NAME)].committed == true')" == true ]]
 }
 
 # Whether local:check-repos checks the project: the key check is not false. Hardening has its own
@@ -225,4 +220,15 @@ worktree_folder() {
     esac
   done < <(git -C "${checkout_path}" worktree list --porcelain && echo)
   fail "No worktree ${wanted} in ${checkout_path}. See git worktree list."
+}
+
+# The names of all the rules, on one line.
+rule_names() {
+  local rule_path
+  local -a names=()
+  for rule_path in "${HARDENING_PATH}/${SYNC_RULES_SOURCE}"/*.md; do
+    rule_path="${rule_path##*/}"
+    names+=("${rule_path%.md}")
+  done
+  echo "${names[*]}"
 }
