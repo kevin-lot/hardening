@@ -104,10 +104,12 @@ steps:
         git -C project commit --message="build: sync the copies of Hardening" --quiet
       fi
       mise --cd hardening run local:fix-repos --repo "${PROJECT}"
-  - name: Write the prompt in one file
+  - env:
+      PROJECT: ${{ inputs.project }}
+    name: Write the prompt in one file
     run: >-
       mise --cd hardening run local:hardening:prompt apply-guidelines-generated
-      --save-prompt "${GITHUB_WORKSPACE}/prompt.md"
+      --repo "${PROJECT}" --save-prompt "${GITHUB_WORKSPACE}/prompt.md"
 timeout-minutes: 120
 tools:
   # Claude Code's syntax; gh-aw adds the git commands that a pull request needs.

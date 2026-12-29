@@ -30,13 +30,14 @@ The control tower is in [doc/DOC.md](doc/DOC.md).
 ## Use it with Claude
 
 The agents of the control tower use these prompts on the projects. On a computer,
-`local:hardening:prompt` works on the checkout where it runs.
+`local:hardening:prompt` works on Hardening, or with `--repo <project>` on the checkout of this
+project, with only its rules.
 
 ```bash
 # Bring the project closer to the rules, in a pull request.
-mise run local:hardening:prompt apply-guidelines-generated --model opus
+mise run local:hardening:prompt apply-guidelines-generated --model opus --repo my-app
 # Make the docs short, sorted by subject, and true.
-mise run local:hardening:prompt align-design-and-doc --model opus
+mise run local:hardening:prompt align-design-and-doc --model opus --repo my-app
 # Make the GitHub Actions workflows follow the models of Hardening.
-mise run local:hardening:prompt align-workflows --model opus
+mise run local:hardening:prompt align-workflows --model opus --repo my-app
 ```

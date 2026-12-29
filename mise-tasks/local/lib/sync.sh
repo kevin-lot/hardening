@@ -285,8 +285,8 @@ tool_index() {
   fi
   printf '%s\n' '---' 'paths: ["mise-tasks/**", "mise-tasks-export/**", "prompts/**", "prompts-export/**", "tools/**"]' '---' "<!-- ${SYNC_MARK} -->" '' \
     '# Tool index' '' \
-    'The code of Hardening that checks each rule. The line `// hardening-rule: <id>` or' \
-    '`# hardening-rule: <id>`, below the doc comment of a check, puts its file here. No tool checks' \
+    'The code of Hardening that checks or applies each rule. The line `// hardening-rule: <id>` or' \
+    '`# hardening-rule: <id>`, below its doc comment, puts a file here. No tool checks' \
     'a rule with `none`: read the diff for it.' '' '| Rule | Code |' '|---|---|'
   while IFS= read -r rule_path; do
     # Without a rule, the pattern stays as it is.
@@ -306,10 +306,10 @@ tracked_copy_folders() {
     | sed 's#/[^/]*$##' | LC_ALL=C sort --unique | paste --delimiters=' ' --serial
 }
 
-# Writes the copies in the folder: the rules for Claude, and the tasks of local:hardening.
+# Writes the copies in the folder: the rules for Claude, and the tasks that these rules use.
 # With force, a copy replaces a file of the project.
 write_synced_files() {
-  local content folder_path="$1" force="$2" rule_path rules_path task_path tasks_path wanted=""
+  local content folder_path="$1" force="$2" rule rule_path rules_path task_path tasks_path wanted=""
   rules_path="${folder_path}/${SYNC_RULES_FOLDER}"
   for rule_path in "${HARDENING_PATH}/${SYNC_RULES_SOURCE}"/*.md; do
     if rule_applies "${rule_path}"; then
@@ -323,6 +323,10 @@ write_synced_files() {
   tasks_path="${folder_path}/${SYNC_TASKS_FOLDER}"
   wanted=""
   for task_path in "${HARDENING_PATH}/${SYNC_TASKS_SOURCE}/generated/hardening"/*; do
+    rule="$(rule_of_file "${task_path}")"
+    if ! rule_applies "${HARDENING_PATH}/${SYNC_RULES_SOURCE}/${rule}.md"; then
+      continue
+    fi
     # An assignment, so that set -e stops on a library that task_copy cannot copy.
     content="$(task_copy "${task_path}")"
     place_copy "${tasks_path}/${task_path##*/}" "${content}" "${force}"

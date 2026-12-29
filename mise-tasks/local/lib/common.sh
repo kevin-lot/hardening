@@ -129,13 +129,13 @@ require_local() {
   fail "This task runs only on a computer, not in the CI."
 }
 
-# The rule that a file of a tool checks, from its marker. A file without one fails: its check would run
-# in each project.
+# The rule of a file of a tool or of a copied task, from its marker. A file without one fails: it would
+# go to each project.
 rule_of_file() {
   local rule
-  rule="$(sed --quiet 's#^// hardening-rule: ##p' "$1")"
+  rule="$(sed --quiet --regexp-extended 's,^(//|#) hardening-rule: ,,p' "$1")"
   if [[ -z "${rule}" ]]; then
-    fail "$1 has no line // hardening-rule: <id>."
+    fail "$1 has no line // hardening-rule: <id> or # hardening-rule: <id>."
   fi
   echo "${rule}"
 }

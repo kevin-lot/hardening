@@ -2,20 +2,28 @@
 #MISE description="Run Claude with a prompt of Hardening, or save this prompt in a file"
 #USAGE arg "<name>" help="The prompt folder, for example apply-guidelines-generated"
 #USAGE flag "--model <model>" help="The model of Claude, for example opus" required_unless="--save-prompt"
+#USAGE flag "--repo <repo>" help="The project of mise.local.toml where Claude works: the prompt has only its rules. Without it, Hardening"
 #USAGE flag "--save-prompt <file>" help="Write the prompt to the file, and do not run Claude"
 set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/repos.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
+# shellcheck source=mise-tasks/local/lib/sync.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/sync.sh"
 
 # The prompts of Hardening, then those whose files the sync copies into the projects.
 readonly PROMPTS_PATHS=("${HARDENING_PATH}/prompts" "${HARDENING_PATH}/prompts-export")
 
 # The files of the folder, then the files of its subfolders, each level in
-# the order of the names. The rules are in the text: the prompt reads nothing of the project.
+# the order of the names. The rules that do not apply to the project stay out, as in the sync.
 prompt_text() {
   local file prompt_path="$1"
   while IFS= read -d '' -r file; do
+    if [[ "${file}" == "${HARDENING_PATH}/${SYNC_RULES_SOURCE}/"* ]] && ! rule_applies "${file}"; then
+      continue
+    fi
     cat "${file}"
     echo
   done < <(find "${prompt_path}" -type f -name '*.md' -printf '%d %p\0' \
@@ -24,7 +32,7 @@ prompt_text() {
 }
 
 main() {
-  local folder prompt_path text
+  local allowed checkout_path folder languages prompt_path repo="${usage_repo:-${HARDENING_REPO}}" text
   # mise has no option for two flags that exclude each other.
   if [[ -n "${usage_model:-}" && -n "${usage_save_prompt:-}" ]]; then
     fail "Give --model or --save-prompt, not both: --save-prompt does not run Claude."
@@ -39,7 +47,14 @@ main() {
   if [[ -z "${prompt_path}" ]]; then
     fail "No prompt ${usage_name}. The prompts: $(find "${PROMPTS_PATHS[@]}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | paste --delimiters=' ' --serial)"
   fi
-  text="$(prompt_text "${prompt_path}")"
+  require_repo "${repo}"
+  checkout_path="$(repo_checkout "${repo}")"
+  if [[ -z "${checkout_path}" || ! -d "${checkout_path}" ]]; then
+    fail "${repo}: no checkout on this computer. Give its path in mise.local.toml."
+  fi
+  allowed="$(project_allowed_rules "${repo}")"
+  languages="$(project_languages "${repo}" "${checkout_path}")"
+  text="$(HARDENING_ALLOWED_RULES="${allowed}" HARDENING_LANGUAGES="${languages}" prompt_text "${prompt_path}")"
   if [[ -n "${usage_save_prompt:-}" ]]; then
     printf '%s\n' "${text}" >"${usage_save_prompt}"
     return
@@ -48,6 +63,7 @@ main() {
   if [[ ! -t 0 || ! -t 1 ]]; then
     fail "Run Claude in a terminal. In a script or in the CI, use --save-prompt."
   fi
+  cd "${checkout_path}"
   # The prompt is the first message: Claude starts at once, and the user can answer its questions.
   exec claude --model "${usage_model:?}" "${text}"
 }

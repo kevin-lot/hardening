@@ -150,6 +150,8 @@ Two folders of Hardening hold only what the sync copies into the projects. A pro
 - The copied tasks are `generated:hardening:audit`, `generated:hardening:create-tag` and
   `generated:hardening:create-release`. `local/` stays for the tasks of the project, and
   `generated/` for the copies of Hardening.
+- The marker `# hardening-rule: <id>` of a task names its rule. A project gets the task only with this
+  rule.
 - Another set of rules to copy is another folder `prompts-export/<name>-generated/rules/`.
 - Hardening gets the same copies as the other projects, at the same paths. The sync has no special
   case for it.
@@ -262,6 +264,8 @@ project with `agents = true`. Each one takes the project as an input, so all the
     task fails: Claude does not ask to trust the folder there.
   - `--save-prompt <file>` writes the text to the file, and does not run Claude.
   - One of the two is required, and they exclude each other.
+  - `--repo <project>` keeps only the rules that the sync copies into the project, and Claude works in
+    its checkout. Without it, the project is Hardening.
 - A gh aw workflow runs the task with `--save-prompt` just before the agent, and tells the agent to
   read the file. One read gives all the rules, and a change of a rule needs no `gh aw compile`.
 - The copies of the rules in a project are only for the sessions of Claude Code in this project.

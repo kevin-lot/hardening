@@ -20,7 +20,7 @@ system-packages = []       # With agents: the Ubuntu packages of the check, or [
 url = "https://github.com/my-user/my-app.git"
 ```
 
-- **`allow`:** the sync copies only these rules, and stops without this key. A rule of another
+- **`allow`:** the sync copies only these rules and their tasks, and stops without this key. A rule of another
   language does not go to the project: you can use the same list in all your projects. After you add a
   rule to Hardening, add it to each project that needs it. The rules are the files of
   `prompts-export/apply-guidelines-generated/rules/`, without `.md`.
@@ -100,7 +100,7 @@ Hardening writes them again: a project does not run the sync.
 | File | Content |
 | --- | --- |
 | `.claude/rules/apply-guidelines-generated/<rule>.md` | The rules of the languages of the project, for Claude. |
-| `mise-tasks/generated/hardening/<task>` | `audit`, `create-tag` and `create-release`: copies of the tasks of Hardening for the CI. |
+| `mise-tasks/generated/hardening/<task>` | `audit` with the rule `dependency-audit`, `create-tag` and `create-release` with `github-actions-ci`: copies of the tasks of Hardening for the CI. |
 
 The sources of the tasks are in `mise-tasks-export/` of Hardening. Hardening gets the same copies.
 

@@ -32,7 +32,8 @@ the project. Claude could not run them, and the text was noise.
 
 ### A marker in the code of the tool
 
-The code that checks a rule has one line for each rule, below its doc comment:
+The code that checks a rule, and a task that the sync copies for a rule, has one line for each rule,
+below its doc comment:
 
 ```kotlin
 /** Sorts the functions of a file and of a class. */

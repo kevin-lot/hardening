@@ -14,9 +14,10 @@ sync, the copies or the prompts, and the roadmap before you add a tool rule.
 - A rule names no tool of Hardening: its copies go to projects that do not have these tools.
 - A copy in a project says only that it comes from the Hardening project. It names no task, command
   or path of Hardening.
-- The code that checks a rule has the line `// hardening-rule: <id>` (`#` in shell), below its doc
-  comment. `mise run local:sync-repos --repo hardening` writes from these lines
-  `.claude/rules/tool-index.md`: the tools of each rule.
+- The code that checks a rule, and each task of `mise-tasks-export/`, has the line
+  `// hardening-rule: <id>` (`#` in shell), below its doc comment. `mise run
+  local:sync-repos --repo hardening` writes from these lines `.claude/rules/tool-index.md`: the tools
+  of each rule.
 - Each tool rule has tests: one good and one bad example at least, and one for each exception.
 - Before the merge of a stricter tool rule, run `mise run local:check-repos` on the projects of
   `mise.local.toml`. Give the user the number of findings for each one.

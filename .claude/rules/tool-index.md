@@ -5,15 +5,15 @@ paths: ["mise-tasks/**", "mise-tasks-export/**", "prompts/**", "prompts-export/*
 
 # Tool index
 
-The code of Hardening that checks each rule. The line `// hardening-rule: <id>` or
-`# hardening-rule: <id>`, below the doc comment of a check, puts its file here. No tool checks
+The code of Hardening that checks or applies each rule. The line `// hardening-rule: <id>` or
+`# hardening-rule: <id>`, below its doc comment, puts a file here. No tool checks
 a rule with `none`: read the diff for it.
 
 | Rule | Code |
 |---|---|
 | `aliases` | `tools/dart/lib/src/rules/typedef_only_for_function.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/AliasOnlyForFunctionRule.kt`, `tools/rust/src/main.rs` |
 | `dependency-audit` | `mise-tasks-export/generated/hardening/audit` |
-| `github-actions-ci` | `mise-tasks/local/lib/github-actions.sh` |
+| `github-actions-ci` | `mise-tasks-export/generated/hardening/create-release`, `mise-tasks-export/generated/hardening/create-tag`, `mise-tasks/local/lib/github-actions.sh` |
 | `github-actions-order` | `mise-tasks/local/lib/github-actions.sh` |
 | `github-actions-security` | `mise-tasks/local/lib/github-actions.sh` |
 | `github-settings` | `mise-tasks/local/hardening/audit-github` |
