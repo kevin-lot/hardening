@@ -4,7 +4,7 @@ The design docs are listed in `design/INDEX.md`. Read the decisions there before
 sync, the copies or the prompts, and the roadmap before you add a tool rule.
 
 - A new rule is a new file in `prompts-export/apply-guidelines-generated/rules/`, from
-  `design/rule-template.md`. Add it to the key `allow` of `repo.toml`, and list it in no other file.
+  `design/rule-template.md`.
 - The tasks of Hardening are in `mise-tasks/local/` and their libraries in `mise-tasks/local/lib/`.
 - `prompts-export/` and `mise-tasks-export/` hold only what the sync copies into the projects, and
   the `prompt.md` of a prompt whose `rules/` the sync copies. The name of a folder that ends with
