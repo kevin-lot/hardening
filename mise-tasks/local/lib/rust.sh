@@ -52,6 +52,9 @@ check_rust_lints() {
   if [[ "$(clippy_level single_match)" != allow ]]; then
     fail "Cargo.toml: set single_match = \"allow\". It asks for if let (rule no-if-let)."
   fi
+  if is_skipped named-exit; then
+    return
+  fi
   # question_mark is on by default, and asks for a ? without its name.
   if [[ "$(clippy_level question_mark)" != allow ]]; then
     fail "Cargo.toml: set question_mark = \"allow\". It asks for a ? alone (rule named-exit)."
@@ -69,12 +72,15 @@ check_rust_lints() {
 # Checks the Rust files of git with order-check: their order, and the rules
 # named-exit, no-else, no-if-let, no-nested-match, one-import and option-chain.
 check_rust_order() {
-  local -a files=()
+  local -a files=() options=()
   mapfile -d '' -t files < <(written_rust_files)
   if ((${#files[@]} == 0)); then
     return
   fi
-  cargo run --locked --manifest-path="${RUST_PATH}/Cargo.toml" --quiet -- "${files[@]}"
+  if is_skipped named-exit; then
+    options+=(--no-named-exit)
+  fi
+  cargo run --locked --manifest-path="${RUST_PATH}/Cargo.toml" --quiet -- "${options[@]}" "${files[@]}"
 }
 
 # The level of a clippy lint in the Cargo.toml of the project: its value,

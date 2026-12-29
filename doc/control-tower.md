@@ -14,9 +14,16 @@ agents = true              # Optional: the agents work on the project.
 check = false              # Optional: local:check-repos skips the project.
 languages = ["dart"]       # Optional: replaces the languages that Hardening finds.
 path = "~/dev/my-app"      # The checkout of the project on this computer.
+skip = ["shell"]           # Optional: the rules that are off for the project.
 system-packages = []       # With agents: the Ubuntu packages of the check, or [].
 url = "https://github.com/my-user/my-app.git"
 ```
+
+The sync does not copy a rule of `skip`. `local:check-repos` can turn off only the rules
+`github-actions-ci`, `github-actions-order`, `github-actions-security`, `gradle-checksum`,
+`mise-lock`, `named-exit`, `no-forced-value`, `project-tasks` and `shell`: it still checks the others.
+Use `skip` for a project of a team, where nothing of Hardening can be in git. In your own project,
+write `HARDENING_SKIP` in its `mise.toml`, with the reason.
 
 For the agents, write the same tables without `path` in the variable `HARDENING_REPOS` of the
 repository on GitHub: "Settings", "Secrets and variables", "Actions", "Variables". Without it, the

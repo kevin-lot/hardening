@@ -16,6 +16,9 @@ readonly BEGIN_REGEX="^[[:space:]]*(#|<!--) ${BEGIN_MARK}( -->)?[[:space:]]*\$"
 # dart.sh and kotlin.sh use it.
 # shellcheck disable=SC2034
 readonly END_REGEX="^[[:space:]]*(#|<!--) ${END_MARK}( -->)?[[:space:]]*\$"
+# The rules of the prompt apply-guidelines-generated. repos.sh and sync.sh use it.
+# shellcheck disable=SC2034
+readonly SYNC_RULES_SOURCE="prompts-export/apply-guidelines-generated/rules"
 
 # Whether the file has a managed block.
 has_block() {
@@ -44,9 +47,12 @@ is_generated() {
   grep --extended-regexp --quiet '(//|#).*(GENERATED|DO NOT (EDIT|MODIFY))' <(head --lines=10 "$1")
 }
 
-# Whether HARDENING_SKIP, in the [env] of mise.toml, has the rule. The
-# file is read, not the environment.
+# Whether the rule is off: in HARDENING_SKIP, in the [env] of mise.toml, or in the key skip of the
+# list of the projects. mise.toml is read, not its environment.
 is_skipped() {
+  if in_list "$1" "$(skipped_rules)"; then
+    return
+  fi
   in_list "$1" "$(mise config get --file "${PROJECT_PATH}/mise.toml" env.HARDENING_SKIP 2>/dev/null || true)"
 }
 
@@ -119,6 +125,12 @@ run_task() {
   # The lock file of the project does not have the tools of Hardening: with MISE_LOCKED, mise does not
   # find them. The header gives their exact versions.
   MISE_LOCKED=0 MISE_PROJECT_ROOT="${project_path}" mise --cd "${project_path}" exec "${tools[@]}" -- "${task_path}" "$@"
+}
+
+# The rules of the key skip of the project: the tasks of the control tower give them in
+# HARDENING_SKIPPED_RULES.
+skipped_rules() {
+  echo "${HARDENING_SKIPPED_RULES:-}"
 }
 
 # The tools of the #MISE tools= header of a task, as tool@version.

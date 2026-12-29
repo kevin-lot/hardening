@@ -89,6 +89,22 @@ project_languages() {
   detect_languages "${folder_path}"
 }
 
+# The rules of the key skip of a project, on one line. Empty without the key or without a name. An
+# unknown rule fails: a wrong name would keep the rule on without a word.
+project_skipped_rules() {
+  local rule rules
+  if [[ -z "$1" ]]; then
+    return
+  fi
+  rules="$(NAME="$1" repos_config '.repos[strenv(NAME)].skip // [] | join(" ")')"
+  for rule in ${rules}; do
+    if [[ ! -f "${HARDENING_PATH}/${SYNC_RULES_SOURCE}/${rule}.md" ]]; then
+      fail "$1: the key skip in mise.local.toml has the unknown rule ${rule}. The rules are in ${SYNC_RULES_SOURCE}."
+    fi
+  done
+  echo "${rules}"
+}
+
 # The folder of the checkout of a project, from the key path. Empty without the key. Hardening is
 # the checkout that runs the task, so that a worktree of Hardening syncs itself.
 repo_checkout() {

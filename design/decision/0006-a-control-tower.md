@@ -47,6 +47,7 @@ url = "https://github.com/my-user/my-flutter-app.git"
 | `check` | `false` keeps the project out of `local:check-repos`. |
 | `languages` | The languages to check. Without this key, Hardening finds them. |
 | `path` | The checkout of the project on this computer. |
+| `skip` | The rules that are off for the project: the sync does not copy them, and the check does not run them when it can turn them off. |
 | `system-packages` | The Ubuntu packages that the check of the project builds with, or `[]`. The agents need this key. |
 | `url` | The repository to clone when the project has no `path`. The agents need this key. |
 
@@ -59,6 +60,8 @@ url = "https://github.com/my-user/my-flutter-app.git"
   worktree syncs itself. `local:check-repos` skips it: its tests and its tools hold, as text, the
   comments that turn a rule off. Its own `local:check` checks it.
 - `local:sync-repos --path` works without a list.
+- `skip` is for a project of a team: `HARDENING_SKIP` would be in its git. In a project of the user,
+  `HARDENING_SKIP` stays the way: the reason is next to it, and git keeps it.
 
 ### The languages
 

@@ -1,5 +1,5 @@
 //! Checks the Rust code with the rules of the lines `hardening-rule`. It never changes the code.
-//! Usage: `cargo run -- [FILE…]`. By default: the `*.rs` files under `crates/`.
+//! Usage: `cargo run -- [--no-named-exit] [FILE…]`. By default: the `*.rs` files under `crates/`.
 
 // hardening-rule: named-exit
 // hardening-rule: no-else
@@ -79,6 +79,9 @@ const NESTED_MATCH: &str = "`match` in the arm of a `match`: write a function";
 
 /// The message of rule option-chain for a `match`.
 const NONE_STAYS_NONE: &str = "`None => None`: write `and_then`, or a function with `.or_none()?`";
+
+/// The option that turns rule named-exit off.
+const NO_NAMED_EXIT: &str = "--no-named-exit";
 
 /// The message of rule no-tuple.
 const TUPLE: &str = "tuple type: write a `struct` with a name for each field";
@@ -1135,6 +1138,8 @@ fn line(span: Span) -> usize {
 
 fn main() -> ExitCode {
     let mut files: Vec<String> = env::args().skip(1).collect();
+    let is_named_exit_off = files.iter().any(|file| return file == NO_NAMED_EXIT);
+    files.retain(|file| return file != NO_NAMED_EXIT);
     if files.is_empty() {
         files = match rust_files(Path::new("crates")) {
             Err(error) => {
@@ -1152,6 +1157,9 @@ fn main() -> ExitCode {
     let mut findings = Vec::new();
     for file in &files {
         findings.extend(check_file(file));
+    }
+    if is_named_exit_off {
+        findings.retain(|finding| return !finding.ends_with(UNNAMED_EXIT));
     }
     for finding in &findings {
         print_error(finding);

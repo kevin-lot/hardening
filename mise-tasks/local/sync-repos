@@ -14,13 +14,14 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/sync.sh"
 # Another checkout of Hardening can have other rules: its copies and its tool index come from it.
 # An old branch of Hardening can have another layout, so the name of the project counts too.
 sync_folder() {
-  local folder_path="$2" force="$3" languages name="$1"
+  local folder_path="$2" force="$3" languages name="$1" skipped
   if { [[ "${name}" == "${HARDENING_REPO}" ]] || is_hardening "${folder_path}"; } \
     && [[ "$(realpath "${folder_path}")" != "$(realpath "${HARDENING_PATH}")" ]]; then
     fail "${folder_path} is another checkout of Hardening. In this checkout, run mise run local:sync-repos --repo hardening."
   fi
   languages="$(project_languages "${name}" "${folder_path}")"
-  HARDENING_LANGUAGES="${languages}" write_synced_files "${folder_path}" "${force}"
+  skipped="$(project_skipped_rules "${name}")"
+  HARDENING_LANGUAGES="${languages}" HARDENING_SKIPPED_RULES="${skipped}" write_synced_files "${folder_path}" "${force}"
   # The tool index reads the sources of the rules and the tools, not their copies.
   if is_hardening "${folder_path}"; then
     write_tool_index "${folder_path}"
