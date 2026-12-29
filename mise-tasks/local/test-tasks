@@ -1811,7 +1811,9 @@ test_agent_projects_are_checked() {
   local output projects
   for projects in '' '{"one":' '[]' '{}' '{"one": 1}' '{"one": {"enabled": "true", "system-packages": [], "url": "u"}}' \
     '{"one": {"enabled": true, "url": "u"}}' '{"one": {"enabled": true, "system-packages": []}}' \
-    '{"one": {"enabled": true, "languages": "dart", "system-packages": [], "url": "u"}}'; do
+    '{"one": {"enabled": true, "languages": "dart", "system-packages": [], "url": "u"}}' \
+    '{"one": {"enabled": true, "system-packages": [], "url": ""}}' \
+    '{"hardening": {"enabled": true, "system-packages": [], "url": "u"}}'; do
     if AGENT_PROJECTS="${projects}" run_in "${TESTS_PATH}" load_agent_projects 2>/dev/null; then
       echo "FAIL: these projects of the agents pass: ${projects}" >&2
       exit 1

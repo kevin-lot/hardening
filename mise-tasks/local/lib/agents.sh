@@ -1,6 +1,6 @@
 # The projects where the agents work: the tables agents.<name> of repo.toml and repo.local.toml, and
 # their copy in JSON in the variable AGENT_PROJECTS of GitHub (decision 0006). A task sources it after
-# common.sh.
+# common.sh and repos.sh.
 # shellcheck shell=bash
 
 # The keys of a project of the agents.
@@ -14,7 +14,7 @@ agent_projects() {
 # Fails when the projects of the agents are not complete: all the errors come before the first run,
 # because each run costs money.
 check_agent_projects() {
-  local errors="" key kind name names unknown
+  local errors="" hardening key kind name names unknown
   kind="$(agent_projects 'tag' 2>/dev/null)" || fail "AGENT_PROJECTS is not JSON."
   if [[ "${kind}" != '!!map' ]]; then
     fail "AGENT_PROJECTS has no project."
@@ -23,7 +23,13 @@ check_agent_projects() {
   if [[ -z "${names}" ]]; then
     fail "AGENT_PROJECTS has no project."
   fi
+  hardening="$(hardening_name)" || return
   while IFS= read -r name; do
+    # An agent works in a checkout next to Hardening: it cannot be Hardening itself.
+    if [[ "${name}" == "${hardening}" ]]; then
+      errors="${errors}  ${name}: the agents do not work on Hardening"$'\n'
+      continue
+    fi
     kind="$(NAME="${name}" agent_projects '.[strenv(NAME)] | tag')"
     if [[ "${kind}" != '!!map' ]]; then
       errors="${errors}  ${name}: not a table of keys"$'\n'
@@ -34,6 +40,10 @@ check_agent_projects() {
         errors="${errors}  ${name}: the key ${key} is missing or has the wrong type"$'\n'
       fi
     done <<<$'enabled !!bool\nsystem-packages !!seq\nurl !!str'
+    # Without a url, gh looks for the pull request in Hardening.
+    if [[ "$(NAME="${name}" agent_projects '.[strenv(NAME)].url')" == "" ]]; then
+      errors="${errors}  ${name}: the key url is empty"$'\n'
+    fi
     kind="$(NAME="${name}" agent_projects '.[strenv(NAME)].languages | tag')"
     if [[ "${kind}" != '!!null' && "${kind}" != '!!seq' ]]; then
       errors="${errors}  ${name}: the key languages is not a list"$'\n'
