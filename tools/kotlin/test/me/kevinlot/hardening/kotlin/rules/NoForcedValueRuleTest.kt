@@ -15,7 +15,7 @@ class NoForcedValueRuleTest {
 
     @Test
     fun `a forced value in a test is reported`() {
-        assertEquals(1, findings("/p/src/test/kotlin/A.kt", "fun f(a: String?) = a!!\n").size)
+        assertEquals(1, findings("/p/src/test/kotlin/A.kt", "val b = a!!\n").size)
     }
 
     @ParameterizedTest

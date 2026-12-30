@@ -22,7 +22,9 @@ fun canReorder(items: List<ASTNode>): Boolean {
 }
 
 /** Whether [node] is an extension function, like `fun String.slug()`. */
-fun isExtension(node: ASTNode): Boolean = (node.psi as? KtNamedFunction)?.receiverTypeReference != null
+fun isExtension(node: ASTNode): Boolean {
+    return (node.psi as? KtNamedFunction)?.receiverTypeReference != null
+}
 
 /**
  * The comment lines just above [node], with the whitespace between them: no blank line, and no code before them on their line. A fix moves
@@ -82,7 +84,9 @@ fun reorder(
 }
 
 /** Whether [node] is a property on one line: only such properties can follow each other without a blank line. */
-private fun isShortProperty(node: ASTNode): Boolean = node.psi is KtProperty && '\n' !in node.text
+private fun isShortProperty(node: ASTNode): Boolean {
+    return node.psi is KtProperty && '\n' !in node.text
+}
 
 /** The number of line breaks in the whitespace just before [node]. */
 private fun lineBreaksBefore(node: ASTNode): Int {

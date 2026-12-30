@@ -40,7 +40,9 @@ class DeclarationOrder extends AnalysisRule {
   );
 
   @override
-  LintCode get diagnosticCode => code;
+  LintCode get diagnosticCode {
+    return code;
+  }
 
   @override
   void registerNodeProcessors(
@@ -86,28 +88,32 @@ String declarationGroup(AstNode container, Declaration item) {
 }
 
 /// A token that names [item]: its name, or its first token.
-Token declarationName(Declaration item) => switch (item) {
-  ClassDeclaration(:final namePart) => namePart.typeName,
-  ConstructorDeclaration(:final name?) => name,
-  EnumDeclaration(:final namePart) => namePart.typeName,
-  ExtensionDeclaration(:final name?) => name,
-  ExtensionTypeDeclaration(:final namePart) => namePart.typeName,
-  FieldDeclaration(:final fields) => fields.variables.first.name,
-  FunctionDeclaration(:final name) => name,
-  MethodDeclaration(:final name) => name,
-  MixinDeclaration(:final name) => name,
-  TopLevelVariableDeclaration(:final variables) =>
-    variables.variables.first.name,
-  TypeAlias(:final name) => name,
-  _ => item.firstTokenAfterCommentAndMetadata,
-};
+Token declarationName(Declaration item) {
+  return switch (item) {
+    ClassDeclaration(:final namePart) => namePart.typeName,
+    ConstructorDeclaration(:final name?) => name,
+    EnumDeclaration(:final namePart) => namePart.typeName,
+    ExtensionDeclaration(:final name?) => name,
+    ExtensionTypeDeclaration(:final namePart) => namePart.typeName,
+    FieldDeclaration(:final fields) => fields.variables.first.name,
+    FunctionDeclaration(:final name) => name,
+    MethodDeclaration(:final name) => name,
+    MixinDeclaration(:final name) => name,
+    TopLevelVariableDeclaration(:final variables) =>
+      variables.variables.first.name,
+    TypeAlias(:final name) => name,
+    _ => item.firstTokenAfterCommentAndMetadata,
+  };
+}
 
 /// The declarations of [container], in their order in the source.
-List<Declaration> declarationsOf(AstNode container) => switch (container) {
-  ClassBody(:final members) || EnumBody(:final members) => [...members],
-  CompilationUnit(:final declarations) => [...declarations],
-  _ => [],
-};
+List<Declaration> declarationsOf(AstNode container) {
+  return switch (container) {
+    ClassBody(:final members) || EnumBody(:final members) => [...members],
+    CompilationUnit(:final declarations) => [...declarations],
+    _ => [],
+  };
+}
 
 /// The declarations of [container] in the order of rules/order-dart.md. The
 /// methods and the functions keep their order: sorted_functions sorts them.
@@ -162,48 +168,55 @@ List<Object> _fileKey(Declaration item, Map<String, Declaration> types) {
   return [_typePlace(item), ..._typeKey(item), 0];
 }
 
-bool _isType(Declaration item) =>
-    item is ClassDeclaration ||
-    item is ClassTypeAlias ||
-    item is EnumDeclaration ||
-    item is ExtensionTypeDeclaration ||
-    item is MixinDeclaration;
+bool _isType(Declaration item) {
+  return item is ClassDeclaration ||
+      item is ClassTypeAlias ||
+      item is EnumDeclaration ||
+      item is ExtensionTypeDeclaration ||
+      item is MixinDeclaration;
+}
 
 /// The kind of [type], in the order of rules/order-dart.md.
-int _kindRank(Declaration type) => switch (type) {
-  ClassDeclaration(sealedKeyword: _?) => 0,
-  ClassDeclaration(interfaceKeyword: _?) => 1,
-  ClassDeclaration(abstractKeyword: _?) => 2,
-  ClassDeclaration(baseKeyword: _?) => 3,
-  ClassDeclaration(mixinKeyword: _?) => 4,
-  MixinDeclaration() => 5,
-  EnumDeclaration() => 6,
-  ClassDeclaration(finalKeyword: _?) => 7,
-  _ => 8,
-};
+int _kindRank(Declaration type) {
+  return switch (type) {
+    ClassDeclaration(sealedKeyword: _?) => 0,
+    ClassDeclaration(interfaceKeyword: _?) => 1,
+    ClassDeclaration(abstractKeyword: _?) => 2,
+    ClassDeclaration(baseKeyword: _?) => 3,
+    ClassDeclaration(mixinKeyword: _?) => 4,
+    MixinDeclaration() => 5,
+    EnumDeclaration() => 6,
+    ClassDeclaration(finalKeyword: _?) => 7,
+    _ => 8,
+  };
+}
 
 /// The key of [member] in a class body: constructors, fields, getters and
 /// setters, then the methods.
-List<Object> _memberKey(Declaration member) => switch (member) {
-  ConstructorDeclaration(:final name) => [
-    0,
-    if (name == null) 0 else 1,
-    ...nameKey(name?.lexeme ?? ''),
-  ],
-  FieldDeclaration() => [1, ..._fieldKey(member)],
-  MethodDeclaration(isGetter: true) || MethodDeclaration(isSetter: true) => [
-    2,
-    groups.indexOf(groupOf(member)),
-    ...nameKey(member.name.lexeme),
-    if (member.isSetter) 1 else 0,
-  ],
-  _ => [3],
-};
+List<Object> _memberKey(Declaration member) {
+  return switch (member) {
+    ConstructorDeclaration(:final name) => [
+      0,
+      if (name == null) 0 else 1,
+      ...nameKey(name?.lexeme ?? ''),
+    ],
+    FieldDeclaration() => [1, ..._fieldKey(member)],
+    MethodDeclaration(isGetter: true) || MethodDeclaration(isSetter: true) => [
+      2,
+      groups.indexOf(groupOf(member)),
+      ...nameKey(member.name.lexeme),
+      if (member.isSetter) 1 else 0,
+    ],
+    _ => [3],
+  };
+}
 
-String _plainName(Declaration item) => switch (item) {
-  ExtensionDeclaration(:final name) => name?.lexeme ?? '',
-  _ => declarationName(item).lexeme,
-};
+String _plainName(Declaration item) {
+  return switch (item) {
+    ExtensionDeclaration(:final name) => name?.lexeme ?? '',
+    _ => declarationName(item).lexeme,
+  };
+}
 
 /// The parts of a key for a type: public before private, its kind, then its
 /// name.
@@ -213,9 +226,12 @@ List<Object> _typeKey(Declaration type) {
 }
 
 /// The text of the type that [extension] extends.
-String _typeOf(ExtensionDeclaration extension) =>
-    extension.onClause?.extendedType.toSource() ?? '';
+String _typeOf(ExtensionDeclaration extension) {
+  return extension.onClause?.extendedType.toSource() ?? '';
+}
 
 /// The place of [type] in a file: an extension type names a value, as a typedef
 /// names a function, so it is next to the typedefs.
-int _typePlace(Declaration type) => type is ExtensionTypeDeclaration ? 1 : 3;
+int _typePlace(Declaration type) {
+  return type is ExtensionTypeDeclaration ? 1 : 3;
+}

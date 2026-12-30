@@ -169,7 +169,9 @@ class DeclarationOrderRule : HardeningRule(
     }
 
     /** The place of [type] in a file: a value class names a value, so it is next to the type aliases. */
-    private fun place(type: KtClassOrObject): Int = if (isValue(type)) 1 else 3
+    private fun place(type: KtClassOrObject): Int {
+        return if (isValue(type)) 1 else 3
+    }
 
     /**
      * The parts of a key for a property: `const`, `lateinit`, then the properties with an initializer and the `init` blocks in their order,

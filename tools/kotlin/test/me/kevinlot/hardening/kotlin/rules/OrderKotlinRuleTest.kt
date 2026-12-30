@@ -141,5 +141,7 @@ class OrderKotlinRuleTest {
     private fun wrap(
         code: String,
         inFile: Boolean,
-    ): String = if (inFile) "$code\n" else "abstract class C {\n$code\n}\n"
+    ): String {
+        return if (inFile) "$code\n" else "abstract class C {\n$code\n}\n"
+    }
 }

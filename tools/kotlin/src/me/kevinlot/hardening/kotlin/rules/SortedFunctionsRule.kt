@@ -71,5 +71,9 @@ class SortedFunctionsRule : HardeningRule(
         )
     }
 
-    private fun name(function: ASTNode): String = (function.psi as? KtNamedFunction)?.name.orEmpty()
+    private fun name(function: ASTNode): String {
+        return (function.psi as? KtNamedFunction)
+            ?.name
+            .orEmpty()
+    }
 }

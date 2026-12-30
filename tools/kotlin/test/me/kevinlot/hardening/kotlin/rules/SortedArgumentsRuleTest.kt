@@ -68,5 +68,7 @@ class SortedArgumentsRuleTest {
             .isFormattedAs(formatted)
     }
 
-    private fun message(name: String) = "The named argument '$name' is not in alphabetical order"
+    private fun message(name: String): String {
+        return "The named argument '$name' is not in alphabetical order"
+    }
 }

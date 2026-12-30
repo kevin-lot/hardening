@@ -13,7 +13,7 @@ class ToolTest {
 
     @Test
     fun `a file in the layout and without finding has no problem`() {
-        assertEquals(0, run(listOf(file("fun f() = 1\n")), write = false))
+        assertEquals(0, run(listOf(file("fun f(): Int {\n    return 1\n}\n")), write = false))
     }
 
     @Test
@@ -34,10 +34,10 @@ class ToolTest {
 
     @Test
     fun `a file with the line ends of Windows gets those of Unix`() {
-        val path = file("val a = 1\r\n\r\nfun f() = 1\r\n")
+        val path = file("val a = 1\r\n\r\nval b = 1\r\n")
         assertEquals(1, run(listOf(path), write = false))
         assertEquals(0, run(listOf(path), write = true))
-        assertEquals("val a = 1\n\nfun f() = 1\n", Files.readString(Path.of(path)))
+        assertEquals("val a = 1\n\nval b = 1\n", Files.readString(Path.of(path)))
     }
 
     @Test
@@ -96,9 +96,9 @@ class ToolTest {
 
     @Test
     fun `the check reports a file that the fix would change`() {
-        val path = file("fun f(a: Int, b: Int) = a\n")
+        val path = file("fun f(a: Int, b: Int) {}\n")
         assertEquals(1, run(listOf(path), write = false))
-        assertEquals("fun f(a: Int, b: Int) = a\n", Files.readString(Path.of(path)))
+        assertEquals("fun f(a: Int, b: Int) {}\n", Files.readString(Path.of(path)))
     }
 
     @Test
@@ -123,15 +123,15 @@ class ToolTest {
 
     @Test
     fun `the fix reports what it cannot fix`() {
-        val path = file("infix fun Int.plus2(b: Int) = this + b\n")
+        val path = file("infix fun Int.plus2(b: Int) {}\n")
         assertEquals(1, run(listOf(path), write = true))
     }
 
     @Test
     fun `the fix writes the file`() {
-        val path = file("fun f(a: Int, b: Int) = a\n")
+        val path = file("fun f(a: Int, b: Int) {}\n")
         assertEquals(0, run(listOf(path), write = true))
-        assertEquals("fun f(\n    a: Int,\n    b: Int,\n) = a\n", Files.readString(Path.of(path)))
+        assertEquals("fun f(\n    a: Int,\n    b: Int,\n) {}\n", Files.readString(Path.of(path)))
     }
 
     private fun file(code: String): String {
@@ -144,5 +144,7 @@ class ToolTest {
     private fun fixed(
         name: String,
         code: String,
-    ): String = (fix(name, code) as Outcome.Ok).value
+    ): String {
+        return (fix(name, code) as Outcome.Ok).value
+    }
 }

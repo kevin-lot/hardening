@@ -4,6 +4,7 @@ import java.io.File
 import me.kevinlot.hardening.kotlin.rules.AliasOnlyForFunctionRule
 import me.kevinlot.hardening.kotlin.rules.CatchOnlyExceptionRule
 import me.kevinlot.hardening.kotlin.rules.DeclarationOrderRule
+import me.kevinlot.hardening.kotlin.rules.FunctionBody
 import me.kevinlot.hardening.kotlin.rules.NoElse
 import me.kevinlot.hardening.kotlin.rules.NoForcedValueRule
 import me.kevinlot.hardening.kotlin.rules.NoInfixDeclarationRule
@@ -50,6 +51,9 @@ private val CHECK_RULES: List<() -> HardeningRule> = (
     )
 )
 
+/** The rules that change the text after the others, in this order. */
+private val TEXT_RULES: List<() -> TextRule> = listOf(::FunctionBody, ::NoElse)
+
 /** Why the fix of a file cannot give a text. */
 sealed interface FixFailure : Failure {
     data class NeverStable(
@@ -90,10 +94,11 @@ fun findings(
         .map { it() }
         .filter { active.has(it.ruleName) && (it.readsTests || !isTest(path)) }
         .forEach { it.run(file, findings = findings, fix = false) }
-    val noElse = NoElse()
-    if (!active.has(noElse.ruleName)) return findings
-    noElse.run(file, fix = false)
-    return findings + noElse.findings
+    for (rule in TEXT_RULES.map { it() }.filter { active.has(it.ruleName) }) {
+        rule.run(file, fix = false)
+        findings += rule.findings
+    }
+    return findings
 }
 
 /** The text of [code] with the fixes of the [active] rules, once it does not change more. Fails when two rules undo each other. */
@@ -176,7 +181,7 @@ private fun position(
     return "${before.count { it == '\n' } + 1}:${offset - before.lastIndexOf('\n')}"
 }
 
-/** The rules that change the code: the order, then no `else`. */
+/** The rules that change the code: the order, then those that change the text. */
 private fun rules(
     name: String,
     code: String,
@@ -192,9 +197,11 @@ private fun rules(
         .map { it() }
         .filter { active.has(it.ruleName) }
         .forEach { it.run(file, fix = true, findings = mutableListOf()) }
-    val noElse = NoElse()
-    if (!active.has(noElse.ruleName)) return Outcome.Ok(file.text)
-    return Outcome.Ok(noElse.run(parse(name, file.text), fix = true))
+    val fixed = TEXT_RULES
+        .map { it() }
+        .filter { active.has(it.ruleName) }
+        .fold(file.text) { text, rule -> rule.run(parse(name, text), fix = true) }
+    return Outcome.Ok(fixed)
 }
 
 /** The [code] with the line end that [source] has the most. */

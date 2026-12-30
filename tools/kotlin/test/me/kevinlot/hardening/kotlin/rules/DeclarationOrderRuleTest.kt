@@ -11,7 +11,9 @@ class DeclarationOrderRuleTest {
         fun message(
             name: String,
             order: String,
-        ): String = "The declaration '$name' is not in its place: $order"
+        ): String {
+            return "The declaration '$name' is not in its place: $order"
+        }
     }
 
     private val assertThatRule = assertThatRule { DeclarationOrderRule() }

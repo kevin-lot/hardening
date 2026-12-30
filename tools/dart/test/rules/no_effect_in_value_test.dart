@@ -219,10 +219,12 @@ void f(int a, int b) {
   }
 
   /// One finding in [code], at the first [text], for the operator there.
-  Future<void> _assertFinding({required String code, required String text}) =>
-      assertDiagnostics('$code\nvoid g(Object? a) {}\nvoid h({int? b}) {}\n', [
-        lint(code.indexOf(text), text.split(' ').first.length),
-      ]);
+  Future<void> _assertFinding({required String code, required String text}) {
+    return assertDiagnostics(
+      '$code\nvoid g(Object? a) {}\nvoid h({int? b}) {}\n',
+      [lint(code.indexOf(text), text.split(' ').first.length)],
+    );
+  }
 }
 
 void main() {

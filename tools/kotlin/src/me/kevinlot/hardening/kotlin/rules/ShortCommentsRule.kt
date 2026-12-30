@@ -70,7 +70,11 @@ class ShortCommentsRule : HardeningRule(
     private fun line(
         text: String,
         offset: Int,
-    ): Int = text.subSequence(0, offset).count { it == '\n' }
+    ): Int {
+        return text
+            .subSequence(0, offset)
+            .count { it == '\n' }
+    }
 }
 
 /** The lines of [block] a reader reads: no directive, no code block, no line with only the start or the end. */

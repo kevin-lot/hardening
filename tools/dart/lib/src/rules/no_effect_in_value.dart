@@ -30,7 +30,9 @@ class NoEffectInValue extends AnalysisRule {
   );
 
   @override
-  LintCode get diagnosticCode => code;
+  LintCode get diagnosticCode {
+    return code;
+  }
 
   @override
   void registerNodeProcessors(
@@ -115,20 +117,23 @@ bool _isPlainStore(AstNode node, Token operator) {
   };
 }
 
-bool _isStep(Token operator) =>
-    operator.type == TokenType.PLUS_PLUS ||
-    operator.type == TokenType.MINUS_MINUS;
+bool _isStep(Token operator) {
+  return operator.type == TokenType.PLUS_PLUS ||
+      operator.type == TokenType.MINUS_MINUS;
+}
 
 /// Whether no code reads the value of [node]: a statement, the update of a
 /// loop, a part of a cascade, or the whole body of a function.
-bool _isWholeStep(AstNode node) => switch (node.parent) {
-  CascadeExpression(:final cascadeSections) => cascadeSections.contains(node),
-  ExpressionFunctionBody() || ExpressionStatement() => true,
-  ForPartsWithExpression(:final initialization, :final updaters) =>
-    node == initialization || updaters.contains(node),
-  ForParts(:final updaters) => updaters.contains(node),
-  _ => false,
-};
+bool _isWholeStep(AstNode node) {
+  return switch (node.parent) {
+    CascadeExpression(:final cascadeSections) => cascadeSections.contains(node),
+    ExpressionFunctionBody() || ExpressionStatement() => true,
+    ForPartsWithExpression(:final initialization, :final updaters) =>
+      node == initialization || updaters.contains(node),
+    ForParts(:final updaters) => updaters.contains(node),
+    _ => false,
+  };
+}
 
 /// [node] with the parentheses around it.
 AstNode _withParentheses(AstNode node) {

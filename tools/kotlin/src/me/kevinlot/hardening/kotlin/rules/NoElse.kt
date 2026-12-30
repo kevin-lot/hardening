@@ -2,6 +2,7 @@ package me.kevinlot.hardening.kotlin.rules
 
 import me.kevinlot.hardening.kotlin.Finding
 import me.kevinlot.hardening.kotlin.RuleName
+import me.kevinlot.hardening.kotlin.TextRule
 import me.kevinlot.hardening.kotlin.isSuppressed
 import me.kevinlot.hardening.kotlin.parse
 import org.jetbrains.kotlin.com.intellij.psi.PsiComment
@@ -27,23 +28,20 @@ import org.jetbrains.kotlin.psi.KtWhenEntry
  * `throw`). An `if` whose value is used keeps its `else`. Checks the rule prompts-export/apply-guidelines-generated/rules/no-else.md.
  */
 // hardening-rule: no-else
-class NoElse : KtTreeVisitorVoid() {
+class NoElse : KtTreeVisitorVoid(), TextRule {
     private companion object {
         const val MESSAGE = "No `else` after an `if` statement: leave early in the `if` branch, then the main path"
     }
 
     // The ids of Hardening are the same in each language, as `no_else` in Dart.
-    val ruleName = RuleName("no_else")
+    override val ruleName = RuleName("no_else")
 
-    // The fix changes the text after the visit: a change of the tree would move the offsets of the next `if`.
     private val fixes = mutableListOf<Fix>()
 
-    /** The findings of the last [run]. */
-    val findings = mutableListOf<Finding>()
+    override val findings = mutableListOf<Finding>()
 
-    /** Checks [file], and gives its text: fixed when [fix] is true. */
     @IgnorableReturnValue
-    fun run(
+    override fun run(
         file: KtFile,
         fix: Boolean,
     ): String {
@@ -196,7 +194,9 @@ class NoElse : KtTreeVisitorVoid() {
     ) {
         /** The offsets after the [changes] inside the `if`. */
         fun moved(changes: List<Change>): Fix {
-            fun at(offset: Int): Int = offset + changes.filter { it.end <= offset }.sumOf { it.growth }
+            fun at(offset: Int): Int {
+                return offset + changes.filter { it.end <= offset }.sumOf { it.growth }
+            }
             return Fix(
                 comments = comments,
                 end = at(end),

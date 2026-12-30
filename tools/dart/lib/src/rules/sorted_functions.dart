@@ -48,7 +48,9 @@ class SortedFunctions extends AnalysisRule {
   );
 
   @override
-  LintCode get diagnosticCode => code;
+  LintCode get diagnosticCode {
+    return code;
+  }
 
   @override
   void registerNodeProcessors(
@@ -84,33 +86,37 @@ class _Visitor extends SimpleAstVisitor<void> {
 }
 
 /// The file and the body of each class, enum, extension and mixin.
-List<AstNode> containers(CompilationUnit unit) => [
-  unit,
-  for (final declaration in unit.declarations)
-    ?switch (declaration) {
-      ClassDeclaration(:final body) => body,
-      EnumDeclaration(:final body) => body,
-      ExtensionDeclaration(:final body) => body,
-      ExtensionTypeDeclaration(:final body) => body,
-      MixinDeclaration(:final body) => body,
-      _ => null,
-    },
-];
+List<AstNode> containers(CompilationUnit unit) {
+  return [
+    unit,
+    for (final declaration in unit.declarations)
+      ?switch (declaration) {
+        ClassDeclaration(:final body) => body,
+        EnumDeclaration(:final body) => body,
+        ExtensionDeclaration(:final body) => body,
+        ExtensionTypeDeclaration(:final body) => body,
+        MixinDeclaration(:final body) => body,
+        _ => null,
+      },
+  ];
+}
 
 /// The functions of [container], in their order in the source. In a class,
 /// declaration_order puts the getters and the setters before the methods.
-List<Declaration> functionsOf(AstNode container) => switch (container) {
-  ClassBody(:final members) || EnumBody(:final members) => [
-    for (final member in members)
-      if (member is MethodDeclaration && !member.isGetter && !member.isSetter)
-        member,
-  ],
-  CompilationUnit(:final declarations) => [
-    for (final declaration in declarations)
-      if (declaration is FunctionDeclaration) declaration,
-  ],
-  _ => [],
-};
+List<Declaration> functionsOf(AstNode container) {
+  return switch (container) {
+    ClassBody(:final members) || EnumBody(:final members) => [
+      for (final member in members)
+        if (member is MethodDeclaration && !member.isGetter && !member.isSetter)
+          member,
+    ],
+    CompilationUnit(:final declarations) => [
+      for (final declaration in declarations)
+        if (declaration is FunctionDeclaration) declaration,
+    ],
+    _ => [],
+  };
+}
 
 /// The group of [function], one of [groups].
 String groupOf(Declaration function) {
@@ -126,18 +132,22 @@ String groupOf(Declaration function) {
 }
 
 /// The name of a function or of a method.
-Token nameOf(Declaration function) => switch (function) {
-  FunctionDeclaration(:final name) => name,
-  MethodDeclaration(:final name) => name,
-  _ => function.beginToken,
-};
+Token nameOf(Declaration function) {
+  return switch (function) {
+    FunctionDeclaration(:final name) => name,
+    MethodDeclaration(:final name) => name,
+    _ => function.beginToken,
+  };
+}
 
 /// [functions] sorted: in the order of [groups], each group by name.
 /// Functions with the same name, as a getter and its setter, keep their order.
-List<Declaration> sortedFunctions(List<Declaration> functions) => stableSort(
-  functions,
-  (function) => [
-    groups.indexOf(groupOf(function)),
-    ...nameKey(nameOf(function).lexeme),
-  ],
-);
+List<Declaration> sortedFunctions(List<Declaration> functions) {
+  return stableSort(
+    functions,
+    (function) => [
+      groups.indexOf(groupOf(function)),
+      ...nameKey(nameOf(function).lexeme),
+    ],
+  );
+}

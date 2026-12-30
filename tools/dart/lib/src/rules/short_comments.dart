@@ -36,7 +36,9 @@ class ShortComments extends AnalysisRule {
   );
 
   @override
-  LintCode get diagnosticCode => code;
+  LintCode get diagnosticCode {
+    return code;
+  }
 
   @override
   void registerNodeProcessors(
@@ -75,7 +77,10 @@ class _Visitor extends SimpleAstVisitor<void> {
 /// of the same kind (doc or not). A `/* */` comment is a block of its own.
 List<List<Token>> commentBlocks(Token first, LineInfo lineInfo) {
   final blocks = <List<Token>>[];
-  int line(int offset) => lineInfo.getLocation(offset).lineNumber;
+  int line(int offset) {
+    return lineInfo.getLocation(offset).lineNumber;
+  }
+
   Token? token = first;
   while (token != null) {
     Token? comment = token.precedingComments;
@@ -123,6 +128,10 @@ int countedLines(List<Token> block, LineInfo lineInfo) {
   return count;
 }
 
-bool _isDoc(Token comment) => comment.lexeme.startsWith('///');
+bool _isDoc(Token comment) {
+  return comment.lexeme.startsWith('///');
+}
 
-bool _isLine(Token comment) => comment.lexeme.startsWith('//');
+bool _isLine(Token comment) {
+  return comment.lexeme.startsWith('//');
+}

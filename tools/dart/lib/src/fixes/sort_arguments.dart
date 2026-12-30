@@ -23,11 +23,14 @@ class SortArguments extends ResolvedCorrectionProducer {
   );
 
   @override
-  CorrectionApplicability get applicability =>
-      CorrectionApplicability.singleLocation;
+  CorrectionApplicability get applicability {
+    return CorrectionApplicability.singleLocation;
+  }
 
   @override
-  FixKind get fixKind => _kind;
+  FixKind get fixKind {
+    return _kind;
+  }
 
   @override
   Future<void> compute(ChangeBuilder builder) async {
@@ -49,7 +52,10 @@ List<Edit>? sortEdits(ArgumentList list, String content) {
   if (!isSortable(list)) return null;
   final comments = _commentsAbove(list, content);
   if (comments == null) return null;
-  int start(Argument argument) => comments[argument] ?? argument.offset;
+  int start(Argument argument) {
+    return comments[argument] ?? argument.offset;
+  }
+
   final named = namedArguments(list);
   final sorted = sortedArguments(list);
   return [
@@ -87,9 +93,11 @@ Map<Argument, int>? _commentsAbove(ArgumentList list, String content) {
 
 /// Whether [token] is inside an argument of [list], after its first token:
 /// a comment there moves with the argument.
-bool _isInside(ArgumentList list, Token token) => list.arguments.any(
-  (argument) => token.offset > argument.offset && token.end <= argument.end,
-);
+bool _isInside(ArgumentList list, Token token) {
+  return list.arguments.any(
+    (argument) => token.offset > argument.offset && token.end <= argument.end,
+  );
+}
 
 /// The argument of [list] that starts with [token].
 Argument? _startingAt(ArgumentList list, Token token) {

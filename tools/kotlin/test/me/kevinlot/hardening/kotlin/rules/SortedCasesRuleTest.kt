@@ -44,7 +44,11 @@ class SortedCasesRuleTest {
         assertThatRule(choice("in 5..9 -> 1", "2 -> 2", "1 -> 3", "else -> 4")).hasNoLintViolations()
     }
 
-    private fun choice(vararg cases: String) = "val x = when (y) {\n${cases.joinToString("") { "    $it\n" }}}\n"
+    private fun choice(vararg cases: String): String {
+        return "val x = when (y) {\n${cases.joinToString("") { "    $it\n" }}}\n"
+    }
 
-    private fun message(case: String) = "The case '$case' is not in order"
+    private fun message(case: String): String {
+        return "The case '$case' is not in order"
+    }
 }

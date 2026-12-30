@@ -23,11 +23,14 @@ class SplitImport extends ResolvedCorrectionProducer {
   );
 
   @override
-  CorrectionApplicability get applicability =>
-      CorrectionApplicability.singleLocation;
+  CorrectionApplicability get applicability {
+    return CorrectionApplicability.singleLocation;
+  }
 
   @override
-  FixKind get fixKind => _kind;
+  FixKind get fixKind {
+    return _kind;
+  }
 
   @override
   Future<void> compute(ChangeBuilder builder) async {

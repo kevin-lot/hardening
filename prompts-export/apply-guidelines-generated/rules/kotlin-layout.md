@@ -28,22 +28,24 @@ paths: ["**/*.kt", "**/*.kts"]
 - A string that is too long for one line is cut after a space or a `\n`, with a `+`. A raw string
   stays.
 - The block of a call that has one statement is on one line, when it fits: `?.let { return it }`.
-- What comes after a `=` starts on its line, not on the next one: a value or the body of a function.
-- A function with `=` that is over 140 characters on one line has a block: `{ return … }`. When it
-  has no type and it is not a test, it stays: only the compiler knows if it gives a value.
+- A value after a `=` starts on its line, not on the next one.
 - Each annotation of a declaration is on its own line. The annotation of a parameter or of a type
   stays in its line.
 
 ```kotlin
 // Not good
-@Test fun find(type: Type, scope: Scope) = 1
+@Test fun find(type: Type, scope: Scope) {
+    …
+}
 
 // Good
 @Test
 fun find(
     type: Type,
     scope: Scope,
-) = 1
+) {
+    …
+}
 
 // Good
 class ModuleReference(

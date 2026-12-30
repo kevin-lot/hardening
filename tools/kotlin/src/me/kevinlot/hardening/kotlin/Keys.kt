@@ -23,7 +23,9 @@ fun compareKeys(
 }
 
 /** The parts of a key for [name]: the name without case first, then the case decides. */
-fun nameKey(name: String): List<Comparable<*>> = listOf(name.lowercase(), name)
+fun nameKey(name: String): List<Comparable<*>> {
+    return listOf(name.lowercase(), name)
+}
 
 /** The key of [list], as if it was on one line: the line breaks and the trailing comma must not change the order. */
 fun parametersKey(list: KtParameterList?): String {
@@ -34,4 +36,6 @@ fun parametersKey(list: KtParameterList?): String {
 }
 
 /** The rank of the visibility of [owner]: 0 public, 1 internal, 2 protected, 3 private. */
-fun visibilityRank(owner: KtModifierListOwner): Int = VISIBILITIES.indexOfFirst { owner.hasModifier(it) } + 1
+fun visibilityRank(owner: KtModifierListOwner): Int {
+    return VISIBILITIES.indexOfFirst { owner.hasModifier(it) } + 1
+}

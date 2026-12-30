@@ -31,7 +31,9 @@ class NamedParameters extends AnalysisRule {
   );
 
   @override
-  LintCode get diagnosticCode => code;
+  LintCode get diagnosticCode {
+    return code;
+  }
 
   @override
   void registerNodeProcessors(
@@ -67,33 +69,37 @@ class _Visitor extends SimpleAstVisitor<void> {
 
 /// Whether the declaration of [list] can give names to its parameters. A
 /// closure, an override, an operator and native code have a fixed signature.
-bool _choosesItsParameters(FormalParameterList list) => switch (list.parent) {
-  ConstructorDeclaration(:final externalKeyword) => externalKeyword == null,
-  FunctionExpression(parent: FunctionDeclaration(:final externalKeyword)) =>
-    externalKeyword == null,
-  MethodDeclaration(
-    :final externalKeyword,
-    :final isOperator,
-    :final metadata,
-  ) =>
-    externalKeyword == null &&
-        !isOperator &&
-        !metadata.any((annotation) => annotation.name.name == 'override'),
-  PrimaryConstructorDeclaration() => true,
-  _ => false,
-};
+bool _choosesItsParameters(FormalParameterList list) {
+  return switch (list.parent) {
+    ConstructorDeclaration(:final externalKeyword) => externalKeyword == null,
+    FunctionExpression(parent: FunctionDeclaration(:final externalKeyword)) =>
+      externalKeyword == null,
+    MethodDeclaration(
+      :final externalKeyword,
+      :final isOperator,
+      :final metadata,
+    ) =>
+      externalKeyword == null &&
+          !isOperator &&
+          !metadata.any((annotation) => annotation.name.name == 'override'),
+    PrimaryConstructorDeclaration() => true,
+    _ => false,
+  };
+}
 
 /// Whether something else gives the place of [parameter]: the parent class for
 /// `super.`, a caller for `_`, which cannot be a name.
-bool _hasFixedPlace(FormalParameter parameter) =>
-    parameter is SuperFormalParameter || parameter.name?.lexeme == '_';
+bool _hasFixedPlace(FormalParameter parameter) {
+  return parameter is SuperFormalParameter || parameter.name?.lexeme == '_';
+}
 
 /// Whether [positional] is `(a, b)`: the two values have the same role, as in
 /// the comparator of a sort.
-bool _isSymmetric(List<FormalParameter> positional) =>
-    positional.length == 2 &&
-    positional.first.name?.lexeme == 'a' &&
-    positional.last.name?.lexeme == 'b';
+bool _isSymmetric(List<FormalParameter> positional) {
+  return positional.length == 2 &&
+      positional.first.name?.lexeme == 'a' &&
+      positional.last.name?.lexeme == 'b';
+}
 
 /// The first of [positional] that a call can swap with one before it, or that
 /// is one too many. Null when the types find each error.

@@ -29,7 +29,9 @@ class NoShowOfAllNames extends AnalysisRule {
   );
 
   @override
-  LintCode get diagnosticCode => code;
+  LintCode get diagnosticCode {
+    return code;
+  }
 
   @override
   void registerNodeProcessors(
@@ -71,14 +73,18 @@ class _Visitor extends SimpleAstVisitor<void> {
 }
 
 /// The library that [directive] takes. Null when its URI is not valid.
-LibraryElement? _library(NamespaceDirective directive) => switch (directive) {
-  ExportDirective() => directive.libraryExport?.exportedLibrary,
-  ImportDirective() => directive.libraryImport?.importedLibrary,
-};
+LibraryElement? _library(NamespaceDirective directive) {
+  return switch (directive) {
+    ExportDirective() => directive.libraryExport?.exportedLibrary,
+    ImportDirective() => directive.libraryImport?.importedLibrary,
+  };
+}
 
 /// The names that an import of [library] can show. A setter has the name of
 /// its getter.
-Set<String> _names(LibraryElement library) => {
-  for (final name in library.exportNamespace.definedNames2.keys)
-    name.replaceFirst(RegExp(r'(?<=\w)=$'), ''),
-};
+Set<String> _names(LibraryElement library) {
+  return {
+    for (final name in library.exportNamespace.definedNames2.keys)
+      name.replaceFirst(RegExp(r'(?<=\w)=$'), ''),
+  };
+}

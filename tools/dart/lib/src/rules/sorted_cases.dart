@@ -29,7 +29,9 @@ class SortedCases extends AnalysisRule {
   );
 
   @override
-  LintCode get diagnosticCode => code;
+  LintCode get diagnosticCode {
+    return code;
+  }
 
   @override
   void registerNodeProcessors(
@@ -105,28 +107,32 @@ class _Visitor extends SimpleAstVisitor<void> {
 
 /// The key of a constant: a number by its value, before a name or a text. Null
 /// for another expression.
-List<Object>? constantKey(Expression expression) => switch (expression) {
-  BooleanLiteral() ||
-  DotShorthandPropertyAccess() ||
-  Identifier() ||
-  NullLiteral() ||
-  PropertyAccess() => [1, ...nameKey(expression.toSource())],
-  IntegerLiteral(:final value?) => [0, value],
-  PrefixExpression(operand: IntegerLiteral(:final value?), :final operator)
-      when operator.lexeme == '-' =>
-    [0, -value],
-  SimpleStringLiteral(:final value) => [1, ...nameKey(value)],
-  _ => null,
-};
+List<Object>? constantKey(Expression expression) {
+  return switch (expression) {
+    BooleanLiteral() ||
+    DotShorthandPropertyAccess() ||
+    Identifier() ||
+    NullLiteral() ||
+    PropertyAccess() => [1, ...nameKey(expression.toSource())],
+    IntegerLiteral(:final value?) => [0, value],
+    PrefixExpression(operand: IntegerLiteral(:final value?), :final operator)
+        when operator.lexeme == '-' =>
+      [0, -value],
+    SimpleStringLiteral(:final value) => [1, ...nameKey(value)],
+    _ => null,
+  };
+}
 
 /// The patterns on the sides of each `||`.
-List<DartPattern> _alternatives(DartPattern pattern) => switch (pattern) {
-  LogicalOrPattern(:final leftOperand, :final rightOperand) => [
-    ..._alternatives(leftOperand),
-    ..._alternatives(rightOperand),
-  ],
-  _ => [pattern],
-};
+List<DartPattern> _alternatives(DartPattern pattern) {
+  return switch (pattern) {
+    LogicalOrPattern(:final leftOperand, :final rightOperand) => [
+      ..._alternatives(leftOperand),
+      ..._alternatives(rightOperand),
+    ],
+    _ => [pattern],
+  };
+}
 
 _Case _caseOf(List<GuardedPattern> guarded) {
   final patterns = [for (final item in guarded) ..._alternatives(item.pattern)];

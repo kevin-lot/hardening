@@ -11,8 +11,10 @@ import 'src/fixes/sort_functions.dart';
 import 'src/fixes/sort_parameters.dart';
 import 'src/fixes/sort_shows.dart';
 import 'src/fixes/split_import.dart';
+import 'src/fixes/write_function_body.dart';
 import 'src/rules/catch_only_exception.dart';
 import 'src/rules/declaration_order.dart';
+import 'src/rules/function_body.dart';
 import 'src/rules/named_parameters.dart';
 import 'src/rules/no_effect_in_value.dart';
 import 'src/rules/no_else.dart';
@@ -36,12 +38,16 @@ final plugin = HardeningPlugin();
 
 class HardeningPlugin extends Plugin {
   @override
-  String get name => 'hardening';
+  String get name {
+    return 'hardening';
+  }
 
   @override
   void register(PluginRegistry registry) {
     registry
       ..registerFixForRule(DeclarationOrder.code, OrderDeclarations.new)
+      ..registerFixForRule(FunctionBodyForm.blockCode, WriteFunctionBody.new)
+      ..registerFixForRule(FunctionBodyForm.shortCode, WriteFunctionBody.new)
       ..registerFixForRule(NoElse.code, DropElse.new)
       ..registerFixForRule(OneImport.code, SplitImport.new)
       ..registerFixForRule(SortedArguments.code, SortArguments.new)
@@ -50,6 +56,7 @@ class HardeningPlugin extends Plugin {
       ..registerFixForRule(SortedShows.code, SortShows.new)
       ..registerLintRule(CatchOnlyException())
       ..registerLintRule(DeclarationOrder())
+      ..registerLintRule(FunctionBodyForm())
       ..registerLintRule(NamedParameters())
       ..registerLintRule(NoEffectInValue())
       ..registerLintRule(NoElse())

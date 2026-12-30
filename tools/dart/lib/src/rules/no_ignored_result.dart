@@ -31,7 +31,9 @@ class NoIgnoredResult extends AnalysisRule {
   );
 
   @override
-  LintCode get diagnosticCode => code;
+  LintCode get diagnosticCode {
+    return code;
+  }
 
   @override
   void registerNodeProcessors(
@@ -234,19 +236,21 @@ class _Visitor extends SimpleAstVisitor<void> {
 }
 
 /// The values that [value] can give: `a ?? b` and `c ? a : b` give two.
-Iterable<Expression> _branches(Expression value) => switch (value) {
-  BinaryExpression(:final leftOperand, :final operator, :final rightOperand)
-      when operator.lexeme == '??' =>
-    [leftOperand, rightOperand].expand(_branches),
-  ConditionalExpression(:final elseExpression, :final thenExpression) => [
-    thenExpression,
-    elseExpression,
-  ].expand(_branches),
-  ParenthesizedExpression(:final expression) => _branches(expression),
-  SwitchExpression(:final cases) =>
-    cases.map((each) => each.expression).expand(_branches),
-  _ => [value],
-};
+Iterable<Expression> _branches(Expression value) {
+  return switch (value) {
+    BinaryExpression(:final leftOperand, :final operator, :final rightOperand)
+        when operator.lexeme == '??' =>
+      [leftOperand, rightOperand].expand(_branches),
+    ConditionalExpression(:final elseExpression, :final thenExpression) => [
+      thenExpression,
+      elseExpression,
+    ].expand(_branches),
+    ParenthesizedExpression(:final expression) => _branches(expression),
+    SwitchExpression(:final cases) =>
+      cases.map((each) => each.expression).expand(_branches),
+    _ => [value],
+  };
+}
 
 /// Whether the code that runs [value] never comes to [use], which is after it:
 /// it returns before, or [use] is in another branch of an `if` or a `switch`.
@@ -295,20 +299,24 @@ bool _returns(AstNode node) {
 }
 
 /// What [function] gives: a function, a closure or a method.
-DartType? _returnType(AstNode? function) => switch (function) {
-  FunctionExpression() => function.declaredFragment?.element.returnType,
-  MethodDeclaration() => function.declaredFragment?.element.returnType,
-  _ => null,
-};
+DartType? _returnType(AstNode? function) {
+  return switch (function) {
+    FunctionExpression() => function.declaredFragment?.element.returnType,
+    MethodDeclaration() => function.declaredFragment?.element.returnType,
+    _ => null,
+  };
+}
 
 /// The values that [element] puts in a list, a set or a map.
-Iterable<Expression> _values(CollectionElement element) => switch (element) {
-  Expression() => [element],
-  ForElement(:final body) => _values(body),
-  IfElement(:final elseElement, :final thenElement) => [
-    thenElement,
-    ?elseElement,
-  ].expand(_values),
-  MapLiteralEntry(:final value) => [value],
-  _ => [],
-};
+Iterable<Expression> _values(CollectionElement element) {
+  return switch (element) {
+    Expression() => [element],
+    ForElement(:final body) => _values(body),
+    IfElement(:final elseElement, :final thenElement) => [
+      thenElement,
+      ?elseElement,
+    ].expand(_values),
+    MapLiteralEntry(:final value) => [value],
+    _ => [],
+  };
+}
