@@ -16,8 +16,8 @@ import '../keys.dart';
 /// language, in this order.
 const _last = ['child', 'children'];
 
-/// Named arguments in alphabetical order; `child` and `children` last. A call
-/// where a named value runs code is not checked.
+/// Named arguments in alphabetical order; `child` and `children` last. A value
+/// that changes something goes out of the call first: no-effect-in-value.
 // hardening-rule: order-dart
 class SortedArguments extends AnalysisRule {
   SortedArguments()
@@ -32,7 +32,8 @@ class SortedArguments extends AnalysisRule {
     'sorted_arguments',
     "The named argument '{0}' is not in alphabetical order.",
     correctionMessage:
-        "Try sorting the named arguments, with 'child' and 'children' last.",
+        "Try sorting the named arguments, with 'child' and 'children' last. "
+        'First move a value that changes something to a variable.',
   );
 
   @override
@@ -58,7 +59,6 @@ class _Visitor extends SimpleAstVisitor<void> {
     final unit = context.currentUnit;
     if (unit == null) return;
     if (isGenerated(content: unit.content, path: unit.file.path)) return;
-    if (!isSortable(node)) return;
     final named = namedArguments(node);
     final sorted = sortedArguments(node);
     for (var i = 0; i < named.length; i++) {
@@ -81,8 +81,8 @@ int compareArgumentNames(String a, String b) {
   return lastA.compareTo(lastB);
 }
 
-/// Whether the named arguments of [list] can move: no value runs code. Dart
-/// runs the arguments in the order of the source.
+/// Whether a fix can move the named arguments of [list]: no value runs code. A
+/// tool cannot see that a method changes something, so a person moves these.
 bool isSortable(ArgumentList list) =>
     namedArguments(list)
         .every((argument) => runsNoCode(argument.argumentExpression));

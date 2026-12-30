@@ -49,9 +49,9 @@ class OrderDeclarations extends ResolvedCorrectionProducer {
 List<Edit>? orderDeclarationsEdits(AstNode container, String content) {
   final items = declarationsOf(container);
   return reorderEdits(
-    items,
-    orderedDeclarations(container),
-    content,
+    content: content,
     group: (item) => declarationGroup(container, item),
+    items: items,
+    sorted: orderedDeclarations(container),
   );
 }

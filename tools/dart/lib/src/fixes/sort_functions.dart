@@ -51,9 +51,9 @@ class SortFunctions extends ResolvedCorrectionProducer {
 List<Edit>? sortFunctionsEdits(AstNode container, String content) {
   final functions = functionsOf(container);
   return reorderEdits(
-    functions,
-    sortedFunctions(functions),
-    content,
+    content: content,
     group: groupOf,
+    items: functions,
+    sorted: sortedFunctions(functions),
   );
 }
