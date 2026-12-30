@@ -1,4 +1,4 @@
-# Starts the agents on each project with `agents = true` in HARDENING_REPOS (decision 0006).
+# Starts the agents on each project with `enabled` in the variable AGENT_PROJECTS (decision 0006).
 
 concurrency:
   cancel-in-progress: false
@@ -39,16 +39,14 @@ jobs:
           # The only tool that the task needs.
           install_args: yq
       - env:
-          HARDENING_REPOS: ${{ vars.HARDENING_REPOS }}
-        name: Write the list of the projects
-        run: printf '%s\n' "${HARDENING_REPOS}" >mise.local.toml
-      - env:
+          AGENT_PROJECTS: ${{ vars.AGENT_PROJECTS }}
           GH_TOKEN: ${{ github.token }}
           # mise run would install all the tools of Hardening.
           MISE_TASK_RUN_AUTO_INSTALL: "false"
         name: Start apply-guidelines
         run: mise run local:start-agents --workflow apply-guidelines
       - env:
+          AGENT_PROJECTS: ${{ vars.AGENT_PROJECTS }}
           GH_TOKEN: ${{ github.token }}
           MISE_TASK_RUN_AUTO_INSTALL: "false"
         # Also after a failed start of apply-guidelines: the next Monday is a week away.
@@ -56,6 +54,7 @@ jobs:
         name: Start update-dependencies
         run: mise run local:start-agents --workflow update-dependencies
       - env:
+          AGENT_PROJECTS: ${{ vars.AGENT_PROJECTS }}
           GH_TOKEN: ${{ github.token }}
           MISE_TASK_RUN_AUTO_INSTALL: "false"
         # Once a month only. A manual start of this workflow does not start it.

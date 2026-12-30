@@ -145,7 +145,7 @@ fun run(
         if (fixed != expected && write) file.writeText(if (active.has(LAYOUT)) fixed else withLineEndsOf(source, fixed))
         if (fixed != expected && !write) {
             problems++
-            println("$path: not in the layout of Hardening: run local:fix-repos in Hardening")
+            println("$path: not in the layout of Hardening: run local:apply-rules-to-target in Hardening")
         }
         val text = if (write) fixed else code
         for (finding in findings(path, text, active).filter { !write || !it.fixable }) {

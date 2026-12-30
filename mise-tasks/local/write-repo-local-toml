@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+#MISE description="On GitHub, write repo.local.toml for the target project of an agent, with the rules that this project already has"
+set -o errexit -o nounset -o pipefail
+
+# shellcheck source=mise-tasks/local/lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+# shellcheck source=mise-tasks/local/lib/repos.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
+# shellcheck source=mise-tasks/local/lib/agents.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/agents.sh"
+# shellcheck source=mise-tasks/local/lib/sync.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/sync.sh"
+
+# The rules of the copies in the folder, on one line. Hardening can have removed a rule since the last
+# sync: its copy does not count.
+copied_rules() {
+  local name rule_path
+  local -a rules=()
+  for rule_path in "$1/${SYNC_RULES_FOLDER}"/*.md; do
+    name="${rule_path##*/}"
+    name="${name%.md}"
+    if [[ -f "${rule_path}" ]] && has_sync_mark "${rule_path}" && in_list "${name}" "$(rule_names)"; then
+      rules+=("${name}")
+    fi
+  done
+  echo "${rules[*]}"
+}
+
+main() {
+  local file="${REPOS_CONFIG_PATH}/repo.local.toml" name="" path="" rules
+  while (($# > 0)); do
+    case "$1" in
+    --path) path="${2:?--path needs the folder of the checkout}" ;;
+    --repo) name="${2:?--repo needs the name of the project}" ;;
+    *) fail "Unknown argument $1. Give --path and --repo." ;;
+    esac
+    shift 2
+  done
+  if [[ -z "${name}" || -z "${path}" ]]; then
+    fail "Give --path <folder> and --repo <name>."
+  fi
+  if [[ -e "${file}" ]]; then
+    fail "${file} exists: this task is for the agents on GitHub, and does not replace the list of a computer."
+  fi
+  load_agent_projects
+  require_agent_project "${name}"
+  rules="$(copied_rules "${path}")"
+  if [[ -z "${rules}" ]]; then
+    fail "${name}: no copy of a rule of Hardening in its git. On a computer, run local:sync-repos, then commit them."
+  fi
+  NAME="${name}" PROJECT_FOLDER="${path}" RULES="${rules}" yq --input-format=json --output-format=toml '
+    .[strenv(NAME)] | pick(["languages"])
+    | . * {"allow": (strenv(RULES) | split(" ")), "committed": true, "path": strenv(PROJECT_FOLDER)}
+    | {"repos": {strenv(NAME): .}}
+  ' <<<"${AGENT_PROJECTS}" >"${file}"
+}
+
+main "$@"

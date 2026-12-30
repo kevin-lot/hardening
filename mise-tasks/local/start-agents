@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-#MISE description="Start the agents of the control tower on the projects with agents = true, or on those of --repo. All the agents, or those of --workflow. A workflow gives --correction and --failed-run after a failed check"
+#MISE description="Start the agents of the control tower on the projects with enabled = true, or on those of --repo. All the agents, or those of --workflow. A workflow gives --correction and --failed-run after a failed check"
 set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 # shellcheck source=mise-tasks/local/lib/repos.sh
 source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
+# shellcheck source=mise-tasks/local/lib/agents.sh
+source "${HARDENING_PATH}/mise-tasks/local/lib/agents.sh"
 
 # The gh aw workflows that take a project. Each one has its own pull request, from its branch
 # hardening/<workflow>.
@@ -14,14 +16,15 @@ readonly AGENT_WORKFLOWS=(align-design-and-doc apply-guidelines update-dependenc
 # The agent corrects its work this number of times at most: each correction is a paid run.
 readonly MAX_CORRECTIONS=1
 
-# The projects with agents = true, one on each line.
+# The projects with enabled = true, one on each line.
 agent_names() {
-  repos_config '.repos // {} | to_entries | .[] | select(.value.agents == true) | .key' | LC_ALL=C sort
+  agent_projects 'to_entries | .[] | select(.value.enabled == true) | .key' | LC_ALL=C sort
 }
 
 main() {
   local correction="" failed_run="" found name pull_request workflow
   local -a fields names=() workflows=()
+  load_agent_projects
   while (($# > 0)); do
     case "$1" in
     --correction)
@@ -33,7 +36,7 @@ main() {
       shift 2
       ;;
     --repo)
-      require_repo "${2:-}"
+      require_agent_project "${2:-}"
       names+=("$2")
       shift 2
       ;;
@@ -44,7 +47,7 @@ main() {
       workflows+=("$2")
       shift 2
       ;;
-    *) fail "Unknown argument $1. Give --repo <name>, --workflow <name>, or nothing for all the agents on the projects with agents = true." ;;
+    *) fail "Unknown argument $1. Give --repo <name>, --workflow <name>, or nothing for all the agents on the projects with enabled = true." ;;
     esac
   done
   if [[ -n "${correction}" || -n "${failed_run}" ]]; then
@@ -61,18 +64,10 @@ main() {
   if ((${#names[@]} == 0)); then
     found="$(agent_names)"
     if [[ -z "${found}" ]]; then
-      fail "No project has agents = true in ${REPOS_CONFIG_PATH}/mise.local.toml."
+      fail "No project of AGENT_PROJECTS has enabled = true."
     fi
     mapfile -t names <<<"${found}"
   fi
-  # All the projects are checked before the first workflow starts.
-  for name in "${names[@]}"; do
-    # An agent works in a checkout next to Hardening: it cannot be Hardening itself.
-    if [[ "${name}" == "${HARDENING_REPO}" ]]; then
-      fail "The agents do not work on ${HARDENING_REPO}."
-    fi
-    require_agent_keys "${name}"
-  done
   for name in "${names[@]}"; do
     for workflow in "${workflows[@]}"; do
       pull_request="$(open_pull_request "${name}" "hardening/${workflow}")"

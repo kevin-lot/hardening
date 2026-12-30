@@ -32,6 +32,7 @@ jobs:
   # artifact check-errors tells that the check failed.
   correct:
     env:
+      AGENT_PROJECTS: ${{ vars.AGENT_PROJECTS }}
       BRANCH: ${{ github.aw.import-inputs.branch }}
       CORRECTION: ${{ inputs.correction }}
       GH_TOKEN: ${{ github.token }}
@@ -60,11 +61,6 @@ jobs:
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: yq
-      - env:
-          HARDENING_REPOS: ${{ vars.HARDENING_REPOS }}
-        if: ${{ steps.check.outputs.errors != '0' }}
-        name: Write the list of the projects
-        run: printf '%s\n' "${HARDENING_REPOS}" >mise.local.toml
       - if: ${{ steps.check.outputs.errors != '0' }}
         name: Start the agent again
         run: |
@@ -113,7 +109,7 @@ post-steps:
     if: ${{ !cancelled() }}
     name: Check the project
     run: >-
-      hardening/mise-tasks/local/check-agent-work --branch "${BRANCH}" --correction "${CORRECTION}"
+      hardening/mise-tasks/local/run-target-check --branch "${BRANCH}" --correction "${CORRECTION}"
       --path "${GITHUB_WORKSPACE}/project" --pull-request "${PULL_REQUEST}"
       --save-errors "${RUNNER_TEMP}/check-errors.txt"
     timeout-minutes: 60
@@ -163,10 +159,7 @@ steps:
       install: false
       working_directory: hardening
   - env:
-      HARDENING_REPOS: ${{ vars.HARDENING_REPOS }}
-    name: Write the list of the projects
-    run: printf '%s\n' "${HARDENING_REPOS}" >hardening/mise.local.toml
-  - env:
+      AGENT_PROJECTS: ${{ vars.AGENT_PROJECTS }}
       BRANCH: ${{ github.aw.import-inputs.branch }}
       GH_TOKEN: ${{ github.token }}
       # mise run would install all the tools of Hardening: the task needs only yq.
@@ -187,6 +180,7 @@ steps:
       working_directory: project
   # The libraries that the check of the project builds, as in the CI of the project.
   - env:
+      AGENT_PROJECTS: ${{ vars.AGENT_PROJECTS }}
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       PROJECT: ${{ inputs.project }}
     name: System packages

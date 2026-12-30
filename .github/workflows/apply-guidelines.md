@@ -26,7 +26,7 @@ on:
         description: The run whose check failed, or nothing. The workflow gives it
         type: string
       project:
-        description: The name of the project in the variable HARDENING_REPOS
+        description: The name of the project in the variable AGENT_PROJECTS
         required: true
         type: string
       pull-request:
@@ -92,18 +92,19 @@ sandbox:
     memory: 12g
 steps:
   - env:
+      AGENT_PROJECTS: ${{ vars.AGENT_PROJECTS }}
       PROJECT: ${{ inputs.project }}
     name: Sync and fix the project
     run: |
       mise --cd hardening install
-      PROJECT_PATH="${GITHUB_WORKSPACE}/project" mise --cd hardening exec -- \
-        yq --inplace '._.repos[strenv(PROJECT)].path = strenv(PROJECT_PATH)' mise.local.toml
+      mise --cd hardening run local:write-repo-local-toml --path "${GITHUB_WORKSPACE}/project" \
+        --repo "${PROJECT}"
       mise --cd hardening run local:sync-repos --repo "${PROJECT}"
       git -C project add --all
       if ! git -C project diff --cached --quiet; then
         git -C project commit --message="build: sync the copies of Hardening" --quiet
       fi
-      mise --cd hardening run local:fix-repos --repo "${PROJECT}"
+      mise --cd hardening run local:apply-rules-to-target --repo "${PROJECT}"
   - env:
       PROJECT: ${{ inputs.project }}
     name: Write the prompt in one file
@@ -120,9 +121,9 @@ tools:
     - "cd project"
     - "dart format:*"
     - "flutter analyze:*"
-    - "mise --cd ../hardening run local:check-repos:*"
+    - "mise --cd ../hardening run local:check-rules-on-target:*"
     # The Kotlin layout and the other automatic fixes, after an edit of the agent.
-    - "mise --cd ../hardening run local:fix-repos:*"
+    - "mise --cd ../hardening run local:apply-rules-to-target:*"
 ---
 
 # Apply the guidelines
@@ -131,9 +132,10 @@ Read the whole file `prompt.md`, next to `project/`, and follow it. You have no 
 
 - The copies of the rules are up to date, and the automatic fixes are done: their commits are on the
   branch.
-- `mise --cd ../hardening run local:check-repos --repo ${{ inputs.project }}` checks the rules that a
-  tool can check. `mise --cd ../hardening run local:fix-repos --repo ${{ inputs.project }}` applies
-  its automatic fixes, the format of each language too, and commits them.
+- `mise --cd ../hardening run local:check-rules-on-target --repo ${{ inputs.project }}` checks the
+  rules that a tool can check.
+- `mise --cd ../hardening run local:apply-rules-to-target --repo ${{ inputs.project }}` applies its
+  automatic fixes, the format of each language too, and commits them.
 - Do not change `CLAUDE.md`: the pull request would be refused. Tell in its text what it needs.
 - Make one commit for each rule, in the Conventional Commits format.
 - Title of the pull request: "apply the rules of Hardening".
