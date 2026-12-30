@@ -28,9 +28,6 @@ reads all the languages costs too much.
 
 - ast-grep is for simple bans, with a `fix`. Do not use it to sort with exceptions: that needs a
   plugin.
-- Rust: `local:apply-rules-to-target` moves the code that is not in order, and removes a simple
-  `else`, as in Dart and Kotlin. Today `tools/rust` gives only the line: a person or the agent changes
-  the code.
 - Kotlin: the Analysis API of Kotlin in `tools/kotlin`, only for a rule that needs the types, as a
   `when` without `else` on an enum or a sealed class.
 - Kotlin: `expression_body` in `tools/kotlin` again: a block with one `return` becomes `= x`,

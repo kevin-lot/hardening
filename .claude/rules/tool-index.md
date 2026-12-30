@@ -23,7 +23,7 @@ a rule with `none`: read the diff for it.
 | `named-exit` | `mise-tasks/local/lib/rust.sh`, `tools/rust/src/exit.rs`, `tools/rust/src/main.rs` |
 | `named-parameters` | `tools/dart/lib/src/rules/named_parameters.dart` |
 | `no-effect-in-value` | `tools/dart/lib/src/rules/no_effect_in_value.dart` |
-| `no-else` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_else.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoElse.kt`, `tools/rust/src/main.rs` |
+| `no-else` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_else.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoElse.kt`, `tools/rust/src/fix.rs`, `tools/rust/src/fix_else.rs`, `tools/rust/src/main.rs` |
 | `no-forced-value` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_forced_value.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoForcedValueRule.kt`, `tools/rust/src/main.rs` |
 | `no-if-let` | `mise-tasks/local/lib/rust.sh`, `tools/rust/src/main.rs` |
 | `no-infix` | `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoInfixDeclarationRule.kt` |
@@ -33,7 +33,7 @@ a rule with `none`: read the diff for it.
 | `option-chain` | `tools/rust/src/main.rs` |
 | `order-dart` | `tools/dart/lib/src/rules/declaration_order.dart`, `tools/dart/lib/src/rules/sorted_arguments.dart`, `tools/dart/lib/src/rules/sorted_functions.dart`, `tools/dart/lib/src/rules/sorted_parameters.dart` |
 | `order-kotlin` | `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/DeclarationOrderRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/SortedArgumentsRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/SortedFunctionsRule.kt` |
-| `order-rust` | `tools/rust/src/main.rs` |
+| `order-rust` | `tools/rust/src/fix.rs`, `tools/rust/src/fix_order.rs`, `tools/rust/src/main.rs` |
 | `order` | `tools/dart/lib/src/rules/sorted_cases.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/SortedCasesRule.kt` |
 | `positive-condition` | none |
 | `project-tasks` | `mise-tasks/local/lib/mise.sh` |

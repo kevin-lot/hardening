@@ -1,5 +1,5 @@
-//! Checks the Rust code with the rules of the lines `hardening-rule`. It never changes the code.
-//! Usage: `cargo run -- [--rules=RULE,…] [FILE…]`. By default: all the rules, the files of `crates/`.
+//! Checks the Rust code with the rules of the lines `hardening-rule`. With `--fix`, it corrects what it can.
+//! Usage: `cargo run -- [--fix] [--rules=RULE,…] [FILE…]`. By default: all the rules, the files of `crates/`.
 
 // hardening-rule: named-exit
 // hardening-rule: no-else
@@ -15,6 +15,9 @@
 
 mod comments;
 mod exit;
+mod fix;
+mod fix_else;
+mod fix_order;
 
 use std::collections::HashSet;
 use std::env;
@@ -42,12 +45,17 @@ use syn::visit::Visit;
 use crate::comments::long_comments;
 use crate::exit::OrError as _;
 use crate::exit::OrNone as _;
+use crate::fix::FixError;
+use crate::fix::fix_source;
 
 /// The message of rule aliases.
 const ALIAS: &str = "`type` without a function type: write a `struct`, or the type itself";
 
 /// The message of rule no-else.
 const ELSE: &str = "`else`: return early, in a function of its own when the code continues";
+
+/// The option that corrects the files.
+const FIX_OPTION: &str = "--fix";
 
 /// The message of rule typed-errors.
 const GENERAL_ERROR: &str = "general error in a `Result`: write an `enum` with `thiserror`";
@@ -121,6 +129,17 @@ impl ActiveRules {
             Some(slugs) => return Self::Listed(slugs.split(',').map(str::to_owned).collect()),
         }
     }
+}
+
+/// A file that the fix cannot correct.
+#[derive(Debug, thiserror::Error)]
+enum FileError {
+    #[error("{file}: {source}")]
+    Fix { file: String, source: FixError },
+    #[error("{file}: cannot read: {source}")]
+    Read { file: String, source: io::Error },
+    #[error("{file}: cannot write: {source}")]
+    Write { file: String, source: io::Error },
 }
 
 /// The groups of items in a file. Business order (reason 3): rule order-rust compares them.
@@ -384,10 +403,8 @@ impl Checker<'_> {
         return mem::replace(&mut self.in_test, in_test);
     }
 
-    /// Whether a comment `// order-check: keep` is just above one of the lines from `first` to
-    /// `last`.
     fn is_kept(&self, first: usize, last: usize) -> bool {
-        return (first..=last).any(|at| return self.kept.contains(&at.saturating_sub(1)));
+        return is_kept(&self.kept, first, last);
     }
 
     /// Reports a finding of an active rule.
@@ -459,15 +476,10 @@ impl Visit<'_> for Checker<'_> {
         visit::visit_expr_method_call(self, i);
     }
 
-    /// Rust runs the values of a struct literal in the order of the text: a literal with a value
-    /// that runs code keeps its order.
+    /// Reports the fields of a struct literal that are not in order.
     fn visit_expr_struct(&mut self, i: &syn::ExprStruct) {
         let at = line(i.path.span());
-        if !self.is_kept(at, at)
-            && i.fields
-                .iter()
-                .all(|field| return runs_no_code(&field.expr))
-        {
+        if !self.is_kept(at, at) && has_free_order(i) {
             let names: Vec<_> = i
                 .fields
                 .iter()
@@ -991,6 +1003,63 @@ fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
     return order;
 }
 
+/// Corrects `file`, and gives whether it changed.
+fn fix_file(file: &str, active: &ActiveRules) -> Result<bool, FileError> {
+    let old = fs::read_to_string(file)
+        .map_err(|source| {
+            return FileError::Read {
+                file: file.to_owned(),
+                source,
+            };
+        })
+        .or_error()?;
+    let new = fix_source(&old, active)
+        .map_err(|source| {
+            return FileError::Fix {
+                file: file.to_owned(),
+                source,
+            };
+        })
+        .or_error()?;
+    if new == old {
+        return Ok(false);
+    }
+    fs::write(file, new)
+        .map_err(|source| {
+            return FileError::Write {
+                file: file.to_owned(),
+                source,
+            };
+        })
+        .or_error()?;
+    return Ok(true);
+}
+
+/// Corrects `files`. An error does not stop the other files.
+fn fix_files(files: &[String], active: &ActiveRules) -> ExitCode {
+    let mut code = ExitCode::SUCCESS;
+    for file in files {
+        match fix_file(file, active) {
+            Err(error) => {
+                print_error(&error.to_string());
+                code = ExitCode::from(UNREADABLE);
+            }
+            Ok(true) => print_error(&format!("{file}: corrected")),
+            Ok(false) => {}
+        }
+    }
+    return code;
+}
+
+/// Whether the fields of a struct literal can move. Rust runs the values in the order of the text: a
+/// literal with a value that runs code keeps its order.
+fn has_free_order(literal: &syn::ExprStruct) -> bool {
+    return literal
+        .fields
+        .iter()
+        .all(|field| return runs_no_code(&field.expr));
+}
+
 /// Whether `tree` has a list `{ … }`, also of one name: `cargo fmt` writes `{self}`.
 fn has_list(tree: &syn::UseTree) -> bool {
     match tree {
@@ -1116,6 +1185,11 @@ fn is_identifier(name: &str) -> bool {
     return name == "id" || name.ends_with("_id");
 }
 
+/// Whether a line of `kept` is just above one of the lines from `first` to `last`.
+fn is_kept(kept: &HashSet<usize>, first: usize, last: usize) -> bool {
+    return (first..=last).any(|at| return kept.contains(&at.saturating_sub(1)));
+}
+
 /// Whether `expr` is a closure with a `match` at its end or with more than one statement.
 fn is_long_closure(expr: &syn::Expr) -> bool {
     return matches!(expr, syn::Expr::Closure(closure) if ends_with_match(&closure.body)
@@ -1213,7 +1287,8 @@ fn line(span: Span) -> usize {
 fn main() -> ExitCode {
     let mut files: Vec<String> = env::args().skip(1).collect();
     let active = ActiveRules::of_arguments(&files);
-    files.retain(|file| return !file.starts_with(RULES_OPTION));
+    let is_fix = files.iter().any(|file| return file == FIX_OPTION);
+    files.retain(|file| return file != FIX_OPTION && !file.starts_with(RULES_OPTION));
     if files.is_empty() {
         files = match rust_files(Path::new("crates")) {
             Err(error) => {
@@ -1227,6 +1302,9 @@ fn main() -> ExitCode {
             !files.is_empty(),
             "no Rust file under crates/: run from the workspace"
         );
+    }
+    if is_fix {
+        return fix_files(&files, &active);
     }
     let mut findings = Vec::new();
     for file in &files {

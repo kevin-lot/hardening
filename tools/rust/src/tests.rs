@@ -16,7 +16,15 @@ use super::TUPLE;
 use super::UNTYPED_IDENTIFIER;
 use super::check_file;
 use super::check_source;
+use super::fix::FixError;
+use super::fix::fix_source;
 use super::rust_files;
+
+/// A code before and after the fix.
+struct Fix {
+    after: &'static str,
+    before: &'static str,
+}
 
 /// A place of order-rust.md, with a code for it, where `N` is the name.
 struct Place {
@@ -474,6 +482,10 @@ fn findings(source: &str) -> Vec<String> {
     return check_source("t.rs", source, &ActiveRules::All);
 }
 
+fn fixed(source: &str) -> String {
+    return fix_source(source, &ActiveRules::All).unwrap();
+}
+
 #[test]
 fn groups_come_in_order() {
     let sorted = "use std::fmt;\ntype B = fn();\nconst A: u8 = 1;\nstruct C;\nfn d() {}\n\
@@ -700,6 +712,11 @@ fn rust_files_are_found_in_sub_folders() {
     assert_eq!(files, [dir.join("a/b/c.rs").display().to_string()]);
 }
 
+/// `code` without its spaces: `cargo fmt` writes them again after the fix.
+fn squeezed(code: &str) -> String {
+    return code.split_whitespace().collect();
+}
+
 #[test]
 fn struct_fields_and_literals_are_sorted() {
     let fields = "struct S {\n    b: u8,\n    a: u8,\n}";
@@ -729,6 +746,139 @@ fn the_body_of_a_while_let_is_checked() {
         findings(source),
         ["t.rs:3: `if let`: write a `match` that names each case"]
     );
+}
+
+#[test]
+fn the_fix_can_run_only_one_rule() {
+    let source = "fn b(x: bool) {\n    if x {\n        return;\n    } else {\n        c();\n    }\n}\n\nfn a() {}\n";
+    let order = ActiveRules::Listed(vec!["order-rust".to_owned()]);
+    let sorted = fix_source(source, &order).unwrap();
+    assert!(sorted.starts_with("fn a() {}\n\nfn b("), "{sorted}");
+    assert!(sorted.contains("else"), "{sorted}");
+    let no_else = ActiveRules::Listed(vec!["no-else".to_owned()]);
+    let early = fix_source(source, &no_else).unwrap();
+    assert!(early.starts_with("fn b("), "{early}");
+    assert!(!early.contains("else"), "{early}");
+}
+
+#[test]
+fn the_fix_keeps_a_file_that_it_cannot_parse() {
+    let error = fix_source("fn", &ActiveRules::All).unwrap_err();
+    assert!(matches!(error, FixError::Parse(_)), "{error}");
+}
+
+/// An `else` that needs a new function, a `let` whose value lives in the `else`, a name that would be
+/// visible after the `if`, a closure whose type is not written, and a comment without a place.
+#[test]
+fn the_fix_keeps_an_else_that_is_not_simple() {
+    for body in [
+        "    let a = if x { 1 } else { 2 };\n    return a;\n",
+        "    if let Some(a) = b() {\n        return a;\n    } else {\n        return 2;\n    }\n",
+        "    if x {\n        return 1;\n    } else {\n        let a = 2;\n        b(a);\n    }\n    return a;\n",
+        "    return b(|| {\n        if x { 1 } else { 2 }\n    });\n",
+        "    if x {\n        return 1;\n    }\n    // Why.\n    else {\n        return 2;\n    }\n",
+        "    if x {\n        b();\n    } else {\n        c();\n    }\n    return 1;\n",
+        "    #[cfg(unix)]\n    if x {\n        return 1;\n    } else {\n        return 2;\n    }\n",
+    ] {
+        let source = format!("fn f(x: bool) -> u8 {{\n{body}}}\n");
+        assert_eq!(fixed(&source), source);
+    }
+}
+
+#[test]
+fn the_fix_keeps_an_order_that_has_a_meaning() {
+    for source in [
+        // The fields drop in their order, and the variants can have a number.
+        "struct S {\n    b: u8,\n    a: u8,\n}\n",
+        "enum E {\n    B,\n    A,\n}\n",
+        // The values run in their order.
+        "fn f() {\n    g(S { b: c(), a: d() });\n}\n",
+        // The first arm that matches wins.
+        "fn f(x: u8) {\n    match x {\n        5..=9 => a(),\n        1 => b(),\n        _ => c(),\n    }\n}\n",
+        "fn f(x: u8) {\n    // Why.\n    // order-check: keep\n    match x {\n        2 => a(),\n        1 => b(),\n        _ => c(),\n    }\n}\n",
+        // A macro comes before its first use.
+        "macro_rules! m {\n    () => {};\n}\n\nfn b() {}\n\nfn a() {}\n",
+        "#[macro_use]\nmod z;\n\nmod a;\n",
+        // Nobody knows the place of these comments.
+        "fn b() {}\n\n// --- Read ---\n\nfn a() {}\n",
+        "fn b() {}\n\nfn a() {}\n\n// The end.\n",
+        "/*\n Why.\n*/\nfn b() {}\n\nfn a() {}\n",
+        "fn b() {} fn a() {}\n",
+    ] {
+        assert_eq!(fixed(source), source);
+    }
+}
+
+#[test]
+fn the_fix_removes_a_simple_else() {
+    for Fix { after, before } in [
+        // The `if` leaves.
+        Fix {
+            after: "fn f() {\n    if x {\n        return;\n    }\n// Why.\n        a()\n;    b();\n}\n",
+            before: "fn f() {\n    if x {\n        return;\n    } else {\n        // Why.\n        a()\n    }\n    b();\n}\n",
+        },
+        // The `if` ends a function with a value, without a value, and a loop.
+        Fix {
+            after: "fn f() -> u8 {\n    if x {\n        return 1; // One.\n    }\nreturn 2;\n}\n",
+            before: "fn f() -> u8 {\n    if x {\n        1 // One.\n    } else {\n        2\n    }\n}\n",
+        },
+        Fix {
+            after: "fn f() {\n    if x {\n        a();\nreturn;\n}\nif y {\n        b();\nreturn;\n}\nc();\n}\n",
+            before: "fn f() {\n    if x {\n        a()\n    } else if y {\n        b();\n    } else {\n        c();\n    }\n}\n",
+        },
+        Fix {
+            after: "fn f() {\n    for a in b {\n        if x {\n            a();\ncontinue;\n}\nb();\n    }\n}\n",
+            before: "fn f() {\n    for a in b {\n        if x {\n            a();\n        } else {\n            b();\n        }\n    }\n}\n",
+        },
+        // The `return` goes in each branch.
+        Fix {
+            after: "fn f() -> u8 {\n    if x {return 1; }\nif y {return 2; }\nreturn 3;\n}\n",
+            before: "fn f() -> u8 {\n    return if x { 1 } else if y { 2 } else { 3 };\n}\n",
+        },
+    ] {
+        let found = fixed(before);
+        assert_eq!(squeezed(&found), squeezed(after), "{found}");
+        assert_eq!(findings(&found), Vec::<String>::new(), "{found}");
+    }
+}
+
+#[test]
+fn the_fix_sorts_with_the_comments() {
+    for Fix { after, before } in [
+        Fix {
+            after: "//! Doc.\n\nconst A: u8 = 1; // One.\nconst B: u8 = 2;\n\n/// Reads.\n// Why.\n#[inline]\nfn a() {}\n\nfn b() {}\n",
+            before: "//! Doc.\n\nfn b() {}\n\n/// Reads.\n// Why.\n#[inline]\nfn a() {}\n\nconst B: u8 = 2;\nconst A: u8 = 1; // One.\n",
+        },
+        Fix {
+            after: "struct A;\n\nimpl A {\n    // One.\n    fn a() {}\n\n    fn b() {}\n}\n\nstruct B;\n",
+            before: "struct B;\nstruct A;\n\nimpl A {\n    fn b() {}\n    // One.\n    fn a() {}\n}\n",
+        },
+        // `cargo fmt` would mix them without the blank line.
+        Fix {
+            after: "pub mod b;\npub mod c;\n\nmod a;\n",
+            before: "pub mod c;\n\nmod a;\n\npub mod b;\n",
+        },
+        Fix {
+            after: "fn f(x: E) {\n    match x {\n        // One.\n        E::A => a(),\n        E::B => {\n            b();\n        }\n        _ => c(),\n    }\n}\n",
+            before: "fn f(x: E) {\n    match x {\n        E::B => {\n            b();\n        }\n        // One.\n        E::A => a(),\n        _ => c(),\n    }\n}\n",
+        },
+        // The last arm has no comma.
+        Fix {
+            after: "fn f(x: E) {\n    match x {\n        E::A => a(), // One.\n        E::B => b(),\n    }\n}\n",
+            before: "fn f(x: E) {\n    match x {\n        E::B => b(),\n        E::A => a() // One.\n    }\n}\n",
+        },
+        Fix {
+            after: "fn f(S { a, b, .. }: S) {\n    g(T { c: 1, d });\n}\n",
+            before: "fn f(S { b, a, .. }: S) {\n    g(T { d, c: 1 });\n}\n",
+        },
+        Fix {
+            after: "fn f() {\n    g(T {\n        a: 1, // One.\n        // Two.\n        b: 2,\n    });\n}\n",
+            before: "fn f() {\n    g(T {\n        // Two.\n        b: 2,\n        a: 1, // One.\n    });\n}\n",
+        },
+    ] {
+        assert_eq!(fixed(before), after);
+        assert_eq!(findings(after), Vec::<String>::new(), "{after}");
+    }
 }
 
 #[test]

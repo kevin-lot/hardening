@@ -1426,6 +1426,28 @@ test_rust_order_is_checked() {
   fi
 }
 
+# The fix gives a code that passes the check, and it leaves what it cannot correct.
+test_rust_order_is_fixed() {
+  local output project_path
+  project_path="$(new_project rust)"
+  printf '[package]\nedition = "2024"\nname = "p"\n\n[lib]\npath = "lib.rs"\n' >"${project_path}/Cargo.toml"
+  printf 'fn b(x: bool) -> u8 { if x { 1 } else { 2 } }\n// First.\nfn a() {}\n' >"${project_path}/lib.rs"
+  git -C "${project_path}" add lib.rs
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/rust/fix-code" 2>/dev/null
+  if [[ "$(cat "${project_path}/lib.rs")" != $'// First.\nfn a() {}\n\nfn b(x: bool) -> u8 {\n    if x {\n        return 1;\n    }\n    return 2;\n}' ]]; then
+    echo "FAIL: the fix does not give the order, or it keeps the else" >&2
+    cat "${project_path}/lib.rs" >&2
+    exit 1
+  fi
+  run_in "${project_path}" check_rust_order
+  printf 'struct A {\n    b: u8,\n    a: u8,\n}\n' >"${project_path}/lib.rs"
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/rust/fix-code"
+  output="$(run_in "${project_path}" check_rust_order 2>&1 || true)"
+  # The backticks are text of the message, not a command.
+  # shellcheck disable=SC2016
+  assert_reports "${output}" 'field `a` comes before `b`'
+}
+
 test_rust_order_skips_a_deleted_file() {
   local project_path
   project_path="$(new_project rust)"
