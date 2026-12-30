@@ -118,7 +118,7 @@ require_languages() {
   if [[ -n "${HARDENING_LANGUAGES+set}" ]]; then
     return
   fi
-  fail "HARDENING_LANGUAGES is not set. Run the task on a project from Hardening: mise run local:check-repos or local:fix-repos."
+  fail "HARDENING_LANGUAGES is not set. Run the task on a project from Hardening: mise run local:check-rules-on-target or local:apply-rules-to-target."
 }
 
 # Stops in the CI: only a person runs the task.

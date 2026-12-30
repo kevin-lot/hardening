@@ -54,7 +54,7 @@ The part `repos`, for the sync, the check and the fix on the computer:
 | Key | Meaning |
 |---|---|
 | `allow` | The rules of the project. The sync, the check and the fix need this key. |
-| `check` | `false` keeps the project out of `local:check-repos`. |
+| `check` | `false` keeps the project out of `local:check-rules-on-target`. |
 | `committed` | `true` when the project has the copies in its git. Without this key, the sync hides them from git. |
 | `languages` | The languages to check. Without this key, Hardening finds them. |
 | `path` | The checkout of the project on this computer. A relative path starts at the folder of Hardening. |
@@ -90,11 +90,12 @@ The part `agents`, for the agents on GitHub:
   `local:send-agent-projects-to-github` writes it. Only a person starts this task: it shows the text,
   and waits for an answer in the terminal. Another task never starts it, because it could send the
   private projects of another computer. The logs of the workflows are public, and show the variable.
-- The variable has no rule. `local:prepare-agent-project` writes the `repo.local.toml` of the run, with
-  the rules whose copies are in the git of the project. So an agent adds and removes no rule, and a
-  forgotten change on GitHub removes nothing.
-- Only the sync of the user updates the copies. They can be older than Hardening, so
-  `HARDENING_KEEP_COPIES` turns off their check for the agents.
+- The variable has no rule. `local:write-repo-local-toml` writes the `repo.local.toml` of the run, with
+  the rules whose copies are in the git of the project. So
+  GitHub needs no copy of `allow`, and a forgotten change there removes no rule.
+- Then `apply-guidelines` syncs the project: its rules get the last text of Hardening, and a rule that
+  Hardening does not have anymore goes away. The sync, the automatic fixes and the work of the agent
+  are in one pull request. Only the user gives a new rule to a project.
 - `local:start-agents` checks all of `AGENT_PROJECTS` before the first run, and names the project and
   the key of each error.
 
@@ -119,17 +120,16 @@ All the tasks of Hardening are in `mise-tasks/local/`, and their libraries in
 
 | Task | What it does |
 |---|---|
-| `local:list-repos` | It shows each project, its folder and its languages. |
-| `local:check-repos` | It runs `local:hardening:check-code` on each project, or on the projects of `--repo`. |
-| `local:check-agent-work` | It runs `local:check` of a project on the commits of an agent, and keeps its errors for the correction. |
+| `local:apply-rules-to-target` | It runs `local:hardening:fix-code` on the projects of `--repo`, then makes a commit. |
+| `local:check-rules-on-target` | It runs `local:hardening:check-code` on each project, or on the projects of `--repo`. |
 | `local:choose-agent-branch` | It chooses the branch where an agent works: the one of its open pull request, or a new one from `main`. |
-| `local:fix-repos` | It runs `local:hardening:fix-code` on the projects of `--repo`, then makes a commit. |
 | `local:install-system-packages` | It installs with `apt-get` the packages of the key `system-packages` of a project, before its agents. |
-| `local:prepare-agent-project` | On GitHub, it writes the `repo.local.toml` of the project of an agent. |
+| `local:run-target-check` | It runs the `local:check` of a project on the commits of an agent, and keeps its errors for the correction. |
 | `local:send-agent-projects-to-github` | It sends the part `agents` of the list to the variable `AGENT_PROJECTS`, after an answer. |
 | `local:start-agents` | It starts the agents on GitHub, on the projects with `enabled = true`, or on the projects of `--repo`. `--workflow` keeps only one agent. |
 | `local:sync-repos` | It writes the copies of Hardening in each project, or in the projects of `--repo`. |
-| `local:hardening:check-code`, `local:hardening:fix-code` | The check and the fix of a project: the copies, the repository, then the task of each language. |
+| `local:write-repo-local-toml` | On GitHub, it writes the `repo.local.toml` of the project of an agent. |
+| `local:hardening:check-code`, `local:hardening:fix-code` | The check and the fix of a project: the repository, then the task of each language. |
 | `local:hardening:<language>:check-code`, `local:hardening:<language>:fix-code` | The check and the fix of one language, its format too: `cargo fmt`, `dart format`, and the Kotlin tool (decision 0008). |
 | `local:hardening:prompt <name>` | It runs Claude with a prompt (see "The prompts"). |
 | `local:hardening:audit-github` | It reads the GitHub settings of a repository, and changes nothing. |
@@ -141,8 +141,8 @@ All the tasks of Hardening are in `mise-tasks/local/`, and their libraries in
 
 ### The fix on this computer
 
-- `local:fix-repos` writes on the current branch of a checkout of the project. It does not make a
-  worktree and does not change the branch.
+- `local:apply-rules-to-target` writes on the current branch of a checkout of the project. It does not
+  make a worktree and does not change the branch.
 - `--worktree <name>` chooses a worktree of the project: its path, its folder name or its branch.
   Without it, the task uses the `path` of the project.
 - The commit holds only the files that the fix changed and that had no change before. The task
@@ -190,8 +190,8 @@ Two folders of Hardening hold only what the sync copies into the projects. A pro
 - A copy that Hardening does not give anymore, or a rule that does not apply anymore, goes away.
 - The sync writes no other file. A project does not run the sync, and it does not need the path of
   Hardening.
-- `local:hardening:check-code` fails when a copy is not as the sync writes it, when a copied task
-  is not executable, or when a copy that Hardening does not give anymore stays.
+- The check of a project does not compare its copies with Hardening: an old copy is not a fault of its
+  code. Only the `local:check` of Hardening compares its own copies.
 
 ### Two levels of check
 
@@ -220,7 +220,7 @@ project with `enabled = true`. Each one takes the project as an input, so all th
 | Workflow | Days | What it does | Branch in the project |
 |---|---|---|---|
 | `align-design-and-doc` | The first day of the month | The agent with the prompt `align-design-and-doc`. | `hardening/align-design-and-doc` |
-| `apply-guidelines` | Monday, Wednesday, Friday, Sunday, and the first day of the month | The automatic fixes, then the agent with the prompt `apply-guidelines-generated`. | `hardening/apply-guidelines` |
+| `apply-guidelines` | Monday, Wednesday, Friday, Sunday, and the first day of the month | The sync, the automatic fixes, then the agent with the prompt `apply-guidelines-generated`. | `hardening/apply-guidelines` |
 | `update-dependencies` | Monday, and the first day of the month | The agent with the prompt `update-dependencies`. | `hardening/update-dependencies` |
 
 - A run costs money also when it changes nothing, because the agent reads the project. In December
@@ -330,7 +330,7 @@ write the plugin only while they run:
 - `mise.local.toml` for the list, in its table `_`: mise does not read this table and does not merge it
   with the one of `mise.toml`, so it gives nothing to the list.
 - The name of Hardening and its keys in the scripts: a new name would need a change of the code.
-- The sync before each agent, with the key `allow` on GitHub: a rule that the user forgets there goes
+- The key `allow` on GitHub, for the sync before the agent: a rule that the user forgets there goes
   out of the project in the pull request of the agent.
 - A personal access token: it lasts for months, and the same token writes in all the projects.
 - All the projects in `repo.toml`: another computer does not have them, and Hardening is public, so it
@@ -345,13 +345,14 @@ write the plugin only while they run:
   on it. For the agents, sync it and commit the copies, add its table to the part `agents`, run
   `local:send-agent-projects-to-github`, and install the GitHub App on the project. Do not write a
   private project in `agents`.
-- After a change of a rule, the user runs the sync and merges the copies in each project: the agents do
-  not do it.
+- After a change of a rule, each project gets it in the next pull request of `apply-guidelines`, or with
+  the sync of the user.
 - A new rule goes in the key `allow` of `repo.toml` too: a test fails without it.
 - No history shows the changes of the list, and no copy of it changes the others.
 - A project of a new language needs a file in `prompts/update-dependencies/languages/`, its commands
   and its hosts in the workflows, and its build files in `protected-files`.
-- A stricter rule runs on all the projects with `mise run local:check-repos`, before its merge.
+- A stricter rule runs on all the projects with `mise run local:check-rules-on-target`, before
+  its merge.
 - A new task to copy into the projects goes in `mise-tasks-export/generated/hardening/`, and its
   library in `mise-tasks-export/generated/lib/`.
 - A new rule is a new file in `prompts-export/apply-guidelines-generated/rules/`.

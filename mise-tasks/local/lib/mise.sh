@@ -61,8 +61,8 @@ mise_lock_findings() {
 }
 
 # The tasks in git that the project gives without the group local, one on each line. A copy of
-# Hardening in its folder of copies is not a finding: check_synced_files checks this folder. mise
-# gives the list: a sourced file that is not executable is not a task.
+# Hardening in its folder of copies is not a finding: the sync writes this folder. mise gives the
+# list: a sourced file that is not executable is not a task.
 project_task_findings() {
   local file_path found name root_path source tasks
   # mise gives the real path of a task, also when the path of the project has a link.

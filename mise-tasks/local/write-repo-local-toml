@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="On GitHub, write the repo.local.toml of the project of an agent, with the rules that this project already has"
+#MISE description="On GitHub, write repo.local.toml for the target project of an agent, with the rules that this project already has"
 set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh

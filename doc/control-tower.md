@@ -13,7 +13,7 @@ has its own list. It has two parts: `repos` for the sync, the check and the fix 
 # repo.local.toml
 [repos.my-app]
 allow = ["no-else", "order"] # The rules of the project.
-check = false                # Optional: local:check-repos skips the project.
+check = false                # Optional: local:check-rules-on-target skips the project.
 committed = true             # Optional: the project has the copies of Hardening in its git.
 languages = ["dart"]         # Optional: replaces the languages that Hardening finds.
 path = "~/dev/my-app"        # The checkout of the project on this computer.
@@ -32,8 +32,8 @@ url = "https://github.com/my-user/my-app.git"
 - **`committed`:** without `true`, the sync hides the copies in `.git/info/exclude` of the checkout: the
   team of the project does not see them.
 
-`local:check-repos` and `local:fix-repos` use only the rules of `allow` too. The format of
-`dart format` has no rule: they always apply it.
+`local:check-rules-on-target` and `local:apply-rules-to-target` use only the rules of `allow` too. The
+format of `dart format` has no rule: they always apply it.
 
 To keep a rule in your own project but turn off its check, write `HARDENING_SKIP` in its `mise.toml`,
 with the reason.
@@ -62,9 +62,8 @@ Hardening finds the languages from the files at the root of the project: `Cargo.
 
 | Task | What it does |
 | --- | --- |
-| `mise run local:list-repos` | Shows each project, its folder and its languages. |
-| `mise run local:check-repos [--repo NAME]...` | Runs `local:hardening:check-code` of Hardening on each project. It changes no file. |
-| `mise run local:fix-repos --repo NAME... [--worktree WORKTREE]` | Applies the automatic fixes, then commits them. |
+| `mise run local:apply-rules-to-target --repo NAME... [--worktree WORKTREE]` | Applies the automatic fixes, then commits them. |
+| `mise run local:check-rules-on-target [--repo NAME]...` | Runs `local:hardening:check-code` of Hardening on each project. It changes no file. |
 | `mise run local:send-agent-projects-to-github` | Sends the part `agents` of the list to GitHub, after your answer. |
 | `mise run local:start-agents [--repo NAME]... [--workflow WORKFLOW]...` | Starts the agents on GitHub, on the projects of `AGENT_PROJECTS`. |
 | `mise run local:sync-repos [--repo NAME]... [--force]` | Writes the files of Hardening in the checkouts. |
@@ -86,16 +85,17 @@ The check reads the files of the checkout of `path`, on its current branch.
 Three agents work on each project with `enabled = true`. Each one opens its own pull request in the
 project, or adds its commits to its open one.
 
-- `apply-guidelines`, each Monday, Wednesday, Friday and Sunday: the automatic fixes, then the
-  rules that no tool checks.
+- `apply-guidelines`, each Monday, Wednesday, Friday and Sunday: the sync, the automatic fixes,
+  then the rules that no tool checks.
 - `update-dependencies`, each Monday: the tools, the dependencies and the known vulnerabilities.
 - `align-design-and-doc`: the docs become short, sorted by subject, and true. It does one or two
   subjects in each run.
 
 The three agents also start on the first day of each month.
 
-An agent works with the rules that the project already has in its git. It adds and removes no rule: to
-change them, run the sync on your computer, then commit the copies in the project.
+The sync of the agents updates the rules that the project already has in its git, and removes those that
+Hardening does not have anymore. To give a new rule to the project, add it to `allow`, run the sync on
+your computer, then commit the copies.
 
 After an agent, the workflow runs `mise run local:check` on its work. When it fails, the workflow
 starts the agent again on the pull request with the errors, one time at most. If it still fails, the
@@ -135,8 +135,4 @@ The sync stops, and writes no copy, when git already has copies and the project 
 The sync also stops when a file in git, for example a workflow, calls a task that the project does not
 get: its rule is not in `allow`, or the project has no `committed = true`. Add it, or remove the call.
 
-After the first sync, `local:hardening:check-code` fails when:
-
-- a copy is not as the sync writes it, or a copy that Hardening does not give anymore stays.
-
-`mise run local:sync-repos --repo <project>` in Hardening corrects it.
+After a change of a rule, run the sync again, or wait for the pull request of `apply-guidelines`.

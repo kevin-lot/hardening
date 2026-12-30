@@ -1,5 +1,5 @@
 ---
-# Brings a project closer to the rules of Hardening: the automatic fixes, then the agent.
+# Brings a project closer to the rules of Hardening: the sync, the automatic fixes, then the agent.
 # The workflow control-tower.yml starts it. Compile with `gh aw compile apply-guidelines`.
 concurrency:
   group: apply-guidelines-${{ inputs.project }}
@@ -45,9 +45,8 @@ safe-outputs:
     fallback-as-issue: false
     if-no-changes: ignore
     preserve-branch-name: true
-    # An open pull request gets the copies of the rules in .claude/ with the merge of main. The build
-    # files of Cargo, Gradle and pub follow a rule. The other protected files (.github/, CLAUDE.md)
-    # stay blocked.
+    # The sync writes the rules in .claude/. The build files of Cargo, Gradle and pub follow a rule
+    # too. The other protected files (.github/, CLAUDE.md) stay blocked.
     protected-files:
       exclude:
         - .claude/
@@ -95,12 +94,17 @@ steps:
   - env:
       AGENT_PROJECTS: ${{ vars.AGENT_PROJECTS }}
       PROJECT: ${{ inputs.project }}
-    name: Fix the project
+    name: Sync and fix the project
     run: |
       mise --cd hardening install
-      mise --cd hardening run local:prepare-agent-project --path "${GITHUB_WORKSPACE}/project" \
+      mise --cd hardening run local:write-repo-local-toml --path "${GITHUB_WORKSPACE}/project" \
         --repo "${PROJECT}"
-      mise --cd hardening run local:fix-repos --repo "${PROJECT}"
+      mise --cd hardening run local:sync-repos --repo "${PROJECT}"
+      git -C project add --all
+      if ! git -C project diff --cached --quiet; then
+        git -C project commit --message="build: sync the copies of Hardening" --quiet
+      fi
+      mise --cd hardening run local:apply-rules-to-target --repo "${PROJECT}"
   - env:
       PROJECT: ${{ inputs.project }}
     name: Write the prompt in one file
@@ -117,21 +121,21 @@ tools:
     - "cd project"
     - "dart format:*"
     - "flutter analyze:*"
-    - "mise --cd ../hardening run local:check-repos:*"
+    - "mise --cd ../hardening run local:check-rules-on-target:*"
     # The Kotlin layout and the other automatic fixes, after an edit of the agent.
-    - "mise --cd ../hardening run local:fix-repos:*"
+    - "mise --cd ../hardening run local:apply-rules-to-target:*"
 ---
 
 # Apply the guidelines
 
 Read the whole file `prompt.md`, next to `project/`, and follow it. You have no other task.
 
-- The automatic fixes are done: their commit is on the branch.
-- Do not change the copies of the rules in `.claude/rules/apply-guidelines-generated/`: only the user
-  updates them.
-- `mise --cd ../hardening run local:check-repos --repo ${{ inputs.project }}` checks the rules that a
-  tool can check. `mise --cd ../hardening run local:fix-repos --repo ${{ inputs.project }}` applies
-  its automatic fixes, the format of each language too, and commits them.
+- The copies of the rules are up to date, and the automatic fixes are done: their commits are on the
+  branch.
+- `mise --cd ../hardening run local:check-rules-on-target --repo ${{ inputs.project }}` checks the
+  rules that a tool can check.
+- `mise --cd ../hardening run local:apply-rules-to-target --repo ${{ inputs.project }}` applies its
+  automatic fixes, the format of each language too, and commits them.
 - Do not change `CLAUDE.md`: the pull request would be refused. Tell in its text what it needs.
 - Make one commit for each rule, in the Conventional Commits format.
 - Title of the pull request: "apply the rules of Hardening".

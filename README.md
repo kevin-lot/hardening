@@ -15,7 +15,8 @@ Hardening works on the projects from its own folder: the projects do not include
 2. Run `mise run local:sync-repos --repo <project>`. It writes the rules in
    `.claude/rules/apply-guidelines-generated/` and the tasks `generated:hardening:*` in the project.
    Git does not see them. To commit them, add `committed = true` to the project first.
-3. Run `mise run local:fix-repos --repo <project>`, then `mise run local:check-repos`.
+3. Run `mise run local:apply-rules-to-target --repo <project>`, then
+   `mise run local:check-rules-on-target`.
 
 The tools do not check generated files: `GENERATED`, `DO NOT EDIT` or `DO NOT MODIFY` in a comment
 of the first 10 lines, `*.g.dart`, and the Kotlin files of `build/generated/`.

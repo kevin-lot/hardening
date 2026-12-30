@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Check each project of repo.local.toml with the rules of Hardening, or the projects of --repo"
+#MISE description="List where the target projects do not follow their rules: those of --repo, or all those of repo.local.toml"
 set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
@@ -39,7 +39,7 @@ main() {
   # One project after the other: a failure does not stop the check of the next project.
   for name in "${names[@]}"; do
     if ! repo_is_checked "${name}"; then
-      echo "hardening: ${name}: skipped, local:check-repos does not check it."
+      echo "hardening: ${name}: skipped, local:check-rules-on-target does not check it."
       continue
     fi
     checked+=("${name}")

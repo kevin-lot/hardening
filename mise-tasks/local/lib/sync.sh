@@ -49,21 +49,17 @@ check_called_tasks() {
   done
 }
 
-# Fails when a project that has the files of the control tower does not have them as
-# local:sync-repos writes them. With HARDENING_KEEP_COPIES, for the agents, they can be older: only the
-# user syncs them.
+# Fails when a copy in the project is not as local:sync-repos writes it. Only the check of Hardening on
+# itself needs it: the agents sync their project first.
 check_synced_files() {
   local expected_path
-  if [[ -n "${HARDENING_KEEP_COPIES:-}" ]] || ! is_synced "${PROJECT_PATH}"; then
-    return
-  fi
   expected_path="$(mktemp --directory)"
   # A subshell: its trap removes the folder also when a bad source of Hardening stops the copy.
   (
     trap 'rm -rf "${expected_path}"' EXIT
     write_synced_files "${expected_path}" ""
     if ! synced_differences "${expected_path}"; then
-      fail "A file of Hardening is not as local:sync-repos writes it. In Hardening, run mise run local:sync-repos on the checkout of the project. If the project has the copies in git, commit them."
+      fail "A file of Hardening is not as local:sync-repos writes it. Run mise run local:sync-repos, then commit the copies."
     fi
   )
 }
@@ -130,11 +126,6 @@ To take them out of git, run this command, commit, then run the sync again. The 
 # Whether the folder is a checkout of Hardening, this one or another: it gets the tool index too.
 is_hardening() {
   [[ -d "$1/${SYNC_RULES_SOURCE}" && -f "$1/mise-tasks/local/lib/sync.sh" ]]
-}
-
-# Whether the folder has the files of the control tower.
-is_synced() {
-  [[ -d "$1/${SYNC_RULES_FOLDER}" || -d "$1/${SYNC_TASKS_FOLDER}" ]]
 }
 
 # Writes a copy, and keeps its mode. A file with the same name and without the mark belongs to the

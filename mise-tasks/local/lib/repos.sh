@@ -114,7 +114,7 @@ repo_commits_copies() {
   [[ "$(NAME="$1" repos_config '.repos[strenv(NAME)].committed == true')" == true ]]
 }
 
-# Whether local:check-repos checks the project: the key check is not false.
+# Whether local:check-rules-on-target checks the project: the key check is not false.
 repo_is_checked() {
   [[ "$(NAME="$1" repos_config '.repos[strenv(NAME)].check == false')" != true ]]
 }

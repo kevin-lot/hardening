@@ -234,7 +234,7 @@ test_agents_keep_their_settings() {
     for setting in 'CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"' 'MISE_LOCKED: "1"' \
       'repositories: ${{ inputs.project }}' "local:hardening:prompt ${workflow}" \
       'ANTHROPIC_MODEL: claude-sonnet-5-5' 'GH_AW_MAX_TURNS: 80' 'GH_AW_MAX_AI_CREDITS="500"' \
-      'GH_AW_MAX_AI_CREDITS="100"' 'local/check-agent-work --branch' \
+      'GH_AW_MAX_AI_CREDITS="100"' 'local/run-target-check --branch' \
       '--correction "$((CORRECTION + 1))"'; do
       assert_contains "${REPO_PATH}/.github/workflows/${workflow}.lock.yml" "${setting}"
     done
@@ -435,20 +435,20 @@ test_control_tower_checks_the_projects() {
   config_path="$(new_tower "demo=${project_path}")"
   sed --in-place 's/^allow = .*/allow = ["shell"]/' "${config_path}/repo.local.toml"
   # Hardening has check = false in repo.toml.
-  output="$(run_tower "${config_path}" check-repos 2>&1)"
+  output="$(run_tower "${config_path}" check-rules-on-target 2>&1)"
   assert_reports "${output}" "each project passes the check: demo." \
-    "hardening: skipped, local:check-repos does not check it"
+    "hardening: skipped, local:check-rules-on-target does not check it"
   printf '#!/usr/bin/env bash\nif true;then\necho b\nfi\n' >"${project_path}/run.sh"
-  output="$(run_tower "${config_path}" check-repos 2>&1 || true)"
+  output="$(run_tower "${config_path}" check-rules-on-target 2>&1 || true)"
   assert_reports "${output}" "not in the format of shfmt" "The check fails in: demo."
   # A project without a checkout fails.
   sed --in-place 's|^path = .*|path = "/missing"|' "${config_path}/repo.local.toml"
-  output="$(run_tower "${config_path}" check-repos 2>&1 || true)"
+  output="$(run_tower "${config_path}" check-rules-on-target 2>&1 || true)"
   assert_reports "${output}" "demo: no checkout on this computer" "The check fails in: demo."
   # A check of no project is not a pass.
   printf 'check = false\n' >>"${config_path}/repo.local.toml"
-  if output="$(run_tower "${config_path}" check-repos 2>&1)"; then
-    echo "FAIL: check-repos passes without a project to check" >&2
+  if output="$(run_tower "${config_path}" check-rules-on-target 2>&1)"; then
+    echo "FAIL: check-rules-on-target passes without a project to check" >&2
     exit 1
   fi
   assert_reports "${output}" "demo: skipped" "No project to check"
@@ -459,7 +459,7 @@ test_control_tower_fails_with_a_bad_list() {
   local config_path task
   config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
   printf '[repos.demo\n' >"${config_path}/repo.local.toml"
-  for task in check-repos list-repos sync-repos; do
+  for task in check-rules-on-target sync-repos; do
     if run_tower "${config_path}" "${task}" >/dev/null 2>&1; then
       echo "FAIL: ${task} passes with a list that yq cannot read" >&2
       exit 1
@@ -469,13 +469,19 @@ test_control_tower_fails_with_a_bad_list() {
 
 # repo.toml has Hardening, and repo.local.toml adds the projects of the computer.
 test_control_tower_reads_the_two_lists() {
-  local config_path output
-  config_path="$(mktemp --directory "${TESTS_PATH}/tower.XXXXXX")"
-  output="$(run_tower "${config_path}" list-repos)"
-  assert_reports "${output}" "${REPO_PATH}  dart kotlin rust"
+  local config_path name
+  name="$(run_in "${REPO_PATH}" hardening_name)"
+  if [[ "$(run_in "${REPO_PATH}" repo_checkout "${name}")" != "${REPO_PATH}" ]] \
+    || [[ "$(run_in "${REPO_PATH}" project_languages "${name}" "${REPO_PATH}")" != "dart kotlin rust" ]]; then
+    echo "FAIL: Hardening in repo.toml" >&2
+    exit 1
+  fi
   config_path="$(new_tower demo=/demo)"
-  output="$(run_tower "${config_path}" list-repos)"
-  assert_reports "${output}" "${REPO_PATH}  dart kotlin rust" "/demo"
+  if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${REPO_PATH}" repo_names)" != $'demo\n'"${name}" ]] \
+    || [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${REPO_PATH}" repo_checkout demo)" != /demo ]]; then
+    echo "FAIL: the project of repo.local.toml" >&2
+    exit 1
+  fi
 }
 
 # A new rule goes to Hardening too: its key allow in repo.toml has all the rules.
@@ -821,7 +827,7 @@ test_dart_format_takes_the_style_of_the_project() {
   fi
 }
 
-test_fix_repos_commits_a_tracked_file_of_an_ignored_folder() {
+test_apply_rules_commits_a_tracked_file_of_an_ignored_folder() {
   local config_path project_path
   project_path="$(new_project)"
   rm "${project_path}/mise.toml"
@@ -834,7 +840,7 @@ test_fix_repos_commits_a_tracked_file_of_an_ignored_folder() {
   git -C "${project_path}" switch --create feat/work --quiet
   cp "${project_path}/src/build/a.sh" "${project_path}/src/build/b.sh"
   config_path="$(new_tower "demo=${project_path}")"
-  run_tower "${config_path}" fix-repos --repo demo >/dev/null 2>&1
+  run_tower "${config_path}" apply-rules-to-target --repo demo >/dev/null 2>&1
   if [[ "$(git -C "${project_path}" log --format='%s' --max-count=1 --name-only)" != $'style: apply the automatic fixes of Hardening\n\nsrc/build/a.sh' ]]; then
     echo "FAIL: the commit of the fix" >&2
     git -C "${project_path}" log --max-count=1 --stat >&2
@@ -843,7 +849,7 @@ test_fix_repos_commits_a_tracked_file_of_an_ignored_folder() {
 }
 
 # The fix goes on the current branch, in a commit of its own. The work of the user stays out of it.
-test_fix_repos_commits_only_its_files() {
+test_apply_rules_commits_only_its_files() {
   local config_path output project_path
   project_path="$(new_project)"
   rm "${project_path}/mise.toml"
@@ -854,7 +860,7 @@ test_fix_repos_commits_only_its_files() {
   git -C "${project_path}" switch --create feat/work --quiet
   echo '# work' >>"${project_path}/b.sh"
   config_path="$(new_tower "demo=${project_path}")"
-  output="$(run_tower "${config_path}" fix-repos --repo demo 2>&1)"
+  output="$(run_tower "${config_path}" apply-rules-to-target --repo demo 2>&1)"
   assert_reports "${output}" "the fix changed b.sh, which had a change before"
   if [[ "$(git -C "${project_path}" log --format='%s %D' --max-count=1 --name-only)" != $'style: apply the automatic fixes of Hardening HEAD -> feat/work\n\na.sh' ]]; then
     echo "FAIL: the commit of the fix" >&2
@@ -865,12 +871,12 @@ test_fix_repos_commits_only_its_files() {
     echo "FAIL: the work of the user is not as before" >&2
     exit 1
   fi
-  if run_tower "${config_path}" fix-repos >/dev/null 2>&1; then
+  if run_tower "${config_path}" apply-rules-to-target >/dev/null 2>&1; then
     echo "FAIL: a fix without --repo passes" >&2
     exit 1
   fi
   git -C "${project_path}" switch --detach --quiet
-  output="$(run_tower "${config_path}" fix-repos --repo demo 2>&1 || true)"
+  output="$(run_tower "${config_path}" apply-rules-to-target --repo demo 2>&1 || true)"
   assert_reports "${output}" "is on no branch"
 }
 
@@ -1673,7 +1679,7 @@ test_start_agents_takes_the_enabled_projects() {
 
 # A false mise is the check of the project: it fails when the file state.txt has "bad", and it is slow
 # with "slow".
-test_check_agent_work_reads_only_the_commits() {
+test_run_target_check_reads_only_the_commits() {
   local bin_path errors_path output project_path state
   local -a arguments
   bin_path="$(mktemp --directory "${TESTS_PATH}/bin.XXXXXX")"
@@ -1689,7 +1695,7 @@ test_check_agent_work_reads_only_the_commits() {
   git -C "${project_path}" config user.name test
   commit_on_main "${project_path}" "first"
   arguments=(--branch hardening/x --path "${project_path}" --save-errors "${errors_path}")
-  output="$(PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/check-agent-work" "${arguments[@]}" --correction 0 --pull-request "")"
+  output="$(PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/run-target-check" "${arguments[@]}" --correction 0 --pull-request "")"
   assert_reports "${output}" "the agent changed nothing"
   for state in good bad; do
     echo "${state}" >"${project_path}/state.txt"
@@ -1698,16 +1704,16 @@ test_check_agent_work_reads_only_the_commits() {
   done
   # The commit is bad: the edit that is not committed does not hide it.
   echo good >"${project_path}/state.txt"
-  if PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/check-agent-work" "${arguments[@]}" --correction 0 --pull-request "" >/dev/null; then
+  if PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/run-target-check" "${arguments[@]}" --correction 0 --pull-request "" >/dev/null; then
     echo "FAIL: the check reads an edit that is not committed" >&2
     exit 1
   fi
   assert_contains "${errors_path}" "the check reads bad"
   # An open pull request that the run did not change is checked only in a correction.
   git -C "${project_path}" update-ref refs/remotes/origin/hardening/x HEAD
-  output="$(PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/check-agent-work" "${arguments[@]}" --correction 0 --pull-request 7)"
+  output="$(PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/run-target-check" "${arguments[@]}" --correction 0 --pull-request 7)"
   assert_reports "${output}" "the agent changed nothing"
-  if PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/check-agent-work" "${arguments[@]}" --correction 1 --pull-request 7 >/dev/null; then
+  if PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/run-target-check" "${arguments[@]}" --correction 1 --pull-request 7 >/dev/null; then
     echo "FAIL: a correction that changes nothing is not checked" >&2
     exit 1
   fi
@@ -1715,7 +1721,7 @@ test_check_agent_work_reads_only_the_commits() {
   echo slow >"${project_path}/state.txt"
   git -C "${project_path}" add state.txt
   git -C "${project_path}" commit --message="slow" --quiet
-  output="$(HARDENING_CHECK_TIME_LIMIT=1s PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/check-agent-work" "${arguments[@]}" --correction 0 --pull-request 7)"
+  output="$(HARDENING_CHECK_TIME_LIMIT=1s PATH="${bin_path}:${PATH}" "${REPO_PATH}/mise-tasks/local/run-target-check" "${arguments[@]}" --correction 0 --pull-request 7)"
   assert_reports "${output}" "The check did not end in 1s"
 }
 
@@ -1828,15 +1834,15 @@ test_agent_projects_are_checked() {
 
 # An agent works with the rules that the project has: a rule that is only in Hardening stays out, and an
 # old copy stays as it is.
-test_prepare_agent_project_keeps_the_rules_of_the_project() {
+test_write_repo_local_toml_keeps_the_rules_of_the_project() {
   local config_path output project_path rules_path
   project_path="$(new_project dart)"
   rules_path="${project_path}/.claude/rules/apply-guidelines-generated"
   config_path="$(new_tower "demo=${project_path}")"
   export AGENT_PROJECTS='{"demo": {"enabled": true, "languages": ["kotlin"], "system-packages": [], "url": "u"},
     "other": {"enabled": true, "system-packages": [], "url": "u"}}'
-  if output="$(run_tower "${config_path}" prepare-agent-project --path "${project_path}" --repo demo 2>&1)"; then
-    echo "FAIL: prepare-agent-project replaces the list of a computer" >&2
+  if output="$(run_tower "${config_path}" write-repo-local-toml --path "${project_path}" --repo demo 2>&1)"; then
+    echo "FAIL: write-repo-local-toml replaces the list of a computer" >&2
     exit 1
   fi
   assert_reports "${output}" "does not replace the list of a computer"
@@ -1847,7 +1853,7 @@ test_prepare_agent_project_keeps_the_rules_of_the_project() {
   # A rule that Hardening does not have anymore, and a file of the project.
   cp "${rules_path}/shell.md" "${rules_path}/removed.md"
   printf 'A rule of the team.\n' >"${rules_path}/order.md"
-  run_tower "${config_path}" prepare-agent-project --path "${project_path}" --repo demo
+  run_tower "${config_path}" write-repo-local-toml --path "${project_path}" --repo demo
   if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" project_allowed_rules demo)" != "no-else shell" ]] \
     || [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" project_languages demo "${project_path}")" != kotlin ]] \
     || [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" repo_checkout demo)" != "${project_path}" ]]; then
@@ -1855,16 +1861,22 @@ test_prepare_agent_project_keeps_the_rules_of_the_project() {
     cat "${config_path}/repo.local.toml" >&2
     exit 1
   fi
-  HARDENING_KEEP_COPIES=1 HARDENING_LANGUAGES=dart run_in "${project_path}" check_synced_files
+  # The sync updates the rules that the project has: the new text, no removed rule and no new one.
+  run_tower "${config_path}" sync-repos --repo demo >/dev/null
+  if [[ "$(cd "${rules_path}" && echo *)" != "no-else.md order.md shell.md" ]] \
+    || grep --quiet "an old text" "${rules_path}/no-else.md"; then
+    echo "FAIL: the sync of an agent: $(cd "${rules_path}" && echo *)" >&2
+    exit 1
+  fi
   # Without the key languages, the files of the project give them.
   rm "${config_path}/repo.local.toml"
-  run_tower "${config_path}" prepare-agent-project --path "${project_path}" --repo other
+  run_tower "${config_path}" write-repo-local-toml --path "${project_path}" --repo other
   if [[ "$(HARDENING_REPOS_CONFIG="${config_path}" run_in "${project_path}" project_languages other "${project_path}")" != dart ]]; then
     echo "FAIL: the languages of the agent without the key" >&2
     exit 1
   fi
   rm --recursive "${rules_path}" "${config_path}/repo.local.toml"
-  if output="$(run_tower "${config_path}" prepare-agent-project --path "${project_path}" --repo demo 2>&1)"; then
+  if output="$(run_tower "${config_path}" write-repo-local-toml --path "${project_path}" --repo demo 2>&1)"; then
     echo "FAIL: an agent works on a project without the rules" >&2
     exit 1
   fi
@@ -2150,7 +2162,7 @@ test_sync_and_check_need_the_key_allow() {
   project_path="$(new_project)"
   config_path="$(new_tower "demo=${project_path}")"
   sed --in-place '/^allow/d' "${config_path}/repo.local.toml"
-  for task in check-repos sync-repos; do
+  for task in check-rules-on-target sync-repos; do
     if output="$(run_tower "${config_path}" "${task}" --repo demo 2>&1)"; then
       echo "FAIL: ${task} passes without the key allow" >&2
       exit 1
@@ -2179,7 +2191,7 @@ test_sync_check_finds_a_change() {
   fi
   echo "x" >>"${rules_path}/no-else.md"
   output="$(HARDENING_LANGUAGES=rust run_in "${project_path}" check_synced_files 2>&1 || true)"
-  assert_reports "${output}" "+++ " "In Hardening, run mise run local:sync-repos on the checkout of the project"
+  assert_reports "${output}" "+++ " "Run mise run local:sync-repos, then commit the copies"
   # A rule that does not apply anymore: the check reports it, and the sync removes it.
   run_tower "${config_path}" sync-repos --repo demo >/dev/null
   output="$(HARDENING_LANGUAGES=dart run_in "${project_path}" check_synced_files 2>&1 || true)"

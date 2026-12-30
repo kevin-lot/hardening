@@ -16,7 +16,7 @@ The tasks of the control tower use the code of this checkout.
 
 ```bash
 # Check the project with the rules of this checkout. It changes no file.
-mise run local:check-repos --repo <project>
+mise run local:check-rules-on-target --repo <project>
 # Write the rules and the tasks of this checkout in a checkout of the project.
 mise run local:sync-repos --repo <project>
 ```

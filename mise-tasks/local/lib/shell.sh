@@ -18,7 +18,7 @@ check_shell() {
     fail "shellcheck reports a problem in a shell script (rule shell)."
   fi
   if ! (cd "${PROJECT_PATH}" && run_shfmt --diff "${files[@]}"); then
-    fail "A shell script is not in the format of shfmt. Run mise run local:fix-repos in Hardening (rule shell)."
+    fail "A shell script is not in the format of shfmt. Run mise run local:apply-rules-to-target in Hardening (rule shell)."
   fi
   found="$(cd "${PROJECT_PATH}" && shell_layout_findings "${files[@]}")"
   if [[ -n "${found}" ]]; then

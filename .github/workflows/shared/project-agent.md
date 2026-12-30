@@ -15,8 +15,6 @@ checkout:
 env:
   # A long command stays in the foreground: the agent waits for its result.
   CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
-  # The copies of the rules in the project can be older than Hardening: only the user syncs them.
-  HARDENING_KEEP_COPIES: "1"
   # mise installs the tools from mise.lock: the URLs and the checksums are in it.
   MISE_LOCKED: "1"
   MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
@@ -111,7 +109,7 @@ post-steps:
     if: ${{ !cancelled() }}
     name: Check the project
     run: >-
-      hardening/mise-tasks/local/check-agent-work --branch "${BRANCH}" --correction "${CORRECTION}"
+      hardening/mise-tasks/local/run-target-check --branch "${BRANCH}" --correction "${CORRECTION}"
       --path "${GITHUB_WORKSPACE}/project" --pull-request "${PULL_REQUEST}"
       --save-errors "${RUNNER_TEMP}/check-errors.txt"
     timeout-minutes: 60
