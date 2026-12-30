@@ -127,7 +127,7 @@ All the tasks of Hardening are in `mise-tasks/local/`, and their libraries in
 | `local:run-target-check` | It runs the `local:check` of a project on the commits of an agent, and keeps its errors for the correction. |
 | `local:send-agent-projects-to-github` | It sends the part `agents` of the list to the variable `AGENT_PROJECTS`, after an answer. |
 | `local:start-agents` | It starts the agents on GitHub, on the projects with `enabled = true`, or on the projects of `--repo`. `--workflow` keeps only one agent. |
-| `local:sync-repos` | It writes the copies of Hardening in each project, or in the projects of `--repo`. |
+| `local:sync-repos` | It writes the copies of Hardening in each project, or in the projects of `--repo`, and in their worktrees. |
 | `local:write-repo-local-toml` | On GitHub, it writes the `repo.local.toml` of the project of an agent. |
 | `local:hardening:check-code`, `local:hardening:fix-code` | The check and the fix of a project: the repository, then the task of each language. |
 | `local:hardening:<language>:check-code`, `local:hardening:<language>:fix-code` | The check and the fix of one language, its format too: `cargo fmt`, `dart format`, and the Kotlin tool (decision 0008). |
@@ -186,7 +186,10 @@ Two folders of Hardening hold only what the sync copies into the projects. A pro
   comment after the front matter. In a task, it is the second line.
 - The sync replaces a file with this mark. A file with the same name and no mark belongs to the
   project: the sync shows the diff and asks before it replaces the file. `--force` replaces it
-  without a question. Without a terminal, the sync stops.
+  without a question, but not in a worktree. Without a terminal, the sync stops.
+- The sync writes in all the worktrees of a project: a session in a worktree needs the last rules. When
+  git has the copies, the sync commits them in the worktree: a file with a change that is not in a commit
+  stops a merge or a rebase.
 - A copy that Hardening does not give anymore, or a rule that does not apply anymore, goes away.
 - The sync writes no other file. A project does not run the sync, and it does not need the path of
   Hardening.
