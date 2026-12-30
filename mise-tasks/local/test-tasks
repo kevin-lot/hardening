@@ -2034,7 +2034,7 @@ test_sync_skips_the_folders_of_others() {
   assert_missing "${project_path}-replaced/.claude"
 }
 
-# The sync does not commit during a merge, on no branch, or on main.
+# The sync does not commit during a merge, on no branch, on a branch without a commit, or on main.
 test_sync_skips_a_worktree_that_cannot_have_a_commit() {
   local config_path output project_path worktree_path
   project_path="$(new_project_with_worktree)"
@@ -2060,6 +2060,10 @@ test_sync_skips_a_worktree_that_cannot_have_a_commit() {
   git -C "${worktree_path}" switch --detach --quiet
   output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1)"
   assert_reports "${output}" "skipped the worktree ${worktree_path}: it is on no branch"
+  assert_missing "${worktree_path}/.claude"
+  git -C "${worktree_path}" switch --orphan empty --quiet
+  output="$(run_tower "${config_path}" sync-repos --repo demo 2>&1)"
+  assert_reports "${output}" "skipped the worktree ${worktree_path}: its branch has no commit"
   assert_missing "${worktree_path}/.claude"
 }
 

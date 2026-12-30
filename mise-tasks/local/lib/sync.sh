@@ -28,8 +28,8 @@ readonly TOOL_INDEX=".claude/rules/tool-index.md"
 readonly TOOL_MARKER_REGEX='^[[:space:]]*(//|#) hardening-rule: [a-z0-9-]+$'
 
 # Adds to .git/info/exclude the lines that hide the copies from the git of the folder. Git never
-# commits this file, and its worktrees share it. Fails when git already has copies: it would hide a new rule without a word.
-# Fails too when a .gitignore of the project shows the copies again.
+# commits this file, and its worktrees share it. Fails when git already has copies: it would hide a new
+# rule without a word. Fails too when a .gitignore of the project shows the copies again.
 add_exclude_lines() {
   local content exclude_path folder folder_path="$1" tracked
   tracked="$(tracked_copies "${folder_path}")"

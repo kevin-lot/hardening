@@ -118,8 +118,8 @@ The sync also writes them in the other worktrees of the checkout:
 - With `committed = true`, it commits them there, and nothing else: without a commit, they would stop
   the next merge or rebase. It does not push.
 - It does not commit on `main`: review the files, then commit them.
-- With `committed = true`, it skips a worktree on no branch, or with a merge or a rebase in progress, and
-  names it.
+- With `committed = true`, it skips a worktree on no branch, on a branch without a commit, or with a merge
+  or a rebase in progress, and names it.
 - It skips a folder that is not a valid worktree, and a worktree that is the `path` of another project.
 - When a worktree fails, the sync does the others, then fails with the names of those that failed.
 

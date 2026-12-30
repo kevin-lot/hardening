@@ -16,6 +16,10 @@ FAILED_WORKTREES=()
 # Why the sync cannot commit in the worktree. Empty when it can.
 commit_obstacle() {
   local name
+  if ! git -C "$1" rev-parse --quiet --verify HEAD >/dev/null; then
+    echo "its branch has no commit"
+    return
+  fi
   for name in CHERRY_PICK_HEAD MERGE_HEAD REVERT_HEAD; do
     if git -C "$1" rev-parse --quiet --verify "${name}" >/dev/null; then
       echo "git has a merge, a cherry-pick or a revert in progress"
