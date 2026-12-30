@@ -60,6 +60,17 @@ void g() => f(b: 1, a: 2);
     );
   }
 
+  void test_not_sorted_with_values_that_run_code() async {
+    await assertDiagnostics(
+      r'''
+void f({int? a, int? b}) {}
+int h() => 1;
+void g() => f(b: h(), a: h());
+''',
+      [lint(56, 1)],
+    );
+  }
+
   void test_positional_arguments_do_not_count() async {
     await assertNoDiagnostics(r'''
 void f(int z, int y, {int? a, int? b}) {}
@@ -71,6 +82,14 @@ void g() => f(2, 1, a: 1, b: 2);
     await assertNoDiagnostics(r'''
 void f({int? a, int? b, int? c}) {}
 void g() => f(a: 1, b: 2, c: 3);
+''');
+  }
+
+  void test_sorted_with_values_that_run_code() async {
+    await assertNoDiagnostics(r'''
+void f({int? a, int? b}) {}
+int h() => 1;
+void g() => f(a: h(), b: h());
 ''');
   }
 }
@@ -93,6 +112,10 @@ void main() {
         _fixed('void g() => f(1, c: 3, a: 1, child: 0, b: 2);'),
         'void g() => f(1, a: 1, b: 2, c: 3, child: 0);',
       );
+    });
+
+    test('keeps a list where a value runs code as it is', () {
+      expect(_fixed('void g() => f(b: h(), a: 1);'), isNull);
     });
 
     test('keeps a list with a comment as it is', () {
