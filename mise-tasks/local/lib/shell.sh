@@ -31,6 +31,35 @@ check_shell() {
   fail "An option is short, or the options are not in alphabetical order (rule shell):"$'\n'"${found}"
 }
 
+# Checks the options in the run steps of the workflows and of the actions (rule shell). actionlint gives
+# their scripts to shellcheck.
+# hardening-rule: shell
+check_workflow_options() {
+  local file found scripts_path step_path
+  scripts_path="$(mktemp --directory)"
+  # A subshell: its trap removes the folder also after a failure.
+  (
+    trap 'rm -rf "${scripts_path}"' EXIT
+    while IFS= read -d '' -r file; do
+      write_step_scripts "${file}" "${scripts_path}" || fail "${file}: yq cannot read this file (rule shell)."
+    done < <(workflow_step_files)
+    # Each step has its folder: the end of a script cannot change the next one.
+    found="$(
+      while IFS= read -d '' -r step_path; do
+        cd "${step_path}"
+        file="$(find . -type f -printf '%P')"
+        if ! shfmt --to-json <"${file}" >/dev/null; then
+          fail "${file}: shfmt cannot read a run step. Correct it, or give the key shell to a step that is not in bash or sh (rule shell)."
+        fi
+        shell_option_findings "${file}"
+      done < <(find "${scripts_path}" -mindepth 1 -maxdepth 1 -type d -print0 | sort --version-sort --zero-terminated)
+    )" || exit 1
+    if [[ -n "${found}" ]]; then
+      fail "An option of a run step is short, or the options are not in alphabetical order (rule shell):"$'\n'"${found}"
+    fi
+  )
+}
+
 # A shell script: the extension .sh or .bash, or a shebang of bash or sh.
 is_shell_script() {
   if [[ ! -f "$1" ]]; then
@@ -40,6 +69,13 @@ is_shell_script() {
   *.bash | *.sh) return 0 ;;
   esac
   head --lines=1 "$1" | grep --extended-regexp --quiet '^#!.*[/ ](ba)?sh([[:space:]]|$)'
+}
+
+# The folder of the next step in the folder given: the number of the folders that it has.
+next_step_path() {
+  local count
+  count="$(find "$1" -mindepth 1 -maxdepth 1 -type d -printf '.\n' | wc --lines)"
+  echo "$1/${count}"
 }
 
 # shfmt with the format of the shell scripts (rule shell). With options, shfmt
@@ -106,4 +142,58 @@ shell_scripts() {
       printf '%s\0' "${file}"
     fi
   done < <(git -C "${PROJECT_PATH}" ls-files -z -- "${pathspecs[@]}")
+}
+
+# The files in git with run steps that a person writes: the workflows, their sources for gh aw, and the
+# actions. The names end with a NUL.
+workflow_step_files() {
+  local file
+  while IFS= read -d '' -r file; do
+    if [[ ! -f "${PROJECT_PATH}/${file}" ]] || is_generated "${PROJECT_PATH}/${file}"; then
+      continue
+    fi
+    # A Markdown file without a front matter is a doc.
+    if [[ "${file}" == *.md && "$(head --lines=1 "${PROJECT_PATH}/${file}")" != --- ]]; then
+      continue
+    fi
+    printf '%s\0' "${file}"
+  done < <(git -C "${PROJECT_PATH}" ls-files -z -- '.github/workflows/*.md' '.github/workflows/*.yaml' \
+    '.github/workflows/*.yml' ':(glob).github/actions/**/action.yaml' ':(glob).github/actions/**/action.yml')
+}
+
+# Writes each run step in bash or sh of the file as a script: <folder>/<number>/<file>. Each command keeps
+# its line in the file, but a folded text (`run: >`) is on its first line. An expression of GitHub becomes
+# a variable.
+write_step_scripts() {
+  local file="$1" line row scripts_path="$2" step step_path style text
+  local -a front_matter=()
+  if [[ "${file}" == *.md ]]; then
+    front_matter=(--front-matter=extract)
+  fi
+  # A pipe, not a process substitution: the function fails when yq cannot read the file.
+  # The dollars are text for yq, not variables of this script.
+  # shellcheck disable=SC2016
+  yq "${front_matter[@]}" --nul-output '(.defaults.run.shell // "") as $workflow_shell
+    | (.jobs[], del(.jobs))
+    | (."runs-on" // "" | @json | downcase | test("windows")) as $on_windows
+    | (.defaults.run.shell // $workflow_shell) as $job_shell
+    | .. | select(tag == "!!seq" and (key | tostring | test("steps$"))) | .[] | select(tag == "!!map" and has("run"))
+    | select((.run | tag) == "!!str")
+    | select((.shell // $job_shell | test("^(ba)?sh( |$)")) or ((.shell // $job_shell) == "" and ($on_windows | not)))
+    | (.run | line) + " " + (.run | style) + "\n" + (.run | sub("(?s)[$][{][{].*?[}][}]", "$${EXPRESSION}"))' \
+    "${PROJECT_PATH}/${file}" \
+    | while IFS= read -d '' -r step; do
+      read -r line style <<<"${step%%$'\n'*}"
+      text="${step#*$'\n'}"
+      # The text starts below the key.
+      if [[ "${style}" == literal || "${style}" == folded ]]; then
+        line=$((line + 1))
+      fi
+      step_path="$(next_step_path "${scripts_path}")/${file}"
+      mkdir -p "$(dirname "${step_path}")"
+      for ((row = 1; row < line; row++)); do
+        echo
+      done >"${step_path}"
+      printf '%s\n' "${text}" >>"${step_path}"
+    done
 }

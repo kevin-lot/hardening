@@ -45,6 +45,7 @@ check_repository() {
   fi
   if ! is_skipped shell; then
     check_shell
+    check_workflow_options
   fi
 }
 
