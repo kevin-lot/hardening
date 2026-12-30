@@ -13,6 +13,7 @@ import 'src/fixes/sort_shows.dart';
 import 'src/fixes/split_import.dart';
 import 'src/rules/catch_only_exception.dart';
 import 'src/rules/declaration_order.dart';
+import 'src/rules/no_effect_in_value.dart';
 import 'src/rules/no_else.dart';
 import 'src/rules/no_forced_value.dart';
 import 'src/rules/no_ignored_result.dart';
@@ -48,6 +49,7 @@ class HardeningPlugin extends Plugin {
       ..registerFixForRule(SortedShows.code, SortShows.new)
       ..registerLintRule(CatchOnlyException())
       ..registerLintRule(DeclarationOrder())
+      ..registerLintRule(NoEffectInValue())
       ..registerLintRule(NoElse())
       ..registerLintRule(NoForcedValue())
       ..registerLintRule(NoIgnoredResult())

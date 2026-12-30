@@ -15,6 +15,7 @@ allow = [
   "kotlin-layout",
   "mise-lock",
   "named-exit",
+  "no-effect-in-value",
   "no-else",
   "no-forced-value",
   "no-if-let",
