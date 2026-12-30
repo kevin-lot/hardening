@@ -26,7 +26,7 @@ before it, to remove the choices of the author, and after it, to correct its own
 `tools/kotlin` is one program, `hardening-kotlin.kt`. It runs on a file in this order:
 
 1. The rules of Hardening that change the code: `declaration_order`, `sorted_functions`,
-   `sorted_arguments`, then `no_else`.
+   `sorted_arguments`, then `function_body` and `no_else`.
 2. The layout, in `Layout.kt`: each round edits the outer code first, until no rule changes the code.
 3. Again from step 1, until the file does not change, 5 times at most.
 

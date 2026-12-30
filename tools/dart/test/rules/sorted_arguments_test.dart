@@ -98,7 +98,9 @@ class _Lists extends RecursiveAstVisitor<void> {
   ArgumentList? first;
 
   @override
-  void visitArgumentList(ArgumentList node) => first ??= node;
+  void visitArgumentList(ArgumentList node) {
+    first ??= node;
+  }
 }
 
 void main() {

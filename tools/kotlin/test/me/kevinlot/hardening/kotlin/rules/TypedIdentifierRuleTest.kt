@@ -57,5 +57,7 @@ class TypedIdentifierRuleTest {
     private fun message(
         name: String,
         type: String,
-    ) = "The identifier '$name' has the general type '$type': write a value class"
+    ): String {
+        return "The identifier '$name' has the general type '$type': write a value class"
+    }
 }

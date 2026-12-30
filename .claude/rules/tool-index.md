@@ -13,6 +13,7 @@ a rule with `none`: read the diff for it.
 |---|---|
 | `aliases` | `tools/dart/lib/src/rules/typedef_only_for_function.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/AliasOnlyForFunctionRule.kt`, `tools/rust/src/main.rs` |
 | `dependency-audit` | `mise-tasks-export/generated/hardening/audit` |
+| `function-body` | `tools/dart/lib/src/rules/function_body.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/FunctionBody.kt` |
 | `github-actions-ci` | `mise-tasks-export/generated/hardening/create-release`, `mise-tasks-export/generated/hardening/create-tag`, `mise-tasks/local/lib/github-actions.sh` |
 | `github-actions-order` | `mise-tasks/local/lib/github-actions.sh` |
 | `github-actions-security` | `mise-tasks/local/lib/github-actions.sh` |

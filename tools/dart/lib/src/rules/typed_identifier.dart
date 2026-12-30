@@ -47,7 +47,9 @@ class TypedIdentifier extends AnalysisRule {
   );
 
   @override
-  LintCode get diagnosticCode => code;
+  LintCode get diagnosticCode {
+    return code;
+  }
 
   @override
   void registerNodeProcessors(
@@ -140,5 +142,6 @@ bool isGeneral(DartType type) {
 }
 
 /// The overridden declaration chooses the types of [node].
-bool _isOverride(AnnotatedNode node) =>
-    node.metadata.any((annotation) => annotation.name.name == 'override');
+bool _isOverride(AnnotatedNode node) {
+  return node.metadata.any((annotation) => annotation.name.name == 'override');
+}

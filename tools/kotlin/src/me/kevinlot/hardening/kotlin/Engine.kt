@@ -51,6 +51,21 @@ fun interface Emit {
     ): AutocorrectDecision
 }
 
+/** A rule whose fix changes the text after the visit: a change of the tree would move the offsets of the next finding. */
+interface TextRule {
+    /** The findings of the last [run]. */
+    val findings: List<Finding>
+
+    val ruleName: RuleName
+
+    /** Checks [file], and gives its text: fixed when [fix] is true. */
+    @IgnorableReturnValue
+    fun run(
+        file: KtFile,
+        fix: Boolean,
+    ): String
+}
+
 /** A rule that visits each node of a file, before and after its children. */
 abstract class HardeningRule(
     val ruleName: RuleName,
@@ -148,4 +163,6 @@ private class TreeChanges : UserDataHolderBase(), PomModel {
 fun parse(
     name: String,
     code: String,
-): KtFile = KtPsiFactory(PROJECT, markGenerated = false).createPhysicalFile(name, code)
+): KtFile {
+    return KtPsiFactory(PROJECT, markGenerated = false).createPhysicalFile(name, code)
+}

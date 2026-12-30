@@ -67,7 +67,13 @@ class SortedCasesRule : HardeningRule(
     private fun integer(
         text: String,
         radix: Int,
-    ): BigDecimal? = text.drop(2).trimEnd('l', 'u').toBigIntegerOrNull(radix)?.toBigDecimal()
+    ): BigDecimal? {
+        return text
+            .drop(2)
+            .trimEnd('l', 'u')
+            .toBigIntegerOrNull(radix)
+            ?.toBigDecimal()
+    }
 
     private fun literalKey(literal: KtConstantExpression): List<Comparable<*>>? {
         val type = literal.node.elementType
@@ -93,5 +99,7 @@ class SortedCasesRule : HardeningRule(
             .toBigDecimalOrNull()
     }
 
-    private fun textKey(text: String): List<Comparable<*>> = listOf<Comparable<*>>(1) + nameKey(text)
+    private fun textKey(text: String): List<Comparable<*>> {
+        return listOf<Comparable<*>>(1) + nameKey(text)
+    }
 }

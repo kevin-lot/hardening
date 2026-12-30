@@ -12,13 +12,33 @@ import '../fixes/sort_functions.dart';
 import '../fixes/sort_parameters.dart';
 import '../fixes/sort_shows.dart';
 import '../fixes/split_import.dart';
+import '../fixes/write_function_body.dart';
 import '../generated.dart';
 import '../rules/declaration_order.dart';
+import '../rules/function_body.dart';
 import '../rules/sorted_functions.dart';
 import '../rules/sorted_parameters.dart';
 import '../shows.dart';
 import 'ignores.dart';
 import 'sort_file.dart';
+
+/// The bodies of the functions of a file, outer ones before the ones inside
+/// them.
+class _FunctionBodies extends RecursiveAstVisitor<void> {
+  final found = <FunctionBody>[];
+
+  @override
+  void visitBlockFunctionBody(BlockFunctionBody node) {
+    found.add(node);
+    super.visitBlockFunctionBody(node);
+  }
+
+  @override
+  void visitExpressionFunctionBody(ExpressionFunctionBody node) {
+    found.add(node);
+    super.visitExpressionFunctionBody(node);
+  }
+}
 
 /// The `if` statements of a file, outer ones before the ones inside them.
 class _IfStatements extends RecursiveAstVisitor<void> {
@@ -46,7 +66,10 @@ class _ParameterLists extends RecursiveAstVisitor<void> {
 /// when it is null. A generated file stays as it is.
 String fixFile(String source, {required String path, Set<String>? rules}) {
   if (isGenerated(content: source, path: path)) return source;
-  bool runs(String rule) => rules == null || rules.contains(rule);
+  bool runs(String rule) {
+    return rules == null || rules.contains(rule);
+  }
+
   var text = source;
   if (runs('one_import')) {
     text = _applyAll(text, _splitImportEdits);
@@ -56,6 +79,9 @@ String fixFile(String source, {required String path, Set<String>? rules}) {
   }
   if (runs('no_else')) {
     text = _applyAll(text, _dropElseEdits);
+  }
+  if (runs('function_body')) {
+    text = _applyAll(text, _functionBodyEdits);
   }
   if (runs('declaration_order')) {
     text = _applyAll(text, _orderDeclarationsEdits);
@@ -114,6 +140,30 @@ T? _firstMismatch<T>({required List<T> items, required List<T> sorted}) {
     if (items[i] != sorted[i]) return items[i];
   }
   return null;
+}
+
+/// The edits that write the form of the functions, without one inside another.
+List<Edit> _functionBodyEdits(String text) {
+  final unit = parseString(content: text, throwIfDiagnostics: false).unit;
+  final bodies = _FunctionBodies();
+  unit.accept(bodies);
+  final chosen = <Edit>[];
+  var end = -1;
+  for (final body in bodies.found) {
+    if (body.offset < end) continue;
+    if (isIgnored(
+      offset: formToken(body).offset,
+      rule: 'function_body',
+      text: text,
+    )) {
+      continue;
+    }
+    final edits = functionBodyEdits(body, text);
+    if (edits.isEmpty) continue;
+    chosen.addAll(edits);
+    end = body.end;
+  }
+  return chosen;
 }
 
 /// The edits that order the declarations of the first container out of order.

@@ -154,10 +154,11 @@ void f(int _, int _) {}
   }
 
   /// One finding in [code], for the parameter at the first [at].
-  Future<void> _assertFinding(String code, {String at = 'to'}) =>
-      assertDiagnostics(code, [
-        lint(code.indexOf(at), at.replaceAll(RegExp('[^a-z]'), '').length),
-      ]);
+  Future<void> _assertFinding(String code, {String at = 'to'}) {
+    return assertDiagnostics(code, [
+      lint(code.indexOf(at), at.replaceAll(RegExp('[^a-z]'), '').length),
+    ]);
+  }
 }
 
 void main() {

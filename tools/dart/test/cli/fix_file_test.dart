@@ -139,7 +139,9 @@ void f(int x) {
   test('orders a file and the classes in it', () {
     expect(
       fixFile('''
-bool f() => true;
+bool f() {
+  return true;
+}
 
 class B {
   void m() {}
@@ -168,7 +170,9 @@ class B {
   void m() {}
 }
 
-bool f() => true;
+bool f() {
+  return true;
+}
 ''',
     );
   });

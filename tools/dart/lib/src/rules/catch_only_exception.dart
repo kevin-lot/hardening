@@ -31,7 +31,9 @@ class CatchOnlyException extends AnalysisRule {
   );
 
   @override
-  LintCode get diagnosticCode => code;
+  LintCode get diagnosticCode {
+    return code;
+  }
 
   @override
   void registerNodeProcessors(
@@ -86,11 +88,11 @@ class _Visitor extends SimpleAstVisitor<void> {
 }
 
 /// Whether [call] has an argument with this [name].
-bool _hasArgument(MethodInvocation call, String name) => call
-    .argumentList
-    .arguments
-    .whereType<NamedArgument>()
-    .any((argument) => argument.name.lexeme == name);
+bool _hasArgument(MethodInvocation call, String name) {
+  return call.argumentList.arguments.whereType<NamedArgument>().any(
+    (argument) => argument.name.lexeme == name,
+  );
+}
 
 /// Whether [type] is `Object` or `Exception`.
 bool _isGeneral(DartType? type) {

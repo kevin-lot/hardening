@@ -184,21 +184,6 @@ class LayoutTest {
     }
 
     @Test
-    fun `a function body that starts with an annotation has no block`() {
-        assertStays("fun f(): Int = @Suppress(\"b\") g(${"a".repeat(130)})\n")
-    }
-
-    @Test
-    fun `a function body without value that has an else has no block`() {
-        val name = "a".repeat(70)
-        assertStays("fun f(b: Boolean): Unit = if (b) $name() else $name()\n")
-        assertLayout(
-            "fun f(b: Boolean): Int {\n    return if (b) $name() else $name()\n}\n",
-            "fun f(b: Boolean): Int = if (b) $name() else $name()\n",
-        )
-    }
-
-    @Test
     fun `a function with one parameter stays`() {
         assertStays("fun f(a: Int) = a\n")
         assertStays("fun f() = 1\n")
@@ -234,30 +219,6 @@ class LayoutTest {
     }
 
     @Test
-    fun `a long function with an equals sign has a block`() {
-        val name = "a".repeat(70)
-        val call = "g(\n        $name,\n        $name,\n    )\n}\n"
-        assertLayout("fun f(): Int {\n    return $call", "fun f(): Int = g($name, $name)\n")
-        assertLayout("fun f(): Int {\n    return $call", "fun f(): Int =\n    g($name, $name)\n")
-        assertLayout("fun f(): Unit {\n    $call", "fun f(): Unit = g($name, $name)\n")
-        assertLayout("@Test\nfun f() {\n    $call", "@Test\nfun f() = g(\n    $name,\n    $name,\n)\n")
-        assertLayout("fun f(): Int {\n    throw A(\"$name$name\")\n}\n", "fun f(): Int = throw A(\"$name$name\")\n")
-    }
-
-    @Test
-    fun `a long function without a type keeps its equals sign`() {
-        val name = "a".repeat(70)
-        assertStays("fun f() = g(\n    $name,\n    $name,\n)\n")
-    }
-
-    @Test
-    fun `a long getter has a block`() {
-        val name = "a".repeat(130)
-        assertLayout("val a: Int\n    get() {\n        return $name\n    }\n", "val a: Int\n    get() = $name\n")
-        assertStays("val a\n    get() = $name\n")
-    }
-
-    @Test
     fun `a parameter annotation stays in its line`() {
         assertStays("fun f(@Suppress(\"x\") a: Int) = a\n")
         assertLayout("fun f(\n    @Suppress(\"x\") a: Int,\n    b: Int,\n) = a\n", "fun f(@Suppress(\"x\") a: Int, b: Int) = a\n")
@@ -280,11 +241,6 @@ class LayoutTest {
         assertLayout("val a = f(g(1), 2)\n", "val a = f(\n    g(\n        1,\n    ),\n    2,\n)\n")
         assertLayout("val a = f(1) {\n    b()\n    c()\n}\n", "val a = f(\n    1,\n) {\n    b()\n    c()\n}\n")
         assertStays("val a = f(\n    1,\n    2,\n).${"a".repeat(130)}\n")
-    }
-
-    @Test
-    fun `a short function keeps its equals sign`() {
-        assertStays("fun f(): Int = 1\n")
     }
 
     @Test
@@ -398,5 +354,7 @@ class LayoutTest {
         assertEquals(expected, layout(expected))
     }
 
-    private fun assertStays(code: String) = assertLayout(code = code, expected = code)
+    private fun assertStays(code: String) {
+        assertLayout(code = code, expected = code)
+    }
 }

@@ -74,7 +74,9 @@ class _Ifs extends RecursiveAstVisitor<void> {
   IfStatement? first;
 
   @override
-  void visitIfStatement(IfStatement node) => first ??= node;
+  void visitIfStatement(IfStatement node) {
+    first ??= node;
+  }
 }
 
 void main() {

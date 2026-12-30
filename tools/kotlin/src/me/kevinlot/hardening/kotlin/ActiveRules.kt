@@ -4,5 +4,7 @@ package me.kevinlot.hardening.kotlin
 class ActiveRules(
     private val names: Set<RuleName>?,
 ) {
-    fun has(rule: RuleName): Boolean = names == null || rule in names
+    fun has(rule: RuleName): Boolean {
+        return names == null || rule in names
+    }
 }

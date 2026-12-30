@@ -62,9 +62,20 @@ class SortedArgumentsRule : HardeningRule(
     }
 
     /** No comment between the arguments: it would stay in its place. */
-    private fun fixable(list: KtValueArgumentList): Boolean = list.node.getChildren(null).none { it.psi is PsiComment }
+    private fun fixable(list: KtValueArgumentList): Boolean {
+        return list
+            .node
+            .getChildren(null)
+            .none { it.psi is PsiComment }
+    }
 
-    private fun name(argument: KtValueArgument): String = argument.getArgumentName()?.asName?.asString().orEmpty()
+    private fun name(argument: KtValueArgument): String {
+        return argument
+            .getArgumentName()
+            ?.asName
+            ?.asString()
+            .orEmpty()
+    }
 
     /** A value whose place in the list does not matter: a literal, a name, a lambda or a reference. */
     private fun runsNoCode(expression: KtExpression?): Boolean {

@@ -37,7 +37,9 @@ class SortedArguments extends AnalysisRule {
   );
 
   @override
-  LintCode get diagnosticCode => code;
+  LintCode get diagnosticCode {
+    return code;
+  }
 
   @override
   void registerNodeProcessors(
@@ -83,13 +85,15 @@ int compareArgumentNames(String a, String b) {
 
 /// Whether a fix can move the named arguments of [list]: no value runs code. A
 /// tool cannot see that a method changes something, so a person moves these.
-bool isSortable(ArgumentList list) =>
-    namedArguments(list)
-        .every((argument) => runsNoCode(argument.argumentExpression));
+bool isSortable(ArgumentList list) {
+  return namedArguments(list)
+      .every((argument) => runsNoCode(argument.argumentExpression));
+}
 
 /// The named arguments of [list], in their order in the source.
-List<NamedArgument> namedArguments(ArgumentList list) =>
-    list.arguments.whereType<NamedArgument>().toList();
+List<NamedArgument> namedArguments(ArgumentList list) {
+  return list.arguments.whereType<NamedArgument>().toList();
+}
 
 /// Whether [expression] runs no code: a literal, a name, a function or a
 /// constant.
@@ -110,18 +114,21 @@ bool runsNoCode(Expression expression) {
 }
 
 /// The named arguments of [list], in the order of the rule.
-List<NamedArgument> sortedArguments(ArgumentList list) =>
-    namedArguments(list)
-      ..sort((a, b) => compareArgumentNames(a.name.lexeme, b.name.lexeme));
+List<NamedArgument> sortedArguments(ArgumentList list) {
+  return namedArguments(list)
+    ..sort((a, b) => compareArgumentNames(a.name.lexeme, b.name.lexeme));
+}
 
 /// Whether the parts of a literal run no code: a string with values inside,
 /// or a list, a set or a map.
-bool _literalRunsNoCode(Expression literal) => switch (literal) {
-  ListLiteral(:final elements) || SetOrMapLiteral(:final elements) =>
-    elements.every((element) => element is Expression && runsNoCode(element)),
-  StringInterpolation(:final elements) => elements.every(
-    (element) =>
-        element is! InterpolationExpression || runsNoCode(element.expression),
-  ),
-  _ => true,
-};
+bool _literalRunsNoCode(Expression literal) {
+  return switch (literal) {
+    ListLiteral(:final elements) || SetOrMapLiteral(:final elements) =>
+      elements.every((element) => element is Expression && runsNoCode(element)),
+    StringInterpolation(:final elements) => elements.every(
+      (element) =>
+          element is! InterpolationExpression || runsNoCode(element.expression),
+    ),
+    _ => true,
+  };
+}

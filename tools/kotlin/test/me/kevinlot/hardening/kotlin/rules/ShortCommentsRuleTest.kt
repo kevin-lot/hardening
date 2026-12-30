@@ -53,5 +53,7 @@ class ShortCommentsRuleTest {
         assertThatRule(code).hasNoLintViolations()
     }
 
-    private fun message(lines: Int) = "This comment has $lines lines; the most is 2"
+    private fun message(lines: Int): String {
+        return "This comment has $lines lines; the most is 2"
+    }
 }

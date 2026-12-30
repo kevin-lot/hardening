@@ -16,12 +16,10 @@ import org.jetbrains.kotlin.psi.KtClassBody
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtConstructor
 import org.jetbrains.kotlin.psi.KtDeclaration
-import org.jetbrains.kotlin.psi.KtDeclarationWithBody
 import org.jetbrains.kotlin.psi.KtEnumEntry
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
-import org.jetbrains.kotlin.psi.KtIfExpression
 import org.jetbrains.kotlin.psi.KtLiteralStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtModifierList
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
@@ -32,7 +30,6 @@ import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtParameterList
 import org.jetbrains.kotlin.psi.KtPostfixExpression
 import org.jetbrains.kotlin.psi.KtProperty
-import org.jetbrains.kotlin.psi.KtPropertyAccessor
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.KtScriptInitializer
@@ -40,7 +37,6 @@ import org.jetbrains.kotlin.psi.KtStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtSuperExpression
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
-import org.jetbrains.kotlin.psi.KtThrowExpression
 import org.jetbrains.kotlin.psi.KtTypeParameter
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtValueArgumentList
@@ -48,7 +44,7 @@ import org.jetbrains.kotlin.psi.KtValueArgumentList
 /** The most rounds of the layout: a call gets its place before the calls in its arguments. */
 private const val MAX_ROUNDS = 100
 
-/** The longest call, with its callback, and the longest function with `=` that stay on one line. */
+/** The longest call, with its callback, that stays on one line. */
 private const val MAX_WIDTH = 140
 
 private val CLOSERS = setOf(KtTokens.GT, KtTokens.RBRACKET, KtTokens.RPAR)
@@ -75,13 +71,6 @@ private val OPERATORS = setOf(KtTokens.ANDAND, KtTokens.OROR, KtTokens.PLUS)
 /** The id of the layout, for the rules that run. */
 val LAYOUT = RuleName("kotlin_layout")
 
-/** A text to put in the place of a range. An empty range is an insertion. */
-private data class Edit(
-    val end: Int,
-    val start: Int,
-    val text: String,
-)
-
 /** An operator and the code on its two sides. */
 private data class Operation(
     val left: KtExpression,
@@ -94,7 +83,7 @@ private data class Operation(
 fun layout(code: String): String {
     var current = code
     repeat(MAX_ROUNDS) {
-        val next = apply(current, edits(current))
+        val next = applyEdits(current, edits(current))
         if (next == current) return current
         current = next
     }
@@ -110,16 +99,6 @@ private fun annotationLines(
         .findChildrenOfType(file, KtAnnotationEntry::class.java)
         .filter { isOnDeclaration(it) && startsLine(code, it.parent.textRange.startOffset) }
         .mapNotNull { lineBreak(after = it, text = "\n" + indent(code, it.textRange.startOffset)) }
-}
-
-/** Applies [edits] from the end, so that the next offsets do not move. */
-private fun apply(
-    code: String,
-    edits: List<Edit>,
-): String {
-    val out = StringBuilder(code)
-    for (edit in edits.sortedByDescending { it.start }) out.replace(edit.start, edit.end, edit.text)
-    return out.toString()
 }
 
 /** Each argument of [call] goes on its own line, and the lines of an argument move with it. */
@@ -139,20 +118,6 @@ private fun argumentLines(
             listOf(line) + shift(argument, moved)
         }
     return lines + listOfNotNull(lineBreak(after = previousCode(close), text = "\n$outer"))
-}
-
-/** The body of [function] in a block. The line break after a `=` that stays is for [expressionBody]. */
-private fun blockBody(
-    body: KtExpression,
-    code: String,
-    start: Int,
-    word: String,
-): List<Edit> {
-    val outer = indent(code, start)
-    val moved = outer.length + 4 - indent(code, body.textRange.startOffset).length
-    val open = Edit(end = body.textRange.startOffset, start = start, text = "{\n$outer    $word")
-    val close = Edit(end = body.textRange.endOffset, start = body.textRange.endOffset, text = "\n$outer}")
-    return listOf(open) + shift(body, moved) + close
 }
 
 private fun callEdits(
@@ -267,8 +232,6 @@ private fun edits(code: String): List<Edit> {
         .findChildrenOfType(file, KtClassOrObject::class.java)
         .flatMap { parentLine(code, it) }
     if (parents.isNotEmpty()) return parents
-    val bodies = expressionBodies(code, file)
-    if (bodies.isNotEmpty()) return bodies
     val values = valueLines(code, file)
     if (values.isNotEmpty()) return values
     return callLines(code, file)
@@ -300,50 +263,9 @@ private fun enumEnds(
         }
 }
 
-/** The edits of the functions and of the accessors with `=`. Those inside another one wait: their place changes. */
-private fun expressionBodies(
-    code: String,
-    file: KtFile,
-): List<Edit> {
-    val edits = mutableListOf<Edit>()
-    var end = 0
-    for (function in PsiTreeUtil.findChildrenOfType(file, KtDeclarationWithBody::class.java)) {
-        if (function.textRange.startOffset < end) continue
-        val lines = expressionBody(code, function)
-        if (lines.isEmpty()) continue
-        edits += lines
-        end = function.textRange.endOffset
-    }
-    return edits
+private fun inComment(leaf: PsiElement): Boolean {
+    return PsiTreeUtil.getParentOfType(leaf, PsiComment::class.java, false) != null
 }
-
-/** A body that is too long for one line goes in a block, when the text tells if it gives a value. Else it starts on the line of its `=`. */
-private fun expressionBody(
-    code: String,
-    function: KtDeclarationWithBody,
-): List<Edit> {
-    val equals = function.equalsToken ?: return emptyList()
-    val body = function.bodyExpression ?: return emptyList()
-    val start = equals.textRange.startOffset
-    if (code.substring(equals.textRange.endOffset, body.textRange.startOffset).isNotBlank()) return emptyList()
-    val lineStart = code.lastIndexOf('\n', start) + 1 + indent(code, start).length
-    val word = returnWord(function)
-    val isLong = lineLength(code, function.containingFile, lineStart, function.textRange.endOffset) > MAX_WIDTH
-    // Kotlin reads the annotation in `return @Suppress("x") a` as a label.
-    val isAnnotated = code[body.textRange.startOffset] == '@'
-    // Without a `return`, the `if` is a statement, and the rule no_else refuses its `else`.
-    val isElse = word == "" && (body as? KtIfExpression)?.`else` != null
-    if (isLong && word != null && !isAnnotated && !isElse) return blockBody(body, code, start, word)
-    return valueLine(code, equals, body)
-}
-
-private fun inComment(leaf: PsiElement): Boolean = PsiTreeUtil.getParentOfType(leaf, PsiComment::class.java, false) != null
-
-/** The spaces at the start of the line of [offset]. */
-private fun indent(
-    code: String,
-    offset: Int,
-): String = code.substring(code.lastIndexOf('\n', offset - 1) + 1).takeWhile { it == ' ' }
 
 private fun isChain(element: PsiElement): Boolean {
     return chainLinks(element).isNotEmpty() && (element is KtBinaryExpression || chainCalls(element) > 1)
@@ -353,7 +275,9 @@ private fun isChain(element: PsiElement): Boolean {
 private fun isCut(
     code: String,
     element: PsiElement,
-): Boolean = operations(element).any { '\n' in operatorGap(code, it) }
+): Boolean {
+    return operations(element).any { '\n' in operatorGap(code, it) }
+}
 
 /** A chain, an expression with [OPERATORS], or a call with more arguments, that is cut when it is too long: its first line is then short. */
 private fun isCuttable(value: PsiElement): Boolean {
@@ -373,7 +297,9 @@ private fun isDeclared(owner: KtClassOrObject?): Boolean {
 private fun isEnumEnd(
     entry: KtEnumEntry,
     leaf: PsiElement,
-): Boolean = leaf.textRange.startOffset > entry.textRange.startOffset && (leaf.parent == entry || leaf.parent == entry.parent)
+): Boolean {
+    return leaf.textRange.startOffset > entry.textRange.startOffset && (leaf.parent == entry || leaf.parent == entry.parent)
+}
 
 private fun isJoinable(list: KtValueArgumentList): Boolean {
     return list.arguments.isNotEmpty()
@@ -459,7 +385,9 @@ private fun isTooLong(
     return lineLength(code, call.containingFile, call.textRange.startOffset, call.textRange.endOffset) > MAX_WIDTH
 }
 
-private fun isUpper(name: PsiElement?): Boolean = name?.text?.first()?.isUpperCase() == true
+private fun isUpper(name: PsiElement?): Boolean {
+    return name?.text?.first()?.isUpperCase() == true
+}
 
 /** A constructor with a parameter, and a function with 2 parameters or more, have one parameter on each line. */
 private fun isVertical(list: KtParameterList): Boolean {
@@ -515,13 +443,6 @@ private fun lambdaLines(
     }
     return edits
 }
-
-private fun leaves(root: PsiElement): Sequence<PsiElement> = generateSequence(PsiTreeUtil.firstChild(root)) { PsiTreeUtil.nextLeaf(it) }
-
-private fun leaves(
-    root: PsiElement,
-    end: Int,
-): Sequence<PsiElement> = leaves(root).takeWhile { it.textRange.startOffset < end }
 
 /** The length of [leaf] when its code is on one line, without a trailing comma. The text of a string counts as it is. */
 private fun length(leaf: PsiElement): Int {
@@ -585,7 +506,9 @@ private fun operations(element: PsiElement): List<Operation> {
 private fun operatorGap(
     code: String,
     operation: Operation,
-): String = code.substring(operation.left.textRange.endOffset, operation.right.textRange.startOffset)
+): String {
+    return code.substring(operation.left.textRange.endOffset, operation.right.textRange.startOffset)
+}
 
 /** Each operator of [element] starts a line, in parentheses for a `+`, when it is cut or too long. A comment next to an operator keeps it as it is. */
 private fun operatorLines(
@@ -669,7 +592,7 @@ private fun parentLine(
     val rest = code
         .substring(end)
         .substringBefore('\n')
-    val header = apply(code.substring(start, end) + rest, edits.map { it.copy(end = it.end - start, start = it.start - start) })
+    val header = applyEdits(code.substring(start, end) + rest, edits.map { it.copy(end = it.end - start, start = it.start - start) })
     if (header.lines().any { it.length > MAX_WIDTH }) return emptyList()
     return edits
 }
@@ -694,39 +617,15 @@ private fun receiver(link: KtQualifiedExpression): KtExpression {
     }
 }
 
-/** The start of the statement in the block of [function], or null when only its type, which is not in the text, can tell it. */
-private fun returnWord(function: KtDeclarationWithBody): String? {
-    val accessor = function as? KtPropertyAccessor
-    if (accessor?.isSetter == true || function.bodyExpression is KtThrowExpression) return ""
-    val type = accessor?.property?.typeReference?.text ?: (function as? KtNamedFunction)?.typeReference?.text
-    // JUnit refuses a test that gives a value.
-    if (type == null && (function as? KtNamedFunction)?.annotationEntries.orEmpty().any { it.shortName?.asString() == "Test" }) return ""
-    if (type == null) return null
-    if (type == "Nothing" || type == "Unit") return ""
-    return "return "
-}
-
-/** Moves the lines of [element] after the first one by [spaces]. The text of a string stays. */
-private fun shift(
-    element: PsiElement,
-    spaces: Int,
-    end: Int = element.textRange.endOffset,
-): List<Edit> {
-    return leaves(element, end)
-        .filter { it is PsiWhiteSpace && '\n' in it.text }
-        .map {
-            val width = it.text.substringAfterLast('\n').length + spaces
-            val text = it.text.substringBeforeLast('\n') + "\n" + " ".repeat(maxOf(0, width))
-            Edit(end = it.textRange.endOffset, start = it.textRange.startOffset, text = text)
-        }
-        .toList()
-}
-
 /** True when only spaces come before [offset] in its line. */
 private fun startsLine(
     code: String,
     offset: Int,
-): Boolean = code.substring(code.lastIndexOf('\n', offset - 1) + 1, offset).isBlank()
+): Boolean {
+    return code
+        .substring(code.lastIndexOf('\n', offset - 1) + 1, offset)
+        .isBlank()
+}
 
 /** The offsets where [string] can be cut: after a space or a `\\n`, and not at its end. */
 private fun stringCuts(string: KtStringTemplateExpression): List<Int> {
@@ -830,14 +729,14 @@ private fun valueLine(
     return listOf(Edit(end = start, start = end, text = " ")) + shift(value, indent(code, end).length - indent(code, start).length)
 }
 
-/** The edits of the values after a `=`: a property, an assignment, a default or a named argument. A value inside another one waits. */
+/** The edits of the values after a `=`: a property, an assignment, a default, a named argument or a function. A value inside another one waits. */
 private fun valueLines(
     code: String,
     file: KtFile,
 ): List<Edit> {
     val edits = mutableListOf<Edit>()
     var end = 0
-    for (equals in leaves(file).filter { it.node.elementType in EQUALS && it.parent !is KtDeclarationWithBody }) {
+    for (equals in leaves(file).filter { it.node.elementType in EQUALS }) {
         if (equals.textRange.startOffset < end) continue
         val operator = equals.parent as? KtOperationReferenceExpression ?: equals
         val value = PsiTreeUtil.skipWhitespacesForward(operator) ?: continue

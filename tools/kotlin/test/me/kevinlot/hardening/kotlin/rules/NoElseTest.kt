@@ -124,7 +124,11 @@ class NoElseTest {
     }
 
     /** The text that the fix writes, or null when the rule changes nothing. */
-    private fun fixed(code: String): String? = NoElse().run(parse("Test.kt", code), fix = true).takeIf { it != code }
+    private fun fixed(code: String): String? {
+        return NoElse()
+            .run(parse("Test.kt", code), fix = true)
+            .takeIf { it != code }
+    }
 
     private fun lint(code: String): List<Finding> {
         val rule = NoElse()

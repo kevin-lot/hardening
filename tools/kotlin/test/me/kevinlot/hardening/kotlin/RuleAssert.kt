@@ -68,7 +68,9 @@ class RuleAssert(
 }
 
 /** The function that gives the checks of the rule that [create] makes, for a code. */
-fun assertThatRule(create: () -> HardeningRule): (String) -> RuleAssert = { code -> RuleAssert(code, create) }
+fun assertThatRule(create: () -> HardeningRule): (String) -> RuleAssert {
+    return { code -> RuleAssert(code, create) }
+}
 
 /** The line and the column of [offset] in [code], from 1. */
 fun linePosition(

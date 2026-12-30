@@ -8,7 +8,11 @@ extension type Edit._(({SourceRange range, String text}) _value) {
   Edit({required SourceRange range, required String text})
     : this._((range: range, text: text));
 
-  SourceRange get range => _value.range;
+  SourceRange get range {
+    return _value.range;
+  }
 
-  String get text => _value.text;
+  String get text {
+    return _value.text;
+  }
 }

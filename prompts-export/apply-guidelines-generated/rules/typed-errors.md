@@ -72,7 +72,9 @@ final class FeedNotFound extends FeedFailure {
   final Uri url;
 
   @override
-  String get message => 'No feed at $url';
+  String get message {
+    return 'No feed at $url';
+  }
 }
 
 Future<Result<Feed, FeedFailure>> loadFeed(Uri url) async {

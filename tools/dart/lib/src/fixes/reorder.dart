@@ -45,8 +45,10 @@ bool _blankBetween({
   required String Function(Declaration) group,
   required List<Declaration> items,
 }) {
-  bool isShort(Declaration item) =>
-      !content.substring(item.offset, item.end).contains('\n');
+  bool isShort(Declaration item) {
+    return !content.substring(item.offset, item.end).contains('\n');
+  }
+
   if (!isShort(a) || !isShort(b) || group(a) != group(b)) return true;
   final first = items.indexOf(a) < items.indexOf(b) ? a : b;
   final second = first == a ? b : a;
@@ -74,25 +76,28 @@ List<Edit> _gapEdits({
   required String Function(Declaration) group,
   required List<Declaration> items,
   required List<Declaration> sorted,
-}) => [
-  for (var i = 1; i < items.length; i++)
-    ?_gapEdit(
-      content,
-      SourceRange(items[i - 1].end, items[i].offset - items[i - 1].end),
-      _blankBetween(
-        a: sorted[i - 1],
-        b: sorted[i],
-        content: content,
-        group: group,
-        items: items,
+}) {
+  return [
+    for (var i = 1; i < items.length; i++)
+      ?_gapEdit(
+        content,
+        SourceRange(items[i - 1].end, items[i].offset - items[i - 1].end),
+        _blankBetween(
+          a: sorted[i - 1],
+          b: sorted[i],
+          content: content,
+          group: group,
+          items: items,
+        ),
       ),
-    ),
-];
+  ];
+}
 
 /// Whether [item] declares variables: only they make a group without blank
 /// lines.
-bool _isVariable(Declaration item) =>
-    item is FieldDeclaration || item is TopLevelVariableDeclaration;
+bool _isVariable(Declaration item) {
+  return item is FieldDeclaration || item is TopLevelVariableDeclaration;
+}
 
 /// The last token before [item], its doc and its annotations: comment tokens
 /// are not in the list of tokens, annotations are.

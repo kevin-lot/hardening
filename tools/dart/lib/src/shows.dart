@@ -35,8 +35,9 @@ List<SimpleIdentifier> shownNames(NamespaceDirective directive) {
 }
 
 /// [names] in alphabetical order.
-List<SimpleIdentifier> sortedNames(List<SimpleIdentifier> names) =>
-    stableSort(names, (name) => nameKey(name.name));
+List<SimpleIdentifier> sortedNames(List<SimpleIdentifier> names) {
+  return stableSort(names, (name) => nameKey(name.name));
+}
 
 /// The text of [directive] up to its `show`, without its spaces.
 String _sourceWithoutShow(NamespaceDirective directive) {

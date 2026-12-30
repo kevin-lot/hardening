@@ -32,7 +32,9 @@ class SortedParameters extends AnalysisRule {
   );
 
   @override
-  LintCode get diagnosticCode => code;
+  LintCode get diagnosticCode {
+    return code;
+  }
 
   @override
   void registerNodeProcessors(
@@ -67,14 +69,17 @@ class _Visitor extends SimpleAstVisitor<void> {
 }
 
 /// The named parameters of [list], in their order in the source.
-List<FormalParameter> namedParameters(FormalParameterList list) => [
-  for (final parameter in list.parameters)
-    if (parameter.isNamed) parameter,
-];
+List<FormalParameter> namedParameters(FormalParameterList list) {
+  return [
+    for (final parameter in list.parameters)
+      if (parameter.isNamed) parameter,
+  ];
+}
 
 /// The named parameters of [list], in the order of the rule.
-List<FormalParameter> sortedParameters(FormalParameterList list) =>
-    stableSort(namedParameters(list), _key);
+List<FormalParameter> sortedParameters(FormalParameterList list) {
+  return stableSort(namedParameters(list), _key);
+}
 
 List<Object> _key(FormalParameter parameter) {
   final name = parameter.name?.lexeme ?? '';

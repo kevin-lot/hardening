@@ -18,8 +18,9 @@ int compareKeys(List<Object> a, List<Object> b) {
 }
 
 /// Whether [node] has the annotation `@protected`.
-bool isProtected(AnnotatedNode node) =>
-    node.metadata.any((annotation) => annotation.name.name == 'protected');
+bool isProtected(AnnotatedNode node) {
+  return node.metadata.any((annotation) => annotation.name.name == 'protected');
+}
 
 /// The parts of a key for [name]: public before private, then the name
 /// without case and without the first `_`. The case decides last.
