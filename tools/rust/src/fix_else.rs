@@ -55,27 +55,14 @@ impl<'source> ElseFixer<'source> {
         }
     }
 
-    /// Removes the `else` of the last `if` of `block`: `exit` is what happens after the block.
-    fn fix_end(&mut self, block: &syn::Block, exit: Exit) {
-        match block.stmts.last().and_then(value_of) {
-            None => {}
-            Some(last) => self.fix_last(last, exit),
-        }
-    }
-
-    fn fix_if(&mut self, found: &syn::ExprIf, exit: Exit) {
-        self.edits.extend(self.split(found, Some(exit), true));
-        self.fix_end(&found.then_branch, exit);
-        match &found.else_branch {
-            None => {}
-            Some((_, other)) => self.fix_other(other, exit),
-        }
-    }
-
-    fn fix_last(&mut self, last: &syn::Expr, exit: Exit) {
-        match shape(last) {
+    /// Goes on in the blocks of an `if` or of a `match`.
+    fn fix_branches(&mut self, expr: &syn::Expr, exit: Exit) {
+        match shape(expr) {
             Shape::Block(_) | Shape::Braces | Shape::Leaves | Shape::Other => {}
-            Shape::If(found) => self.fix_if(found, exit),
+            Shape::If(found) => {
+                self.fix_end(&found.then_branch, exit);
+                self.fix_else(found, exit);
+            }
             Shape::Match(found) => {
                 for arm in &found.arms {
                     self.fix_other(&arm.body, exit);
@@ -84,10 +71,32 @@ impl<'source> ElseFixer<'source> {
         }
     }
 
-    /// Goes on in a branch: the block of an `else` or of an arm, or the next `if` of a chain.
+    fn fix_else(&mut self, found: &syn::ExprIf, exit: Exit) {
+        match &found.else_branch {
+            None => {}
+            Some((_, other)) => self.fix_other(other, exit),
+        }
+    }
+
+    /// Removes the `else` of the last `if` of `block`: `exit` is what happens after the block.
+    fn fix_end(&mut self, block: &syn::Block, exit: Exit) {
+        match block.stmts.last().and_then(value_of) {
+            None => {}
+            Some(last) => self.fix_last(last, exit),
+        }
+    }
+
+    fn fix_last(&mut self, last: &syn::Expr, exit: Exit) {
+        self.edits
+            .extend(as_if(last).and_then(|found| return self.split(found, Some(exit), true)));
+        self.fix_branches(last, exit);
+    }
+
+    /// Goes on in an `else` or in the body of an arm. An `if` that is not in a block of its own stays: the
+    /// code after it would run for the other branches too.
     fn fix_other(&mut self, branch: &syn::Expr, exit: Exit) {
         match plain_block(branch) {
-            None => self.fix_last(branch, exit),
+            None => self.fix_branches(branch, exit),
             Some(block) => self.fix_end(block, exit),
         }
     }
@@ -122,6 +131,12 @@ impl<'source> ElseFixer<'source> {
             None => return Some(self.text(branch).to_owned()),
             Some(block) => block,
         };
+        // An item is visible in its full block, also above the `if`.
+        if has_statement(block, |statement| {
+            return matches!(statement, syn::Stmt::Item(_));
+        }) {
+            return None;
+        }
         let inner = self.inner(block);
         if is_last {
             let ends_function = exit == Some(Exit::Value);
@@ -132,12 +147,10 @@ impl<'source> ElseFixer<'source> {
                     .unwrap_or_else(|| return inner.to_owned()),
             );
         }
-        // The name of a `let` or of an item would be visible in the code after it.
-        if block
-            .stmts
-            .iter()
-            .any(|statement| return matches!(statement, syn::Stmt::Item(_) | syn::Stmt::Local(_)))
-        {
+        // The name of a `let` would be visible in the code after it.
+        if has_statement(block, |statement| {
+            return matches!(statement, syn::Stmt::Local(_));
+        }) {
             return None;
         }
         return self.with_semicolon(block);
@@ -351,6 +364,10 @@ fn has_let(condition: &syn::Expr) -> bool {
     return matches!(condition, syn::Expr::Let(_))
         || matches!(condition, syn::Expr::Binary(both)
             if has_let(&both.left) || has_let(&both.right));
+}
+
+fn has_statement(block: &syn::Block, is_wanted: fn(&syn::Stmt) -> bool) -> bool {
+    return block.stmts.iter().any(is_wanted);
 }
 
 /// Whether the code after `block` never runs from it.

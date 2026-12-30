@@ -767,8 +767,8 @@ fn the_fix_keeps_a_file_that_it_cannot_parse() {
     assert!(matches!(error, FixError::Parse(_)), "{error}");
 }
 
-/// An `else` that needs a new function, a `let` whose value lives in the `else`, a name that would be
-/// visible after the `if`, a closure whose type is not written, and a comment without a place.
+/// Without its `else`, each of these codes would need a new function, change its behaviour, or lose the
+/// place of a comment.
 #[test]
 fn the_fix_keeps_an_else_that_is_not_simple() {
     for body in [
@@ -778,6 +778,9 @@ fn the_fix_keeps_an_else_that_is_not_simple() {
         "    return b(|| {\n        if x { 1 } else { 2 }\n    });\n",
         "    if x {\n        return 1;\n    }\n    // Why.\n    else {\n        return 2;\n    }\n",
         "    if x {\n        b();\n    } else {\n        c();\n    }\n    return 1;\n",
+        "    if let Some(a) = b() {\n        a\n    } else if x {\n        1\n    } else {\n        2\n    }\n",
+        "    match b() {\n        A => if x { 1 } else { 2 },\n        B => 3,\n    }\n",
+        "    a();\n    if x {\n        return 1;\n    } else {\n        fn a() {}\n        return 2;\n    }\n",
         "    #[cfg(unix)]\n    if x {\n        return 1;\n    } else {\n        return 2;\n    }\n",
     ] {
         let source = format!("fn f(x: bool) -> u8 {{\n{body}}}\n");
