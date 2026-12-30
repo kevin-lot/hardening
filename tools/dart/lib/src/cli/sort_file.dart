@@ -44,7 +44,11 @@ bool _ignored(ArgumentList list, String text) {
   final sorted = sortedArguments(list);
   for (var i = 0; i < named.length; i++) {
     if (named[i] == sorted[i]) continue;
-    return isIgnored(text, named[i].name.offset, 'sorted_arguments');
+    return isIgnored(
+      offset: named[i].name.offset,
+      rule: 'sorted_arguments',
+      text: text,
+    );
   }
   return false;
 }

@@ -96,7 +96,10 @@ List<Edit> _dropElseEdits(String text) {
   for (final statement in statements.found) {
     if (statement.offset < end) continue;
     final keyword = statement.elseKeyword;
-    if (keyword == null || isIgnored(text, keyword.offset, 'no_else')) continue;
+    if (keyword == null ||
+        isIgnored(offset: keyword.offset, rule: 'no_else', text: text)) {
+      continue;
+    }
     final edit = dropElseEdit(statement, text);
     if (edit == null) continue;
     chosen.add(edit);
@@ -106,7 +109,7 @@ List<Edit> _dropElseEdits(String text) {
 }
 
 /// The first item of [items] that is not in its place in [sorted].
-T? _firstMismatch<T>(List<T> items, List<T> sorted) {
+T? _firstMismatch<T>({required List<T> items, required List<T> sorted}) {
   for (var i = 0; i < items.length; i++) {
     if (items[i] != sorted[i]) return items[i];
   }
@@ -120,10 +123,12 @@ List<Edit> _orderDeclarationsEdits(String text) {
   for (final container in containers(unit)) {
     final items = declarationsOf(container);
     final ordered = orderedDeclarations(container);
-    final first = _firstMismatch(items, ordered);
+    final first = _firstMismatch(items: items, sorted: ordered);
     if (first == null) continue;
     final name = declarationName(first);
-    if (isIgnored(text, name.offset, 'declaration_order')) continue;
+    if (isIgnored(offset: name.offset, rule: 'declaration_order', text: text)) {
+      continue;
+    }
     final edits = orderDeclarationsEdits(container, text);
     if (edits != null && edits.isNotEmpty) return edits;
   }
@@ -132,18 +137,21 @@ List<Edit> _orderDeclarationsEdits(String text) {
 
 /// Whether an `ignore` comment keeps the named parameters of [list].
 bool _parametersIgnored(FormalParameterList list, String text) {
-  final first = _firstMismatch(namedParameters(list), sortedParameters(list));
+  final first = _firstMismatch(
+    items: namedParameters(list),
+    sorted: sortedParameters(list),
+  );
   final name = first?.name;
   if (name == null) return false;
-  return isIgnored(text, name.offset, 'sorted_parameters');
+  return isIgnored(offset: name.offset, rule: 'sorted_parameters', text: text);
 }
 
 /// Whether an `ignore` comment keeps the order of the names of [group].
 bool _showsIgnored(List<NamespaceDirective> group, String text) {
   final names = [for (final directive in group) ...shownNames(directive)];
-  final first = _firstMismatch(names, sortedNames(names));
+  final first = _firstMismatch(items: names, sorted: sortedNames(names));
   if (first == null) return false;
-  return isIgnored(text, first.offset, 'sorted_shows');
+  return isIgnored(offset: first.offset, rule: 'sorted_shows', text: text);
 }
 
 /// The edits that sort the functions of the first container out of order.
@@ -151,9 +159,18 @@ List<Edit> _sortFunctionsEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
   for (final container in containers(unit)) {
     final functions = functionsOf(container);
-    final first = _firstMismatch(functions, sortedFunctions(functions));
+    final first = _firstMismatch(
+      items: functions,
+      sorted: sortedFunctions(functions),
+    );
     if (first == null) continue;
-    if (isIgnored(text, nameOf(first).offset, 'sorted_functions')) continue;
+    if (isIgnored(
+      offset: nameOf(first).offset,
+      rule: 'sorted_functions',
+      text: text,
+    )) {
+      continue;
+    }
     final edits = sortFunctionsEdits(container, text);
     if (edits != null && edits.isNotEmpty) return edits;
   }
@@ -187,9 +204,9 @@ List<Edit> _splitImportEdits(String text) {
   return [
     for (final directive in unit.directives.whereType<NamespaceDirective>())
       if (!isIgnored(
-        text,
-        directive.firstTokenAfterCommentAndMetadata.offset,
-        'one_import',
+        offset: directive.firstTokenAfterCommentAndMetadata.offset,
+        rule: 'one_import',
+        text: text,
       ))
         ?splitImportEdit(directive, text),
   ];

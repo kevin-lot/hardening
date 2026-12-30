@@ -9,11 +9,11 @@ import '../edit.dart';
 
 /// The edits that put each of [sorted] in the place of the item of [items] at
 /// its index. Null when a plain comment would stay in its place.
-List<Edit>? reorderEdits(
-  List<Declaration> items,
-  List<Declaration> sorted,
-  String content, {
+List<Edit>? reorderEdits({
+  required String content,
   required String Function(Declaration) group,
+  required List<Declaration> items,
+  required List<Declaration> sorted,
 }) {
   for (final item in items) {
     // The token before the first one of the file ends before the file.
@@ -30,19 +30,21 @@ List<Edit>? reorderEdits(
         ),
   ];
   if (moves.isEmpty) return moves;
-  return [...moves, ..._gapEdits(items, sorted, content, group)]
-    ..sort((a, b) => a.range.offset.compareTo(b.range.offset));
+  return [
+    ...moves,
+    ..._gapEdits(content: content, group: group, items: items, sorted: sorted),
+  ]..sort((a, b) => a.range.offset.compareTo(b.range.offset));
 }
 
 /// Whether a blank line goes between [a] and [b], after the sort: between two
 /// groups, or around a long item. In a group, former neighbours keep their gap.
-bool _blankBetween(
-  Declaration a,
-  Declaration b,
-  List<Declaration> items,
-  String content,
-  String Function(Declaration) group,
-) {
+bool _blankBetween({
+  required Declaration a,
+  required Declaration b,
+  required String content,
+  required String Function(Declaration) group,
+  required List<Declaration> items,
+}) {
   bool isShort(Declaration item) =>
       !content.substring(item.offset, item.end).contains('\n');
   if (!isShort(a) || !isShort(b) || group(a) != group(b)) return true;
@@ -67,17 +69,23 @@ Edit? _gapEdit(String content, SourceRange gap, bool blank) {
 }
 
 /// The edits of the whitespace between the sorted items.
-List<Edit> _gapEdits(
-  List<Declaration> items,
-  List<Declaration> sorted,
-  String content,
-  String Function(Declaration) group,
-) => [
+List<Edit> _gapEdits({
+  required String content,
+  required String Function(Declaration) group,
+  required List<Declaration> items,
+  required List<Declaration> sorted,
+}) => [
   for (var i = 1; i < items.length; i++)
     ?_gapEdit(
       content,
       SourceRange(items[i - 1].end, items[i].offset - items[i - 1].end),
-      _blankBetween(sorted[i - 1], sorted[i], items, content, group),
+      _blankBetween(
+        a: sorted[i - 1],
+        b: sorted[i],
+        content: content,
+        group: group,
+        items: items,
+      ),
     ),
 ];
 

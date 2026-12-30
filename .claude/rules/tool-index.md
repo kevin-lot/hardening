@@ -21,6 +21,7 @@ a rule with `none`: read the diff for it.
 | `kotlin-layout` | `tools/kotlin/src/me/kevinlot/hardening/kotlin/Layout.kt` |
 | `mise-lock` | `mise-tasks/local/lib/mise.sh` |
 | `named-exit` | `mise-tasks/local/lib/rust.sh`, `tools/rust/src/exit.rs`, `tools/rust/src/main.rs` |
+| `named-parameters` | `tools/dart/lib/src/rules/named_parameters.dart` |
 | `no-effect-in-value` | `tools/dart/lib/src/rules/no_effect_in_value.dart` |
 | `no-else` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_else.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoElse.kt`, `tools/rust/src/main.rs` |
 | `no-forced-value` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_forced_value.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoForcedValueRule.kt`, `tools/rust/src/main.rs` |

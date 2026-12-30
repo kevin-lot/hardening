@@ -16,6 +16,7 @@ plugins:
     diagnostics:
       catch_only_exception: true
       declaration_order: true
+      named_parameters: true
       no_effect_in_value: true
       no_else: true
       no_forced_value: true

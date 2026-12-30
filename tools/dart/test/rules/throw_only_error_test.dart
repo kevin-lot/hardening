@@ -15,19 +15,20 @@ class ThrowOnlyErrorTest extends AnalysisRuleTest {
 
   void test_add_error() async {
     await _reports(
-      // The false SDK of the tests has no `addError`.
-      "import 'dart:async';\n\n"
+      code:
+          "import 'dart:async';\n\n"
           'extension on StreamSink<int> {\n  void addError(Object e) {}\n}\n\n'
           "void f(StreamSink<int> c) => c.addError(Exception('a'));",
-      "Exception('a')",
+      reported: "Exception('a')",
     );
   }
 
   void test_complete_error() async {
     await _reports(
-      "import 'dart:async';\n\n"
+      code:
+          "import 'dart:async';\n\n"
           "void f(Completer<int> c) => c.completeError(Exception('a'));",
-      "Exception('a')",
+      reported: "Exception('a')",
     );
   }
 
@@ -58,13 +59,16 @@ Future<int> j() => Future.error(ArgumentError('a'));
   }
 
   void test_exception() async {
-    await _reports("void f() => throw Exception('a');", "Exception('a')");
+    await _reports(
+      code: "void f() => throw Exception('a');",
+      reported: "Exception('a')",
+    );
   }
 
   void test_future_error() async {
     await _reports(
-      "Future<int> f() => Future.error(Exception('a'));",
-      "Exception('a')",
+      code: "Future<int> f() => Future.error(Exception('a'));",
+      reported: "Exception('a')",
     );
   }
 
@@ -81,11 +85,11 @@ Future<int> j() => Future.error(ArgumentError('a'));
   }
 
   void test_in_an_expression() async {
-    await _reports('int f(int? a) => a ?? (throw 1);', '1');
+    await _reports(code: 'int f(int? a) => a ?? (throw 1);', reported: '1');
   }
 
   void test_object() async {
-    await _reports('void f(Object a) => throw a;', 'a');
+    await _reports(code: 'void f(Object a) => throw a;', reported: 'a');
   }
 
   void test_rethrow() async {
@@ -103,15 +107,20 @@ void f() {
   void test_throw_with_stack_trace() async {
     // The false SDK of the tests has no `Error.throwWithStackTrace`.
     await _reports(
-      'class E {\n  static void throwWithStackTrace(Object e, StackTrace s) {}\n}\n\n'
+      code:
+          'class E {\n  static void throwWithStackTrace(Object e, StackTrace s) {}\n}\n\n'
           'void f(Exception e, StackTrace s) => E.throwWithStackTrace(e, s);',
-      'e, s',
       length: 1,
+      reported: 'e, s',
     );
   }
 
   /// The only finding in [code] is on the last [reported].
-  Future<void> _reports(String code, String reported, {int? length}) async {
+  Future<void> _reports({
+    required String code,
+    required String reported,
+    int? length,
+  }) async {
     await assertDiagnostics('$code\n', [
       lint(code.lastIndexOf(reported), length ?? reported.length),
     ]);
