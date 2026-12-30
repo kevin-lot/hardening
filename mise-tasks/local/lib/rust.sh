@@ -80,16 +80,9 @@ check_rust_lints_of_no_else() {
   fi
 }
 
-# Checks the Rust files of git with order-check, with the active rules only.
+# Checks the Rust files of git with order-check.
 check_rust_order() {
-  local rules
-  local -a files=()
-  mapfile -d '' -t files < <(written_rust_files)
-  if ((${#files[@]} == 0)); then
-    return
-  fi
-  rules="$(active_rules)"
-  cargo run --locked --manifest-path="${RUST_PATH}/Cargo.toml" --quiet -- "--rules=${rules// /,}" "${files[@]}"
+  run_order_check
 }
 
 # The level of a clippy lint in the Cargo.toml of the project: its value,
@@ -99,6 +92,15 @@ clippy_level() {
   yq --input-format=toml --output-format=yaml \
     "(.workspace.lints.clippy.$1 // .lints.clippy.$1 // \"\") | (.level // .) | ... comments = \"\"" \
     "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
+}
+
+# Moves the code that is not in order, and removes the simple `else` (rules no-else and order-rust). cargo
+# fmt runs before: the fix moves full lines. fix_rust_imports formats the code after it.
+fix_rust_code() {
+  if ! is_skipped rust-layout; then
+    format_rust
+  fi
+  run_order_check --fix
 }
 
 # Writes `use a;` in place of `use a::{self};`, which cargo fmt gives and clippy refuses. order-check
@@ -140,6 +142,18 @@ format_rust() {
     (cd "${folder_path}" && cargo fmt --all "$@" -- "${options[@]}") || status=1
   done
   return "${status}"
+}
+
+# Runs order-check on the Rust files of git, with the options given and with the active rules only.
+run_order_check() {
+  local rules
+  local -a files=()
+  mapfile -d '' -t files < <(written_rust_files)
+  if ((${#files[@]} == 0)); then
+    return
+  fi
+  rules="$(active_rules)"
+  cargo run --locked --manifest-path="${RUST_PATH}/Cargo.toml" --quiet -- "--rules=${rules// /,}" "$@" "${files[@]}"
 }
 
 # The Rust files of git that a person wrote: not the generated ones, and not those that git has but

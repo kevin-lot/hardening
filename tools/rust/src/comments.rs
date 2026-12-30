@@ -77,7 +77,8 @@ impl Comment<'_> {
 
 /// The comments of `source` that are too long. `tokens` are its tokens: a text can hold a `//`.
 pub(crate) fn long_comments(source: &str, tokens: TokenStream) -> Vec<LongComment> {
-    return comments(source, &string_lines(source, tokens))
+    let texts: Vec<&str> = source.lines().collect();
+    return comments(source, &string_lines(&texts, tokens))
         .iter()
         .map(|comment| {
             return LongComment {
@@ -167,19 +168,18 @@ fn line_kind(text: &str, in_block: bool, in_string: bool) -> Option<Kind> {
     return kind(text.trim_start());
 }
 
-/// The lines that start inside a text.
-fn string_lines(source: &str, tokens: TokenStream) -> HashSet<usize> {
+/// The lines that start inside a text. `texts` are the lines of the source.
+fn string_lines(texts: &[&str], tokens: TokenStream) -> HashSet<usize> {
     let mut lines = HashSet::new();
     for token in tokens {
         match token {
-            TokenTree::Group(group) => lines.extend(string_lines(source, group.stream())),
+            TokenTree::Group(group) => lines.extend(string_lines(texts, group.stream())),
             TokenTree::Ident(_) | TokenTree::Punct(_) => {}
             TokenTree::Literal(literal) => {
                 let first = literal.span().start().line;
                 // The text of a doc comment `/** … */` is a literal too.
-                let is_doc = source
-                    .lines()
-                    .nth(first.saturating_sub(1))
+                let is_doc = texts
+                    .get(first.saturating_sub(1))
                     .is_some_and(|line| return line.trim_start().starts_with("/*"));
                 if !is_doc {
                     lines.extend(first.saturating_add(1)..=literal.span().end().line);

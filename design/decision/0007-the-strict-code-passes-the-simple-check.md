@@ -35,7 +35,7 @@ Code that the simple check accepts
 
 | Language | Native tool | What Hardening changes | Invariant |
 |---|---|---|---|
-| Rust | clippy | `cargo fmt` gives the format. `order-check` reports the order and `else`, and has no fix. | Only with the `allow` of clippy |
+| Rust | clippy | `cargo fmt` gives the format. `order-check --fix` sorts and removes the simple `else`, and `order-check` reports the others. | Only with the `allow` of clippy |
 | Dart | `dart analyze` | The fix tool sorts and removes `else`, then `dart format` gives the format. | Yes, with no configuration |
 | Kotlin | the native check of the project | The Kotlin tool gives the layout of Hardening (decision 0008). | Open |
 
