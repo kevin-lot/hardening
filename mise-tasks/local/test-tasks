@@ -1552,6 +1552,65 @@ test_shell_options_need_a_step_that_shfmt_reads() {
   assert_reports "${output}" ".github/workflows/ci.yml: yq cannot read this file"
 }
 
+# The end of a step does not change the next one: a last backslash, a last mark, a heredoc without its end.
+test_shell_options_of_a_step_do_not_depend_on_the_step_before() {
+  local end output project_path
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/.github/workflows"
+  for end in "echo a \\" '# options-check: keep' 'cat <<EOF'; do
+    printf '%s\n' 'steps:' '  - run: |' "      ${end}" '  - run: sort -u a' >"${project_path}/.github/workflows/ci.yml"
+    git -C "${project_path}" add .
+    if output="$(run_in "${project_path}" check_workflow_options 2>&1)"; then
+      echo "FAIL: a short option passes after the step: ${end}" >&2
+      exit 1
+    fi
+    # The backticks are text of the message, not a command.
+    # shellcheck disable=SC2016
+    assert_reports "${output}" '.github/workflows/ci.yml:4: `sort -u`'
+  done
+}
+
+# Only the steps in bash or sh are checked. The shell comes from the step, then the job, then the workflow.
+test_shell_options_of_another_shell_are_skipped() {
+  local output project_path
+  local -a lines
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/.github/workflows"
+  lines=(
+    'defaults:'
+    '  run:'
+    '    shell: pwsh'
+    'jobs:'
+    '  linux:'
+    '    defaults:'
+    '      run:'
+    '        shell: bash'
+    '    steps:'
+    '      - run: sort --unique a'
+    '      - uses: a/b@v1'
+    '        with:'
+    "          run: it's a text"
+    '    strategy:'
+    '      matrix:'
+    '        include:'
+    '          - run: sort -u a'
+    '  windows:'
+    '    steps:'
+    '      - run: Remove-Item -Recurse a'
+  )
+  printf '%s\n' "${lines[@]}" >"${project_path}/.github/workflows/ci.yml"
+  git -C "${project_path}" add .
+  run_in "${project_path}" check_workflow_options
+  sed --in-place 's/sort --unique a/sort -u a/' "${project_path}/.github/workflows/ci.yml"
+  if output="$(run_in "${project_path}" check_workflow_options 2>&1)"; then
+    echo "FAIL: a short option passes in a job with the shell bash" >&2
+    exit 1
+  fi
+  # The backticks are text of the message, not a command.
+  # shellcheck disable=SC2016
+  assert_reports "${output}" '.github/workflows/ci.yml:10: `sort -u`'
+}
+
 # The options of the run steps have the same check as those of the scripts, with the line of the workflow.
 # The dollars and the backticks are text of the workflows and of the messages, not of this script.
 # shellcheck disable=SC2016
