@@ -173,10 +173,13 @@ write_step_scripts() {
   # A pipe, not a process substitution: the function fails when yq cannot read the file.
   # The dollars are text for yq, not variables of this script.
   # shellcheck disable=SC2016
-  yq "${front_matter[@]}" --nul-output '(.defaults.run.shell // "bash") as $workflow_shell
-    | (.jobs[], del(.jobs)) | (.defaults.run.shell // $workflow_shell) as $job_shell
+  yq "${front_matter[@]}" --nul-output '(.defaults.run.shell // "") as $workflow_shell
+    | (.jobs[], del(.jobs))
+    | (."runs-on" // "" | @json | downcase | test("windows")) as $on_windows
+    | (.defaults.run.shell // $workflow_shell) as $job_shell
     | .. | select(tag == "!!seq" and (key | tostring | test("steps$"))) | .[] | select(tag == "!!map" and has("run"))
-    | select((.run | tag) == "!!str" and (.shell // $job_shell | test("^(ba)?sh( |$)")))
+    | select((.run | tag) == "!!str")
+    | select((.shell // $job_shell | test("^(ba)?sh( |$)")) or ((.shell // $job_shell) == "" and ($on_windows | not)))
     | (.run | line) + " " + (.run | style) + "\n" + (.run | sub("(?s)[$][{][{].*?[}][}]", "$${EXPRESSION}"))' \
     "${PROJECT_PATH}/${file}" \
     | while IFS= read -d '' -r step; do

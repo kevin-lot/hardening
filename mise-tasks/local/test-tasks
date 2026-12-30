@@ -1570,6 +1570,27 @@ test_shell_options_of_a_step_do_not_depend_on_the_step_before() {
   done
 }
 
+# GitHub uses PowerShell on a Windows runner, when the workflow gives no shell.
+test_shell_options_of_a_windows_job_are_skipped() {
+  local output project_path runner
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/.github/workflows"
+  for runner in windows-latest '[self-hosted, Windows]' '{group: windows}'; do
+    printf '%s\n' 'jobs:' '  a:' "    runs-on: ${runner}" '    steps:' '      - run: Remove-Item -Recurse a' \
+      >"${project_path}/.github/workflows/ci.yml"
+    git -C "${project_path}" add .
+    run_in "${project_path}" check_workflow_options
+  done
+  printf '%s\n' '      - run: sort -u a' '        shell: bash' >>"${project_path}/.github/workflows/ci.yml"
+  if output="$(run_in "${project_path}" check_workflow_options 2>&1)"; then
+    echo "FAIL: a short option passes in a step in bash of a Windows job" >&2
+    exit 1
+  fi
+  # The backticks are text of the message, not a command.
+  # shellcheck disable=SC2016
+  assert_reports "${output}" '.github/workflows/ci.yml:6: `sort -u`'
+}
+
 # Only the steps in bash or sh are checked. The shell comes from the step, then the job, then the workflow.
 test_shell_options_of_another_shell_are_skipped() {
   local output project_path
