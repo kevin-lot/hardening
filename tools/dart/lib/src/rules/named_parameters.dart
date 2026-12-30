@@ -56,9 +56,7 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (!_choosesItsParameters(node)) return;
     final positional = [
       for (final parameter in node.parameters)
-        // The parent class gives the place of a `super.` parameter.
-        if (parameter.isPositional && parameter is! SuperFormalParameter)
-          parameter,
+        if (parameter.isPositional && !_hasFixedPlace(parameter)) parameter,
     ];
     if (_isSymmetric(positional)) return;
     final name = _swappable(positional)?.name;
@@ -84,6 +82,11 @@ bool _choosesItsParameters(FormalParameterList list) => switch (list.parent) {
   PrimaryConstructorDeclaration() => true,
   _ => false,
 };
+
+/// Whether something else gives the place of [parameter]: the parent class for
+/// `super.`, a caller for `_`, which cannot be a name.
+bool _hasFixedPlace(FormalParameter parameter) =>
+    parameter is SuperFormalParameter || parameter.name?.lexeme == '_';
 
 /// Whether [positional] is `(a, b)`: the two values have the same role, as in
 /// the comparator of a sort.

@@ -117,6 +117,10 @@ abstract class Comparator2 {
 ''');
   }
 
+  void test_primary_constructor() async {
+    await _assertFinding('class A(final int from, final int to);');
+  }
+
   void test_same_type() async {
     await _assertFinding('void f(int from, String name, int to) {}');
   }
@@ -141,6 +145,12 @@ int f(int a, int b) => a.compareTo(b);
 
   void test_three_parameters_with_a_and_b() async {
     await _assertFinding('void f(int a, int b, int c) {}', at: 'b,');
+  }
+
+  void test_wildcards() async {
+    await assertNoDiagnostics(r'''
+void f(int _, int _) {}
+''');
   }
 
   /// One finding in [code], for the parameter at the first [at].

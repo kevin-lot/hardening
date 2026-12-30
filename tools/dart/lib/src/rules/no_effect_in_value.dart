@@ -107,8 +107,10 @@ bool _isPlainStore(AstNode node, Token operator) {
       type == TokenType.EQ || type == TokenType.QUESTION_QUESTION_EQ,
     ConstructorFieldInitializer() ||
     PatternAssignment() ||
+    PatternVariableDeclaration() ||
     ReturnStatement() ||
-    VariableDeclaration() => true,
+    VariableDeclaration() ||
+    YieldStatement() => true,
     _ => false,
   };
 }

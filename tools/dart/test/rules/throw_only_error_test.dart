@@ -15,6 +15,7 @@ class ThrowOnlyErrorTest extends AnalysisRuleTest {
 
   void test_add_error() async {
     await _reports(
+      // The false SDK of the tests has no `addError`.
       code:
           "import 'dart:async';\n\n"
           'extension on StreamSink<int> {\n  void addError(Object e) {}\n}\n\n'

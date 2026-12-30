@@ -62,6 +62,34 @@ int f(int a, int b) {
 ''');
   }
 
+  void test_chain_after_a_pattern() async {
+    await assertNoDiagnostics(r'''
+int f((int, int) a, (int, int) b) {
+  final (c, d) = a = b;
+  return c + d;
+}
+''');
+  }
+
+  void test_chain_in_a_constructor() async {
+    await assertNoDiagnostics(r'''
+class A {
+  A() : b = _last = 1;
+  static int _last = 0;
+  final int b;
+  int get last => _last;
+}
+''');
+  }
+
+  void test_chain_in_a_generator() async {
+    await assertNoDiagnostics(r'''
+Iterable<int> f(int a) sync* {
+  yield a = 1;
+}
+''');
+  }
+
   void test_chain_in_argument() async {
     await _assertFinding(code: 'void f(int? a) { g(a ??= 1); }', text: '??=');
   }

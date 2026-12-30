@@ -54,7 +54,7 @@ Two values of one type can also need two types: see
 A parameter stays positional only when the code needs it:
 
 - Another declaration gives the signature: an `@override`, a `super.` parameter,
-  a function that the code gives to a library.
+  a parameter `_`, a function that the code gives to a library.
 - The language gives the signature: an operator, an `external` function.
 - The two parameters have the same role, and their names are `a` and `b`, as in
   the comparator of `sort`: `int compare(Doc a, Doc b)`.
