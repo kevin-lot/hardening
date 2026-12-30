@@ -10,11 +10,28 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/repos.sh"
 # shellcheck source=mise-tasks/local/lib/sync.sh
 source "${HARDENING_PATH}/mise-tasks/local/lib/sync.sh"
 
+# The worktrees that the sync could not write.
+FAILED_WORKTREES=()
+
+# Why the sync cannot commit in the worktree. Empty when it can.
+commit_obstacle() {
+  local name
+  for name in CHERRY_PICK_HEAD MERGE_HEAD REVERT_HEAD; do
+    if git -C "$1" rev-parse --quiet --verify "${name}" >/dev/null; then
+      echo "git has a merge, a cherry-pick or a revert in progress"
+      return
+    fi
+  done
+  if [[ -z "$(git -C "$1" branch --show-current)" ]]; then
+    echo "it is on no branch, or git has a rebase in progress"
+  fi
+}
+
 # Writes the files of Hardening in a checkout. Git does not see them, or, with the key committed, the
-# user reviews them, then commits them.
+# user reviews them, then commits them. With commit, the sync commits them.
 # Another checkout of Hardening can have other rules: its copies and its tool index come from it.
 sync_folder() {
-  local allowed committed="" folder_path="$2" force="$3" languages name="$1" next_step=""
+  local allowed commit="$4" committed="" folder_path="$2" force="$3" languages name="$1" next_step=""
   if is_hardening "${folder_path}" && [[ "$(realpath "${folder_path}")" != "$(realpath "${HARDENING_PATH}")" ]]; then
     fail "${folder_path} is another checkout of Hardening. In this checkout, run mise run local:sync-repos --repo hardening."
   fi
@@ -26,18 +43,61 @@ sync_folder() {
   HARDENING_ALLOWED_RULES="${allowed}" HARDENING_LANGUAGES="${languages}" check_called_tasks "${folder_path}" "${committed}"
   if [[ -n "${committed}" ]]; then
     next_step="Review them, then commit them."
-    show_copies "${folder_path}"
+    remove_exclude_lines "${folder_path}"
   fi
   if [[ -z "${next_step}" ]]; then
     next_step="Git does not see them."
-    hide_copies "${folder_path}"
+    add_exclude_lines "${folder_path}"
   fi
   HARDENING_ALLOWED_RULES="${allowed}" HARDENING_LANGUAGES="${languages}" write_synced_files "${folder_path}" "${force}"
   # The tool index reads the sources of the rules and the tools, not their copies.
   if is_hardening "${folder_path}"; then
     write_tool_index "${folder_path}"
   fi
+  if [[ -n "${commit}" ]]; then
+    next_step="They are in its last commits."
+    commit_synced_files "${folder_path}"
+  fi
   echo "hardening: ${name}: the files of Hardening are in ${folder_path} (languages: ${languages:-none}). ${next_step}"
+}
+
+# Writes the files of Hardening in the other worktrees of the project. With the key committed, it commits
+# them too: git refuses a merge that changes a file with a change that is not in a commit.
+# A failure in a worktree does not stop the others. Each worktree of Hardening writes its own copies.
+sync_worktrees() {
+  local commit folder_path name="$1" obstacle status worktrees
+  if is_hardening "$2"; then
+    return
+  fi
+  worktrees="$(other_worktrees "$2")"
+  while IFS= read -r folder_path <&3; do
+    if [[ -z "${folder_path}" ]]; then
+      continue
+    fi
+    commit=""
+    if repo_commits_copies "${name}"; then
+      obstacle="$(commit_obstacle "${folder_path}")"
+      if [[ -n "${obstacle}" ]]; then
+        echo "hardening: ${name}: skipped the worktree ${folder_path}: ${obstacle}." >&2
+        continue
+      fi
+      # The user commits on main, as in the checkout.
+      if [[ "$(git -C "${folder_path}" branch --show-current)" != main ]]; then
+        commit=1
+      fi
+    fi
+    # Not in a condition: set -e would be off in sync_folder. Without --force: a worktree keeps its files.
+    set +o errexit
+    (
+      set -o errexit
+      sync_folder "${name}" "${folder_path}" "" "${commit}"
+    )
+    status=$?
+    set -o errexit
+    if ((status != 0)); then
+      FAILED_WORKTREES+=("${folder_path}")
+    fi
+  done 3<<<"${worktrees}"
 }
 
 main() {
@@ -67,8 +127,12 @@ main() {
       echo "hardening: ${name}: skipped, no checkout on this computer (path in repo.local.toml)." >&2
       continue
     fi
-    sync_folder "${name}" "${checkout_path}" "${force}"
+    sync_folder "${name}" "${checkout_path}" "${force}" ""
+    sync_worktrees "${name}" "${checkout_path}"
   done
+  if ((${#FAILED_WORKTREES[@]} > 0)); then
+    fail "These worktrees are not up to date. The messages above give the reasons."$'\n'"$(printf '%s\n' "${FAILED_WORKTREES[@]}")"
+  fi
 }
 
 main "$@"

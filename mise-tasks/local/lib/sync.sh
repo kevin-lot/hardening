@@ -20,10 +20,38 @@ readonly SYNC_TASKS_PATTERN="**/${SYNC_TASKS_FOLDER}"
 readonly SYNC_EXCLUDE_LINES="# The copies of the Hardening project.
 ${SYNC_RULES_PATTERN}/
 ${SYNC_TASKS_PATTERN}/"
+# The message of the commit of the copies in a worktree.
+readonly SYNC_COMMIT_MESSAGE="build: sync the copies of Hardening"
 # The tools of each rule, for Claude in Hardening only: the projects do not have these tools.
 readonly TOOL_INDEX=".claude/rules/tool-index.md"
 # The line that names the rule of a check, below its doc comment.
 readonly TOOL_MARKER_REGEX='^[[:space:]]*(//|#) hardening-rule: [a-z0-9-]+$'
+
+# Adds to .git/info/exclude the lines that hide the copies from the git of the folder. Git never
+# commits this file, and its worktrees share it. Fails when git already has copies: it would hide a new rule without a word.
+# Fails too when a .gitignore of the project shows the copies again.
+add_exclude_lines() {
+  local content exclude_path folder folder_path="$1" tracked
+  tracked="$(tracked_copies "${folder_path}")"
+  if [[ -n "${tracked}" ]]; then
+    fail "${folder_path}: git already has copies of Hardening, and the project has no committed = true in repo.local.toml. The sync changed nothing.
+To keep them in git, add committed = true to the table of the project.
+To take them out of git, run this command, commit, then run the sync again. The files stay on the disk:
+  git -C '${folder_path}' rm --cached --quiet -- ${tracked}"
+  fi
+  exclude_path="$(git -C "${folder_path}" rev-parse --path-format=absolute --git-path info/exclude)"
+  content="$(exclude_without_copies "${exclude_path}")"
+  mkdir -p "$(dirname "${exclude_path}")"
+  printf '%s\n' "${content:+${content}$'\n'}${SYNC_EXCLUDE_LINES}" >"${exclude_path}"
+  for folder in "${SYNC_RULES_FOLDER}" "${SYNC_TASKS_FOLDER}"; do
+    # git refuses a path that goes through a link. With --no-index, a tracked file of the project in the
+    # folder does not count.
+    folder="$(realpath --canonicalize-missing "${folder_path}/${folder}")"
+    if ! git -C "${folder_path}" check-ignore --no-index --quiet "${folder}/"; then
+      fail "${folder}: git would show the copies of Hardening. A .gitignore of the project shows this folder again, or the folder is out of the project. The sync wrote no copy."
+    fi
+  done
+}
 
 # Fails when a file in the git of the folder calls a task that its git or the project will not have: the
 # task would be missing on the computer or in the CI. The value committed is true when the project has the
@@ -73,6 +101,32 @@ check_tool_index() {
   fi
 }
 
+# Commits the copies of the folder that differ from its last commit, and nothing else: the work of
+# the user stays as it is, staged or not. A file without the mark belongs to the project.
+commit_synced_files() {
+  local file folder_path="$1"
+  local -a changed=() untracked=()
+  while IFS= read -d '' -r file; do
+    if has_sync_mark "${folder_path}/${file}"; then
+      untracked+=("${file}")
+    fi
+  done < <(git -C "${folder_path}" ls-files --exclude-standard --others -z -- "${SYNC_RULES_FOLDER}" "${SYNC_TASKS_FOLDER}")
+  if ((${#untracked[@]} > 0)); then
+    git -C "${folder_path}" add -- "${untracked[@]}"
+  fi
+  while IFS= read -d '' -r file; do
+    if [[ -f "${folder_path}/${file}" ]] && has_sync_mark "${folder_path}/${file}"; then
+      changed+=("${file}")
+    fi
+    if [[ ! -e "${folder_path}/${file}" ]] && has_sync_mark <(git -C "${folder_path}" show "HEAD:./${file}"); then
+      changed+=("${file}")
+    fi
+  done < <(git -C "${folder_path}" diff --name-only --no-renames --relative -z HEAD -- "${SYNC_RULES_FOLDER}" "${SYNC_TASKS_FOLDER}")
+  if ((${#changed[@]} > 0)); then
+    git -C "${folder_path}" commit --message="${SYNC_COMMIT_MESSAGE}" --quiet -- "${changed[@]}"
+  fi
+}
+
 # The content of the file .git/info/exclude given, without the lines that hide the copies.
 exclude_without_copies() {
   if [[ ! -f "$1" ]]; then
@@ -97,32 +151,6 @@ has_sync_mark() {
   ' "$1"
 }
 
-# Hides the copies from the git of the folder, in .git/info/exclude: git never commits this file, and
-# its worktrees share it. Fails when git already has copies: it would hide a new rule without a word.
-# Fails too when a .gitignore of the project shows the copies again.
-hide_copies() {
-  local content exclude_path folder folder_path="$1" tracked
-  tracked="$(tracked_copies "${folder_path}")"
-  if [[ -n "${tracked}" ]]; then
-    fail "${folder_path}: git already has copies of Hardening, and the project has no committed = true in repo.local.toml. The sync changed nothing.
-To keep them in git, add committed = true to the table of the project.
-To take them out of git, run this command, commit, then run the sync again. The files stay on the disk:
-  git -C '${folder_path}' rm --cached --quiet -- ${tracked}"
-  fi
-  exclude_path="$(git -C "${folder_path}" rev-parse --path-format=absolute --git-path info/exclude)"
-  content="$(exclude_without_copies "${exclude_path}")"
-  mkdir -p "$(dirname "${exclude_path}")"
-  printf '%s\n' "${content:+${content}$'\n'}${SYNC_EXCLUDE_LINES}" >"${exclude_path}"
-  for folder in "${SYNC_RULES_FOLDER}" "${SYNC_TASKS_FOLDER}"; do
-    # git refuses a path that goes through a link. With --no-index, a tracked file of the project in the
-    # folder does not count.
-    folder="$(realpath --canonicalize-missing "${folder_path}/${folder}")"
-    if ! git -C "${folder_path}" check-ignore --no-index --quiet "${folder}/"; then
-      fail "${folder}: git would show the copies of Hardening. A .gitignore of the project shows this folder again, or the folder is out of the project. The sync wrote no copy."
-    fi
-  done
-}
-
 # Whether the folder is a checkout of Hardening, this one or another: it gets the tool index too.
 is_hardening() {
   [[ -d "$1/${SYNC_RULES_SOURCE}" && -f "$1/mise-tasks/local/lib/sync.sh" ]]
@@ -135,7 +163,7 @@ place_copy() {
   if [[ -f "${file_path}" ]] && ! has_sync_mark "${file_path}" \
     && [[ "$(cat "${file_path}")" != "${content}" ]] && [[ -z "${force}" ]]; then
     if [[ ! -t 0 ]]; then
-      fail "${file_path} belongs to the project: it has no mark of Hardening. Run the task in a terminal, or give --force."
+      fail "${file_path} belongs to the project: it has no mark of Hardening. Run the task in a terminal, or give --force, which replaces it only in the checkout, not in a worktree."
     fi
     diff --label "${file_path} (project)" --label "${file_path} (Hardening)" --unified \
       "${file_path}" <(printf '%s\n' "${content}") >&2 || true
@@ -167,6 +195,17 @@ rule_applies() {
     fi
   done
   return 1
+}
+
+# Removes from .git/info/exclude the lines that hide the copies: the project commits them.
+remove_exclude_lines() {
+  local content exclude_path
+  exclude_path="$(git -C "$1" rev-parse --path-format=absolute --git-path info/exclude)"
+  if ! grep --fixed-strings --line-regexp --quiet -- "${SYNC_EXCLUDE_LINES}" "${exclude_path}" 2>/dev/null; then
+    return
+  fi
+  content="$(exclude_without_copies "${exclude_path}")"
+  printf '%s' "${content:+${content}$'\n'}" >"${exclude_path}"
 }
 
 # Removes the copies of the folder that are not in the list: Hardening does not give them anymore,
@@ -203,17 +242,6 @@ rule_copy() {
     !front && !titled && /^# / { titled = 1; print ""; print ENVIRON["LEVEL"] }
     END { exit !titled }
   ' "$1" || fail "${1##*/} has no title: a line that starts with \"# \"."
-}
-
-# Shows the copies to the git of the folder: the project commits them.
-show_copies() {
-  local content exclude_path
-  exclude_path="$(git -C "$1" rev-parse --path-format=absolute --git-path info/exclude)"
-  if ! grep --fixed-strings --line-regexp --quiet -- "${SYNC_EXCLUDE_LINES}" "${exclude_path}" 2>/dev/null; then
-    return
-  fi
-  content="$(exclude_without_copies "${exclude_path}")"
-  printf '%s' "${content:+${content}$'\n'}" >"${exclude_path}"
 }
 
 # Shows each difference between the files of the project and the expected files. Fails when there
@@ -331,7 +359,7 @@ tracked_copies() {
   local file
   local -a copies=()
   while IFS= read -d '' -r file; do
-    if has_sync_mark <(git -C "$1" show ":${file}"); then
+    if has_sync_mark <(git -C "$1" show ":./${file}"); then
       copies+=("${file@Q}")
     fi
   done < <(git -C "$1" ls-files -z -- ":(glob)${SYNC_RULES_PATTERN}/**" ":(glob)${SYNC_TASKS_PATTERN}/**")

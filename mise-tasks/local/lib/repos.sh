@@ -51,6 +51,34 @@ hardening_name() {
   fail "repo.toml has no project with path = \".\"."
 }
 
+# The folder of the project in each other worktree of its checkout, one on each line. It skips a folder
+# that is not a valid worktree, and a worktree that is another project of the list.
+other_worktrees() {
+  local folder_path="$1" git_path line listed name names path prefix root_path worktrees
+  git_path="$(git -C "${folder_path}" rev-parse --path-format=absolute --git-common-dir)"
+  prefix="$(git -C "${folder_path}" rev-parse --show-prefix)"
+  root_path="$(git -C "${folder_path}" rev-parse --show-toplevel)"
+  worktrees="$(git -C "${folder_path}" worktree list --porcelain)"
+  names="$(repo_names)"
+  listed="$(while IFS= read -r name; do
+    realpath --canonicalize-missing "$(repo_checkout "${name}")/"
+  done <<<"${names}")"
+  while IFS= read -r line; do
+    path="${line#worktree }"
+    if [[ "${path}" == "${line}" || "${path}" == "${root_path}" ]]; then
+      continue
+    fi
+    # Another repository can have the folder of a removed worktree.
+    if [[ "$(git -C "${path}/${prefix}" rev-parse --path-format=absolute --show-toplevel --git-common-dir 2>/dev/null)" != "${path}"$'\n'"${git_path}" ]]; then
+      continue
+    fi
+    path="${path}${prefix:+/${prefix%/}}"
+    if ! grep --fixed-strings --line-regexp --quiet -- "${path}" <<<"${listed}"; then
+      echo "${path}"
+    fi
+  done <<<"${worktrees}"
+}
+
 # The rules of the key allow of a project, on one line. A project without the key fails, and an unknown
 # rule too: a wrong name would keep the rule off without a word.
 project_allowed_rules() {
