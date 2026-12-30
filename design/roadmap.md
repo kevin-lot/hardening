@@ -35,5 +35,3 @@ reads all the languages costs too much.
   `when` without `else` on an enum or a sealed class.
 - Kotlin: `expression_body` in `tools/kotlin` again: a block with one `return` becomes `= x`,
   when it fits on one line. The layout already does the opposite for a line that is too long.
-- Shell: check the options in the `run` steps of the workflows too. Today the check reads only the
-  scripts.

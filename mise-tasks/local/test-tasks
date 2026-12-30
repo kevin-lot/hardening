@@ -1532,6 +1532,87 @@ test_shell_options_are_checked() {
   done
 }
 
+# A step that the check cannot read is an error: its options would pass without a word.
+test_shell_options_need_a_step_that_shfmt_reads() {
+  local output project_path
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/.github/workflows"
+  printf '%s\n' 'steps:' '  - run: if true; then' >"${project_path}/.github/workflows/ci.yml"
+  git -C "${project_path}" add .
+  if output="$(run_in "${project_path}" check_workflow_options 2>&1)"; then
+    echo "FAIL: a step that shfmt cannot read passes" >&2
+    exit 1
+  fi
+  assert_reports "${output}" ".github/workflows/ci.yml: shfmt cannot read a run step"
+  printf '%s\n' 'steps: [' >"${project_path}/.github/workflows/ci.yml"
+  if output="$(run_in "${project_path}" check_workflow_options 2>&1)"; then
+    echo "FAIL: a workflow that yq cannot read passes" >&2
+    exit 1
+  fi
+  assert_reports "${output}" ".github/workflows/ci.yml: yq cannot read this file"
+}
+
+# The options of the run steps have the same check as those of the scripts, with the line of the workflow.
+# The dollars and the backticks are text of the workflows and of the messages, not of this script.
+# shellcheck disable=SC2016
+test_shell_options_of_the_workflows_are_checked() {
+  local expected output project_path
+  local -a lines
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/.github/actions/build" "${project_path}/.github/workflows"
+  lines=(
+    'jobs:'
+    '  check:'
+    '    steps:'
+    '      - run: cargo test --package core'
+    '      - name: Many lines'
+    '        run: |'
+    '          mkdir -p build'
+    '          curl --fail --location "${{ github.server_url }}/a"'
+    '          # The tool reads its options in this order.'
+    '          # options-check: keep'
+    '          tool --b --a'
+    '          ${{ inputs.tool }} -x'
+    '      - run: import sys; print(-x)'
+    '        shell: python'
+    '      - uses: a/b@v1'
+    '        with:'
+    '          run: ${{ inputs.tool }}'
+  )
+  printf '%s\n' "${lines[@]}" >"${project_path}/.github/workflows/good.yml"
+  # A tool writes the lock file, and a doc has no front matter.
+  printf '%s\n' '# GENERATED. DO NOT EDIT.' 'steps:' '  - run: sort -u a' >"${project_path}/.github/workflows/a.lock.yml"
+  printf '%s\n' '# Doc' '' 'run: sort -u a' >"${project_path}/.github/workflows/README.md"
+  git -C "${project_path}" add .
+  run_in "${project_path}" check_workflow_options
+  lines=(
+    'jobs:'
+    '  check:'
+    '    steps:'
+    '      - run: cargo test -p core'
+    '      - name: Many lines'
+    '        run: |'
+    '          echo ok'
+    '          curl --location --fail "${{ github.server_url }}/a"'
+    '      - run: >-'
+    '          cargo test'
+    '          -p core'
+    '        shell: bash --noprofile {0}'
+  )
+  printf '%s\n' "${lines[@]}" >"${project_path}/.github/workflows/bad.yml"
+  printf '%s\n' 'runs:' '  steps:' '    - run: sort -u a' '      shell: bash' >"${project_path}/.github/actions/build/action.yml"
+  printf '%s\n' '---' 'steps:' '  - run: head -1 a' '---' '' '# Prompt' >"${project_path}/.github/workflows/agent.md"
+  git -C "${project_path}" add .
+  if output="$(run_in "${project_path}" check_workflow_options 2>&1)"; then
+    echo "FAIL: a short option in a workflow passes" >&2
+    exit 1
+  fi
+  for expected in 'workflows/bad.yml:4: `cargo -p`' 'workflows/bad.yml:8: `--fail` comes before `--location`' \
+    'workflows/bad.yml:10: `cargo -p`' 'actions/build/action.yml:3: `sort -u`' 'workflows/agent.md:3: `head -1`'; do
+    assert_reports "${output}" "${expected}"
+  done
+}
+
 # The quotes hold the text of the scripts of the test, not commands.
 # shellcheck disable=SC1003,SC2016
 test_shell_scripts_are_checked() {
