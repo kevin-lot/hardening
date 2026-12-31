@@ -148,7 +148,11 @@ fn a_general_error_is_reported() {
 
 #[test]
 fn a_general_error_outside_the_tests_is_reported() {
-    for predicate in ["not(test)", "any(test, unix)", "all(unix, not(test))"] {
+    for predicate in [
+        "not(test)",
+        "any(test, unix)",
+        "all(unix, not(test))",
+    ] {
         let source = format!("#[cfg({predicate})]\nfn f() -> Result<u8, String> {{}}");
         assert_eq!(
             findings(&source),
@@ -191,7 +195,9 @@ fn a_general_identifier_is_reported() {
         let line = source.lines().count().div_ceil(2);
         assert_eq!(
             findings(source),
-            [format!("t.rs:{line}: {UNTYPED_IDENTIFIER}")],
+            [format!(
+                "t.rs:{line}: {UNTYPED_IDENTIFIER}"
+            )],
             "{source}"
         );
     }
@@ -515,7 +521,10 @@ fn else_is_reported() {
     let chain = "fn f(a: bool, b: bool) {\n    let n = if a {\n        1\n    } else if b {\n        2\n    } else {\n        3\n    };\n}";
     assert_eq!(
         findings(chain),
-        [format!("t.rs:4: {ELSE}"), format!("t.rs:6: {ELSE}")]
+        [
+            format!("t.rs:4: {ELSE}"),
+            format!("t.rs:6: {ELSE}")
+        ]
     );
 }
 
@@ -638,7 +647,10 @@ fn if_let_is_reported_in_a_macro() {
     let source = "proptest! {\n    fn t() {\n        if let Some(n) = x { g(n); }\n        if a && let Some(n) = x { g(n); }\n    }\n}";
     assert_eq!(
         findings(source),
-        [format!("t.rs:3: {message}"), format!("t.rs:4: {message}")]
+        [
+            format!("t.rs:3: {message}"),
+            format!("t.rs:4: {message}")
+        ]
     );
     let others = "proptest! {\n    fn t() {\n        if a { g(); }\n        let n = 1;\n        while let Some(n) = x { let m = n; }\n    }\n}";
     assert_eq!(findings(others), Vec::<String>::new());
@@ -783,7 +795,10 @@ fn only_the_active_rules_report() {
     let all = check_source("t.rs", source, &ActiveRules::All);
     assert_eq!(all.len(), 3, "{all:?}");
     // The list can have rules of other tools.
-    let arguments = ["--rules=no-else,order-kotlin".to_owned(), "t.rs".to_owned()];
+    let arguments = [
+        "--rules=no-else,order-kotlin".to_owned(),
+        "t.rs".to_owned(),
+    ];
     let active = ActiveRules::of_arguments(&arguments);
     assert_eq!(
         check_source("t.rs", source, &active),

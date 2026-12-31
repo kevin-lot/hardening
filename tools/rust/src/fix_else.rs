@@ -10,7 +10,12 @@ use crate::exit::OrNone as _;
 use crate::fix::Edit;
 
 /// The macros that never give a value: the code after them does not run.
-const STOPS: [&str; 4] = ["panic", "todo", "unimplemented", "unreachable"];
+const STOPS: [&str; 4] = [
+    "panic",
+    "todo",
+    "unimplemented",
+    "unreachable",
+];
 
 /// What a branch does at its end, in place of the jump over the `else`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

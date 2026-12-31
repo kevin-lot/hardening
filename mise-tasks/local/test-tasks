@@ -1508,7 +1508,7 @@ test_rust_width_is_needed() {
 }
 
 test_rust_arguments_are_needed() {
-  local -a lines=('fn_call_width = 40' 'fn_params_layout = "Vertical"' 'short_array_element_width_threshold = 0')
+  local -a lines=('array_width = 40' 'fn_call_width = 40' 'fn_params_layout = "Vertical"' 'short_array_element_width_threshold = 0')
   local index output project_path
   project_path="$(new_project rust)"
   for index in "${!lines[@]}"; do

@@ -1213,7 +1213,12 @@ fn ends_with_match(expr: &syn::Expr) -> bool {
 /// Whether the tokens end with the name of an exit: `.or_error()` or `.or_none()`.
 fn ends_with_name(tokens: &[TokenTree]) -> bool {
     match tokens {
-        [.., dot, TokenTree::Ident(name), TokenTree::Group(arguments)] => {
+        [
+            ..,
+            dot,
+            TokenTree::Ident(name),
+            TokenTree::Group(arguments),
+        ] => {
             return is_punct('.', dot) && is_exit_name(name) && arguments.stream().is_empty();
         }
         _ => return false,
@@ -1226,7 +1231,10 @@ fn ends_with_value(tokens: &[TokenTree]) -> bool {
     match tokens {
         [.., before, TokenTree::Group(_)] => return !is_punct('$', before),
         [.., TokenTree::Ident(word)] => return word != "dyn" && word != "impl",
-        [.., TokenTree::Group(_) | TokenTree::Literal(_)] => return true,
+        [
+            ..,
+            TokenTree::Group(_) | TokenTree::Literal(_),
+        ] => return true,
         [.., last] => return is_punct('?', last),
         [] => return false,
     }
@@ -1535,7 +1543,13 @@ fn item_attributes(item: &syn::Item) -> &[syn::Attribute] {
 /// layout in memory (`#[repr]`), a comparison (`Ord`) or serde. A `cfg_attr` can give each of them.
 fn keeps_order(attrs: &[syn::Attribute]) -> bool {
     const KINDS: [&str; 3] = ["cfg_attr", "derive", "repr"];
-    const ORDERED: [&str; 5] = ["Deserialize", "Ord", "PartialOrd", "Serialize", "repr"];
+    const ORDERED: [&str; 5] = [
+        "Deserialize",
+        "Ord",
+        "PartialOrd",
+        "Serialize",
+        "repr",
+    ];
     return attrs.iter().any(|attr| {
         return KINDS.iter().any(|kind| return attr.path().is_ident(kind))
             && attr
@@ -1760,7 +1774,11 @@ fn trait_item_attributes(item: &syn::TraitItem) -> &[syn::Attribute] {
 /// has these lints.
 fn turns_off_forced_value(tokens: TokenStream) -> bool {
     const KINDS: [&str; 4] = ["allow", "cfg_attr", "expect", "warn"];
-    const LINTS: [&str; 3] = ["clippy::expect_used", "clippy::restriction", "clippy::unwrap_used"];
+    const LINTS: [&str; 3] = [
+        "clippy::expect_used",
+        "clippy::restriction",
+        "clippy::unwrap_used",
+    ];
     let text = tokens.to_string().replace(' ', "");
     return tokens
         .into_iter()
