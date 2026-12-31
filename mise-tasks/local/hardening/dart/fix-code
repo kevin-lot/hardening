@@ -16,9 +16,12 @@ main() {
   if ((${#files[@]} == 0)); then
     return
   fi
-  apply_dart_rules "${files[@]}"
-  # After the rules: they move code, and do not format it.
-  format_dart "${files[@]}"
+  # The format is after the rules: they move code, and do not format it. Two times: the format can put an argument on one
+  # line, and the rules then remove the last comma of its list.
+  for _ in 1 2; do
+    apply_dart_rules "${files[@]}"
+    format_dart "${files[@]}"
+  done
 }
 
 main "$@"
