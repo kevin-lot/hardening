@@ -1508,9 +1508,11 @@ test_rust_width_is_needed() {
 }
 
 test_rust_arguments_are_needed() {
+  local limit='too-many-lines-threshold = 200'
   local -a lines=('array_width = 40' 'fn_call_width = 40' 'fn_params_layout = "Vertical"' 'short_array_element_width_threshold = 0')
-  local index output project_path
+  local config index output project_path
   project_path="$(new_project rust)"
+  echo "${limit}" >"${project_path}/clippy.toml"
   for index in "${!lines[@]}"; do
     printf '%s\n' "${lines[@]:0:index}" >"${project_path}/rustfmt.toml"
     output="$(run_in "${project_path}" check_rust_arguments 2>&1 || true)"
@@ -1518,6 +1520,13 @@ test_rust_arguments_are_needed() {
   done
   printf '%s\n' "${lines[@]}" >"${project_path}/rustfmt.toml"
   run_in "${project_path}" check_rust_arguments
+  mv "${project_path}/clippy.toml" "${project_path}/.clippy.toml"
+  run_in "${project_path}" check_rust_arguments
+  for config in '' "# ${limit}" 'too-many-lines-threshold = 100'; do
+    echo "${config}" >"${project_path}/.clippy.toml"
+    output="$(run_in "${project_path}" check_rust_arguments 2>&1 || true)"
+    assert_reports "${output}" "clippy.toml: set ${limit} (rule one-argument-per-line)."
+  done
 }
 
 test_rust_settings_can_be_skipped() {
