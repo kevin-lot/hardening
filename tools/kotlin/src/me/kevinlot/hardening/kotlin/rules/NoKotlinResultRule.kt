@@ -13,8 +13,8 @@ private const val MESSAGE = "`Result`: its failure is any `Throwable`: write the
 private val FACTORIES = setOf("failure", "success")
 
 /**
- * Checks the rule prompts-export/apply-guidelines-generated/rules/typed-errors.md: no `kotlin.Result`. It has one type argument: a `Result`
- * of a library with none or two is another type.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/typed-errors.md: no `kotlin.Result`. It has one type
+ * argument: a `Result` of a library with none or two is another type.
  */
 // hardening-rule: typed-errors
 class NoKotlinResultRule : HardeningRule(

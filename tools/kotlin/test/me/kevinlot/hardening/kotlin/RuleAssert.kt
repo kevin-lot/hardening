@@ -19,7 +19,10 @@ class RuleAssert(
         column: Int,
         message: String,
     ): RuleAssert {
-        assertEquals(listOf(Violation(column, true, line, message)), violations())
+        assertEquals(
+            listOf(Violation(column, true, line, message)),
+            violations(),
+        )
         return this
     }
 
@@ -29,7 +32,10 @@ class RuleAssert(
         column: Int,
         message: String,
     ) {
-        assertEquals(listOf(Violation(column, false, line, message)), violations())
+        assertEquals(
+            listOf(Violation(column, false, line, message)),
+            violations(),
+        )
         assertEquals(code, fixed())
     }
 
@@ -46,16 +52,29 @@ class RuleAssert(
 
     private fun fixed(): String {
         val file = parse("Test.kt", code)
-        create().run(file, fix = true, findings = mutableListOf())
+        create().run(
+            file,
+            fix = true,
+            findings = mutableListOf(),
+        )
         return file.text
     }
 
     private fun violations(): List<Violation> {
         val findings = mutableListOf<Finding>()
-        create().run(parse("Test.kt", code), findings = findings, fix = false)
+        create().run(
+            parse("Test.kt", code),
+            findings = findings,
+            fix = false,
+        )
         return findings.map { finding ->
             val position = linePosition(code, finding.offset)
-            Violation(position.column, finding.fixable, position.line, finding.message)
+            Violation(
+                position.column,
+                finding.fixable,
+                position.line,
+                finding.message,
+            )
         }
     }
 
@@ -78,5 +97,8 @@ fun linePosition(
     offset: Int,
 ): Position {
     val before = code.substring(0, offset)
-    return Position(column = offset - before.lastIndexOf('\n'), line = before.count { it == '\n' } + 1)
+    return Position(
+        column = offset - before.lastIndexOf('\n'),
+        line = before.count { it == '\n' } + 1,
+    )
 }

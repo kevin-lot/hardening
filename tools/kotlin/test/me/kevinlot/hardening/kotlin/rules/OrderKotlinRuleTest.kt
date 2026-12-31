@@ -42,7 +42,10 @@ class OrderKotlinRuleTest {
         val kinds = mapOf(
             "`sealed interface`" to listOf("sealed interface N"),
             "`sealed class`" to listOf("sealed class N"),
-            "`interface` and `fun interface`" to listOf("interface N", "fun interface N { fun f() }"),
+            "`interface` and `fun interface`" to listOf(
+                "interface N",
+                "fun interface N { fun f() }",
+            ),
             "`abstract class`" to listOf("abstract class N"),
             "`open class`" to listOf("open class N"),
             "`enum class`" to listOf("enum class N"),
@@ -73,7 +76,11 @@ class OrderKotlinRuleTest {
             "Functions",
             mapOf(
                 "`abstract`, and a function of an interface without a body" to listOf("abstract fun N()"),
-                "Public, with `open` and `override`" to listOf("fun N() = 1", "open fun N() = 1", "override fun N() = 1"),
+                "Public, with `open` and `override`" to listOf(
+                    "fun N() = 1",
+                    "open fun N() = 1",
+                    "override fun N() = 1",
+                ),
                 "`internal`" to listOf("internal fun N() = 1"),
                 "`protected`" to listOf("protected fun N() = 1"),
                 "`private`" to listOf("private fun N() = 1"),
@@ -89,7 +96,10 @@ class OrderKotlinRuleTest {
                 "`const`" to listOf("const val N = 1"),
                 "`lateinit`" to listOf("lateinit var N: String"),
                 "Properties with an initializer, and the `init` blocks" to listOf("val N = 1", "init {}"),
-                "Properties without an initializer: `abstract`, or with a getter only" to listOf("abstract val N: Int", "val N get() = 1"),
+                "Properties without an initializer: `abstract`, or with a getter only" to listOf(
+                    "abstract val N: Int",
+                    "val N get() = 1",
+                ),
             ),
         )
     }
@@ -106,13 +116,24 @@ class OrderKotlinRuleTest {
         val variants = places.mapIndexed { index, place ->
             codes
                 .getValue(place)
-                .map { it.replace(Regex("\\bN\\b"), ('z' - index).toString()) }
+                .map { it.replace(
+                    Regex("\\bN\\b"),
+                    ('z' - index).toString(),
+                ) }
         }
         for ((before, after) in variants.zipWithNext()) {
             for (first in before) {
                 for (second in after) {
-                    assertEquals(emptyList<String>(), findings(wrap("$first\n\n$second", inFile)), "$first, then $second")
-                    assertNotEquals(emptyList<String>(), findings(wrap("$second\n\n$first", inFile)), "$second, then $first")
+                    assertEquals(
+                        emptyList<String>(),
+                        findings(wrap("$first\n\n$second", inFile)),
+                        "$first, then $second",
+                    )
+                    assertNotEquals(
+                        emptyList<String>(),
+                        findings(wrap("$second\n\n$first", inFile)),
+                        "$second, then $first",
+                    )
                 }
             }
         }
@@ -120,8 +141,15 @@ class OrderKotlinRuleTest {
 
     private fun findings(code: String): List<String> {
         val findings = mutableListOf<Finding>()
-        for (rule in listOf(DeclarationOrderRule(), SortedFunctionsRule())) {
-            rule.run(parse("Test.kt", code), findings = findings, fix = false)
+        for (rule in listOf(
+            DeclarationOrderRule(),
+            SortedFunctionsRule(),
+        )) {
+            rule.run(
+                parse("Test.kt", code),
+                findings = findings,
+                fix = false,
+            )
         }
         return findings.map { it.message }
     }
@@ -131,7 +159,10 @@ class OrderKotlinRuleTest {
         val text = rule
             .substringAfter("\n## $section\n")
             .substringBefore("\n## ")
-        return Regex("^(?:\\| \\d+ \\| ([^|]*) \\||\\d+\\. (.*)$)", RegexOption.MULTILINE)
+        return Regex(
+            "^(?:\\| \\d+ \\| ([^|]*) \\||\\d+\\. (.*)$)",
+            RegexOption.MULTILINE,
+        )
             .findAll(text)
             .map { it.groupValues[1] + it.groupValues[2] }
             .map { it.split(Regex("\\.( |$)")).first() }

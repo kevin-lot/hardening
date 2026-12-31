@@ -68,7 +68,10 @@ void f() {
   }
 
   void test_exception() async {
-    await _catches(clause: 'on Exception catch (_)', reported: 'Exception');
+    await _catches(
+      clause: 'on Exception catch (_)',
+      reported: 'Exception',
+    );
   }
 
   void test_generated_file() async {
@@ -105,9 +108,7 @@ void f() {
   }
 
   void test_on_error_with_an_exact_type() async {
-    await assertNoDiagnostics(
-      '${_onError}void f(Future<int> a) => a.onError<NotFound>();\n',
-    );
+    await assertNoDiagnostics('${_onError}void f(Future<int> a) => a.onError<NotFound>();\n');
   }
 
   void test_then() async {
@@ -122,7 +123,10 @@ void f() {
   }
 
   void test_type_of_error() async {
-    await _catches(clause: 'on ArgumentError', reported: 'ArgumentError');
+    await _catches(
+      clause: 'on ArgumentError',
+      reported: 'ArgumentError',
+    );
   }
 
   void test_without_a_type() async {
@@ -144,9 +148,15 @@ void f() {
     required String code,
     required String reported,
   }) async {
-    await assertDiagnostics('$code\n', [
-      lint(code.lastIndexOf(reported), reported.length),
-    ]);
+    await assertDiagnostics(
+      '$code\n',
+      [
+        lint(
+          code.lastIndexOf(reported),
+          reported.length,
+        ),
+      ],
+    );
   }
 }
 

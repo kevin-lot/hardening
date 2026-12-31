@@ -48,7 +48,10 @@ class NoPositionalRecordGetter extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -60,17 +63,28 @@ class _Visitor extends SimpleAstVisitor<void> {
 
   @override
   void visitPropertyAccess(PropertyAccess node) {
-    _check(node.realTarget.staticType, node.propertyName);
+    _check(
+      node.realTarget.staticType,
+      node.propertyName,
+    );
   }
 
-  void _check(DartType? target, SimpleIdentifier getter) {
+  void _check(
+    DartType? target,
+    SimpleIdentifier getter,
+  ) {
     if (!_positional.hasMatch(getter.name)) return;
     // A class can have a getter with this name too.
     final type = target is TypeParameterType ? target.bound : target;
     if (type is! RecordType) return;
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     rule.reportAtNode(getter, arguments: [getter.name]);
   }
 }

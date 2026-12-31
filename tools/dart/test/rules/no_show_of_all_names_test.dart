@@ -11,13 +11,16 @@ class NoShowOfAllNamesTest extends AnalysisRuleTest {
   void setUp() {
     rule = NoShowOfAllNames();
     super.setUp();
-    newFile('$testPackageLibPath/a.dart', '''
+    newFile(
+      '$testPackageLibPath/a.dart',
+      '''
 int get a => 0;
 set a(int value) {}
 int _hidden = 0;
 class B {}
 class C {}
-''');
+''',
+    );
   }
 
   void test_all_names() async {

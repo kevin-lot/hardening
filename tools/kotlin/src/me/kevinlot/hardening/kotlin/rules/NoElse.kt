@@ -24,8 +24,8 @@ import org.jetbrains.kotlin.psi.KtTryExpression
 import org.jetbrains.kotlin.psi.KtWhenEntry
 
 /**
- * No `else` after an `if` statement (rule no-else). The fix removes it when the `if` branch leaves (`return`, `continue`, `break`,
- * `throw`). An `if` whose value is used keeps its `else`. Checks the rule prompts-export/apply-guidelines-generated/rules/no-else.md.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/no-else.md. The fix removes the `else` when the `if`
+ * branch leaves (`return`, `continue`, `break`, `throw`). An `if` whose value is used keeps its `else`.
  */
 // hardening-rule: no-else
 class NoElse : KtTreeVisitorVoid(), TextRule {
@@ -56,7 +56,10 @@ class NoElse : KtTreeVisitorVoid(), TextRule {
             val moved = each.moved(changes)
             val replacement = dropElse(text, moved)
             text = text.substring(0, moved.start) + replacement + text.substring(moved.end)
-            changes.add(Change(end = each.end, growth = replacement.length - (moved.end - moved.start)))
+            changes.add(Change(
+                end = each.end,
+                growth = replacement.length - (moved.end - moved.start),
+            ))
         }
         return text
     }
@@ -64,35 +67,40 @@ class NoElse : KtTreeVisitorVoid(), TextRule {
     override fun visitIfExpression(expression: KtIfExpression) {
         super.visitIfExpression(expression)
         val elseKeyword = expression.elseKeyword ?: return
-        if (expression.parent !is KtBlockExpression || givesValue(expression) || expression.isSuppressed(ruleName)) return
+        if (expression.parent !is KtBlockExpression || givesValue(expression)) return
+        if (expression.isSuppressed(ruleName)) return
         val then = expression.then
         val otherwise = expression.`else`
         val leaves = leaves(then)
         val message = if (leaves) MESSAGE else "$MESSAGE (the `if` branch does not leave: restructure it)"
         val fixable = leaves && then != null && otherwise != null
-        findings += Finding(fixable = fixable, message = message, offset = elseKeyword.textOffset, rule = ruleName.value)
+        findings += Finding(
+            fixable = fixable,
+            message = message,
+            offset = elseKeyword.textOffset,
+            rule = ruleName.value,
+        )
         if (!fixable) return
         // The comments between the two branches, as `} // why` before `else`: the fix keeps them.
         val comments = PsiTreeUtil
             .collectElementsOfType(expression, PsiComment::class.java)
-            .filter { it.textRange.startOffset >= then.textRange.endOffset && it.textRange.endOffset <= otherwise.textRange.startOffset }
+            .filter { it.textRange.startOffset >= then.textRange.endOffset }
+            .filter { it.textRange.endOffset <= otherwise.textRange.startOffset }
             .sortedBy { it.textRange.startOffset }
             .map { it.text }
-        fixes.add(
-            Fix(
-                comments = comments,
-                end = expression.textRange.endOffset,
-                isBlock = otherwise is KtBlockExpression,
-                otherwise = otherwise.textRange.startOffset,
-                start = expression.textRange.startOffset,
-                thenEnd = then.textRange.endOffset,
-            ),
-        )
+        fixes.add(Fix(
+            comments = comments,
+            end = expression.textRange.endOffset,
+            isBlock = otherwise is KtBlockExpression,
+            otherwise = otherwise.textRange.startOffset,
+            start = expression.textRange.startOffset,
+            thenEnd = then.textRange.endOffset,
+        ))
     }
 
     /**
-     * The lines of a block at the indent of its `if`: its first line takes this indent, the blank lines at the ends go. The spaces of a raw
-     * string stay, at the start and at the end of a line: they are a part of its value.
+     * The lines of a block at the indent of its `if`: its first line takes this indent, the blank lines at the ends go.
+     * The spaces of a raw string stay, at the start and at the end of a line: they are a part of its value.
      */
     private fun blockLines(
         body: String,
@@ -100,9 +108,14 @@ class NoElse : KtTreeVisitorVoid(), TextRule {
     ): List<String> {
         val lines = body.lines()
         val file = parse("block.kts", body)
-        val starts = lines.runningFold(0) { start, line -> start + line.length + 1 }
+        val starts = lines.runningFold(
+            0,
+        ) { start, line -> start + line.length + 1 }
         val strings = PsiTreeUtil
-            .collectElementsOfType(file, KtStringTemplateExpression::class.java)
+            .collectElementsOfType(
+                file,
+                KtStringTemplateExpression::class.java,
+            )
             .map { it.textRange }
         val inString = { offset: Int -> strings.any { it.startOffset < offset && offset < it.endOffset } }
         // The line break after a line tells if its end is in a string.
@@ -136,14 +149,20 @@ class NoElse : KtTreeVisitorVoid(), TextRule {
             .substring(text.lastIndexOf('\n', fix.start - 1) + 1)
             .takeWhile { it == ' ' || it == '\t' }
         val otherwise = text.substring(fix.otherwise, fix.end)
-        val lines = if (fix.isBlock) blockLines(otherwise.removePrefix("{").removeSuffix("}"), indent) else listOf(indent + otherwise)
+        val block = otherwise
+            .removePrefix("{")
+            .removeSuffix("}")
+        val lines = if (fix.isBlock) blockLines(block, indent) else listOf(indent + otherwise)
         val head = text.substring(fix.start, fix.thenEnd)
         val all = fix.comments.map { indent + it } + lines
         if (all.isEmpty()) return head
         return head + "\n" + all.joinToString("\n")
     }
 
-    /** The statement is the last one of a block whose value is used: a lambda, or a branch of an `if`, a `when` or a `try`. */
+    /**
+     * The statement is the last one of a block whose value is used: a lambda, or a branch of an `if`, a `when` or a
+     * `try`.
+     */
     private fun givesValue(statement: KtExpression): Boolean {
         val block = statement.parent as? KtBlockExpression ?: return false
         if (block.statements.lastOrNull() != statement) return false
@@ -157,7 +176,10 @@ class NoElse : KtTreeVisitorVoid(), TextRule {
         }
     }
 
-    /** The value of the expression is used: it is not a statement, or it is the last statement of a block that gives a value. */
+    /**
+     * The value of the expression is used: it is not a statement, or it is the last statement of a block that gives a
+     * value.
+     */
     private fun isUsed(expression: KtExpression?): Boolean {
         if (expression == null) return false
         return when (val parent = expression.parent) {
@@ -174,7 +196,10 @@ class NoElse : KtTreeVisitorVoid(), TextRule {
             ?.statements
             ?.lastOrNull()
             ?: branch
-        return last is KtReturnExpression || last is KtContinueExpression || last is KtBreakExpression || last is KtThrowExpression
+        return last is KtReturnExpression
+            || last is KtContinueExpression
+            || last is KtBreakExpression
+            || last is KtThrowExpression
     }
 
     /** A change inside an `if`: its end in the text before the fix, and the change of length. */

@@ -23,25 +23,50 @@ class SortedCasesRuleTest {
 
     @Test
     fun `enum values are sorted`() {
-        assertThatRule(choice("Color.RED, Color.WHITE -> 1", "Color.BLUE -> 2"))
+        assertThatRule(choice(
+            "Color.RED, Color.WHITE -> 1",
+            "Color.BLUE -> 2",
+        ))
             .hasLintViolationWithoutAutoCorrect(3, 5, message("Color.BLUE"))
     }
 
     @Test
     fun `numbers are sorted by value`() {
-        assertThatRule(choice("-1 -> 0", "2 -> 1", "10L -> 2", "0x10 -> 3", "1_000 -> 4", "else -> 5")).hasNoLintViolations()
+        assertThatRule(choice(
+            "-1 -> 0",
+            "2 -> 1",
+            "10L -> 2",
+            "0x10 -> 3",
+            "1_000 -> 4",
+            "else -> 5",
+        ))
+            .hasNoLintViolations()
         assertThatRule(choice("10 -> 1", "2 -> 2", "else -> 3")).hasLintViolationWithoutAutoCorrect(3, 5, message("2"))
     }
 
     @Test
     fun `texts are sorted`() {
-        assertThatRule(choice("\"b\" -> 1", "\"a\" -> 2", "else -> 3")).hasLintViolationWithoutAutoCorrect(3, 5, message("\"a\""))
+        assertThatRule(choice(
+            "\"b\" -> 1",
+            "\"a\" -> 2",
+            "else -> 3",
+        ))
+            .hasLintViolationWithoutAutoCorrect(3, 5, message("\"a\""))
     }
 
     @Test
     fun `types and ranges keep the order`() {
-        assertThatRule(choice("is String -> 1", "is Int -> 2", "else -> 3")).hasNoLintViolations()
-        assertThatRule(choice("in 5..9 -> 1", "2 -> 2", "1 -> 3", "else -> 4")).hasNoLintViolations()
+        assertThatRule(choice(
+            "is String -> 1",
+            "is Int -> 2",
+            "else -> 3",
+        )).hasNoLintViolations()
+        assertThatRule(choice(
+            "in 5..9 -> 1",
+            "2 -> 2",
+            "1 -> 3",
+            "else -> 4",
+        )).hasNoLintViolations()
     }
 
     private fun choice(vararg cases: String): String {

@@ -41,7 +41,11 @@ private val BOOLEAN_OPERATORS = setOf(
 )
 
 /** The functions of `Any`: the text does not need their type, the language gives it. */
-private val FUNCTIONS_OF_ANY = mapOf("equals" to "Boolean", "hashCode" to "Int", "toString" to "String")
+private val FUNCTIONS_OF_ANY = mapOf(
+    "equals" to "Boolean",
+    "hashCode" to "Int",
+    "toString" to "String",
+)
 
 /** The types that give no value. */
 private val NO_VALUE = setOf("Nothing", "Unit")
@@ -50,11 +54,19 @@ private val NO_VALUE = setOf("Nothing", "Unit")
 private val SMALL_NUMBER = Regex("[0-9]{1,9}")
 
 /** The annotations of JUnit whose function gives no value: JUnit refuses the others. */
-private val TEST_ANNOTATIONS = setOf("AfterAll", "AfterEach", "BeforeAll", "BeforeEach", "ParameterizedTest", "RepeatedTest", "Test")
+private val TEST_ANNOTATIONS = setOf(
+    "AfterAll",
+    "AfterEach",
+    "BeforeAll",
+    "BeforeEach",
+    "ParameterizedTest",
+    "RepeatedTest",
+    "Test",
+)
 
 /**
- * A function with a name has a block, not a body after a `=` (rule function-body). The fix writes the block when the text gives the type of
- * the value. Checks the rule prompts-export/apply-guidelines-generated/rules/function-body.md.
+ * A function with a name has a block, not a body after a `=` (rule function-body). The fix writes the block when the
+ * text gives the type of the value. Checks the rule prompts-export/apply-guidelines-generated/rules/function-body.md.
  */
 // hardening-rule: function-body
 class FunctionBody : TextRule {
@@ -85,7 +97,10 @@ class FunctionBody : TextRule {
                 end = function.textRange.endOffset
             }
             if (!fix || edits.isEmpty()) return current.text
-            current = parse(file.name, applyEdits(current.text, edits))
+            current = parse(
+                file.name,
+                applyEdits(current.text, edits),
+            )
         }
     }
 
@@ -95,7 +110,12 @@ class FunctionBody : TextRule {
     ): Finding {
         val message = if (fixable || typeOf(function) != null) MESSAGE else "$MESSAGE (write its type first)"
         val offset = function.equalsToken?.textOffset ?: function.textOffset
-        return Finding(fixable = fixable, message = message, offset = offset, rule = ruleName.value)
+        return Finding(
+            fixable = fixable,
+            message = message,
+            offset = offset,
+            rule = ruleName.value,
+        )
     }
 
     /** The functions and the accessors of [file] with a `=`. A function without a name is a callback. */
@@ -108,7 +128,10 @@ class FunctionBody : TextRule {
     }
 }
 
-/** The edits that write the body of [function] in a block. Empty when its type is not known, or when a comment is before its body. */
+/**
+ * The edits that write the body of [function] in a block. Empty when its type is not known, or when a comment is before
+ * its body.
+ */
 private fun blockEdits(
     code: String,
     function: KtDeclarationWithBody,
@@ -117,14 +140,21 @@ private fun blockEdits(
     val equals = function.equalsToken ?: return emptyList()
     val type = typeOf(function) ?: return emptyList()
     val start = equals.textRange.startOffset
-    if (code.substring(equals.textRange.endOffset, body.textRange.startOffset).isNotBlank()) return emptyList()
+    if (code.substring(
+        equals.textRange.endOffset,
+        body.textRange.startOffset,
+    ).isNotBlank()) return emptyList()
     val written = writtenType(function)
     // In a block without a type, the value is `Unit`.
     val typeEdit = typeEnd(function)
         .takeIf { written == null && type != "Unit" }
         ?.let { Edit(end = it, start = it, text = ": $type") }
     val space = if (code[start - 1].isWhitespace()) "" else " "
-    if (type == "Unit" && body.text == "Unit") return listOf(Edit(end = body.textRange.endOffset, start = start, text = "$space{}"))
+    if (type == "Unit" && body.text == "Unit") return listOf(Edit(
+        end = body.textRange.endOffset,
+        start = start,
+        text = "$space{}",
+    ))
     val outer = indent(code, start)
     val moved = outer.length + 4 - indent(code, body.textRange.startOffset).length
     // Without a `return`, the `if` is a statement, and the rule no_else refuses its `else`.
@@ -135,8 +165,16 @@ private fun blockEdits(
     val word = if (hasValue) "return " else ""
     val open = if (isAnnotated) "(" else ""
     val close = if (isAnnotated) ")" else ""
-    val head = Edit(end = body.textRange.startOffset, start = start, text = "$space{\n$outer    $word$open")
-    val tail = Edit(end = body.textRange.endOffset, start = body.textRange.endOffset, text = "$close\n$outer}")
+    val head = Edit(
+        end = body.textRange.startOffset,
+        start = start,
+        text = "$space{\n$outer    $word$open",
+    )
+    val tail = Edit(
+        end = body.textRange.endOffset,
+        start = body.textRange.endOffset,
+        text = "$close\n$outer}",
+    )
     return listOfNotNull(typeEdit, head) + shift(body, moved) + tail
 }
 
@@ -146,7 +184,8 @@ private fun literalType(value: KtExpression?): String? {
     if (value is KtStringTemplateExpression) return "String"
     if (value is KtThrowExpression) return "Nothing"
     if (value is KtBinaryExpression && value.operationToken in BOOLEAN_OPERATORS) return "Boolean"
-    if (value is KtBinaryExpression && value.operationToken == KtTokens.PLUS) return literalType(value.left).takeIf { it == "String" }
+    if (value is KtBinaryExpression && value.operationToken == KtTokens.PLUS) return literalType(value.left)
+        .takeIf { it == "String" }
     if (value is KtConstantExpression && value.text in setOf("false", "true")) return "Boolean"
     if (value is KtConstantExpression && SMALL_NUMBER.matches(value.text)) return "Int"
     return "Unit".takeIf { value?.text == "Unit" }
@@ -167,13 +206,17 @@ private fun typeOf(function: KtDeclarationWithBody): String? {
     if (named.annotationEntries.any { it.shortName?.asString() in TEST_ANNOTATIONS }) return "Unit"
     val inherited = FUNCTIONS_OF_ANY[named.name]
     val count = if (named.name == "equals") 1 else 0
-    if (inherited != null && named.hasModifier(KtTokens.OVERRIDE_KEYWORD) && named.valueParameters.size == count) return inherited
+    if (inherited != null && named.hasModifier(KtTokens.OVERRIDE_KEYWORD) && named.valueParameters.size == count) {
+        return inherited
+    }
     return literalType(named.bodyExpression)
 }
 
 private fun writtenType(function: KtDeclarationWithBody): String? {
     val accessor = function as? KtPropertyAccessor
     if (accessor?.isSetter == true) return "Unit"
-    val type = accessor?.typeReference ?: accessor?.property?.typeReference ?: (function as? KtNamedFunction)?.typeReference
+    val type = accessor?.typeReference
+        ?: accessor?.property?.typeReference
+        ?: (function as? KtNamedFunction)?.typeReference
     return type?.text
 }

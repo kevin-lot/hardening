@@ -41,7 +41,10 @@ class TypedefOnlyForFunction extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -50,7 +53,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitGenericTypeAlias(GenericTypeAlias node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     if (node.type is GenericFunctionType) return;
     rule.reportAtToken(node.name, arguments: [node.name.lexeme]);
   }

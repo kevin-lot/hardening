@@ -32,7 +32,12 @@ List<Edit>? reorderEdits({
   if (moves.isEmpty) return moves;
   return [
     ...moves,
-    ..._gapEdits(content: content, group: group, items: items, sorted: sorted),
+    ..._gapEdits(
+      content: content,
+      group: group,
+      items: items,
+      sorted: sorted,
+    ),
   ]..sort((a, b) => a.range.offset.compareTo(b.range.offset));
 }
 
@@ -53,15 +58,18 @@ bool _blankBetween({
   final first = items.indexOf(a) < items.indexOf(b) ? a : b;
   final second = first == a ? b : a;
   if (items.indexOf(second) - items.indexOf(first) == 1) {
-    return '\n'.allMatches(content.substring(first.end, second.offset)).length >
-        1;
+    return '\n'.allMatches(content.substring(first.end, second.offset)).length > 1;
   }
   return !_isVariable(a) || !_isVariable(b);
 }
 
 /// The edit that puts one blank line or none in [gap]. Null when the gap is
 /// not only whitespace, or when it is right.
-Edit? _gapEdit(String content, SourceRange gap, bool blank) {
+Edit? _gapEdit(
+  String content,
+  SourceRange gap,
+  bool blank,
+) {
   final text = content.substring(gap.offset, gap.end);
   if (text.trim().isNotEmpty || !text.contains('\n')) return null;
   final indent = text.substring(text.lastIndexOf('\n') + 1);
@@ -81,7 +89,10 @@ List<Edit> _gapEdits({
     for (var i = 1; i < items.length; i++)
       ?_gapEdit(
         content,
-        SourceRange(items[i - 1].end, items[i].offset - items[i - 1].end),
+        SourceRange(
+          items[i - 1].end,
+          items[i].offset - items[i - 1].end,
+        ),
         _blankBetween(
           a: sorted[i - 1],
           b: sorted[i],
@@ -102,8 +113,6 @@ bool _isVariable(Declaration item) {
 /// The last token before [item], its doc and its annotations: comment tokens
 /// are not in the list of tokens, annotations are.
 Token? _tokenBefore(Declaration item) {
-  final first = item.metadata.isEmpty
-      ? item.firstTokenAfterCommentAndMetadata
-      : item.metadata.first.beginToken;
+  final first = item.metadata.isEmpty ? item.firstTokenAfterCommentAndMetadata : item.metadata.first.beginToken;
   return first.previous;
 }

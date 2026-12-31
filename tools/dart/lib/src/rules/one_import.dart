@@ -41,7 +41,10 @@ class OneImport extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -50,7 +53,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitShowCombinator(ShowCombinator node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     if (node.shownNames.length < 2) return;
     final directive = node.parent;
     if (directive is! NamespaceDirective) return;

@@ -84,7 +84,10 @@ class _NextUse extends RecursiveAstVisitor<void> {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -103,7 +106,10 @@ class _Visitor extends SimpleAstVisitor<void> {
   /// `button.onPressed = save`.
   @override
   void visitAssignmentExpression(AssignmentExpression node) {
-    _checkGiven(node.rightHandSide, wanted: node.writeType);
+    _checkGiven(
+      node.rightHandSide,
+      wanted: node.writeType,
+    );
   }
 
   @override
@@ -193,13 +199,19 @@ class _Visitor extends SimpleAstVisitor<void> {
       _report(node);
       return;
     }
-    _checkGiven(value, wanted: node.declaredFragment?.element.type);
+    _checkGiven(
+      value,
+      wanted: node.declaredFragment?.element.type,
+    );
   }
 
   void _checkDefault(FormalParameter node) {
     final value = node.defaultClause?.value;
     if (value == null) return;
-    _checkGiven(value, wanted: node.declaredFragment?.element.type);
+    _checkGiven(
+      value,
+      wanted: node.declaredFragment?.element.type,
+    );
   }
 
   void _checkDropped(Expression value) {
@@ -210,7 +222,10 @@ class _Visitor extends SimpleAstVisitor<void> {
   }
 
   /// The last type argument of a list, a set or a map is the type of its values.
-  void _checkElements(List<CollectionElement> elements, DartType? type) {
+  void _checkElements(
+    List<CollectionElement> elements,
+    DartType? type,
+  ) {
     if (type is! InterfaceType) return;
     final wanted = type.typeArguments.lastOrNull;
     for (final value in elements.expand(_values)) {
@@ -218,7 +233,10 @@ class _Visitor extends SimpleAstVisitor<void> {
     }
   }
 
-  void _checkGiven(Expression value, {required DartType? wanted}) {
+  void _checkGiven(
+    Expression value, {
+    required DartType? wanted,
+  }) {
     for (final branch in _branches(value)) {
       if (!dropsResult(type: branch.staticType, wanted: wanted)) continue;
       // The variable still holds the result, and its next read has its own check.
@@ -230,7 +248,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void _report(AstNode node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     rule.reportAtNode(node);
   }
 }
@@ -238,23 +261,26 @@ class _Visitor extends SimpleAstVisitor<void> {
 /// The values that [value] can give: `a ?? b` and `c ? a : b` give two.
 Iterable<Expression> _branches(Expression value) {
   return switch (value) {
-    BinaryExpression(:final leftOperand, :final operator, :final rightOperand)
-        when operator.lexeme == '??' =>
-      [leftOperand, rightOperand].expand(_branches),
+    BinaryExpression(:final leftOperand, :final operator, :final rightOperand) when operator.lexeme == '??' => [
+      leftOperand,
+      rightOperand,
+    ].expand(_branches),
     ConditionalExpression(:final elseExpression, :final thenExpression) => [
       thenExpression,
       elseExpression,
     ].expand(_branches),
     ParenthesizedExpression(:final expression) => _branches(expression),
-    SwitchExpression(:final cases) =>
-      cases.map((each) => each.expression).expand(_branches),
+    SwitchExpression(:final cases) => cases.map((each) => each.expression).expand(_branches),
     _ => [value],
   };
 }
 
 /// Whether the code that runs [value] never comes to [use], which is after it:
 /// it returns before, or [use] is in another branch of an `if` or a `switch`.
-bool _isOutOfReach(AstNode use, {required AstNode value}) {
+bool _isOutOfReach(
+  AstNode use, {
+  required AstNode value,
+}) {
   var branch = value;
   var isLeft = false;
   var parent = branch.parent;
@@ -312,10 +338,7 @@ Iterable<Expression> _values(CollectionElement element) {
   return switch (element) {
     Expression() => [element],
     ForElement(:final body) => _values(body),
-    IfElement(:final elseElement, :final thenElement) => [
-      thenElement,
-      ?elseElement,
-    ].expand(_values),
+    IfElement(:final elseElement, :final thenElement) => [thenElement, ?elseElement].expand(_values),
     MapLiteralEntry(:final value) => [value],
     _ => [],
   };

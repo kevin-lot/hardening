@@ -165,44 +165,65 @@ void main() {
     defineReflectiveTests(SortedFunctionsTest);
   });
 
-  group('the fix', () {
-    test('keeps a file with a comment before a function as it is', () {
-      expect(_fixed('// Why b.\nvoid b() {}\n\nvoid a() {}\n'), isNull);
-    });
-
-    test('moves the doc and the annotations with a method', () {
-      expect(
-        _fixed(
-          'class C {\n  /// Bee.\n  @deprecated\n  void b() {}\n\n'
-          '  void a() {}\n}\n',
-          inClass: true,
-        ),
-        'class C {\n  void a() {}\n\n'
-        '  /// Bee.\n  @deprecated\n  void b() {}\n}\n',
+  group(
+    'the fix',
+    () {
+      test(
+        'keeps a file with a comment before a function as it is',
+        () {
+          expect(
+            _fixed('// Why b.\nvoid b() {}\n\nvoid a() {}\n'),
+            isNull,
+          );
+        },
       );
-    });
 
-    test('puts the static methods first', () {
-      expect(
-        _fixed(
-          'class C {\n  void a() {}\n\n  static void b() {}\n}\n',
-          inClass: true,
-        ),
-        'class C {\n  static void b() {}\n\n  void a() {}\n}\n',
+      test(
+        'moves the doc and the annotations with a method',
+        () {
+          expect(
+            _fixed(
+              'class C {\n  /// Bee.\n  @deprecated\n  void b() {}\n\n'
+              '  void a() {}\n}\n',
+              inClass: true,
+            ),
+            'class C {\n  void a() {}\n\n'
+            '  /// Bee.\n  @deprecated\n  void b() {}\n}\n',
+          );
+        },
       );
-    });
 
-    test('sorts the functions of a file', () {
-      expect(
-        _fixed('void c() {}\n\nvoid _b() {}\n\nvoid a() {}\n'),
-        'void a() {}\n\nvoid c() {}\n\nvoid _b() {}\n',
+      test(
+        'puts the static methods first',
+        () {
+          expect(
+            _fixed(
+              'class C {\n  void a() {}\n\n  static void b() {}\n}\n',
+              inClass: true,
+            ),
+            'class C {\n  static void b() {}\n\n  void a() {}\n}\n',
+          );
+        },
       );
-    });
-  });
+
+      test(
+        'sorts the functions of a file',
+        () {
+          expect(
+            _fixed('void c() {}\n\nvoid _b() {}\n\nvoid a() {}\n'),
+            'void a() {}\n\nvoid c() {}\n\nvoid _b() {}\n',
+          );
+        },
+      );
+    },
+  );
 }
 
 /// [source] after the fix on the file, or on its first class.
-String? _fixed(String source, {bool inClass = false}) {
+String? _fixed(
+  String source, {
+  bool inClass = false,
+}) {
   final unit = parseString(content: source).unit;
   final container = inClass ? containers(unit)[1] : unit;
   final edits = sortFunctionsEdits(container, source);

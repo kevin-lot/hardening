@@ -42,17 +42,23 @@ class WriteFunctionBody extends ResolvedCorrectionProducer {
     final body = node.thisOrAncestorOfType<FunctionBody>();
     if (body == null) return;
     final edits = functionBodyEdits(body, unitResult.content);
-    await builder.addDartFileEdit(file, (builder) {
-      for (final edit in edits) {
-        builder.addSimpleReplacement(edit.range, edit.text);
-      }
-    });
+    await builder.addDartFileEdit(
+      file,
+      (builder) {
+        for (final edit in edits) {
+          builder.addSimpleReplacement(edit.range, edit.text);
+        }
+      },
+    );
   }
 }
 
 /// The edits that give [body] its form. Empty when it has it, or when only a
 /// person can write it.
-List<Edit> functionBodyEdits(FunctionBody body, String content) {
+List<Edit> functionBodyEdits(
+  FunctionBody body,
+  String content,
+) {
   return switch (body) {
     BlockFunctionBody() => _shortEdits(body, content),
     ExpressionFunctionBody() when hasName(body) => _blockEdits(body, content),
@@ -60,7 +66,10 @@ List<Edit> functionBodyEdits(FunctionBody body, String content) {
   };
 }
 
-List<Edit> _blockEdits(ExpressionFunctionBody body, String content) {
+List<Edit> _blockEdits(
+  ExpressionFunctionBody body,
+  String content,
+) {
   final value = body.expression;
   final start = body.functionDefinition;
   final semicolon = body.semicolon;
@@ -73,13 +82,13 @@ List<Edit> _blockEdits(ExpressionFunctionBody body, String content) {
   }
   final indent = _indentAt(content, start.offset);
   final comments = content.substring(start.end, value.offset).trim();
-  final lines = [
-    if (comments.isNotEmpty) comments,
-    '$word${content.substring(value.offset, value.end)};',
-  ];
+  final lines = [if (comments.isNotEmpty) comments, '$word${content.substring(value.offset, value.end)};'];
   return [
     Edit(
-      range: SourceRange(start.offset, semicolon.end - start.offset),
+      range: SourceRange(
+        start.offset,
+        semicolon.end - start.offset,
+      ),
       text: '{\n$indent  ${lines.join('\n$indent  ')}\n$indent}',
     ),
   ];
@@ -93,16 +102,8 @@ String? _firstWord(ExpressionFunctionBody body) {
   final parent = body.parent;
   final function = parent is FunctionExpression ? parent.parent : parent;
   final (type, isSetter, name) = switch (function) {
-    FunctionDeclaration(:final isSetter, :final name, :final returnType) => (
-      returnType,
-      isSetter,
-      name.lexeme,
-    ),
-    MethodDeclaration(:final isSetter, :final name, :final returnType) => (
-      returnType,
-      isSetter,
-      name.lexeme,
-    ),
+    FunctionDeclaration(:final isSetter, :final name, :final returnType) => (returnType, isSetter, name.lexeme),
+    MethodDeclaration(:final isSetter, :final name, :final returnType) => (returnType, isSetter, name.lexeme),
     _ => (null, false, ''),
   };
   if (isSetter || name == '[]=' || type?.toSource() == 'void') return '';
@@ -116,7 +117,10 @@ String? _firstWord(ExpressionFunctionBody body) {
 }
 
 /// The spaces at the start of the line of [offset].
-String _indentAt(String content, int offset) {
+String _indentAt(
+  String content,
+  int offset,
+) {
   final start = offset == 0 ? 0 : content.lastIndexOf('\n', offset - 1) + 1;
   return content.substring(start, offset).replaceAll(RegExp(r'\S.*'), '');
 }
@@ -138,7 +142,10 @@ bool _needsParentheses(FunctionExpression callback) {
   };
 }
 
-List<Edit> _shortEdits(BlockFunctionBody body, String content) {
+List<Edit> _shortEdits(
+  BlockFunctionBody body,
+  String content,
+) {
   final callback = body.parent;
   final value = returnedValue(body);
   if (value == null || callback is! FunctionExpression) return const [];
@@ -147,7 +154,10 @@ List<Edit> _shortEdits(BlockFunctionBody body, String content) {
   final range = SourceRange(offset, body.end - offset);
   if (!_needsParentheses(callback)) return [Edit(range: range, text: short)];
   return [
-    Edit(range: SourceRange(callback.offset, 0), text: '('),
+    Edit(
+      range: SourceRange(callback.offset, 0),
+      text: '(',
+    ),
     Edit(range: range, text: '$short)'),
   ];
 }

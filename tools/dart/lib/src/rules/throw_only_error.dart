@@ -18,7 +18,10 @@ import '../generated.dart';
 // hardening-rule: typed-errors
 class ThrowOnlyError extends AnalysisRule {
   ThrowOnlyError()
-    : super(description: 'Only an Error is thrown.', name: 'throw_only_error');
+    : super(
+        description: 'Only an Error is thrown.',
+        name: 'throw_only_error',
+      );
 
   static const code = LintCode(
     'throw_only_error',
@@ -45,7 +48,10 @@ class ThrowOnlyError extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -68,8 +74,7 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitMethodInvocation(MethodInvocation node) {
     final throws = switch (node.methodName.name) {
       // Any class can have a method with one of these names.
-      'addError' ||
-      'completeError' => _takesErrors(node.realTarget?.staticType),
+      'addError' || 'completeError' => _takesErrors(node.realTarget?.staticType),
       'throwWithStackTrace' => true,
       _ => false,
     };
@@ -86,7 +91,12 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (type == null || type is InvalidType || isError(type)) return;
     final unit = context.currentUnit;
     if (unit == null || context.isInTestDirectory) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     rule.reportAtNode(value);
   }
 
@@ -102,7 +112,6 @@ bool _takesErrors(DartType? type) {
   if (type is! InterfaceType) return false;
   return [type, ...type.allSupertypes].any(
     (each) =>
-        each.element.library.isDartAsync &&
-        (each.element.name == 'Completer' || each.element.name == 'EventSink'),
+        each.element.library.isDartAsync && (each.element.name == 'Completer' || each.element.name == 'EventSink'),
   );
 }

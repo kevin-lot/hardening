@@ -9,8 +9,8 @@ import org.jetbrains.kotlin.psi.KtNullableType
 import org.jetbrains.kotlin.psi.KtTypeAlias
 
 /**
- * Checks the rule prompts-export/apply-guidelines-generated/rules/aliases.md: a `typealias` names only a function type. For the compiler,
- * the alias of another type is that type.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/aliases.md: a `typealias` names only a function type.
+ * For the compiler, the alias of another type is that type.
  */
 // hardening-rule: aliases
 class AliasOnlyForFunctionRule : HardeningRule(
@@ -28,6 +28,10 @@ class AliasOnlyForFunctionRule : HardeningRule(
         val named = if (type is KtNullableType) type.innerType else type
         if (named is KtFunctionType) return
         val offset = alias.nameIdentifier?.textOffset ?: node.startOffset
-        emit(offset, "The typealias '${alias.name}' does not name a function type: write a value class, or the type itself", false)
+        emit(
+            offset,
+            "The typealias '${alias.name}' does not name a function type: write a value class, or the type itself",
+            false,
+        )
     }
 }

@@ -11,7 +11,10 @@ data class Edit(
     val text: String,
 )
 
-/** Applies [edits] from the end, so that the next offsets do not move. An insertion goes before a replacement at the same place. */
+/**
+ * Applies [edits] from the end, so that the next offsets do not move. An insertion goes before a replacement at the
+ * same place.
+ */
 fun applyEdits(
     code: String,
     edits: List<Edit>,
@@ -34,7 +37,9 @@ fun indent(
 
 /** The leaves of the tree from the first one of [root] to the end of the file. */
 fun leaves(root: PsiElement): Sequence<PsiElement> {
-    return generateSequence(PsiTreeUtil.firstChild(root)) { PsiTreeUtil.nextLeaf(it) }
+    return generateSequence(
+        PsiTreeUtil.firstChild(root),
+    ) { PsiTreeUtil.nextLeaf(it) }
 }
 
 fun leaves(
@@ -55,7 +60,11 @@ fun shift(
         .map {
             val width = it.text.substringAfterLast('\n').length + spaces
             val text = it.text.substringBeforeLast('\n') + "\n" + " ".repeat(maxOf(0, width))
-            Edit(end = it.textRange.endOffset, start = it.textRange.startOffset, text = text)
+            Edit(
+                end = it.textRange.endOffset,
+                start = it.textRange.startOffset,
+                text = text,
+            )
         }
         .toList()
 }

@@ -43,7 +43,10 @@ class NoShowOfAllNames extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -52,7 +55,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitCompilationUnit(CompilationUnit node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     for (final group in showGroups(node)) {
       final first = group.first;
       // A condition can give another library, with other names.
@@ -83,8 +91,5 @@ LibraryElement? _library(NamespaceDirective directive) {
 /// The names that an import of [library] can show. A setter has the name of
 /// its getter.
 Set<String> _names(LibraryElement library) {
-  return {
-    for (final name in library.exportNamespace.definedNames2.keys)
-      name.replaceFirst(RegExp(r'(?<=\w)=$'), ''),
-  };
+  return {for (final name in library.exportNamespace.definedNames2.keys) name.replaceFirst(RegExp(r'(?<=\w)=$'), '')};
 }

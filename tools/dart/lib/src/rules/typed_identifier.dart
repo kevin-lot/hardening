@@ -14,18 +14,7 @@ import 'package:analyzer/error/error.dart';
 import '../generated.dart';
 
 /// The types that any value of their kind can have.
-const _general = {
-  'BigInt',
-  'DateTime',
-  'Directory',
-  'File',
-  'Object',
-  'String',
-  'Uri',
-  'double',
-  'int',
-  'num',
-};
+const _general = {'BigInt', 'DateTime', 'Directory', 'File', 'Object', 'String', 'Uri', 'double', 'int', 'num'};
 
 /// The name of an identifier: `id`, `podcastId`, `podcast_id`. `GRID` is not
 /// one.
@@ -67,7 +56,10 @@ class TypedIdentifier extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -83,17 +75,18 @@ class _Visitor extends SimpleAstVisitor<void> {
     final parent = node.parent;
     if (parent is MethodDeclaration && _isOverride(parent)) return;
     // The representation of an extension type: the type has the check.
-    if (parent is PrimaryConstructorDeclaration &&
-        parent.parent is ExtensionTypeDeclaration) {
+    if (parent is PrimaryConstructorDeclaration && parent.parent is ExtensionTypeDeclaration) {
       return;
     }
     for (final parameter in node.parameters) {
       // The field, or the parent class, gives the type.
-      if (parameter is FieldFormalParameter ||
-          parameter is SuperFormalParameter) {
+      if (parameter is FieldFormalParameter || parameter is SuperFormalParameter) {
         continue;
       }
-      _check(parameter.name, parameter.declaredFragment?.element.type);
+      _check(
+        parameter.name,
+        parameter.declaredFragment?.element.type,
+      );
     }
   }
 
@@ -113,18 +106,32 @@ class _Visitor extends SimpleAstVisitor<void> {
     _checkVariables(node.variables);
   }
 
-  void _check(Token? name, DartType? type) {
+  void _check(
+    Token? name,
+    DartType? type,
+  ) {
     if (name == null || !_identifier.hasMatch(name.lexeme)) return;
     if (type == null || !isGeneral(type)) return;
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
-    rule.reportAtToken(name, arguments: [name.lexeme, type.getDisplayString()]);
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
+    rule.reportAtToken(
+      name,
+      arguments: [name.lexeme, type.getDisplayString()],
+    );
   }
 
   void _checkVariables(VariableDeclarationList list) {
     for (final variable in list.variables) {
-      _check(variable.name, variable.declaredFragment?.element.type);
+      _check(
+        variable.name,
+        variable.declaredFragment?.element.type,
+      );
     }
   }
 }
@@ -137,8 +144,7 @@ bool isGeneral(DartType type) {
     return type.typeArguments.every(isGeneral);
   }
   final element = type.element;
-  return element.library.uri.isScheme('dart') &&
-      _general.contains(element.name);
+  return element.library.uri.isScheme('dart') && _general.contains(element.name);
 }
 
 /// The overridden declaration chooses the types of [node].

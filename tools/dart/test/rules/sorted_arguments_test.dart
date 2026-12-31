@@ -38,7 +38,10 @@ void g() => f(child: 1, z: 2);
 
   void test_file_named_g_dart() async {
     final path = '$testPackageLibPath/a.g.dart';
-    newFile(path, 'void f({int? a, int? b}) {}\nvoid g() => f(b: 2, a: 1);\n');
+    newFile(
+      path,
+      'void f({int? a, int? b}) {}\nvoid g() => f(b: 2, a: 1);\n',
+    );
     await assertNoDiagnosticsInFile(path);
   }
 
@@ -108,29 +111,46 @@ void main() {
     defineReflectiveTests(SortedArgumentsTest);
   });
 
-  group('the fix', () {
-    test('sorts the named arguments, positional ones stay', () {
-      expect(
-        _fixed('void g() => f(1, c: 3, a: 1, child: 0, b: 2);'),
-        'void g() => f(1, a: 1, b: 2, c: 3, child: 0);',
+  group(
+    'the fix',
+    () {
+      test(
+        'sorts the named arguments, positional ones stay',
+        () {
+          expect(
+            _fixed('void g() => f(1, c: 3, a: 1, child: 0, b: 2);'),
+            'void g() => f(1, a: 1, b: 2, c: 3, child: 0);',
+          );
+        },
       );
-    });
 
-    test('keeps a list where a value runs code as it is', () {
-      expect(_fixed('void g() => f(b: h(), a: 1);'), isNull);
-    });
+      test(
+        'keeps a list where a value runs code as it is',
+        () {
+          expect(
+            _fixed('void g() => f(b: h(), a: 1);'),
+            isNull,
+          );
+        },
+      );
 
-    test('keeps a list with a comment as it is', () {
-      expect(_fixed('void g() => f(b: 2, // two\n a: 1);'), isNull);
-    });
-  });
+      test(
+        'keeps a list with a comment as it is',
+        () {
+          expect(
+            _fixed('void g() => f(b: 2, // two\n a: 1);'),
+            isNull,
+          );
+        },
+      );
+    },
+  );
 }
 
 /// [source] after the fix on its first argument list.
 String? _fixed(String source) {
   final unit = parseString(content: source).unit;
-  final list =
-      (_Lists()..visitCompilationUnit(unit)).first ?? fail('No arguments.');
+  final list = (_Lists()..visitCompilationUnit(unit)).first ?? fail('No arguments.');
   final edits = sortEdits(list, source);
   if (edits == null) return null;
   var text = source;

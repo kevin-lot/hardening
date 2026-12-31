@@ -51,7 +51,10 @@ class FunctionBodyForm extends MultiAnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final FunctionBodyForm rule;
@@ -59,7 +62,10 @@ class _Visitor extends SimpleAstVisitor<void> {
   bool get _isGenerated {
     final unit = context.currentUnit;
     if (unit == null) return true;
-    return isGenerated(content: unit.content, path: unit.file.path);
+    return isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    );
   }
 
   @override
@@ -104,12 +110,7 @@ Expression? returnedValue(BlockFunctionBody body) {
   if (statement is! ReturnStatement) return null;
   final value = statement.expression;
   if (value == null) return null;
-  final outside = [
-    statement.returnKeyword,
-    value.beginToken,
-    statement.semicolon,
-    body.block.rightBracket,
-  ];
+  final outside = [statement.returnKeyword, value.beginToken, statement.semicolon, body.block.rightBracket];
   if (outside.any(_hasComment)) return null;
   return value;
 }

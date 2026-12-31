@@ -5,7 +5,10 @@ import 'package:analyzer/dart/ast/ast.dart';
 
 /// Compares two keys, lists of numbers and texts, part by part. A key that is
 /// the start of the other comes first.
-int compareKeys(List<Object> a, List<Object> b) {
+int compareKeys(
+  List<Object> a,
+  List<Object> b,
+) {
   for (var i = 0; i < a.length && i < b.length; i++) {
     final order = switch ((a[i], b[i])) {
       (final int x, final int y) => x.compareTo(y),
@@ -30,7 +33,10 @@ List<Object> nameKey(String name) {
 }
 
 /// [items] sorted by [key]; equal items keep their order.
-List<T> stableSort<T>(List<T> items, List<Object> Function(T) key) {
+List<T> stableSort<T>(
+  List<T> items,
+  List<Object> Function(T) key,
+) {
   final keys = [for (final item in items) key(item)];
   final indices = [for (var i = 0; i < items.length; i++) i]
     ..sort((a, b) {

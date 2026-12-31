@@ -60,9 +60,14 @@ class SortedArgumentsRuleTest {
 
     @Test
     fun `values that run no code are sorted on their lines`() {
-        val code = "val x =\n    f(\n        c = Color.Red,\n        b = \"\$name px\",\n        a = { g() },\n        d = -1,\n    )\n"
-        val formatted =
-            "val x =\n    f(\n        a = { g() },\n        b = \"\$name px\",\n        c = Color.Red,\n        d = -1,\n    )\n"
+        val code = (
+            "val x =\n    f(\n        c = Color.Red,\n        b = \"\$name px\",\n        a = { g() },\n        d = "
+            + "-1,\n    )\n"
+        )
+        val formatted = (
+            "val x =\n    f(\n        a = { g() },\n        b = \"\$name px\",\n        c = Color.Red,\n        d = "
+            + "-1,\n    )\n"
+        )
         assertThatRule(code)
             .hasLintViolation(3, 9, message("c"))
             .isFormattedAs(formatted)

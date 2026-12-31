@@ -34,24 +34,28 @@ class SortFunctions extends ResolvedCorrectionProducer {
 
   @override
   Future<void> compute(ChangeBuilder builder) async {
-    final function =
-        node.thisOrAncestorOfType<MethodDeclaration>() ??
-        node.thisOrAncestorOfType<FunctionDeclaration>();
+    final function = node.thisOrAncestorOfType<MethodDeclaration>() ?? node.thisOrAncestorOfType<FunctionDeclaration>();
     final container = function?.parent;
     if (container == null) return;
     final edits = sortFunctionsEdits(container, unitResult.content);
     if (edits == null) return;
-    await builder.addDartFileEdit(file, (builder) {
-      for (final Edit(:range, :text) in edits) {
-        builder.addSimpleReplacement(range, text);
-      }
-    });
+    await builder.addDartFileEdit(
+      file,
+      (builder) {
+        for (final Edit(:range, :text) in edits) {
+          builder.addSimpleReplacement(range, text);
+        }
+      },
+    );
   }
 }
 
 /// The edits that sort the functions of [container], with docs and
 /// annotations. Null when a plain comment is before a function: it would stay.
-List<Edit>? sortFunctionsEdits(AstNode container, String content) {
+List<Edit>? sortFunctionsEdits(
+  AstNode container,
+  String content,
+) {
   final functions = functionsOf(container);
   return reorderEdits(
     content: content,

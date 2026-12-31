@@ -724,7 +724,7 @@ test_dart_block_is_there_only_while_the_check_runs() {
   mkdir "${project_path}/bin"
   printf '%s\n' '#!/usr/bin/env bash' "cp '${options_path}' '${seen_path}'" 'echo NO_ELSE' 'exit 1' >"${project_path}/bin/dart"
   chmod +x "${project_path}/bin/dart"
-  printf '%s\n' 'plugins:' '  riverpod_lint: ^3.2.0' '' 'linter:' >"${options_path}"
+  printf '%s\n' 'plugins:' '  riverpod_lint: ^3.2.0' '' 'formatter:' '  page_width: 120' '  trailing_commas: preserve' >"${options_path}"
   chmod 644 "${options_path}"
   before="$(cat "${options_path}")"
   if MISE_PROJECT_ROOT="${project_path}" PATH="${project_path}/bin:${PATH}" \
@@ -831,13 +831,47 @@ test_dart_format_is_fixed_and_checked() {
   run_in "${project_path}" check_dart_format >/dev/null
 }
 
+test_dart_commas_are_needed() {
+  local config output project_path
+  project_path="$(new_project)"
+  printf 'name: p\n' >"${project_path}/pubspec.yaml"
+  git -C "${project_path}" add .
+  for config in '' 'formatter:\n  trailing_commas: automate'; do
+    printf '%b\n' "${config}" >"${project_path}/analysis_options.yaml"
+    output="$(run_in "${project_path}" check_dart_commas 2>&1 || true)"
+    assert_reports "${output}" "analysis_options.yaml: set trailing_commas: preserve in formatter (rule one-argument-per-line)."
+  done
+  printf 'formatter:\n  trailing_commas: preserve\n' >"${project_path}/analysis_options.yaml"
+  run_in "${project_path}" check_dart_commas
+}
+
+test_dart_width_is_needed() {
+  local config output project_path
+  project_path="$(new_project)"
+  run_in "${project_path}" check_dart_width
+  mkdir --parents "${project_path}/tools/dart"
+  printf 'name: p\n' >"${project_path}/tools/dart/pubspec.yaml"
+  git -C "${project_path}" add .
+  for config in '' 'linter:' 'formatter:\n  page_width: 100'; do
+    printf '%b\n' "${config}" >"${project_path}/analysis_options.yaml"
+    output="$(run_in "${project_path}" check_dart_width 2>&1 || true)"
+    assert_reports "${output}" "analysis_options.yaml: set page_width: 120 in formatter (rule line-width)."
+  done
+  printf 'formatter:\n  page_width: 120 # Wide.\n' >"${project_path}/analysis_options.yaml"
+  run_in "${project_path}" check_dart_width
+  # dart format reads the nearest file.
+  printf 'linter:\n' >"${project_path}/tools/dart/analysis_options.yaml"
+  output="$(run_in "${project_path}" check_dart_width 2>&1 || true)"
+  assert_reports "${output}" "analysis_options.yaml: set page_width: 120"
+}
+
 # In a new clone, the fix gets the packages first: Dart 3.5 has another style than the SDK.
 test_dart_format_takes_the_style_of_the_project() {
   local before project_path
   project_path="$(new_project dart)"
   printf 'name: p\nenvironment:\n  sdk: ^3.5.0\n' >"${project_path}/pubspec.yaml"
-  printf '%s\n' 'void f() {' '  callSomething(argumentNumberOne, argumentNumberTwo, argumentNumberThree,' \
-    '      argumentNumberFour);' '}' >"${project_path}/a.dart"
+  printf '%s\n' 'void f() {' '  callSomethingWithANameThatIsVeryLongForOneLineOfCode(' \
+    '      argumentNumberOne, argumentTwo);' '}' >"${project_path}/a.dart"
   git -C "${project_path}" add .
   before="$(cat "${project_path}/a.dart")"
   MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/dart/fix-code" >/dev/null
@@ -1455,6 +1489,45 @@ test_rust_order_skips_a_deleted_file() {
   git -C "${project_path}" add gone.rs
   rm "${project_path}/gone.rs"
   run_in "${project_path}" check_rust_order
+}
+
+test_rust_width_is_needed() {
+  local config output project_path
+  project_path="$(new_project rust)"
+  output="$(run_in "${project_path}" check_rust_width 2>&1 || true)"
+  assert_reports "${output}" "rustfmt.toml: set max_width = 120 (rule line-width)."
+  for config in '# max_width = 120' 'max_width = 100'; do
+    echo "${config}" >"${project_path}/rustfmt.toml"
+    output="$(run_in "${project_path}" check_rust_width 2>&1 || true)"
+    assert_reports "${output}" "rustfmt.toml: set max_width = 120"
+  done
+  echo 'max_width = 120' >"${project_path}/rustfmt.toml"
+  run_in "${project_path}" check_rust_width
+  mv "${project_path}/rustfmt.toml" "${project_path}/.rustfmt.toml"
+  run_in "${project_path}" check_rust_width
+}
+
+test_rust_arguments_are_needed() {
+  local -a lines=('fn_call_width = 40' 'fn_params_layout = "Vertical"' 'short_array_element_width_threshold = 0')
+  local index output project_path
+  project_path="$(new_project rust)"
+  for index in "${!lines[@]}"; do
+    printf '%s\n' "${lines[@]:0:index}" >"${project_path}/rustfmt.toml"
+    output="$(run_in "${project_path}" check_rust_arguments 2>&1 || true)"
+    assert_reports "${output}" "rustfmt.toml: set ${lines[index]} (rule one-argument-per-line)."
+  done
+  printf '%s\n' "${lines[@]}" >"${project_path}/rustfmt.toml"
+  run_in "${project_path}" check_rust_arguments
+}
+
+test_rust_settings_can_be_skipped() {
+  local project_path
+  project_path="$(new_project dart rust)"
+  printf '%s\n' '[env]' '# This code comes from another project.' 'HARDENING_SKIP = "line-width one-argument-per-line"' >"${project_path}/mise.toml"
+  run_in "${project_path}" check_dart_commas
+  run_in "${project_path}" check_dart_width
+  run_in "${project_path}" check_rust_arguments
+  run_in "${project_path}" check_rust_width
 }
 
 test_shell_can_be_skipped() {
@@ -2468,8 +2541,8 @@ test_tools_get_only_the_allowed_rules() {
   local output project_path
   project_path="$(new_project rust)"
   printf '%s\n' '[env]' '# A reason.' 'HARDENING_SKIP = "no-tuple"' >"${project_path}/mise.toml"
-  output="$(HARDENING_ALLOWED_RULES="kotlin-layout no-else no-tuple order-kotlin" run_in "${project_path}" active_kotlin_rules)"
-  if [[ "$(tr ' ' '\n' <<<"${output}" | LC_ALL=C sort | paste --delimiters=' ' --serial)" != "declaration_order kotlin_layout no_else sorted_arguments sorted_functions" ]]; then
+  output="$(HARDENING_ALLOWED_RULES="kotlin-layout no-else no-tuple one-argument-per-line order-kotlin" run_in "${project_path}" active_kotlin_rules)"
+  if [[ "$(tr ' ' '\n' <<<"${output}" | LC_ALL=C sort | paste --delimiters=' ' --serial)" != "declaration_order kotlin_layout no_else one_argument_per_line sorted_arguments sorted_functions" ]]; then
     echo "FAIL: the rules of the Kotlin tool: ${output}" >&2
     exit 1
   fi

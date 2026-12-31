@@ -92,11 +92,17 @@ void h() {
   }
 
   void test_case_of_a_result() async {
-    await _reports(code: 'void f() {\n  ok();\n}', reported: 'ok()');
+    await _reports(
+      code: 'void f() {\n  ok();\n}',
+      reported: 'ok()',
+    );
   }
 
   void test_closure() async {
-    await _reports(code: 'void f() => run(() => save());', reported: 'save()');
+    await _reports(
+      code: 'void f() => run(() => save());',
+      reported: 'save()',
+    );
   }
 
   void test_closure_in_the_place_of_a_void_future() async {
@@ -128,11 +134,17 @@ void h() {
   }
 
   void test_function_in_the_place_of_a_void_function() async {
-    await _reports(code: 'void f() => run(save);', reported: 'save');
+    await _reports(
+      code: 'void f() => run(save);',
+      reported: 'save',
+    );
   }
 
   void test_function_in_the_place_of_a_void_future() async {
-    await _reports(code: 'void f() => run(() {}, g: save);', reported: 'save');
+    await _reports(
+      code: 'void f() => run(() {}, g: save);',
+      reported: 'save',
+    );
   }
 
   void test_future_of_a_record() async {
@@ -357,7 +369,10 @@ void f(List<Result<int, String>> results) {
   }
 
   void test_not_awaited() async {
-    await _reports(code: 'void f() {\n  save();\n}', reported: 'save()');
+    await _reports(
+      code: 'void f() {\n  save();\n}',
+      reported: 'save()',
+    );
   }
 
   void test_read() async {
@@ -392,7 +407,10 @@ Future<Result<int, String>> f() async {
   }
 
   void test_returned_function() async {
-    await _reports(code: 'void Function() f() => save;', reported: 'save');
+    await _reports(
+      code: 'void Function() f() => save;',
+      reported: 'save',
+    );
   }
 
   void test_switch_branch() async {
@@ -417,7 +435,10 @@ Future<Result<int, String>> f() async {
   }
 
   void test_variable_of_a_void_function() async {
-    await _reports(code: 'void Function() f = save;', reported: 'save');
+    await _reports(
+      code: 'void Function() f = save;',
+      reported: 'save',
+    );
   }
 
   void test_wildcard() async {

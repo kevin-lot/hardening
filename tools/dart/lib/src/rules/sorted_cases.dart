@@ -47,7 +47,10 @@ class SortedCases extends AnalysisRule {
 
 /// A case of a `switch`, with all the patterns that run the same code.
 class _Case {
-  _Case({required this.isCatchAll, required this.patterns});
+  _Case({
+    required this.isCatchAll,
+    required this.patterns,
+  });
 
   /// Whether the case takes each value: `default` or `_`.
   final bool isCatchAll;
@@ -57,7 +60,10 @@ class _Case {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -100,7 +106,12 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (wrong == null) return;
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     rule.reportAtNode(wrong, arguments: [wrong.toSource()]);
   }
 }
@@ -115,9 +126,10 @@ List<Object>? constantKey(Expression expression) {
     NullLiteral() ||
     PropertyAccess() => [1, ...nameKey(expression.toSource())],
     IntegerLiteral(:final value?) => [0, value],
-    PrefixExpression(operand: IntegerLiteral(:final value?), :final operator)
-        when operator.lexeme == '-' =>
-      [0, -value],
+    PrefixExpression(operand: IntegerLiteral(:final value?), :final operator) when operator.lexeme == '-' => [
+      0,
+      -value,
+    ],
     SimpleStringLiteral(:final value) => [1, ...nameKey(value)],
     _ => null,
   };
@@ -137,9 +149,7 @@ List<DartPattern> _alternatives(DartPattern pattern) {
 _Case _caseOf(List<GuardedPattern> guarded) {
   final patterns = [for (final item in guarded) ..._alternatives(item.pattern)];
   return _Case(
-    isCatchAll: guarded.any(
-      (item) => item.whenClause == null && item.pattern is WildcardPattern,
-    ),
+    isCatchAll: guarded.any((item) => item.whenClause == null && item.pattern is WildcardPattern),
     patterns: guarded.any((item) => item.whenClause != null) ? null : patterns,
   );
 }

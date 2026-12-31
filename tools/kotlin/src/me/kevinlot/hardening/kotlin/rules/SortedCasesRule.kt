@@ -20,8 +20,8 @@ import org.jetbrains.kotlin.psi.KtWhenEntry
 import org.jetbrains.kotlin.psi.KtWhenExpression
 
 /**
- * Checks the rule prompts-export/apply-guidelines-generated/rules/order.md: the constant cases of a `when` are in order, numbers by value,
- * then names and texts. Cases that can overlap keep their order.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/order.md: the constant cases of a `when` are in
+ * order, numbers by value, then names and texts. Cases that can overlap keep their order.
  */
 // hardening-rule: order
 class SortedCasesRule : HardeningRule(
@@ -40,17 +40,29 @@ class SortedCasesRule : HardeningRule(
         val case = entries[index]
             .conditions
             .first()
-        emit(case.textOffset, "The case '${case.text}' is not in order", false)
+        emit(
+            case.textOffset,
+            "The case '${case.text}' is not in order",
+            false,
+        )
     }
 
-    /** The key of a constant, or null for another value. A name of a constant or of an enum value starts with an uppercase letter. */
+    /**
+     * The key of a constant, or null for another value. A name of a constant or of an enum value starts with an
+     * uppercase letter.
+     */
     private fun constantKey(value: KtExpression?): List<Comparable<*>>? {
         return when (value) {
             is KtConstantExpression -> literalKey(value)
             is KtDotQualifiedExpression -> constantKey(value.selectorExpression)?.let { textKey(value.text) }
             is KtNameReferenceExpression -> textKey(value.text).takeIf { value.text.first().isUpperCase() }
             is KtPrefixExpression -> negativeKey(value)
-            is KtStringTemplateExpression -> textKey(value.entries.joinToString("") { it.text }).takeIf { !value.hasInterpolation() }
+            is KtStringTemplateExpression -> {
+                val text = value
+                    .entries
+                    .joinToString("") { it.text }
+                textKey(text).takeIf { !value.hasInterpolation() }
+            }
             else -> null
         }
     }
@@ -77,7 +89,9 @@ class SortedCasesRule : HardeningRule(
 
     private fun literalKey(literal: KtConstantExpression): List<Comparable<*>>? {
         val type = literal.node.elementType
-        if (type != KtNodeTypes.INTEGER_CONSTANT && type != KtNodeTypes.FLOAT_CONSTANT) return textKey(literal.text.trim('\''))
+        if (type != KtNodeTypes.INTEGER_CONSTANT && type != KtNodeTypes.FLOAT_CONSTANT) {
+            return textKey(literal.text.trim('\''))
+        }
         return number(literal.text)?.let { listOf(0, it) }
     }
 

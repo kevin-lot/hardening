@@ -45,7 +45,10 @@ class NamedParameters extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -54,7 +57,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitFormalParameterList(FormalParameterList node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     if (!_choosesItsParameters(node)) return;
     final positional = [
       for (final parameter in node.parameters)
@@ -72,16 +80,9 @@ class _Visitor extends SimpleAstVisitor<void> {
 bool _choosesItsParameters(FormalParameterList list) {
   return switch (list.parent) {
     ConstructorDeclaration(:final externalKeyword) => externalKeyword == null,
-    FunctionExpression(parent: FunctionDeclaration(:final externalKeyword)) =>
-      externalKeyword == null,
-    MethodDeclaration(
-      :final externalKeyword,
-      :final isOperator,
-      :final metadata,
-    ) =>
-      externalKeyword == null &&
-          !isOperator &&
-          !metadata.any((annotation) => annotation.name.name == 'override'),
+    FunctionExpression(parent: FunctionDeclaration(:final externalKeyword)) => externalKeyword == null,
+    MethodDeclaration(:final externalKeyword, :final isOperator, :final metadata) =>
+      externalKeyword == null && !isOperator && !metadata.any((annotation) => annotation.name.name == 'override'),
     PrimaryConstructorDeclaration() => true,
     _ => false,
   };
@@ -96,9 +97,7 @@ bool _hasFixedPlace(FormalParameter parameter) {
 /// Whether [positional] is `(a, b)`: the two values have the same role, as in
 /// the comparator of a sort.
 bool _isSymmetric(List<FormalParameter> positional) {
-  return positional.length == 2 &&
-      positional.first.name?.lexeme == 'a' &&
-      positional.last.name?.lexeme == 'b';
+  return positional.length == 2 && positional.first.name?.lexeme == 'a' && positional.last.name?.lexeme == 'b';
 }
 
 /// The first of [positional] that a call can swap with one before it, or that

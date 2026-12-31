@@ -46,7 +46,8 @@ class TypedIdentifierRuleTest {
 
     @Test
     fun `the field of a class is reported`() {
-        assertThatRule("class C(\n    val feedId: Int,\n)\n").hasLintViolationWithoutAutoCorrect(2, 9, message("feedId", "Int"))
+        assertThatRule("class C(\n    val feedId: Int,\n)\n")
+            .hasLintViolationWithoutAutoCorrect(2, 9, message("feedId", "Int"))
     }
 
     @Test

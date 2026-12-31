@@ -2,6 +2,10 @@
 # (tools/kotlin): the rules and the layout of Hardening.
 root = true
 
+# The width of a line of Kotlin: the Kotlin tool reads it (rule line-width).
+[*.{kt,kts}]
+max_line_length = 120
+
 # Format of the shell scripts, for the editors. local:hardening:check-code gives the same
 # options to shfmt (rule shell).
 [mise-tasks/**]

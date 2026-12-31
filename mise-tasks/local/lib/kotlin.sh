@@ -39,10 +39,15 @@ project_kotlin_files() {
 }
 
 # Runs the Kotlin tool from its sources: jbang builds it again only after a change. The arguments
-# go to the tool: fix or check, then the files. Only the active rules run.
+# go to the tool: fix or check, then the files. Only the active rules run. The check fails when .editorconfig
+# gives another width than the rule.
 run_kotlin_tool() {
   local mode="$1" rules
+  local -a options=()
   shift
   rules="$(active_kotlin_rules)"
-  jbang --quiet "${KOTLIN_TOOL}" "${mode}" "--rules=${rules// /,}" "$@"
+  if [[ "${mode}" == check ]] && ! is_skipped line-width; then
+    options=(--width="${LINE_WIDTH}")
+  fi
+  jbang --quiet "${KOTLIN_TOOL}" "${mode}" "--rules=${rules// /,}" "${options[@]}" "$@"
 }

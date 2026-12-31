@@ -6,7 +6,10 @@ import 'package:analyzer/dart/element/type.dart';
 
 /// Whether a value of [type] loses a result when [wanted] takes it: a result
 /// that goes into `void`, or a function that gives one.
-bool dropsResult({required DartType? type, required DartType? wanted}) {
+bool dropsResult({
+  required DartType? type,
+  required DartType? wanted,
+}) {
   if (isVoid(wanted)) return isResult(type);
   if (wanted is! FunctionType || type is! FunctionType) return false;
   return isVoid(wanted.returnType) && isResult(type.returnType);
@@ -46,8 +49,8 @@ bool _holdsResult(DartType type) {
     return fields.any((field) => isResult(field.type));
   }
   if (type is! InterfaceType) return false;
-  return [type, ...type.allSupertypes].any(
-    (each) =>
-        each.isDartCoreIterable && isResult(each.typeArguments.firstOrNull),
-  );
+  return [
+    type,
+    ...type.allSupertypes,
+  ].any((each) => each.isDartCoreIterable && isResult(each.typeArguments.firstOrNull));
 }

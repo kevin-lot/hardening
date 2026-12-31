@@ -17,6 +17,7 @@ class NoInfixDeclarationRuleTest {
 
     @Test
     fun `an infix function is reported`() {
-        assertThatRule("infix fun Int.plus2(other: Int) = this + other\n").hasLintViolationWithoutAutoCorrect(1, 1, MESSAGE)
+        assertThatRule("infix fun Int.plus2(other: Int) = this + other\n")
+            .hasLintViolationWithoutAutoCorrect(1, 1, MESSAGE)
     }
 }

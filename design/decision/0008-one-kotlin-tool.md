@@ -36,8 +36,8 @@ that has no fix.
 ### The layout grows rule by rule
 
 - The layout has only the rules that the user asked for. The rule `kotlin-layout` lists them.
-- What no rule names stays as the author wrote it. A line over 140 characters stays when no rule
-  tells where to cut it, for example a raw string.
+- What no rule names stays as the author wrote it. A code line that is too long and that no
+  rule can cut is reported. A line with a text stays.
 - The user reads the code of a project, and asks for a new rule when a layout is not good.
 
 ### The rules use the parser of the Kotlin compiler
@@ -47,7 +47,9 @@ that has no fix.
 - A small engine replaces the API of ktlint and detekt: a rule visits each node, and reports a
   finding with its fix.
 - The tree changes only with a model, as in ktlint. The engine gives it.
-- No configuration: the rules are on. A project turns a rule off in the code, with
+- One setting: the width of a line, `max_line_length` in the `.editorconfig` of the project. The tool
+  reads it with ec4j, as ktlint does. It has no default: it stops when the key is missing.
+- The rules have no configuration: they are on. A project turns a rule off in the code, with
   `@Suppress("hardening:<rule>")` and a reason.
 
 ### Built from the sources by jbang

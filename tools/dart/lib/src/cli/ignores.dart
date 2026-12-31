@@ -15,7 +15,10 @@ bool isIgnored({
   final line = text.substring(start, end == -1 ? text.length : end);
   final above = start == 0
       ? ''
-      : text.substring(text.lastIndexOf('\n', start - 2) + 1, start);
+      : text.substring(
+          text.lastIndexOf('\n', start - 2) + 1,
+          start,
+        );
   final ignore = RegExp('//\\s*ignore:.*\\b$name\\b');
   return ignore.hasMatch(line) || ignore.hasMatch(above);
 }

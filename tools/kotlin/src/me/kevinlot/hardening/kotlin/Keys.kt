@@ -5,7 +5,11 @@ import org.jetbrains.kotlin.psi.KtModifierListOwner
 import org.jetbrains.kotlin.psi.KtParameterList
 
 /** The visibilities, in their order: from the most open to the most closed. */
-private val VISIBILITIES = listOf(KtTokens.INTERNAL_KEYWORD, KtTokens.PROTECTED_KEYWORD, KtTokens.PRIVATE_KEYWORD)
+private val VISIBILITIES = listOf(
+    KtTokens.INTERNAL_KEYWORD,
+    KtTokens.PROTECTED_KEYWORD,
+    KtTokens.PRIVATE_KEYWORD,
+)
 
 /** Compares two keys part by part: a number or a text. A shorter key that is a start of the other comes first. */
 fun compareKeys(
@@ -32,7 +36,10 @@ fun parametersKey(list: KtParameterList?): String {
     return list
         ?.parameters
         .orEmpty()
-        .joinToString(postfix = ")", prefix = "(") { it.text.replace(Regex("\\s+"), " ") }
+        .joinToString(
+            postfix = ")",
+            prefix = "(",
+        ) { it.text.replace(Regex("\\s+"), " ") }
 }
 
 /** The rank of the visibility of [owner]: 0 public, 1 internal, 2 protected, 3 private. */

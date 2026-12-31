@@ -14,13 +14,15 @@ import '../generated.dart';
 // hardening-rule: no-else
 class NoElse extends AnalysisRule {
   NoElse()
-    : super(description: 'No else after an if statement.', name: 'no_else');
+    : super(
+        description: 'No else after an if statement.',
+        name: 'no_else',
+      );
 
   static const code = LintCode(
     'no_else',
     'No else after an if statement.',
-    correctionMessage:
-        'Try to leave early in the if branch, then write the main path.',
+    correctionMessage: 'Try to leave early in the if branch, then write the main path.',
   );
 
   @override
@@ -38,7 +40,10 @@ class NoElse extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -47,7 +52,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitIfStatement(IfStatement node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     final keyword = node.elseKeyword;
     if (keyword == null) return;
     rule.reportAtToken(keyword);

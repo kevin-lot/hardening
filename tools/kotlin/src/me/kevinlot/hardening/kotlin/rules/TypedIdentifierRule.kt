@@ -21,8 +21,8 @@ import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 private val IDENTIFIER = Regex("(^_*(id|ID)|_(id|ID)|[a-z0-9]I[dD])$")
 
 /**
- * Checks the rule prompts-export/apply-guidelines-generated/rules/value-objects.md: an identifier has its own type in a parameter, a return
- * type and a field. A type that the code does not write needs the compiler: the review.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/value-objects.md: an identifier has its own type in a
+ * parameter, a return type and a field. A type that the code does not write needs the compiler: the review.
  */
 // hardening-rule: value-objects
 class TypedIdentifierRule : HardeningRule(
@@ -30,7 +30,16 @@ class TypedIdentifierRule : HardeningRule(
 ) {
     private companion object {
         val DECIMALS = setOf("Double", "Float")
-        val INTEGERS = setOf("Byte", "Int", "Long", "Short", "UByte", "UInt", "ULong", "UShort")
+        val INTEGERS = setOf(
+            "Byte",
+            "Int",
+            "Long",
+            "Short",
+            "UByte",
+            "UInt",
+            "ULong",
+            "UShort",
+        )
         val OTHERS = setOf(
             "Any",
             "BigInteger",
@@ -57,7 +66,11 @@ class TypedIdentifierRule : HardeningRule(
         val name = declaration.nameIdentifier ?: return
         if (!IDENTIFIER.containsMatchIn(name.text) || !isChecked(declaration)) return
         val type = generalType(declaration.typeReference?.typeElement) ?: return
-        emit(name.textOffset, "The identifier '${name.text}' has the general type '$type': write a value class", false)
+        emit(
+            name.textOffset,
+            "The identifier '${name.text}' has the general type '$type': write a value class",
+            false,
+        )
     }
 
     /** The name of [type] when it is a general type, also when it can be null. */
@@ -83,7 +96,9 @@ class TypedIdentifierRule : HardeningRule(
     /** The field of a value class holds the general type, and an `override` has the types of its parent. */
     private fun isCheckedParameter(parameter: KtParameter): Boolean {
         if (parameter.getStrictParentOfType<KtFunctionType>() != null) return true
-        if (parameter.hasValOrVar() && parameter.containingClass()?.hasModifier(KtTokens.VALUE_KEYWORD) == true) return false
+        if (parameter.hasValOrVar() && parameter.containingClass()?.hasModifier(KtTokens.VALUE_KEYWORD) == true) {
+            return false
+        }
         return parameter.getStrictParentOfType<KtDeclaration>()?.hasModifier(KtTokens.OVERRIDE_KEYWORD) != true
     }
 }

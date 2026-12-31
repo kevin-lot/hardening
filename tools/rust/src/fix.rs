@@ -1,4 +1,4 @@
-//! Corrects the code that is not in order and the simple `else`, when the behaviour stays the same.
+//! Corrects the code that is not in order, the simple `else` and the wide comments, when the behaviour stays the same.
 
 // hardening-rule: no-else
 // hardening-rule: order-rust
@@ -12,11 +12,15 @@ use quote::ToTokens as _;
 use crate::ActiveRules;
 use crate::Rule;
 use crate::exit::OrError as _;
+use crate::fix_comments::comment_edits;
 use crate::fix_else::else_edits;
 use crate::fix_order::order_edits;
 
 /// Finds the edits of one rule in a source.
 type FindEdits = fn(&str, &syn::File) -> Vec<Edit>;
+
+/// The words that the fix of rule short-comments adds or removes.
+const COMMENT_WORDS: [&str; 3] = ["//", "//!", "///"];
 
 /// The words that the fix of rule no-else adds or removes.
 const ELSE_WORDS: [&str; 7] = [",", ";", "continue", "else", "return", "{", "}"];
@@ -44,7 +48,10 @@ pub(crate) struct Edit {
 }
 
 impl Edit {
-    pub(crate) const fn new(range: Range<usize>, text: String) -> Self {
+    pub(crate) const fn new(
+        range: Range<usize>,
+        text: String,
+    ) -> Self {
         return Self { range, text };
     }
 
@@ -58,7 +65,10 @@ impl Edit {
 }
 
 /// `source` with the fixes of the active rules.
-pub(crate) fn fix_source(source: &str, active: &ActiveRules) -> Result<String, FixError> {
+pub(crate) fn fix_source(
+    source: &str,
+    active: &ActiveRules,
+) -> Result<String, FixError> {
     let mut text = source.to_owned();
     if active.has(Rule::NoElse) {
         text = apply_all(&text, else_edits, &ELSE_WORDS).or_error()?;
@@ -66,11 +76,17 @@ pub(crate) fn fix_source(source: &str, active: &ActiveRules) -> Result<String, F
     if active.has(Rule::OrderRust) {
         text = apply_all(&text, order_edits, &ORDER_WORDS).or_error()?;
     }
+    if active.has(Rule::ShortComments) {
+        text = apply_all(&text, comment_edits, &COMMENT_WORDS).or_error()?;
+    }
     return Ok(text);
 }
 
 /// `source` with `edits`. An edit inside another one waits for the next round.
-fn apply(source: &str, mut edits: Vec<Edit>) -> String {
+fn apply(
+    source: &str,
+    mut edits: Vec<Edit>,
+) -> String {
     edits.sort_by_key(|edit| return edit.range.start);
     let mut text = String::new();
     let mut end = 0;
@@ -87,7 +103,11 @@ fn apply(source: &str, mut edits: Vec<Edit>) -> String {
 }
 
 /// Applies the edits of `find` until it finds none: a block can hold another one to correct.
-fn apply_all(source: &str, find: FindEdits, free: &[&str]) -> Result<String, FixError> {
+fn apply_all(
+    source: &str,
+    find: FindEdits,
+    free: &[&str],
+) -> Result<String, FixError> {
     let mut text = source.to_owned();
     for _ in 0..MAX_ROUNDS {
         let syntax = syn::parse_file(&text).map_err(FixError::Parse).or_error()?;
@@ -126,10 +146,11 @@ fn leaves(tokens: TokenStream) -> Vec<Range<usize>> {
 }
 
 /// The sorted words of `source`, in the code and in the comments, without the words of `free`.
-fn words(source: &str, free: &[&str]) -> Result<Vec<String>, FixError> {
-    let syntax = syn::parse_file(source)
-        .map_err(FixError::Parse)
-        .or_error()?;
+fn words(
+    source: &str,
+    free: &[&str],
+) -> Result<Vec<String>, FixError> {
+    let syntax = syn::parse_file(source).map_err(FixError::Parse).or_error()?;
     let mut places = leaves(syntax.to_token_stream());
     places.sort_by_key(|place| return place.start);
     let mut found: Vec<&str> = Vec::new();
@@ -142,7 +163,13 @@ fn words(source: &str, free: &[&str]) -> Result<Vec<String>, FixError> {
         let comments = source.get(end..place.start).unwrap_or_default();
         found.extend(comments.split_whitespace());
         end = place.end;
-        found.extend(source.get(place));
+        let token = source.get(place).unwrap_or_default();
+        // A doc comment is one token: its fix moves its words.
+        if token.starts_with("//") {
+            found.extend(token.split_whitespace());
+            continue;
+        }
+        found.push(token);
     }
     let comments = source.get(end..).unwrap_or_default();
     found.extend(comments.split_whitespace());

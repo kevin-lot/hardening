@@ -15,19 +15,10 @@ import '../keys.dart';
 
 /// The groups of functions, in the order of rules/order-dart.md. `@override` is
 /// public.
-const groups = [
-  'static',
-  'static private',
-  'abstract',
-  'public',
-  'operator',
-  'protected',
-  'private',
-];
+const groups = ['static', 'static private', 'abstract', 'public', 'operator', 'protected', 'private'];
 
 /// The order of the groups, for the messages.
-const order =
-    'static, static private, abstract, public, operators, @protected, private';
+const order = 'static, static private, abstract, public, operators, @protected, private';
 
 /// The functions of a file, and the methods of a class: in the order of
 /// [groups], each group by name.
@@ -62,7 +53,10 @@ class SortedFunctions extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -71,7 +65,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitCompilationUnit(CompilationUnit node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     for (final container in containers(node)) {
       final functions = functionsOf(container);
       final sorted = sortedFunctions(functions);
@@ -107,8 +106,7 @@ List<Declaration> functionsOf(AstNode container) {
   return switch (container) {
     ClassBody(:final members) || EnumBody(:final members) => [
       for (final member in members)
-        if (member is MethodDeclaration && !member.isGetter && !member.isSetter)
-          member,
+        if (member is MethodDeclaration && !member.isGetter && !member.isSetter) member,
     ],
     CompilationUnit(:final declarations) => [
       for (final declaration in declarations)
@@ -145,9 +143,6 @@ Token nameOf(Declaration function) {
 List<Declaration> sortedFunctions(List<Declaration> functions) {
   return stableSort(
     functions,
-    (function) => [
-      groups.indexOf(groupOf(function)),
-      ...nameKey(nameOf(function).lexeme),
-    ],
+    (function) => [groups.indexOf(groupOf(function)), ...nameKey(nameOf(function).lexeme)],
   );
 }

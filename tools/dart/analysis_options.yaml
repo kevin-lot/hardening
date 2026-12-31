@@ -1,5 +1,9 @@
 include: package:lints/recommended.yaml
 
+formatter:
+  page_width: 120
+  trailing_commas: preserve
+
 linter:
   # On top of the recommended lints. Sorted.
   rules:
@@ -24,6 +28,7 @@ plugins:
       no_ignored_result: true
       no_positional_record_getter: true
       no_show_of_all_names: true
+      one_argument_per_line: true
       one_import: true
       record_only_in_extension_type: true
       short_comments: true

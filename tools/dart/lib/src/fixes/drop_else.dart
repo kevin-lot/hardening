@@ -41,29 +41,31 @@ class DropElse extends ResolvedCorrectionProducer {
     if (statement == null) return;
     final edit = dropElseEdit(statement, unitResult.content);
     if (edit == null) return;
-    await builder.addDartFileEdit(file, (builder) {
-      builder.addSimpleReplacement(edit.range, edit.text);
-    });
+    await builder.addDartFileEdit(
+      file,
+      (builder) {
+        builder.addSimpleReplacement(edit.range, edit.text);
+      },
+    );
   }
 }
 
 /// The replacement that removes the `else` of [statement]. Null when the
 /// `if` branch does not leave, or when a comment is next to the `else`.
-Edit? dropElseEdit(IfStatement statement, String content) {
+Edit? dropElseEdit(
+  IfStatement statement,
+  String content,
+) {
   final otherwise = statement.elseStatement;
   final keyword = statement.elseKeyword;
   if (otherwise == null || keyword == null) return null;
   if (statement.parent is! Block) return null;
   if (!leaves(statement.thenStatement)) return null;
   final then = statement.thenStatement;
-  final around =
-      content.substring(then.end, keyword.offset) +
-      content.substring(keyword.end, otherwise.offset);
+  final around = content.substring(then.end, keyword.offset) + content.substring(keyword.end, otherwise.offset);
   if (around.trim().isNotEmpty) return null;
   final lineStart = content.lastIndexOf('\n', statement.offset - 1) + 1;
-  final indent = content
-      .substring(lineStart, statement.offset)
-      .replaceAll(RegExp(r'\S.*'), '');
+  final indent = content.substring(lineStart, statement.offset).replaceAll(RegExp(r'\S.*'), '');
   final range = SourceRange(then.end, statement.end - then.end);
   if (otherwise is! Block) {
     return Edit(
@@ -85,10 +87,7 @@ Edit? dropElseEdit(IfStatement statement, String content) {
   }
   final moved = [
     for (final line in lines)
-      if (line.trim().isEmpty)
-        '\n'
-      else
-        '\n${line.startsWith(_indent) ? line.substring(_indent.length) : line}',
+      if (line.trim().isEmpty) '\n' else '\n${line.startsWith(_indent) ? line.substring(_indent.length) : line}',
   ];
   return Edit(range: range, text: moved.join());
 }

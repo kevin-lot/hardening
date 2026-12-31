@@ -1,5 +1,6 @@
 package me.kevinlot.hardening.kotlin.rules
 
+import me.kevinlot.hardening.kotlin.LineWidth
 import me.kevinlot.hardening.kotlin.assertThatRule
 import me.kevinlot.hardening.kotlin.findings
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -43,7 +44,14 @@ class NoThrowRuleTest {
         path: String,
         count: Int,
     ) {
-        assertEquals(count, findings(path, "fun f() { throw IOException() }\n").size)
+        assertEquals(
+            count,
+            findings(
+                path,
+                "fun f() { throw IOException() }\n",
+                LineWidth.NONE,
+            ).size,
+        )
     }
 
     @ParameterizedTest

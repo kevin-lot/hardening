@@ -43,7 +43,11 @@ struct ElseFixer<'source> {
 
 impl<'source> ElseFixer<'source> {
     /// The text in the braces of `block`, with `exit` at its end. None when the block cannot have it.
-    fn closed(&self, block: &syn::Block, exit: Exit) -> Option<String> {
+    fn closed(
+        &self,
+        block: &syn::Block,
+        exit: Exit,
+    ) -> Option<String> {
         if leaves(block) {
             return Some(self.inner(block).to_owned());
         }
@@ -56,7 +60,11 @@ impl<'source> ElseFixer<'source> {
     }
 
     /// Goes on in the blocks of an `if` or of a `match`.
-    fn fix_branches(&mut self, expr: &syn::Expr, exit: Exit) {
+    fn fix_branches(
+        &mut self,
+        expr: &syn::Expr,
+        exit: Exit,
+    ) {
         match shape(expr) {
             Shape::Block(_) | Shape::Braces | Shape::Leaves | Shape::Other => {}
             Shape::If(found) => {
@@ -71,7 +79,11 @@ impl<'source> ElseFixer<'source> {
         }
     }
 
-    fn fix_else(&mut self, found: &syn::ExprIf, exit: Exit) {
+    fn fix_else(
+        &mut self,
+        found: &syn::ExprIf,
+        exit: Exit,
+    ) {
         match &found.else_branch {
             None => {}
             Some((_, other)) => self.fix_other(other, exit),
@@ -79,14 +91,22 @@ impl<'source> ElseFixer<'source> {
     }
 
     /// Removes the `else` of the last `if` of `block`: `exit` is what happens after the block.
-    fn fix_end(&mut self, block: &syn::Block, exit: Exit) {
+    fn fix_end(
+        &mut self,
+        block: &syn::Block,
+        exit: Exit,
+    ) {
         match block.stmts.last().and_then(value_of) {
             None => {}
             Some(last) => self.fix_last(last, exit),
         }
     }
 
-    fn fix_last(&mut self, last: &syn::Expr, exit: Exit) {
+    fn fix_last(
+        &mut self,
+        last: &syn::Expr,
+        exit: Exit,
+    ) {
         self.edits
             .extend(as_if(last).and_then(|found| return self.split(found, Some(exit), true)));
         self.fix_branches(last, exit);
@@ -94,7 +114,11 @@ impl<'source> ElseFixer<'source> {
 
     /// Goes on in an `else` or in the body of an arm. An `if` that is not in a block of its own stays: the
     /// code after it would run for the other branches too.
-    fn fix_other(&mut self, branch: &syn::Expr, exit: Exit) {
+    fn fix_other(
+        &mut self,
+        branch: &syn::Expr,
+        exit: Exit,
+    ) {
         match plain_block(branch) {
             None => self.fix_branches(branch, exit),
             Some(block) => self.fix_end(block, exit),
@@ -102,14 +126,21 @@ impl<'source> ElseFixer<'source> {
     }
 
     /// The text in the braces of `block`.
-    fn inner(&self, block: &syn::Block) -> &'source str {
+    fn inner(
+        &self,
+        block: &syn::Block,
+    ) -> &'source str {
         let start = block.brace_token.span.open().byte_range().end;
         let end = block.brace_token.span.close().byte_range().start;
         return self.source.get(start..end).unwrap_or_default();
     }
 
     /// Whether only spaces are between two places.
-    fn is_blank(&self, start: usize, end: usize) -> bool {
+    fn is_blank(
+        &self,
+        start: usize,
+        end: usize,
+    ) -> bool {
         return self
             .source
             .get(start..end)
@@ -117,7 +148,10 @@ impl<'source> ElseFixer<'source> {
     }
 
     /// A new line when code is on the line after `end`: a comment before it would hide this code.
-    fn line_end(&self, end: usize) -> &'static str {
+    fn line_end(
+        &self,
+        end: usize,
+    ) -> &'static str {
         let rest = self.source.get(end..).unwrap_or_default();
         if rest.starts_with('\n') || rest.is_empty() {
             return "";
@@ -126,7 +160,12 @@ impl<'source> ElseFixer<'source> {
     }
 
     /// The code of the `else`, for after the `if`. `is_last` tells that no code comes after it.
-    fn moved(&self, branch: &syn::Expr, exit: Option<Exit>, is_last: bool) -> Option<String> {
+    fn moved(
+        &self,
+        branch: &syn::Expr,
+        exit: Option<Exit>,
+        is_last: bool,
+    ) -> Option<String> {
         let block = match plain_block(branch) {
             None => return Some(self.text(branch).to_owned()),
             Some(block) => block,
@@ -157,7 +196,12 @@ impl<'source> ElseFixer<'source> {
     }
 
     /// The edit that writes the `else` of `found` after it. None when a branch cannot leave early.
-    fn split(&self, found: &syn::ExprIf, exit: Option<Exit>, is_last: bool) -> Option<Edit> {
+    fn split(
+        &self,
+        found: &syn::ExprIf,
+        exit: Option<Exit>,
+        is_last: bool,
+    ) -> Option<Edit> {
         let (keyword, other) = found.else_branch.as_ref().or_none()?;
         // The value of a `let` lives until the end of the `else`.
         if !found.attrs.is_empty() || has_let(&found.cond) {
@@ -168,7 +212,10 @@ impl<'source> ElseFixer<'source> {
         let word = keyword.span.byte_range();
         // A comment around the word `else` has no place after the fix.
         if !self.is_blank(then_end, word.start)
-            || !self.is_blank(word.end, other.span().byte_range().start)
+            || !self.is_blank(
+                word.end,
+                other.span().byte_range().start,
+            )
         {
             return None;
         }
@@ -189,7 +236,10 @@ impl<'source> ElseFixer<'source> {
     }
 
     /// The edit that writes `return if a { b } else { c };` as two returns.
-    fn split_return(&self, statement: &syn::Stmt) -> Option<Edit> {
+    fn split_return(
+        &self,
+        statement: &syn::Stmt,
+    ) -> Option<Edit> {
         let found = returned_value(statement).and_then(as_if).or_none()?;
         let (_, other) = found.else_branch.as_ref().or_none()?;
         let edit = self.split(found, Some(Exit::Value), true).or_none()?;
@@ -205,7 +255,10 @@ impl<'source> ElseFixer<'source> {
             None => {
                 let next = self.text(other);
                 let first = edit.text().trim_end().strip_suffix(next).or_none()?;
-                return Some(Edit::new(range, format!("{first}return {next};")));
+                return Some(Edit::new(
+                    range,
+                    format!("{first}return {next};"),
+                ));
             }
             Some(block) => {
                 self.closed(block, Exit::Value).or_none()?;
@@ -214,30 +267,25 @@ impl<'source> ElseFixer<'source> {
         }
     }
 
-    fn text(&self, expr: &syn::Expr) -> &'source str {
-        return self
-            .source
-            .get(expr.span().byte_range())
-            .unwrap_or_default();
+    fn text(
+        &self,
+        expr: &syn::Expr,
+    ) -> &'source str {
+        return self.source.get(expr.span().byte_range()).unwrap_or_default();
     }
 
     /// The text of `block` with a `;` after its last expression, when it needs one.
-    fn with_semicolon(&self, block: &syn::Block) -> Option<String> {
+    fn with_semicolon(
+        &self,
+        block: &syn::Block,
+    ) -> Option<String> {
         let inner = self.inner(block);
         let end = match block.stmts.last() {
-            Some(syn::Stmt::Expr(last, None)) if needs_semicolon(last) => {
-                last.span().byte_range().end
+            Some(syn::Stmt::Expr(last, None)) if needs_semicolon(last) => last.span().byte_range().end,
+            Some(syn::Stmt::Macro(last)) if last.semi_token.is_none() => last.span().byte_range().end,
+            None | Some(syn::Stmt::Expr(..) | syn::Stmt::Item(_) | syn::Stmt::Local(_) | syn::Stmt::Macro(_)) => {
+                return Some(inner.to_owned());
             }
-            Some(syn::Stmt::Macro(last)) if last.semi_token.is_none() => {
-                last.span().byte_range().end
-            }
-            None
-            | Some(
-                syn::Stmt::Expr(..)
-                | syn::Stmt::Item(_)
-                | syn::Stmt::Local(_)
-                | syn::Stmt::Macro(_),
-            ) => return Some(inner.to_owned()),
         };
         let start = block.brace_token.span.open().byte_range().end;
         let at = end.checked_sub(start).or_none()?;
@@ -249,7 +297,11 @@ impl<'source> ElseFixer<'source> {
     }
 
     /// The text of `block`, whose last expression is `last`, with a `return` before this expression.
-    fn with_value(&self, block: &syn::Block, last: &syn::Stmt) -> Option<String> {
+    fn with_value(
+        &self,
+        block: &syn::Block,
+        last: &syn::Stmt,
+    ) -> Option<String> {
         let has_value = matches!(last, syn::Stmt::Macro(last) if last.semi_token.is_none())
             || matches!(last, syn::Stmt::Expr(value, None) if matches!(shape(value), Shape::Other));
         if !has_value {
@@ -269,7 +321,11 @@ impl<'source> ElseFixer<'source> {
 
     /// The text of `block` with `word` as its last statement. None when its last `if` has an `else`: this
     /// one goes away first.
-    fn with_word(&self, block: &syn::Block, word: &str) -> Option<String> {
+    fn with_word(
+        &self,
+        block: &syn::Block,
+        word: &str,
+    ) -> Option<String> {
         let ends_with_else = block
             .stmts
             .last()
@@ -287,7 +343,10 @@ impl<'source> ElseFixer<'source> {
 }
 
 impl Visit<'_> for ElseFixer<'_> {
-    fn visit_block(&mut self, i: &syn::Block) {
+    fn visit_block(
+        &mut self,
+        i: &syn::Block,
+    ) {
         let last = i.stmts.len().saturating_sub(1);
         for (statement, at) in i.stmts.iter().zip(0_usize..) {
             self.edits.extend(self.split_return(statement));
@@ -299,32 +358,50 @@ impl Visit<'_> for ElseFixer<'_> {
         visit::visit_block(self, i);
     }
 
-    fn visit_expr_for_loop(&mut self, i: &syn::ExprForLoop) {
+    fn visit_expr_for_loop(
+        &mut self,
+        i: &syn::ExprForLoop,
+    ) {
         self.fix_end(&i.body, Exit::Continue);
         visit::visit_expr_for_loop(self, i);
     }
 
-    fn visit_expr_loop(&mut self, i: &syn::ExprLoop) {
+    fn visit_expr_loop(
+        &mut self,
+        i: &syn::ExprLoop,
+    ) {
         self.fix_end(&i.body, Exit::Continue);
         visit::visit_expr_loop(self, i);
     }
 
-    fn visit_expr_while(&mut self, i: &syn::ExprWhile) {
+    fn visit_expr_while(
+        &mut self,
+        i: &syn::ExprWhile,
+    ) {
         self.fix_end(&i.body, Exit::Continue);
         visit::visit_expr_while(self, i);
     }
 
-    fn visit_impl_item_fn(&mut self, i: &syn::ImplItemFn) {
+    fn visit_impl_item_fn(
+        &mut self,
+        i: &syn::ImplItemFn,
+    ) {
         self.fix_end(&i.block, exit_of(&i.sig));
         visit::visit_impl_item_fn(self, i);
     }
 
-    fn visit_item_fn(&mut self, i: &syn::ItemFn) {
+    fn visit_item_fn(
+        &mut self,
+        i: &syn::ItemFn,
+    ) {
         self.fix_end(&i.block, exit_of(&i.sig));
         visit::visit_item_fn(self, i);
     }
 
-    fn visit_trait_item_fn(&mut self, i: &syn::TraitItemFn) {
+    fn visit_trait_item_fn(
+        &mut self,
+        i: &syn::TraitItemFn,
+    ) {
         match &i.default {
             None => {}
             Some(block) => self.fix_end(block, exit_of(&i.sig)),
@@ -334,7 +411,10 @@ impl Visit<'_> for ElseFixer<'_> {
 }
 
 /// The edits that remove the simple `else` of `syntax`, read from `source`.
-pub(crate) fn else_edits(source: &str, syntax: &syn::File) -> Vec<Edit> {
+pub(crate) fn else_edits(
+    source: &str,
+    syntax: &syn::File,
+) -> Vec<Edit> {
     let mut fixer = ElseFixer {
         edits: Vec::new(),
         source,
@@ -366,7 +446,10 @@ fn has_let(condition: &syn::Expr) -> bool {
             if has_let(&both.left) || has_let(&both.right));
 }
 
-fn has_statement(block: &syn::Block, is_wanted: fn(&syn::Stmt) -> bool) -> bool {
+fn has_statement(
+    block: &syn::Block,
+    is_wanted: fn(&syn::Stmt) -> bool,
+) -> bool {
     return block.stmts.iter().any(is_wanted);
 }
 
@@ -379,7 +462,10 @@ fn leaves(block: &syn::Block) -> bool {
 
 /// Whether an expression needs a `;` before the next statement.
 fn needs_semicolon(expr: &syn::Expr) -> bool {
-    return matches!(shape(expr), Shape::Leaves | Shape::Other);
+    return matches!(
+        shape(expr),
+        Shape::Leaves | Shape::Other
+    );
 }
 
 /// The block of `expr`, when it is only a block.
@@ -388,12 +474,7 @@ fn plain_block(expr: &syn::Expr) -> Option<&syn::Block> {
         Shape::Block(found) if found.attrs.is_empty() && found.label.is_none() => {
             return Some(&found.block);
         }
-        Shape::Block(_)
-        | Shape::Braces
-        | Shape::If(_)
-        | Shape::Leaves
-        | Shape::Match(_)
-        | Shape::Other => return None,
+        Shape::Block(_) | Shape::Braces | Shape::If(_) | Shape::Leaves | Shape::Match(_) | Shape::Other => return None,
     }
 }
 

@@ -5,13 +5,16 @@ import me.kevinlot.hardening.kotlin.rules.AliasOnlyForFunctionRule
 import me.kevinlot.hardening.kotlin.rules.CatchOnlyExceptionRule
 import me.kevinlot.hardening.kotlin.rules.DeclarationOrderRule
 import me.kevinlot.hardening.kotlin.rules.FunctionBody
+import me.kevinlot.hardening.kotlin.rules.LINE_WIDTH
+import me.kevinlot.hardening.kotlin.rules.LineWidthRule
 import me.kevinlot.hardening.kotlin.rules.NoElse
 import me.kevinlot.hardening.kotlin.rules.NoForcedValueRule
 import me.kevinlot.hardening.kotlin.rules.NoInfixDeclarationRule
 import me.kevinlot.hardening.kotlin.rules.NoKotlinResultRule
 import me.kevinlot.hardening.kotlin.rules.NoThrowRule
 import me.kevinlot.hardening.kotlin.rules.NoTupleRule
-import me.kevinlot.hardening.kotlin.rules.ShortCommentsRule
+import me.kevinlot.hardening.kotlin.rules.SHORT_COMMENTS
+import me.kevinlot.hardening.kotlin.rules.ShortComments
 import me.kevinlot.hardening.kotlin.rules.SortedArgumentsRule
 import me.kevinlot.hardening.kotlin.rules.SortedCasesRule
 import me.kevinlot.hardening.kotlin.rules.SortedFunctionsRule
@@ -28,11 +31,18 @@ private val SOURCE_SET = Regex("(?:^|/)src/([A-Za-z0-9]+)/(?:java|kotlin)/")
 /** The folder of the tests of a project without source sets. */
 private val TEST_FOLDER = Regex("(^|/)test/")
 
-/** The name of a source set of tests or of their helpers: `test`, `testDebug`, `testFixtures`, `androidTest`, `androidTestDebug`. */
+/**
+ * The name of a source set of tests or of their helpers: `test`, `testDebug`, `testFixtures`, `androidTest`,
+ * `androidTestDebug`.
+ */
 private val TEST_SET = Regex("test([A-Z].*)?|.*Test([A-Z].*)?")
 
 /** The rules that change the code, in this order. */
-private val FIX_RULES: List<() -> HardeningRule> = listOf(::DeclarationOrderRule, ::SortedFunctionsRule, ::SortedArgumentsRule)
+private val FIX_RULES: List<() -> HardeningRule> = listOf(
+    ::DeclarationOrderRule,
+    ::SortedFunctionsRule,
+    ::SortedArgumentsRule,
+)
 
 /** The rules that report: those of the fix, then those without a fix. */
 private val CHECK_RULES: List<() -> HardeningRule> = (
@@ -45,14 +55,13 @@ private val CHECK_RULES: List<() -> HardeningRule> = (
         ::NoKotlinResultRule,
         ::NoThrowRule,
         ::NoTupleRule,
-        ::ShortCommentsRule,
         ::SortedCasesRule,
         ::TypedIdentifierRule,
     )
 )
 
-/** The rules that change the text after the others, in this order. */
-private val TEXT_RULES: List<() -> TextRule> = listOf(::FunctionBody, ::NoElse)
+/** The rules that read the width of a line. */
+private val WIDTH_RULES = setOf(LAYOUT, LINE_WIDTH, SHORT_COMMENTS)
 
 /** Why the fix of a file cannot give a text. */
 sealed interface FixFailure : Failure {
@@ -71,8 +80,8 @@ sealed interface FixFailure : Failure {
 }
 
 /**
- * The exit code of the tool. The fix fails on no finding: it gives what it cannot fix, and the caller commits what it fixed. The check
- * fails on each problem.
+ * The exit code of the tool. The fix fails on no finding: it gives what it cannot fix, and the caller commits what it
+ * fixed. The check fails on each problem.
  */
 fun exitCode(
     problems: Int,
@@ -86,34 +95,39 @@ fun exitCode(
 fun findings(
     path: String,
     code: String,
+    width: LineWidth,
     active: ActiveRules = ActiveRules(null),
 ): List<Finding> {
     val file = parse(File(path).name, code)
     val findings = mutableListOf<Finding>()
-    CHECK_RULES
-        .map { it() }
+    (CHECK_RULES.map { it() } + LineWidthRule(width))
         .filter { active.has(it.ruleName) && (it.readsTests || !isTest(path)) }
         .forEach { it.run(file, findings = findings, fix = false) }
-    for (rule in TEXT_RULES.map { it() }.filter { active.has(it.ruleName) }) {
+    for (rule in textRules(width).filter { active.has(it.ruleName) }) {
         rule.run(file, fix = false)
         findings += rule.findings
     }
     return findings
 }
 
-/** The text of [code] with the fixes of the [active] rules, once it does not change more. Fails when two rules undo each other. */
+/**
+ * The text of [code] with the fixes of the [active] rules, once it does not change more. Fails when two rules undo each
+ * other.
+ */
 fun fix(
     name: String,
     code: String,
+    width: LineWidth,
     active: ActiveRules = ActiveRules(null),
 ): Outcome<String, FixFailure> {
+    val limit = if (active.has(ONE_ARGUMENT_PER_LINE)) ArgumentLimit.DEFAULT else ArgumentLimit.NONE
     var current = code
     repeat(
         MAX_RUNS,
     ) {
-        val next = when (val ruled = rules(name, current, active)) {
+        val next = when (val ruled = rules(name, current, active, width)) {
             is Outcome.Err -> return ruled
-            is Outcome.Ok -> if (active.has(LAYOUT)) layout(ruled.value) else ruled.value
+            is Outcome.Ok -> if (active.has(LAYOUT)) layout(ruled.value, width, limit) else ruled.value
         }
         if (next == current) return Outcome.Ok(current)
         current = next
@@ -121,17 +135,22 @@ fun fix(
     return Outcome.Err(FixFailure.NeverStable(MAX_RUNS))
 }
 
+/** Whether one of the [active] rules reads the width of a line. */
+fun needsWidth(active: ActiveRules): Boolean {
+    return WIDTH_RULES.any { active.has(it) }
+}
+
 /**
- * Fixes or checks each file of [paths], and gives the number of problems. The fix writes the files and gives what it cannot fix. The check
- * gives each finding, and each file that the fix would change. Only the [active] rules run.
+ * Fixes or checks each file of [files], and gives the number of problems. The fix writes the files and gives what it
+ * cannot fix. The check gives each finding, and each file that the fix would change. Only the [active] rules run.
  */
 fun run(
-    paths: List<String>,
+    files: List<SourceFile>,
     write: Boolean,
     active: ActiveRules = ActiveRules(null),
 ): Int {
     var problems = 0
-    for (path in paths) {
+    for ((path, width) in files) {
         val file = File(path)
         val source = file.readText()
         // The parser refuses the line ends of Windows.
@@ -139,7 +158,7 @@ fun run(
         if (isGenerated(content = code, path = path)) continue
         // Without the layout, the line ends of the file are not a finding.
         val expected = if (active.has(LAYOUT)) source else code
-        val fixed = when (val outcome = fix(file.name, code, active)) {
+        val fixed = when (val outcome = fix(file.name, code, width, active)) {
             is Outcome.Err -> {
                 problems++
                 println("$path: the fix failed: ${outcome.failure.message}")
@@ -153,7 +172,7 @@ fun run(
             println("$path: not in the layout of Hardening: run local:apply-rules-to-target in Hardening")
         }
         val text = if (write) fixed else code
-        for (finding in findings(path, text, active).filter { !write || !it.fixable }) {
+        for (finding in findings(path, text, width, active).filter { !write || !it.fixable }) {
             problems++
             println("$path:${position(text, finding.offset)}: ${finding.message} [${finding.rule}]")
         }
@@ -186,22 +205,40 @@ private fun rules(
     name: String,
     code: String,
     active: ActiveRules,
+    width: LineWidth,
 ): Outcome<String, FixFailure> {
     val file = parse(name, code)
     // The parser gives a tree for broken code too: a fix of this tree could damage the file.
     val broken = PsiTreeUtil.findChildOfType(file, PsiErrorElement::class.java)
     if (broken != null) {
-        return Outcome.Err(FixFailure.Parse(description = broken.errorDescription, position = position(code, broken.textRange.startOffset)))
+        return Outcome.Err(FixFailure.Parse(
+            description = broken.errorDescription,
+            position = position(code, broken.textRange.startOffset),
+        ))
     }
     FIX_RULES
         .map { it() }
         .filter { active.has(it.ruleName) }
-        .forEach { it.run(file, fix = true, findings = mutableListOf()) }
-    val fixed = TEXT_RULES
-        .map { it() }
+        .forEach { it.run(
+            file,
+            fix = true,
+            findings = mutableListOf(),
+        ) }
+    val fixed = textRules(width)
         .filter { active.has(it.ruleName) }
-        .fold(file.text) { text, rule -> rule.run(parse(name, text), fix = true) }
+        .fold(
+            file.text,
+        ) { text, rule -> rule.run(parse(name, text), fix = true) }
     return Outcome.Ok(fixed)
+}
+
+/** The rules that change the text after the others, in this order. */
+private fun textRules(width: LineWidth): List<TextRule> {
+    return listOf(
+        FunctionBody(),
+        NoElse(),
+        ShortComments(width),
+    )
 }
 
 /** The [code] with the line end that [source] has the most. */

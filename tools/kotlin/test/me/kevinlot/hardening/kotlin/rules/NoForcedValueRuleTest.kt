@@ -1,5 +1,6 @@
 package me.kevinlot.hardening.kotlin.rules
 
+import me.kevinlot.hardening.kotlin.LineWidth
 import me.kevinlot.hardening.kotlin.assertThatRule
 import me.kevinlot.hardening.kotlin.findings
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -15,7 +16,14 @@ class NoForcedValueRuleTest {
 
     @Test
     fun `a forced value in a test is reported`() {
-        assertEquals(1, findings("/p/src/test/kotlin/A.kt", "val b = a!!\n").size)
+        assertEquals(
+            1,
+            findings(
+                "/p/src/test/kotlin/A.kt",
+                "val b = a!!\n",
+                LineWidth.NONE,
+            ).size,
+        )
     }
 
     @ParameterizedTest

@@ -25,8 +25,8 @@ import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtValueArgumentList
 
 /**
- * Checks the rule prompts-export/apply-guidelines-generated/rules/order-kotlin.md for named arguments: they are in alphabetical order,
- * without case. Kotlin runs the arguments in the order of the source: a call with a value that runs code is not checked.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/order-kotlin.md for the named arguments. Kotlin runs
+ * them in the order of the source: a call with a value that runs code is not checked.
  */
 // hardening-rule: order-kotlin
 class SortedArgumentsRule : HardeningRule(
@@ -56,9 +56,8 @@ class SortedArgumentsRule : HardeningRule(
             .getArgumentName()
             ?.textOffset
             ?: argument.textOffset
-        emit(offset, "The named argument '${name(argument)}' is not in alphabetical order", fixable(list)).ifAutocorrectAllowed {
-            sort(list, named, sorted)
-        }
+        val message = "The named argument '${name(argument)}' is not in alphabetical order"
+        emit(offset, message, fixable(list)).ifAutocorrectAllowed { sort(list, named, sorted) }
     }
 
     /** No comment between the arguments: it would stay in its place. */
@@ -90,8 +89,14 @@ class SortedArgumentsRule : HardeningRule(
                 runsNoCode(expression.receiverExpression) && expression.selectorExpression is KtNameReferenceExpression
             }
             is KtParenthesizedExpression -> runsNoCode(expression.expression)
-            is KtPrefixExpression -> expression.operationToken == KtTokens.MINUS && expression.baseExpression is KtConstantExpression
-            is KtStringTemplateExpression -> expression.entries.all { it.expression == null || runsNoCode(it.expression) }
+            is KtPrefixExpression -> {
+                expression.operationToken == KtTokens.MINUS && expression.baseExpression is KtConstantExpression
+            }
+            is KtStringTemplateExpression -> {
+                expression
+                    .entries
+                    .all { it.expression == null || runsNoCode(it.expression) }
+            }
             else -> false
         }
     }

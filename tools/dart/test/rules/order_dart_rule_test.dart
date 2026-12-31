@@ -26,24 +26,17 @@ const _places = {
   },
   'File': {
     '`typedef`': ['typedef N = void Function();'],
-    '`extension type`, each one followed by its extensions': [
-      'extension type N(int i) {}',
-    ],
+    '`extension type`, each one followed by its extensions': ['extension type N(int i) {}'],
     'Variables': ['const N = 1;'],
     'Functions': ['void N() {}'],
     'Types, each one followed by its extensions': ['class N {}'],
-    'Extensions of the types that the file does not declare': [
-      'extension N on int {}',
-    ],
+    'Extensions of the types that the file does not declare': ['extension N on int {}'],
   },
   'Getters and setters': {
     '`static`': ['static int get N => 1;'],
     '`static`, private': ['static int get _N => 1;'],
     'Abstract: a getter without a body': ['int get N;'],
-    'Public, with `@override`': [
-      'int get N => 1;',
-      '@override int get N => 1;',
-    ],
+    'Public, with `@override`': ['int get N => 1;', '@override int get N => 1;'],
     '`@protected`': ['@protected int get N => 1;'],
     'Private': ['int get _N => 1;'],
   },
@@ -58,10 +51,7 @@ const _places = {
   },
   'Types': {
     '`sealed class`': ['sealed class N {}'],
-    '`abstract interface class` and `interface class`': [
-      'abstract interface class N {}',
-      'interface class N {}',
-    ],
+    '`abstract interface class` and `interface class`': ['abstract interface class N {}', 'interface class N {}'],
     '`abstract class`, also with `base` or `final`': [
       'abstract class N {}',
       'abstract base class N {}',
@@ -79,58 +69,75 @@ const _places = {
 /// Its place is a rule of the language: the plugin does not check it.
 const _values = 'The values of an `enum`';
 
-final _rule = File(
-  '../../prompts-export/apply-guidelines-generated/rules/order-dart.md',
-).readAsStringSync();
+final _rule = File('../../prompts-export/apply-guidelines-generated/rules/order-dart.md').readAsStringSync();
 
 void main() {
   for (final MapEntry(key: section, value: codes) in _places.entries) {
-    test('the section $section gives the order of the plugin', () {
-      final places = [
-        for (final place in _placesOf(section))
-          if (!place.startsWith(_values)) place,
-      ];
-      expect(places, unorderedEquals(codes.keys));
-      final variants = [
-        for (final (index, place) in places.indexed)
-          [
-            for (final code in codes[place] ?? fail('No code for $place.'))
-              // The names go down: only the place can give the order.
-              code.replaceAll('N', String.fromCharCode(122 - index)),
-          ],
-      ];
-      final inFile = section == 'File' || section == 'Types';
-      for (var i = 1; i < variants.length; i++) {
-        for (final first in variants[i - 1]) {
-          for (final second in variants[i]) {
-            expect(_isInOrder([first, second], inFile: inFile), isTrue);
-            expect(_isInOrder([second, first], inFile: inFile), isFalse);
+    test(
+      'the section $section gives the order of the plugin',
+      () {
+        final places = [
+          for (final place in _placesOf(section))
+            if (!place.startsWith(_values)) place,
+        ];
+        expect(places, unorderedEquals(codes.keys));
+        final variants = [
+          for (final (index, place) in places.indexed)
+            [
+              for (final code in codes[place] ?? fail('No code for $place.'))
+                // The names go down: only the place can give the order.
+                code.replaceAll('N', String.fromCharCode(122 - index)),
+            ],
+        ];
+        final inFile = section == 'File' || section == 'Types';
+        for (var i = 1; i < variants.length; i++) {
+          for (final first in variants[i - 1]) {
+            for (final second in variants[i]) {
+              expect(
+                _isInOrder([first, second], inFile: inFile),
+                isTrue,
+              );
+              expect(
+                _isInOrder([second, first], inFile: inFile),
+                isFalse,
+              );
+            }
           }
         }
-      }
-    });
+      },
+    );
   }
 
-  test('the example is in the order of the plugin', () {
-    final example =
-        RegExp(
-          r'## Example\n\n```dart\n(.*?)```',
-          dotAll: true,
-        ).firstMatch(_rule)?.group(1) ??
-        fail('No example in the rule.');
-    expect(_isInOrder([example], inFile: true), isTrue);
-  });
+  test(
+    'the example is in the order of the plugin',
+    () {
+      final example =
+          RegExp(
+            r'## Example\n\n```dart\n(.*?)```',
+            dotAll: true,
+          ).firstMatch(_rule)?.group(1) ??
+          fail('No example in the rule.');
+      expect(
+        _isInOrder([example], inFile: true),
+        isTrue,
+      );
+    },
+  );
 }
 
-bool _isInOrder(List<String> codes, {required bool inFile}) {
+bool _isInOrder(
+  List<String> codes, {
+  required bool inFile,
+}) {
   final body = codes.join('\n');
-  final unit = parseString(
-    content: inFile ? body : 'abstract class C {\n$body\n}',
-  ).unit;
+  final unit = parseString(content: inFile ? body : 'abstract class C {\n$body\n}').unit;
   for (final container in containers(unit)) {
     final functions = functionsOf(container);
     final isSorted =
-        _same(declarationsOf(container), orderedDeclarations(container)) &&
+        _same(
+          declarationsOf(container),
+          orderedDeclarations(container),
+        ) &&
         _same(functions, sortedFunctions(functions));
     if (!isSorted) return false;
   }
@@ -150,7 +157,10 @@ List<String> _placesOf(String section) {
   ];
 }
 
-bool _same<T>(List<T> a, List<T> b) {
+bool _same<T>(
+  List<T> a,
+  List<T> b,
+) {
   for (var i = 0; i < a.length; i++) {
     if (a[i] != b[i]) return false;
   }

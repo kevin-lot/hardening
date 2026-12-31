@@ -47,9 +47,7 @@ class A {
   }
 
   void test_four_parameters() async {
-    await _assertFinding(
-      'void f(int count, String name, bool sure, double to) {}',
-    );
+    await _assertFinding('void f(int count, String name, bool sure, double to) {}');
   }
 
   void test_function_type() async {
@@ -144,7 +142,10 @@ int f(int a, int b) => a.compareTo(b);
   }
 
   void test_three_parameters_with_a_and_b() async {
-    await _assertFinding('void f(int a, int b, int c) {}', at: 'b,');
+    await _assertFinding(
+      'void f(int a, int b, int c) {}',
+      at: 'b,',
+    );
   }
 
   void test_wildcards() async {
@@ -154,10 +155,19 @@ void f(int _, int _) {}
   }
 
   /// One finding in [code], for the parameter at the first [at].
-  Future<void> _assertFinding(String code, {String at = 'to'}) {
-    return assertDiagnostics(code, [
-      lint(code.indexOf(at), at.replaceAll(RegExp('[^a-z]'), '').length),
-    ]);
+  Future<void> _assertFinding(
+    String code, {
+    String at = 'to',
+  }) {
+    return assertDiagnostics(
+      code,
+      [
+        lint(
+          code.indexOf(at),
+          at.replaceAll(RegExp('[^a-z]'), '').length,
+        ),
+      ],
+    );
   }
 }
 

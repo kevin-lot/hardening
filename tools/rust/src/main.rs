@@ -16,6 +16,7 @@
 mod comments;
 mod exit;
 mod fix;
+mod fix_comments;
 mod fix_else;
 mod fix_order;
 
@@ -62,8 +63,29 @@ const GENERAL_ERROR: &str = "general error in a `Result`: write an `enum` with `
 
 /// The types that rule value-objects refuses for an identifier.
 const GENERAL_TYPES: [&str; 23] = [
-    "OsStr", "OsString", "Path", "PathBuf", "String", "Url", "Uuid", "char", "f32", "f64", "i128",
-    "i16", "i32", "i64", "i8", "isize", "str", "u128", "u16", "u32", "u64", "u8", "usize",
+    "OsStr",
+    "OsString",
+    "Path",
+    "PathBuf",
+    "String",
+    "Url",
+    "Uuid",
+    "char",
+    "f32",
+    "f64",
+    "i128",
+    "i16",
+    "i32",
+    "i64",
+    "i8",
+    "isize",
+    "str",
+    "u128",
+    "u16",
+    "u32",
+    "u64",
+    "u8",
+    "usize",
 ];
 
 /// The message of rule no-if-let.
@@ -73,8 +95,7 @@ const IF_LET: &str = "`if let`: write a `match` that names each case";
 const LET_ELSE: &str = "`let … else`: write a `match` that names each case";
 
 /// The message of rule no-forced-value.
-const LINT_OFF: &str =
-    "`expect_used` or `unwrap_used` is off: write what the code does without the value";
+const LINT_OFF: &str = "`expect_used` or `unwrap_used` is off: write what the code does without the value";
 
 /// The message of rule one-import.
 const LIST_OF_IMPORTS: &str = "list of imports: write one `use` for each name";
@@ -101,8 +122,7 @@ const UNNAMED_EXIT: &str = "`?`: write `.or_error()?` or `.or_none()?`";
 const UNREADABLE: u8 = 101;
 
 /// The message of rule value-objects.
-const UNTYPED_IDENTIFIER: &str =
-    "identifier with a general type: write a `struct` with one private field";
+const UNTYPED_IDENTIFIER: &str = "identifier with a general type: write a `struct` with one private field";
 
 /// The rules to check.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -112,7 +132,10 @@ enum ActiveRules {
 }
 
 impl ActiveRules {
-    fn has(&self, rule: Rule) -> bool {
+    fn has(
+        &self,
+        rule: Rule,
+    ) -> bool {
         match self {
             Self::All => return true,
             Self::Listed(slugs) => return slugs.iter().any(|slug| return slug == rule.slug()),
@@ -231,7 +254,10 @@ struct Checker<'rules> {
 
 impl Checker<'_> {
     /// Reports the arms of a match that are not in order.
-    fn check_arms(&mut self, arms: &[Arm]) {
+    fn check_arms(
+        &mut self,
+        arms: &[Arm],
+    ) {
         let keys = match arm_keys(arms) {
             None => return,
             Some(keys) => keys,
@@ -251,7 +277,10 @@ impl Checker<'_> {
     }
 
     /// Reports the attributes in the tokens of a macro that turn off a lint of rule no-forced-value.
-    fn check_attributes(&mut self, tokens: &[TokenTree]) {
+    fn check_attributes(
+        &mut self,
+        tokens: &[TokenTree],
+    ) {
         for [before, token] in tokens.array_windows() {
             match token {
                 // The `!` is the one of `#![…]`.
@@ -260,19 +289,23 @@ impl Checker<'_> {
                         && (is_punct('#', before) || is_punct('!', before))
                         && turns_off_forced_value(group.stream()) =>
                 {
-                    self.report(Rule::NoForcedValue, line(before.span()), LINT_OFF);
+                    self.report(
+                        Rule::NoForcedValue,
+                        line(before.span()),
+                        LINT_OFF,
+                    );
                 }
-                TokenTree::Group(_)
-                | TokenTree::Ident(_)
-                | TokenTree::Literal(_)
-                | TokenTree::Punct(_) => {}
+                TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Literal(_) | TokenTree::Punct(_) => {}
             }
         }
     }
 
     /// Reports each `else` in the tokens of one level of a macro. The `else` of an `if` comes after a
     /// block, and the one of a `let` does not. An `else =>` is an arm of the macro.
-    fn check_elses(&mut self, tokens: &[TokenTree]) {
+    fn check_elses(
+        &mut self,
+        tokens: &[TokenTree],
+    ) {
         for [before, token, after] in tokens.array_windows() {
             if !is_word(token, "else") || is_punct('=', after) {
                 continue;
@@ -282,13 +315,20 @@ impl Checker<'_> {
                 continue;
             }
             if is_block(after) {
-                self.report(Rule::NoElse, line(token.span()), LET_ELSE);
+                self.report(
+                    Rule::NoElse,
+                    line(token.span()),
+                    LET_ELSE,
+                );
             }
         }
     }
 
     /// Reports the first entry of `entries` that is not where the order puts it.
-    fn check_entries(&mut self, entries: &[Entry]) {
+    fn check_entries(
+        &mut self,
+        entries: &[Entry],
+    ) {
         let order = expected_order(entries);
         let (found, wanted) = match entries
             .iter()
@@ -308,17 +348,27 @@ impl Checker<'_> {
 
     /// Reports each `?` without its name in the tokens of one level of a macro. A `?` that does not
     /// come after a value is not an exit: `debug!(?value)`, `T: ?Sized` and `$(…)?`.
-    fn check_exits(&mut self, tokens: &[TokenTree]) {
+    fn check_exits(
+        &mut self,
+        tokens: &[TokenTree],
+    ) {
         for (index, token) in tokens.iter().enumerate() {
             let before = tokens.get(..index).unwrap_or_default();
             if is_punct('?', token) && ends_with_value(before) && !ends_with_name(before) {
-                self.report(Rule::NamedExit, line(token.span()), UNNAMED_EXIT);
+                self.report(
+                    Rule::NamedExit,
+                    line(token.span()),
+                    UNNAMED_EXIT,
+                );
             }
         }
     }
 
     /// Reports the named fields of `fields` that are not in alphabetical order.
-    fn check_fields(&mut self, fields: &syn::Fields) {
+    fn check_fields(
+        &mut self,
+        fields: &syn::Fields,
+    ) {
         let names: Vec<_> = fields
             .iter()
             .filter_map(|field| return field.ident.as_ref())
@@ -328,15 +378,27 @@ impl Checker<'_> {
     }
 
     /// Reports `ident` when it names an identifier and `ty` is a general type (rule value-objects).
-    fn check_identifier(&mut self, ident: &syn::Ident, ty: &syn::Type) {
+    fn check_identifier(
+        &mut self,
+        ident: &syn::Ident,
+        ty: &syn::Type,
+    ) {
         let at = line(ident.span());
         if is_identifier(&ident.to_string()) && is_general(ty) && !self.is_kept(at, at) {
-            self.report(Rule::ValueObjects, at, UNTYPED_IDENTIFIER);
+            self.report(
+                Rule::ValueObjects,
+                at,
+                UNTYPED_IDENTIFIER,
+            );
         }
     }
 
     /// Reports names that are not in alphabetical order.
-    fn check_names(&mut self, names: &[Name], what: &str) {
+    fn check_names(
+        &mut self,
+        names: &[Name],
+        what: &str,
+    ) {
         let [first, second] = match names
             .array_windows()
             .find(|[first, second]| return first.text > second.text)
@@ -344,12 +406,18 @@ impl Checker<'_> {
             None => return,
             Some(pair) => pair,
         };
-        let message = format!("{what} `{}` comes before `{}`", second.text, first.text);
+        let message = format!(
+            "{what} `{}` comes before `{}`",
+            second.text, first.text
+        );
         self.report(Rule::OrderRust, second.line, &message);
     }
 
     /// Reports the parameter of a function that is an identifier with a general type.
-    fn check_parameter(&mut self, parameter: &syn::PatType) {
+    fn check_parameter(
+        &mut self,
+        parameter: &syn::PatType,
+    ) {
         match parameter.pat.as_ref() {
             Pat::Ident(binding) => self.check_identifier(&binding.ident, &parameter.ty),
             Pat::Const(_)
@@ -375,7 +443,10 @@ impl Checker<'_> {
 
     /// Reports each `else`, each `if let` and each `?` without its name in the tokens of a macro:
     /// `syn` does not parse them.
-    fn check_tokens(&mut self, tokens: TokenStream) {
+    fn check_tokens(
+        &mut self,
+        tokens: TokenStream,
+    ) {
         let tokens: Vec<_> = tokens.into_iter().collect();
         self.check_attributes(&tokens);
         self.check_elses(&tokens);
@@ -390,7 +461,11 @@ impl Checker<'_> {
                 }
                 TokenTree::Ident(ident) if ident == "if" => in_if = true,
                 TokenTree::Ident(ident) if ident == "let" && in_if => {
-                    self.report(Rule::NoIfLet, line(ident.span()), IF_LET);
+                    self.report(
+                        Rule::NoIfLet,
+                        line(ident.span()),
+                        IF_LET,
+                    );
                 }
                 TokenTree::Ident(_) | TokenTree::Literal(_) | TokenTree::Punct(_) => {}
             }
@@ -398,43 +473,70 @@ impl Checker<'_> {
     }
 
     /// Notes whether `attrs` keep an item for the tests, and gives the value to put back after it.
-    fn enter(&mut self, attrs: &[syn::Attribute]) -> bool {
+    fn enter(
+        &mut self,
+        attrs: &[syn::Attribute],
+    ) -> bool {
         let in_test = self.in_test || is_for_tests(attrs);
         return mem::replace(&mut self.in_test, in_test);
     }
 
-    fn is_kept(&self, first: usize, last: usize) -> bool {
+    fn is_kept(
+        &self,
+        first: usize,
+        last: usize,
+    ) -> bool {
         return is_kept(&self.kept, first, last);
     }
 
     /// Reports a finding of an active rule.
-    fn report(&mut self, rule: Rule, line: usize, message: &str) {
+    fn report(
+        &mut self,
+        rule: Rule,
+        line: usize,
+        message: &str,
+    ) {
         if !self.active.has(rule) {
             return;
         }
-        self.findings
-            .push(format!("{}:{line}: {message}", self.file));
+        self.findings.push(format!(
+            "{}:{line}: {message}",
+            self.file
+        ));
     }
 }
 
 impl Visit<'_> for Checker<'_> {
     /// Reports an attribute that turns off a lint of rule no-forced-value.
-    fn visit_attribute(&mut self, i: &syn::Attribute) {
+    fn visit_attribute(
+        &mut self,
+        i: &syn::Attribute,
+    ) {
         if turns_off_forced_value(i.meta.to_token_stream()) {
-            self.report(Rule::NoForcedValue, line(i.span()), LINT_OFF);
+            self.report(
+                Rule::NoForcedValue,
+                line(i.span()),
+                LINT_OFF,
+            );
         }
         visit::visit_attribute(self, i);
     }
 
     /// The exception of the `while` ends at each block: its body, or a closure in its condition.
-    fn visit_block(&mut self, i: &syn::Block) {
+    fn visit_block(
+        &mut self,
+        i: &syn::Block,
+    ) {
         let outer = mem::replace(&mut self.in_while, false);
         visit::visit_block(self, i);
         self.in_while = outer;
     }
 
     /// Reports the `else` of an `if` (rule no-else). The visit finds each `if` of a chain.
-    fn visit_expr_if(&mut self, i: &syn::ExprIf) {
+    fn visit_expr_if(
+        &mut self,
+        i: &syn::ExprIf,
+    ) {
         match &i.else_branch {
             None => {}
             Some((keyword, _)) => self.report(Rule::NoElse, line(keyword.span), ELSE),
@@ -443,41 +545,69 @@ impl Visit<'_> for Checker<'_> {
     }
 
     /// Reports an `if let` (rule no-if-let): a `match` names each case.
-    fn visit_expr_let(&mut self, i: &syn::ExprLet) {
+    fn visit_expr_let(
+        &mut self,
+        i: &syn::ExprLet,
+    ) {
         if !self.in_while {
-            self.report(Rule::NoIfLet, line(i.let_token.span), IF_LET);
+            self.report(
+                Rule::NoIfLet,
+                line(i.let_token.span),
+                IF_LET,
+            );
         }
         visit::visit_expr_let(self, i);
     }
 
     /// Reports the arms that are not in order, the arms that end with a `match` (rule
     /// no-nested-match) and each `None => None` (rule option-chain).
-    fn visit_expr_match(&mut self, i: &syn::ExprMatch) {
+    fn visit_expr_match(
+        &mut self,
+        i: &syn::ExprMatch,
+    ) {
         let at = line(i.match_token.span);
         if !self.is_kept(at, at) {
             self.check_arms(&i.arms);
         }
         for arm in &i.arms {
             if ends_with_match(&arm.body) {
-                self.report(Rule::NoNestedMatch, line(arm.pat.span()), NESTED_MATCH);
+                self.report(
+                    Rule::NoNestedMatch,
+                    line(arm.pat.span()),
+                    NESTED_MATCH,
+                );
             }
             if is_none_to_none(arm) {
-                self.report(Rule::OptionChain, line(arm.pat.span()), NONE_STAYS_NONE);
+                self.report(
+                    Rule::OptionChain,
+                    line(arm.pat.span()),
+                    NONE_STAYS_NONE,
+                );
             }
         }
         visit::visit_expr_match(self, i);
     }
 
     /// Reports the closure of an `and_then` that is not one expression (rule option-chain).
-    fn visit_expr_method_call(&mut self, i: &syn::ExprMethodCall) {
+    fn visit_expr_method_call(
+        &mut self,
+        i: &syn::ExprMethodCall,
+    ) {
         if i.method == "and_then" && i.args.iter().any(is_long_closure) {
-            self.report(Rule::OptionChain, line(i.method.span()), LONG_CLOSURE);
+            self.report(
+                Rule::OptionChain,
+                line(i.method.span()),
+                LONG_CLOSURE,
+            );
         }
         visit::visit_expr_method_call(self, i);
     }
 
     /// Reports the fields of a struct literal that are not in order.
-    fn visit_expr_struct(&mut self, i: &syn::ExprStruct) {
+    fn visit_expr_struct(
+        &mut self,
+        i: &syn::ExprStruct,
+    ) {
         let at = line(i.path.span());
         if !self.is_kept(at, at) && has_free_order(i) {
             let names: Vec<_> = i
@@ -491,18 +621,28 @@ impl Visit<'_> for Checker<'_> {
     }
 
     /// Reports a `?` without its name (rule named-exit): the line tells what leaves the function.
-    fn visit_expr_try(&mut self, i: &syn::ExprTry) {
+    fn visit_expr_try(
+        &mut self,
+        i: &syn::ExprTry,
+    ) {
         let named = matches!(
             i.expr.as_ref(),
             syn::Expr::MethodCall(call) if call.args.is_empty() && is_exit_name(&call.method)
         );
         if !named {
-            self.report(Rule::NamedExit, line(i.question_token.span()), UNNAMED_EXIT);
+            self.report(
+                Rule::NamedExit,
+                line(i.question_token.span()),
+                UNNAMED_EXIT,
+            );
         }
         visit::visit_expr_try(self, i);
     }
 
-    fn visit_expr_while(&mut self, i: &syn::ExprWhile) {
+    fn visit_expr_while(
+        &mut self,
+        i: &syn::ExprWhile,
+    ) {
         let outer = mem::replace(&mut self.in_while, true);
         self.visit_expr(&i.cond);
         self.in_while = outer;
@@ -510,7 +650,10 @@ impl Visit<'_> for Checker<'_> {
     }
 
     /// Reports the field of an identifier with a general type (rule value-objects).
-    fn visit_field(&mut self, i: &syn::Field) {
+    fn visit_field(
+        &mut self,
+        i: &syn::Field,
+    ) {
         match &i.ident {
             None => {}
             Some(ident) => self.check_identifier(ident, &i.ty),
@@ -519,16 +662,26 @@ impl Visit<'_> for Checker<'_> {
     }
 
     /// Skips a function of a C library: the library chooses the types.
-    fn visit_foreign_item_fn(&mut self, _: &syn::ForeignItemFn) {}
+    fn visit_foreign_item_fn(
+        &mut self,
+        _: &syn::ForeignItemFn,
+    ) {
+    }
 
-    fn visit_impl_item(&mut self, i: &syn::ImplItem) {
+    fn visit_impl_item(
+        &mut self,
+        i: &syn::ImplItem,
+    ) {
         let outer = self.enter(impl_item_attributes(i));
         visit::visit_impl_item(self, i);
         self.in_test = outer;
     }
 
     /// Skips the type of a constant that a trait asks for (rule no-tuple).
-    fn visit_impl_item_const(&mut self, i: &syn::ImplItemConst) {
+    fn visit_impl_item_const(
+        &mut self,
+        i: &syn::ImplItemConst,
+    ) {
         if self.in_trait_impl {
             self.visit_expr(&i.expr);
             return;
@@ -538,7 +691,10 @@ impl Visit<'_> for Checker<'_> {
     }
 
     /// Skips the signature of a function that a trait asks for (rule no-tuple).
-    fn visit_impl_item_fn(&mut self, i: &syn::ImplItemFn) {
+    fn visit_impl_item_fn(
+        &mut self,
+        i: &syn::ImplItemFn,
+    ) {
         if self.in_trait_impl {
             self.visit_block(&i.block);
             return;
@@ -548,7 +704,10 @@ impl Visit<'_> for Checker<'_> {
 
     /// Reports a general error that the `impl` of a trait chooses, such as `Err` of `FromStr` (rule
     /// typed-errors).
-    fn visit_impl_item_type(&mut self, i: &syn::ImplItemType) {
+    fn visit_impl_item_type(
+        &mut self,
+        i: &syn::ImplItemType,
+    ) {
         let at = line(i.span());
         let is_error = i.ident == "Err" || i.ident == "Error";
         if !self.in_test && is_error && is_general_error(&i.ty) && !self.is_kept(at, at) {
@@ -557,24 +716,30 @@ impl Visit<'_> for Checker<'_> {
         visit::visit_impl_item_type(self, i);
     }
 
-    fn visit_item(&mut self, i: &syn::Item) {
+    fn visit_item(
+        &mut self,
+        i: &syn::Item,
+    ) {
         let outer = self.enter(item_attributes(i));
         visit::visit_item(self, i);
         self.in_test = outer;
     }
 
-    fn visit_item_const(&mut self, i: &syn::ItemConst) {
+    fn visit_item_const(
+        &mut self,
+        i: &syn::ItemConst,
+    ) {
         self.check_identifier(&i.ident, &i.ty);
         visit::visit_item_const(self, i);
     }
 
-    fn visit_item_enum(&mut self, i: &syn::ItemEnum) {
+    fn visit_item_enum(
+        &mut self,
+        i: &syn::ItemEnum,
+    ) {
         if !keeps_order(&i.attrs) && !self.is_kept(line(i.span()), line(i.ident.span())) {
             // A value `A = 1` gives the number of a variant: the variants keep their order.
-            if i.variants
-                .iter()
-                .all(|variant| return variant.discriminant.is_none())
-            {
+            if i.variants.iter().all(|variant| return variant.discriminant.is_none()) {
                 let names: Vec<_> = i
                     .variants
                     .iter()
@@ -589,15 +754,24 @@ impl Visit<'_> for Checker<'_> {
         visit::visit_item_enum(self, i);
     }
 
-    fn visit_item_impl(&mut self, i: &syn::ItemImpl) {
+    fn visit_item_impl(
+        &mut self,
+        i: &syn::ItemImpl,
+    ) {
         let entries: Vec<_> = i.items.iter().filter_map(Entry::of_impl_item).collect();
         self.check_entries(&entries);
-        let outer = mem::replace(&mut self.in_trait_impl, i.trait_.is_some());
+        let outer = mem::replace(
+            &mut self.in_trait_impl,
+            i.trait_.is_some(),
+        );
         visit::visit_item_impl(self, i);
         self.in_trait_impl = outer;
     }
 
-    fn visit_item_mod(&mut self, i: &syn::ItemMod) {
+    fn visit_item_mod(
+        &mut self,
+        i: &syn::ItemMod,
+    ) {
         match &i.content {
             None => {}
             Some((_, items)) => {
@@ -608,12 +782,18 @@ impl Visit<'_> for Checker<'_> {
         visit::visit_item_mod(self, i);
     }
 
-    fn visit_item_static(&mut self, i: &syn::ItemStatic) {
+    fn visit_item_static(
+        &mut self,
+        i: &syn::ItemStatic,
+    ) {
         self.check_identifier(&i.ident, &i.ty);
         visit::visit_item_static(self, i);
     }
 
-    fn visit_item_struct(&mut self, i: &syn::ItemStruct) {
+    fn visit_item_struct(
+        &mut self,
+        i: &syn::ItemStruct,
+    ) {
         if !keeps_order(&i.attrs) && !self.is_kept(line(i.span()), line(i.ident.span())) {
             self.check_fields(&i.fields);
         }
@@ -622,16 +802,26 @@ impl Visit<'_> for Checker<'_> {
 
     /// Reports an alias that does not name a function type (rule aliases): it makes no type.
     // hardening-rule: aliases
-    fn visit_item_type(&mut self, i: &syn::ItemType) {
+    fn visit_item_type(
+        &mut self,
+        i: &syn::ItemType,
+    ) {
         if !is_function_type(&i.ty) {
-            self.report(Rule::Aliases, line(i.ident.span()), ALIAS);
+            self.report(
+                Rule::Aliases,
+                line(i.ident.span()),
+                ALIAS,
+            );
         }
         visit::visit_item_type(self, i);
     }
 
     /// Reports the import of a general error (rule typed-errors): `Result` alone hides that it is the
     /// one of `anyhow`. Reports a list of names (rule one-import): `cargo fmt` keeps one with a comment.
-    fn visit_item_use(&mut self, i: &syn::ItemUse) {
+    fn visit_item_use(
+        &mut self,
+        i: &syn::ItemUse,
+    ) {
         let at = line(i.tree.span());
         if has_list(&i.tree) && !skips_format(&i.attrs) && !self.is_kept(line(i.span()), at) {
             self.report(Rule::OneImport, at, LIST_OF_IMPORTS);
@@ -643,22 +833,32 @@ impl Visit<'_> for Checker<'_> {
     }
 
     /// Reports a `let … else` (rule no-else): a `match` names each case.
-    fn visit_local(&mut self, i: &syn::Local) {
-        if i.init
-            .as_ref()
-            .is_some_and(|init| return init.diverge.is_some())
-        {
-            self.report(Rule::NoElse, line(i.let_token.span), LET_ELSE);
+    fn visit_local(
+        &mut self,
+        i: &syn::Local,
+    ) {
+        if i.init.as_ref().is_some_and(|init| return init.diverge.is_some()) {
+            self.report(
+                Rule::NoElse,
+                line(i.let_token.span),
+                LET_ELSE,
+            );
         }
         visit::visit_local(self, i);
     }
 
-    fn visit_macro(&mut self, i: &syn::Macro) {
+    fn visit_macro(
+        &mut self,
+        i: &syn::Macro,
+    ) {
         self.check_tokens(i.tokens.clone());
         visit::visit_macro(self, i);
     }
 
-    fn visit_pat_struct(&mut self, i: &syn::PatStruct) {
+    fn visit_pat_struct(
+        &mut self,
+        i: &syn::PatStruct,
+    ) {
         let names: Vec<_> = i
             .fields
             .iter()
@@ -670,7 +870,10 @@ impl Visit<'_> for Checker<'_> {
 
     /// Reports the parameters and the name of a function that are identifiers with a general type (rule
     /// value-objects).
-    fn visit_signature(&mut self, i: &syn::Signature) {
+    fn visit_signature(
+        &mut self,
+        i: &syn::Signature,
+    ) {
         for input in &i.inputs {
             match input {
                 syn::FnArg::Receiver(_) => {}
@@ -684,19 +887,28 @@ impl Visit<'_> for Checker<'_> {
         visit::visit_signature(self, i);
     }
 
-    fn visit_trait_item(&mut self, i: &syn::TraitItem) {
+    fn visit_trait_item(
+        &mut self,
+        i: &syn::TraitItem,
+    ) {
         let outer = self.enter(trait_item_attributes(i));
         visit::visit_trait_item(self, i);
         self.in_test = outer;
     }
 
-    fn visit_trait_item_const(&mut self, i: &syn::TraitItemConst) {
+    fn visit_trait_item_const(
+        &mut self,
+        i: &syn::TraitItemConst,
+    ) {
         self.check_identifier(&i.ident, &i.ty);
         visit::visit_trait_item_const(self, i);
     }
 
     /// Reports a `Result` with a general error, and `anyhow::Result` (rule typed-errors).
-    fn visit_type_path(&mut self, i: &syn::TypePath) {
+    fn visit_type_path(
+        &mut self,
+        i: &syn::TypePath,
+    ) {
         let at = line(i.span());
         if !self.in_test && is_general_result(i) && !self.is_kept(at, at) {
             self.report(Rule::TypedErrors, at, GENERAL_ERROR);
@@ -705,7 +917,10 @@ impl Visit<'_> for Checker<'_> {
     }
 
     /// Reports a tuple type (rule no-tuple). The unit type `()` is not a group of values.
-    fn visit_type_tuple(&mut self, i: &syn::TypeTuple) {
+    fn visit_type_tuple(
+        &mut self,
+        i: &syn::TypeTuple,
+    ) {
         if !i.elems.is_empty() {
             self.report(Rule::NoTuple, line(i.span()), TUPLE);
         }
@@ -732,12 +947,22 @@ impl Entry {
     fn label(&self) -> String {
         match (&self.impl_of, self.trait_name.as_str()) {
             (Some(of), "") => return format!("`impl {of}` (line {})", self.line),
-            (Some(of), name) => return format!("`impl {name} for {of}` (line {})", self.line),
+            (Some(of), name) => {
+                return format!(
+                    "`impl {name} for {of}` (line {})",
+                    self.line
+                );
+            }
             (None, _) => return format!("`{}` (line {})", self.name, self.line),
         }
     }
 
-    fn new(group: Group, name: String, public: bool, span: Span) -> Self {
+    fn new(
+        group: Group,
+        name: String,
+        public: bool,
+        span: Span,
+    ) -> Self {
         return Self {
             group,
             impl_of: None,
@@ -767,7 +992,12 @@ impl Entry {
     fn of_item(item: &syn::Item) -> Option<Self> {
         let span = item.span();
         let entry = |group, ident: &syn::Ident, vis| {
-            return Self::new(group, ident.to_string(), is_public(vis), span);
+            return Self::new(
+                group,
+                ident.to_string(),
+                is_public(vis),
+                span,
+            );
         };
         let type_entry = |kind, ident: &syn::Ident, vis| {
             return Self {
@@ -796,9 +1026,7 @@ impl Entry {
                 }
             }
             syn::Item::Macro(item) => return proptest_entry(item, span),
-            syn::Item::Mod(item) if is_test_module(item) => {
-                entry(Group::Test, &item.ident, &item.vis)
-            }
+            syn::Item::Mod(item) if is_test_module(item) => entry(Group::Test, &item.ident, &item.vis),
             syn::Item::Mod(item) => entry(Group::Mod, &item.ident, &item.vis),
             syn::Item::Static(item) => entry(Group::Const, &item.ident, &item.vis),
             syn::Item::Struct(item) => type_entry(Kind::Struct, &item.ident, &item.vis),
@@ -806,9 +1034,12 @@ impl Entry {
             syn::Item::Type(item) => entry(Group::Alias, &item.ident, &item.vis),
             syn::Item::Union(item) => type_entry(Kind::Union, &item.ident, &item.vis),
             // `use` keeps the order of rustfmt: an empty name.
-            syn::Item::Use(item) => {
-                Self::new(Group::Use, String::new(), is_public(&item.vis), span)
-            }
+            syn::Item::Use(item) => Self::new(
+                Group::Use,
+                String::new(),
+                is_public(&item.vis),
+                span,
+            ),
             syn::Item::ForeignMod(_) | syn::Item::TraitAlias(_) | syn::Item::Verbatim(_) | _ => {
                 return None;
             }
@@ -847,8 +1078,7 @@ impl Name {
 
 fn arm_key(head: &str) -> ArmKey {
     // The value of `10_u8`, `1_000` and `0x10` too.
-    let number =
-        syn::parse_str::<syn::LitInt>(head).and_then(|literal| return literal.base10_parse());
+    let number = syn::parse_str::<syn::LitInt>(head).and_then(|literal| return literal.base10_parse());
     match number {
         Err(_) => {
             return ArmKey {
@@ -894,7 +1124,10 @@ fn arm_keys(arms: &[Arm]) -> Option<Vec<KeyedArm>> {
 }
 
 /// The findings in `file`. A file that cannot be read is a finding: the tool did not check it.
-fn check_file(file: &str, active: &ActiveRules) -> Vec<String> {
+fn check_file(
+    file: &str,
+    active: &ActiveRules,
+) -> Vec<String> {
     match fs::read_to_string(file) {
         Err(error) => return vec![format!("{file}: cannot read: {error}")],
         Ok(source) => return check_source(file, &source, active),
@@ -902,7 +1135,11 @@ fn check_file(file: &str, active: &ActiveRules) -> Vec<String> {
 }
 
 /// The findings in `source`, read from `file`.
-fn check_source(file: &str, source: &str, active: &ActiveRules) -> Vec<String> {
+fn check_source(
+    file: &str,
+    source: &str,
+    active: &ActiveRules,
+) -> Vec<String> {
     let mut checker = Checker {
         active,
         file: file.to_owned(),
@@ -925,7 +1162,11 @@ fn check_source(file: &str, source: &str, active: &ActiveRules) -> Vec<String> {
     checker.check_entries(&entries);
     checker.visit_file(&syntax);
     for comment in long_comments(source, syntax.to_token_stream()) {
-        checker.report(Rule::ShortComments, comment.line(), &comment.message());
+        checker.report(
+            Rule::ShortComments,
+            comment.line(),
+            &comment.message(),
+        );
     }
     return checker.findings;
 }
@@ -972,10 +1213,7 @@ fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
         .map(|entry| return entry.name.as_str())
         .collect();
     let (attached, mut main) = entries.iter().partition::<Vec<&Entry>, _>(|entry| {
-        return entry
-            .impl_of
-            .as_deref()
-            .is_some_and(|of| return types.contains(of));
+        return entry.impl_of.as_deref().is_some_and(|of| return types.contains(of));
     });
     main.sort_by_cached_key(|entry| {
         return (
@@ -1004,7 +1242,10 @@ fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
 }
 
 /// Corrects `file`, and gives whether it changed.
-fn fix_file(file: &str, active: &ActiveRules) -> Result<bool, FileError> {
+fn fix_file(
+    file: &str,
+    active: &ActiveRules,
+) -> Result<bool, FileError> {
     let old = fs::read_to_string(file)
         .map_err(|source| {
             return FileError::Read {
@@ -1036,7 +1277,10 @@ fn fix_file(file: &str, active: &ActiveRules) -> Result<bool, FileError> {
 }
 
 /// Corrects `files`. An error does not stop the other files.
-fn fix_files(files: &[String], active: &ActiveRules) -> ExitCode {
+fn fix_files(
+    files: &[String],
+    active: &ActiveRules,
+) -> ExitCode {
     let mut code = ExitCode::SUCCESS;
     for file in files {
         match fix_file(file, active) {
@@ -1054,10 +1298,7 @@ fn fix_files(files: &[String], active: &ActiveRules) -> ExitCode {
 /// Whether the fields of a struct literal can move. Rust runs the values in the order of the text: a
 /// literal with a value that runs code keeps its order.
 fn has_free_order(literal: &syn::ExprStruct) -> bool {
-    return literal
-        .fields
-        .iter()
-        .all(|field| return runs_no_code(&field.expr));
+    return literal.fields.iter().all(|field| return runs_no_code(&field.expr));
 }
 
 /// Whether `tree` has a list `{ … }`, also of one name: `cargo fmt` writes `{self}`.
@@ -1186,7 +1427,11 @@ fn is_identifier(name: &str) -> bool {
 }
 
 /// Whether a line of `kept` is just above one of the lines from `first` to `last`.
-fn is_kept(kept: &HashSet<usize>, first: usize, last: usize) -> bool {
+fn is_kept(
+    kept: &HashSet<usize>,
+    first: usize,
+    last: usize,
+) -> bool {
     return (first..=last).any(|at| return kept.contains(&at.saturating_sub(1)));
 }
 
@@ -1198,8 +1443,7 @@ fn is_long_closure(expr: &syn::Expr) -> bool {
 
 /// Whether `arm` is `None => None`.
 fn is_none_to_none(arm: &Arm) -> bool {
-    return arm.pat.to_token_stream().to_string() == "None"
-        && arm.body.to_token_stream().to_string() == "None";
+    return arm.pat.to_token_stream().to_string() == "None" && arm.body.to_token_stream().to_string() == "None";
 }
 
 const fn is_public(vis: &syn::Visibility) -> bool {
@@ -1207,7 +1451,10 @@ const fn is_public(vis: &syn::Visibility) -> bool {
 }
 
 /// Whether `token` is the sign `sign`.
-fn is_punct(sign: char, token: &TokenTree) -> bool {
+fn is_punct(
+    sign: char,
+    token: &TokenTree,
+) -> bool {
     return matches!(token, TokenTree::Punct(punct) if punct.as_char() == sign);
 }
 
@@ -1223,13 +1470,15 @@ fn is_test_file(file: &str) -> bool {
 fn is_test_module(module: &syn::ItemMod) -> bool {
     return module.ident == "tests"
         && module.attrs.iter().any(|attr| {
-            return attr.path().is_ident("cfg")
-                && attr.meta.to_token_stream().to_string().contains("test");
+            return attr.path().is_ident("cfg") && attr.meta.to_token_stream().to_string().contains("test");
         });
 }
 
 /// Whether `token` is the word `word`.
-fn is_word(token: &TokenTree, word: &str) -> bool {
+fn is_word(
+    token: &TokenTree,
+    word: &str,
+) -> bool {
     return matches!(token, TokenTree::Ident(ident) if ident == word);
 }
 
@@ -1413,7 +1662,10 @@ fn print_error(message: &str) {
 }
 
 /// A `proptest! { … }` block holds test functions: named after its first one.
-fn proptest_entry(item: &syn::ItemMacro, span: Span) -> Option<Entry> {
+fn proptest_entry(
+    item: &syn::ItemMacro,
+    span: Span,
+) -> Option<Entry> {
     if !item.mac.path.is_ident("proptest") {
         return None;
     }
@@ -1457,10 +1709,7 @@ fn rust_files(dir: &Path) -> Result<Vec<String>, FolderError> {
             files.extend(rust_files(&path).or_error()?);
             continue;
         }
-        if path
-            .extension()
-            .is_some_and(|extension| return extension == "rs")
-        {
+        if path.extension().is_some_and(|extension| return extension == "rs") {
             files.push(path.display().to_string());
         }
     }
@@ -1500,11 +1749,7 @@ fn trait_item_attributes(item: &syn::TraitItem) -> &[syn::Attribute] {
 /// has these lints.
 fn turns_off_forced_value(tokens: TokenStream) -> bool {
     const KINDS: [&str; 4] = ["allow", "cfg_attr", "expect", "warn"];
-    const LINTS: [&str; 3] = [
-        "clippy::expect_used",
-        "clippy::restriction",
-        "clippy::unwrap_used",
-    ];
+    const LINTS: [&str; 3] = ["clippy::expect_used", "clippy::restriction", "clippy::unwrap_used"];
     let text = tokens.to_string().replace(' ', "");
     return tokens
         .into_iter()
@@ -1536,7 +1781,10 @@ fn type_arguments(segment: &syn::PathSegment) -> Vec<&syn::Type> {
 }
 
 /// The first type in the `<…>` of `path`, when its name is one of `names`.
-fn type_inside<'path>(names: &[&str], path: &'path syn::TypePath) -> Option<&'path syn::Type> {
+fn type_inside<'path>(
+    names: &[&str],
+    path: &'path syn::TypePath,
+) -> Option<&'path syn::Type> {
     let segment = path.path.segments.last().or_none()?;
     if !names.iter().any(|name| return segment.ident == name) {
         return None;
@@ -1573,7 +1821,10 @@ fn type_name(ty: &syn::Type) -> String {
 
 /// The type in an `Option`, a `Cow` or a smart pointer.
 fn wrapped_type(path: &syn::TypePath) -> Option<&syn::Type> {
-    return type_inside(&["Arc", "Box", "Cow", "Option", "Rc"], path);
+    return type_inside(
+        &["Arc", "Box", "Cow", "Option", "Rc"],
+        path,
+    );
 }
 
 #[cfg(test)]

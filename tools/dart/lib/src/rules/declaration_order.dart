@@ -54,7 +54,10 @@ class DeclarationOrder extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -63,7 +66,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitCompilationUnit(CompilationUnit node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     for (final container in containers(node)) {
       final items = declarationsOf(container);
       final ordered = orderedDeclarations(container);
@@ -80,10 +88,11 @@ class _Visitor extends SimpleAstVisitor<void> {
 
 /// The group of [item] in [container]: the first parts of its key, before
 /// the name. The fixes keep short items of one group together.
-String declarationGroup(AstNode container, Declaration item) {
-  final key = container is CompilationUnit
-      ? _fileKey(item, const {})
-      : _memberKey(item);
+String declarationGroup(
+  AstNode container,
+  Declaration item,
+) {
+  final key = container is CompilationUnit ? _fileKey(item, const {}) : _memberKey(item);
   return key.take(2).join(' ');
 }
 
@@ -99,8 +108,7 @@ Token declarationName(Declaration item) {
     FunctionDeclaration(:final name) => name,
     MethodDeclaration(:final name) => name,
     MixinDeclaration(:final name) => name,
-    TopLevelVariableDeclaration(:final variables) =>
-      variables.variables.first.name,
+    TopLevelVariableDeclaration(:final variables) => variables.variables.first.name,
     TypeAlias(:final name) => name,
     _ => item.firstTokenAfterCommentAndMetadata,
   };
@@ -131,11 +139,7 @@ List<Declaration> orderedDeclarations(AstNode container) {
 /// without a name comes first.
 List<Object> _extensionKey(ExtensionDeclaration extension) {
   final name = extension.name?.lexeme;
-  return [
-    ...nameKey(_typeOf(extension)),
-    if (name == null) 0 else 1,
-    ...nameKey(name ?? ''),
-  ];
+  return [...nameKey(_typeOf(extension)), if (name == null) 0 else 1, ...nameKey(name ?? '')];
 }
 
 /// The parts of a key for [field]: `static const`, `static`, `late`, the
@@ -151,7 +155,10 @@ List<Object> _fieldKey(FieldDeclaration field) {
 
 /// The key of [item] in a file. An extension of a type of the file comes just
 /// after that type.
-List<Object> _fileKey(Declaration item, Map<String, Declaration> types) {
+List<Object> _fileKey(
+  Declaration item,
+  Map<String, Declaration> types,
+) {
   final name = _plainName(item);
   if (item is TopLevelVariableDeclaration) {
     return [2, if (item.variables.isConst) 0 else 1, ...nameKey(name)];
@@ -195,11 +202,7 @@ int _kindRank(Declaration type) {
 /// setters, then the methods.
 List<Object> _memberKey(Declaration member) {
   return switch (member) {
-    ConstructorDeclaration(:final name) => [
-      0,
-      if (name == null) 0 else 1,
-      ...nameKey(name?.lexeme ?? ''),
-    ],
+    ConstructorDeclaration(:final name) => [0, if (name == null) 0 else 1, ...nameKey(name?.lexeme ?? '')],
     FieldDeclaration() => [1, ..._fieldKey(member)],
     MethodDeclaration(isGetter: true) || MethodDeclaration(isSetter: true) => [
       2,

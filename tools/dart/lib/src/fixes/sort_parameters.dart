@@ -37,17 +37,23 @@ class SortParameters extends ResolvedCorrectionProducer {
     if (list == null) return;
     final edits = sortParametersEdits(list, unitResult.content);
     if (edits == null) return;
-    await builder.addDartFileEdit(file, (builder) {
-      for (final Edit(:range, :text) in edits) {
-        builder.addSimpleReplacement(range, text);
-      }
-    });
+    await builder.addDartFileEdit(
+      file,
+      (builder) {
+        for (final Edit(:range, :text) in edits) {
+          builder.addSimpleReplacement(range, text);
+        }
+      },
+    );
   }
 }
 
 /// The edits that sort the named parameters of [list]. Null when the list
 /// has a comment: it would not move.
-List<Edit>? sortParametersEdits(FormalParameterList list, String content) {
+List<Edit>? sortParametersEdits(
+  FormalParameterList list,
+  String content,
+) {
   final text = content.substring(list.offset, list.end);
   if (text.contains('//') || text.contains('/*')) return null;
   final named = namedParameters(list);

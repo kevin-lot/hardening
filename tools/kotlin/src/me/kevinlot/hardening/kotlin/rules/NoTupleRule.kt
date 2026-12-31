@@ -22,8 +22,8 @@ import org.jetbrains.kotlin.psi.KtUserType
 import org.jetbrains.kotlin.psi.KtWhenExpression
 
 /**
- * Checks the rule prompts-export/apply-guidelines-generated/rules/no-tuple.md: the code does not write `Pair` or `Triple`, and does not
- * declare a function or a property that gives an `a to b`. The names of the fields, `first` and `second`, need the types: the review.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/no-tuple.md: no `Pair` or `Triple`, and no function
+ * or property that gives an `a to b`. The names of the fields, `first` and `second`, need the types: the review.
  */
 // hardening-rule: no-tuple
 class NoTupleRule : HardeningRule(
@@ -44,7 +44,11 @@ class NoTupleRule : HardeningRule(
             is KtUserType -> element.referencedName
             else -> null
         }
-        if (name in TUPLES && !isOverridden(element)) emit(node.startOffset, "`$name`: $MESSAGE", false)
+        if (name in TUPLES && !isOverridden(element)) emit(
+            node.startOffset,
+            "`$name`: $MESSAGE",
+            false,
+        )
         val to = givenTo(undeclaredValue(element)) ?: return
         emit(to.textOffset, "`to`: $MESSAGE", false)
     }
@@ -54,10 +58,17 @@ class NoTupleRule : HardeningRule(
         return when (value) {
             is KtBinaryExpression -> givenToOfOperator(value)
             is KtBlockExpression -> givenTo(value.statements.lastOrNull())
-            is KtDotQualifiedExpression -> (value.selectorExpression as? KtCallExpression)?.calleeExpression?.takeIf { it.text == "to" }
+            is KtDotQualifiedExpression -> {
+                val call = value.selectorExpression as? KtCallExpression
+                call
+                    ?.calleeExpression
+                    ?.takeIf { it.text == "to" }
+            }
             is KtIfExpression -> givenTo(value.then) ?: givenTo(value.`else`)
             is KtParenthesizedExpression -> givenTo(value.expression)
-            is KtTryExpression -> givenTo(value.tryBlock) ?: value.catchClauses.firstNotNullOfOrNull { givenTo(it.catchBody) }
+            is KtTryExpression -> {
+                givenTo(value.tryBlock) ?: value.catchClauses.firstNotNullOfOrNull { givenTo(it.catchBody) }
+            }
             is KtWhenExpression -> value.entries.firstNotNullOfOrNull { givenTo(it.expression) }
             else -> null
         }
@@ -82,10 +93,15 @@ class NoTupleRule : HardeningRule(
         return false
     }
 
-    /** The value that gives its type to [element]: a function, or a property that is not local, without a written type or an `override`. */
+    /**
+     * The value that gives its type to [element]: a function, or a property that is not local, without a written type
+     * or an `override`.
+     */
     private fun undeclaredValue(element: PsiElement): KtExpression? {
         if (element is KtDeclaration && element.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return null
-        if (element is KtNamedFunction && element.typeReference == null && !element.hasBlockBody()) return element.bodyExpression
+        if (element is KtNamedFunction && element.typeReference == null && !element.hasBlockBody()) {
+            return element.bodyExpression
+        }
         if (element !is KtProperty || element.isLocal || element.typeReference != null) return null
         return element.initializer ?: element.getter?.bodyExpression
     }

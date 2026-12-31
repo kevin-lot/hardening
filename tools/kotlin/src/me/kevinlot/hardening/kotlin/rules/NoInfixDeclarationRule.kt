@@ -9,8 +9,8 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtNamedFunction
 
 /**
- * Checks the rule prompts-export/apply-guidelines-generated/rules/no-infix.md: no `infix` function, because one more parameter changes each
- * call. A call of an `infix` function of a library stays possible.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/no-infix.md: no `infix` function, because one more
+ * parameter changes each call. A call of an `infix` function of a library stays possible.
  */
 // hardening-rule: no-infix
 class NoInfixDeclarationRule : HardeningRule(
@@ -26,6 +26,10 @@ class NoInfixDeclarationRule : HardeningRule(
             .modifierList
             ?.getModifier(KtTokens.INFIX_KEYWORD)
             ?: return
-        emit(infix.textOffset, "No `infix` function: write a plain function, called as `a.f(b)`", false)
+        emit(
+            infix.textOffset,
+            "No `infix` function: write a plain function, called as `a.f(b)`",
+            false,
+        )
     }
 }

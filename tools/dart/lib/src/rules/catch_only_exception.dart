@@ -48,7 +48,10 @@ class CatchOnlyException extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -82,21 +85,26 @@ class _Visitor extends SimpleAstVisitor<void> {
   void _report(Token token) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     rule.reportAtToken(token);
   }
 }
 
 /// Whether [call] has an argument with this [name].
-bool _hasArgument(MethodInvocation call, String name) {
-  return call.argumentList.arguments.whereType<NamedArgument>().any(
-    (argument) => argument.name.lexeme == name,
-  );
+bool _hasArgument(
+  MethodInvocation call,
+  String name,
+) {
+  return call.argumentList.arguments.whereType<NamedArgument>().any((argument) => argument.name.lexeme == name);
 }
 
 /// Whether [type] is `Object` or `Exception`.
 bool _isGeneral(DartType? type) {
   if (type is! InterfaceType) return false;
-  return type.isDartCoreObject ||
-      type.element.name == 'Exception' && type.element.library.isDartCore;
+  return type.isDartCoreObject || type.element.name == 'Exception' && type.element.library.isDartCore;
 }

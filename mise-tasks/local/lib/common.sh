@@ -16,6 +16,9 @@ readonly BEGIN_REGEX="^[[:space:]]*(#|<!--) ${BEGIN_MARK}( -->)?[[:space:]]*\$"
 # dart.sh and kotlin.sh use it.
 # shellcheck disable=SC2034
 readonly END_REGEX="^[[:space:]]*(#|<!--) ${END_MARK}( -->)?[[:space:]]*\$"
+# The most characters of a line (rule line-width). dart.sh, kotlin.sh and rust.sh use it.
+# shellcheck disable=SC2034
+readonly LINE_WIDTH=120
 # The rules of the prompt apply-guidelines-generated. repos.sh and sync.sh use it.
 # shellcheck disable=SC2034
 readonly SYNC_RULES_SOURCE="prompts-export/apply-guidelines-generated/rules"
@@ -82,6 +85,24 @@ is_skipped() {
 # Without it, the project has no language.
 languages() {
   echo "${HARDENING_LANGUAGES:-}"
+}
+
+# The first of the files given that is in a folder or in a folder above it, in the project. Empty without one.
+nearest_file() {
+  local folder_path="${1%/}" name
+  shift
+  while true; do
+    for name in "$@"; do
+      if [[ -f "${folder_path}/${name}" ]]; then
+        echo "${folder_path}/${name}"
+        return
+      fi
+    done
+    if [[ "${folder_path}" == "${PROJECT_PATH}" ]]; then
+      return
+    fi
+    folder_path="${folder_path%/*}"
+  done
 }
 
 # The folders of the project that hold the manifest given, for example Cargo.toml, without those inside

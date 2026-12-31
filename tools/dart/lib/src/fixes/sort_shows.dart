@@ -40,18 +40,24 @@ class SortShows extends ResolvedCorrectionProducer {
       if (!group.contains(directive)) continue;
       final edits = sortShowsEdits(group, unitResult.content);
       if (edits == null) return;
-      await builder.addDartFileEdit(file, (builder) {
-        for (final Edit(:range, :text) in edits) {
-          builder.addSimpleReplacement(range, text);
-        }
-      });
+      await builder.addDartFileEdit(
+        file,
+        (builder) {
+          for (final Edit(:range, :text) in edits) {
+            builder.addSimpleReplacement(range, text);
+          }
+        },
+      );
     }
   }
 }
 
 /// The edits that sort the names of [group]: its directives differ only by
 /// their name. Null when a comment is near one of them: it would not move.
-List<Edit>? sortShowsEdits(List<NamespaceDirective> group, String content) {
+List<Edit>? sortShowsEdits(
+  List<NamespaceDirective> group,
+  String content,
+) {
   if (group.any((directive) => _hasComment(directive, content))) return null;
   if (group.any((directive) => directive.metadata.isNotEmpty)) return null;
   final names = [for (final directive in group) ...shownNames(directive)];
@@ -68,15 +74,14 @@ List<Edit>? sortShowsEdits(List<NamespaceDirective> group, String content) {
 
 /// Whether a comment is on the line above [directive], inside it, or after it
 /// on its line. A blank line separates a comment from the directive.
-bool _hasComment(NamespaceDirective directive, String content) {
+bool _hasComment(
+  NamespaceDirective directive,
+  String content,
+) {
   final start = directive.firstTokenAfterCommentAndMetadata.offset;
   final above = content.substring(0, start).split('\n');
   final after = content.substring(directive.end).split('\n').first;
   final aboveLine = above.length > 1 ? above[above.length - 2] : '';
   if (RegExp(r'^\s*(//|/\*)|\*/\s*$').hasMatch(aboveLine)) return true;
-  return [
-    above.last,
-    content.substring(start, directive.end),
-    after,
-  ].any(RegExp(r'//|/\*').hasMatch);
+  return [above.last, content.substring(start, directive.end), after].any(RegExp(r'//|/\*').hasMatch);
 }

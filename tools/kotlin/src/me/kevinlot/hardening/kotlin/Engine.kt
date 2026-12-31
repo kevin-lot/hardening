@@ -30,7 +30,10 @@ value class RuleName(
 /** The project of the Kotlin parser: one for all the files. The rules can change its trees. */
 private val PROJECT: MockProject by lazy {
     val configuration = CompilerConfiguration()
-    configuration.put(CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY, MessageCollector.NONE)
+    configuration.put(
+        CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY,
+        MessageCollector.NONE,
+    )
     val environment = KotlinCoreEnvironment.createForProduction(
         Disposer.newDisposable(),
         configuration,
@@ -51,7 +54,9 @@ fun interface Emit {
     ): AutocorrectDecision
 }
 
-/** A rule whose fix changes the text after the visit: a change of the tree would move the offsets of the next finding. */
+/**
+ * A rule whose fix changes the text after the visit: a change of the tree would move the offsets of the next finding.
+ */
 interface TextRule {
     /** The findings of the last [run]. */
     val findings: List<Finding>
@@ -94,7 +99,12 @@ abstract class HardeningRule(
         val emit = Emit { offset, message, fixable ->
             val element = file.findElementAt(offset) ?: file
             if (element.isSuppressed(ruleName)) return@Emit AutocorrectDecision.NO_AUTOCORRECT
-            findings += Finding(fixable = fixable, message = message, offset = offset, rule = ruleName.value)
+            findings += Finding(
+                fixable = fixable,
+                message = message,
+                offset = offset,
+                rule = ruleName.value,
+            )
             if (fix && fixable) AutocorrectDecision.ALLOW_AUTOCORRECT else AutocorrectDecision.NO_AUTOCORRECT
         }
         visit(file.node, emit)
@@ -141,8 +151,8 @@ object ElementType {
 }
 
 /**
- * The model that lets a rule change a tree: the parser has none. ktlint does the same. The change asks for the TreeAspect, which has no
- * constructor for a project without a model.
+ * The model that lets a rule change a tree: the parser has none. ktlint does the same. The change asks for the
+ * TreeAspect, which has no constructor for a project without a model.
  */
 private class TreeChanges : UserDataHolderBase(), PomModel {
     @Suppress("UNCHECKED_CAST")
@@ -150,7 +160,10 @@ private class TreeChanges : UserDataHolderBase(), PomModel {
         if (aspect != TreeAspect::class.java) return null
         val constructor = ReflectionFactory
             .getReflectionFactory()
-            .newConstructorForSerialization(aspect, Any::class.java.getDeclaredConstructor())
+            .newConstructorForSerialization(
+                aspect,
+                Any::class.java.getDeclaredConstructor(),
+            )
         return constructor.newInstance() as T
     }
 
