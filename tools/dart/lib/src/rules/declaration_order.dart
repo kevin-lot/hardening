@@ -45,10 +45,7 @@ class DeclarationOrder extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     registry.addCompilationUnit(this, _Visitor(this, context));
   }
 }
@@ -81,9 +78,7 @@ class _Visitor extends SimpleAstVisitor<void> {
 /// The group of [item] in [container]: the first parts of its key, before
 /// the name. The fixes keep short items of one group together.
 String declarationGroup(AstNode container, Declaration item) {
-  final key = container is CompilationUnit
-      ? _fileKey(item, const {})
-      : _memberKey(item);
+  final key = container is CompilationUnit ? _fileKey(item, const {}) : _memberKey(item);
   return key.take(2).join(' ');
 }
 
@@ -99,8 +94,7 @@ Token declarationName(Declaration item) {
     FunctionDeclaration(:final name) => name,
     MethodDeclaration(:final name) => name,
     MixinDeclaration(:final name) => name,
-    TopLevelVariableDeclaration(:final variables) =>
-      variables.variables.first.name,
+    TopLevelVariableDeclaration(:final variables) => variables.variables.first.name,
     TypeAlias(:final name) => name,
     _ => item.firstTokenAfterCommentAndMetadata,
   };
@@ -131,11 +125,7 @@ List<Declaration> orderedDeclarations(AstNode container) {
 /// without a name comes first.
 List<Object> _extensionKey(ExtensionDeclaration extension) {
   final name = extension.name?.lexeme;
-  return [
-    ...nameKey(_typeOf(extension)),
-    if (name == null) 0 else 1,
-    ...nameKey(name ?? ''),
-  ];
+  return [...nameKey(_typeOf(extension)), if (name == null) 0 else 1, ...nameKey(name ?? '')];
 }
 
 /// The parts of a key for [field]: `static const`, `static`, `late`, the
@@ -195,11 +185,7 @@ int _kindRank(Declaration type) {
 /// setters, then the methods.
 List<Object> _memberKey(Declaration member) {
   return switch (member) {
-    ConstructorDeclaration(:final name) => [
-      0,
-      if (name == null) 0 else 1,
-      ...nameKey(name?.lexeme ?? ''),
-    ],
+    ConstructorDeclaration(:final name) => [0, if (name == null) 0 else 1, ...nameKey(name?.lexeme ?? '')],
     FieldDeclaration() => [1, ..._fieldKey(member)],
     MethodDeclaration(isGetter: true) || MethodDeclaration(isSetter: true) => [
       2,

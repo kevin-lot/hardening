@@ -15,11 +15,7 @@ import '../generated.dart';
 /// and stops the code without a reason.
 // hardening-rule: no-forced-value
 class NoForcedValue extends AnalysisRule {
-  NoForcedValue()
-    : super(
-        description: 'The code does not force a value that can be null.',
-        name: 'no_forced_value',
-      );
+  NoForcedValue() : super(description: 'The code does not force a value that can be null.', name: 'no_forced_value');
 
   static const code = LintCode(
     'no_forced_value',
@@ -33,10 +29,7 @@ class NoForcedValue extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     final visitor = _Visitor(this, context);
     registry
       ..addNullAssertPattern(this, visitor)

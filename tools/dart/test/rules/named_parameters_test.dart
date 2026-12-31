@@ -40,16 +40,11 @@ class A {
   }
 
   void test_field_parameters() async {
-    await _assertFinding(
-      'class A { A(this.from, this.to); final int from; final int to; }',
-      at: 'to)',
-    );
+    await _assertFinding('class A { A(this.from, this.to); final int from; final int to; }', at: 'to)');
   }
 
   void test_four_parameters() async {
-    await _assertFinding(
-      'void f(int count, String name, bool sure, double to) {}',
-    );
+    await _assertFinding('void f(int count, String name, bool sure, double to) {}');
   }
 
   void test_function_type() async {
@@ -155,9 +150,7 @@ void f(int _, int _) {}
 
   /// One finding in [code], for the parameter at the first [at].
   Future<void> _assertFinding(String code, {String at = 'to'}) {
-    return assertDiagnostics(code, [
-      lint(code.indexOf(at), at.replaceAll(RegExp('[^a-z]'), '').length),
-    ]);
+    return assertDiagnostics(code, [lint(code.indexOf(at), at.replaceAll(RegExp('[^a-z]'), '').length)]);
   }
 }
 

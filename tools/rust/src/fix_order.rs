@@ -51,11 +51,7 @@ impl Chunk {
             return None;
         }
         return Some(Self {
-            end: element
-                .range
-                .end
-                .checked_add(rest.trim_end().len())
-                .or_none()?,
+            end: element.range.end.checked_add(rest.trim_end().len()).or_none()?,
             missing_comma: element.missing_comma.then_some(element.range.end),
             start: start_of_comments(before, floor).unwrap_or(element.range.start),
         });
@@ -64,10 +60,7 @@ impl Chunk {
     fn text(&self, source: &str) -> String {
         match self.missing_comma {
             None => {
-                return source
-                    .get(self.start..self.end)
-                    .unwrap_or_default()
-                    .to_owned();
+                return source.get(self.start..self.end).unwrap_or_default().to_owned();
             }
             Some(at) => {
                 return format!(
@@ -140,16 +133,12 @@ impl OrderFixer<'_> {
                 return at;
             })
             .collect();
-        self.edits
-            .extend(sort_lines(self.source, &elements, &order));
+        self.edits.extend(sort_lines(self.source, &elements, &order));
     }
 
     /// Sorts the fields of a struct literal or of a pattern.
-    fn sort_fields<T>(
-        &mut self,
-        fields: &Punctuated<T, syn::Token![,]>,
-        member_of: fn(&T) -> &syn::Member,
-    ) where
+    fn sort_fields<T>(&mut self, fields: &Punctuated<T, syn::Token![,]>, member_of: fn(&T) -> &syn::Member)
+    where
         T: Spanned,
     {
         let names: Vec<Name> = fields
@@ -160,10 +149,7 @@ impl OrderFixer<'_> {
             return;
         }
         let order = sorted_places(&names, |name| return name.text.clone());
-        let values: Vec<Range<usize>> = fields
-            .iter()
-            .map(|field| return field.span().byte_range())
-            .collect();
+        let values: Vec<Range<usize>> = fields.iter().map(|field| return field.span().byte_range()).collect();
         let elements: Vec<_> = fields
             .pairs()
             .zip(&values)
@@ -179,8 +165,7 @@ impl OrderFixer<'_> {
             })
             .collect();
         self.edits.extend(
-            sort_in_line(self.source, &values, &order)
-                .or_else(|| return sort_lines(self.source, &elements, &order)),
+            sort_in_line(self.source, &values, &order).or_else(|| return sort_lines(self.source, &elements, &order)),
         );
     }
 }
@@ -204,15 +189,13 @@ impl Visit<'_> for OrderFixer<'_> {
             .iter()
             .map(|arm| {
                 return Element {
-                    missing_comma: arm.comma.is_none()
-                        && !matches!(arm.body.as_ref(), syn::Expr::Block(_)),
+                    missing_comma: arm.comma.is_none() && !matches!(arm.body.as_ref(), syn::Expr::Block(_)),
                     part: None,
                     range: arm.span().byte_range(),
                 };
             })
             .collect();
-        self.edits
-            .extend(sort_lines(self.source, &elements, &order));
+        self.edits.extend(sort_lines(self.source, &elements, &order));
     }
 
     fn visit_expr_struct(&mut self, i: &syn::ExprStruct) {
@@ -322,12 +305,7 @@ fn sort_in_line(source: &str, values: &[Range<usize>], order: &[usize]) -> Optio
     }
     let first = values.first().or_none()?;
     let above = source.get(..first.start).or_none()?.trim_end();
-    if above.ends_with("*/")
-        || above
-            .lines()
-            .last()
-            .is_some_and(|text| return text.contains("//"))
-    {
+    if above.ends_with("*/") || above.lines().last().is_some_and(|text| return text.contains("//")) {
         return None;
     }
     let mut end = first.start;
@@ -385,12 +363,7 @@ where
 
 /// The space between two elements that follow each other after the sort: `pair` gives their places
 /// before it. Old neighbours keep their space.
-fn space(
-    source: &str,
-    elements: &[Element],
-    chunks: &[Chunk],
-    pair: Range<usize>,
-) -> Option<String> {
+fn space(source: &str, elements: &[Element], chunks: &[Chunk], pair: Range<usize>) -> Option<String> {
     let first = chunks.get(pair.start).or_none()?;
     let second = chunks.get(pair.end).or_none()?;
     if pair.start.checked_add(1) == Some(pair.end) {

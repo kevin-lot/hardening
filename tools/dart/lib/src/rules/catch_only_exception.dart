@@ -18,11 +18,7 @@ import '../generated.dart';
 /// and the failures that nobody expects.
 // hardening-rule: typed-errors
 class CatchOnlyException extends AnalysisRule {
-  CatchOnlyException()
-    : super(
-        description: 'A catch names the exception of a library.',
-        name: 'catch_only_exception',
-      );
+  CatchOnlyException() : super(description: 'A catch names the exception of a library.', name: 'catch_only_exception');
 
   static const code = LintCode(
     'catch_only_exception',
@@ -36,10 +32,7 @@ class CatchOnlyException extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     final visitor = _Visitor(this, context);
     registry
       ..addCatchClause(this, visitor)
@@ -89,14 +82,11 @@ class _Visitor extends SimpleAstVisitor<void> {
 
 /// Whether [call] has an argument with this [name].
 bool _hasArgument(MethodInvocation call, String name) {
-  return call.argumentList.arguments.whereType<NamedArgument>().any(
-    (argument) => argument.name.lexeme == name,
-  );
+  return call.argumentList.arguments.whereType<NamedArgument>().any((argument) => argument.name.lexeme == name);
 }
 
 /// Whether [type] is `Object` or `Exception`.
 bool _isGeneral(DartType? type) {
   if (type is! InterfaceType) return false;
-  return type.isDartCoreObject ||
-      type.element.name == 'Exception' && type.element.library.isDartCore;
+  return type.isDartCoreObject || type.element.name == 'Exception' && type.element.library.isDartCore;
 }

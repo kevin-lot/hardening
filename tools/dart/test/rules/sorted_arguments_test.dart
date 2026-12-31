@@ -110,10 +110,7 @@ void main() {
 
   group('the fix', () {
     test('sorts the named arguments, positional ones stay', () {
-      expect(
-        _fixed('void g() => f(1, c: 3, a: 1, child: 0, b: 2);'),
-        'void g() => f(1, a: 1, b: 2, c: 3, child: 0);',
-      );
+      expect(_fixed('void g() => f(1, c: 3, a: 1, child: 0, b: 2);'), 'void g() => f(1, a: 1, b: 2, c: 3, child: 0);');
     });
 
     test('keeps a list where a value runs code as it is', () {
@@ -129,8 +126,7 @@ void main() {
 /// [source] after the fix on its first argument list.
 String? _fixed(String source) {
   final unit = parseString(content: source).unit;
-  final list =
-      (_Lists()..visitCompilationUnit(unit)).first ?? fail('No arguments.');
+  final list = (_Lists()..visitCompilationUnit(unit)).first ?? fail('No arguments.');
   final edits = sortEdits(list, source);
   if (edits == null) return null;
   var text = source;

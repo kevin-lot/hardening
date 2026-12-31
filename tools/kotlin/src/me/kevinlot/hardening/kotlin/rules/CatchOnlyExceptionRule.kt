@@ -33,8 +33,8 @@ private val EXCEPTIONS = setOf(
 )
 
 /**
- * Checks the rule prompts-export/apply-guidelines-generated/rules/typed-errors.md: a `catch` names the exception of a library. A type whose
- * name ends with `Error` is a bug too, such as `StackOverflowError`.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/typed-errors.md: a `catch` names the exception of a
+ * library. A type whose name ends with `Error` is a bug too, such as `StackOverflowError`.
  */
 // hardening-rule: typed-errors
 class CatchOnlyExceptionRule : HardeningRule(

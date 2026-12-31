@@ -59,8 +59,7 @@ Edit? splitImportEdit(NamespaceDirective directive, String content) {
   final before = content.substring(start, names.first.offset);
   return Edit(
     range: SourceRange(start, directive.end - start),
-    text: [for (final name in sortedNames(names)) '$before${name.name};']
-        .join('\n'),
+    text: [for (final name in sortedNames(names)) '$before${name.name};'].join('\n'),
   );
 }
 

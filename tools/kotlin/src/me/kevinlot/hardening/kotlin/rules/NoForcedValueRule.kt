@@ -14,8 +14,8 @@ private const val MESSAGE = "forces a value that can be null: write `?: return`,
 private val FUNCTIONS = setOf("checkNotNull", "requireNotNull")
 
 /**
- * Checks the rule prompts-export/apply-guidelines-generated/rules/no-forced-value.md: no `!!` and no function that does the same, also in the
- * tests.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/no-forced-value.md: no `!!` and no function that does
+ * the same, also in the tests.
  */
 // hardening-rule: no-forced-value
 class NoForcedValueRule : HardeningRule(

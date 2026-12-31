@@ -184,19 +184,13 @@ void main() {
 
     test('puts the static methods first', () {
       expect(
-        _fixed(
-          'class C {\n  void a() {}\n\n  static void b() {}\n}\n',
-          inClass: true,
-        ),
+        _fixed('class C {\n  void a() {}\n\n  static void b() {}\n}\n', inClass: true),
         'class C {\n  static void b() {}\n\n  void a() {}\n}\n',
       );
     });
 
     test('sorts the functions of a file', () {
-      expect(
-        _fixed('void c() {}\n\nvoid _b() {}\n\nvoid a() {}\n'),
-        'void a() {}\n\nvoid c() {}\n\nvoid _b() {}\n',
-      );
+      expect(_fixed('void c() {}\n\nvoid _b() {}\n\nvoid a() {}\n'), 'void a() {}\n\nvoid c() {}\n\nvoid _b() {}\n');
     });
   });
 }

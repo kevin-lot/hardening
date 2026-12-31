@@ -35,8 +35,8 @@ private const val CLASS_ORDER = "companion object, constructors, properties, fun
 private const val FILE_ORDER = "type aliases, value classes, properties, classes with their extensions, other extensions, functions"
 
 /**
- * Checks the rule prompts-export/apply-guidelines-generated/rules/order-kotlin.md for the declarations of a file and of a class. The
- * functions keep their order here: [SortedFunctionsRule] sorts them.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/order-kotlin.md for the declarations of a file and of
+ * a class. The functions keep their order here: [SortedFunctionsRule] sorts them.
  */
 // hardening-rule: order-kotlin
 class DeclarationOrderRule : HardeningRule(
@@ -63,7 +63,8 @@ class DeclarationOrderRule : HardeningRule(
         val item = items[first]
         val offset = (item.psi as? KtNamedDeclaration)?.nameIdentifier?.textOffset ?: item.startOffset
         val order = if (inFile) FILE_ORDER else CLASS_ORDER
-        emit(offset, "The declaration '${name(item)}' is not in its place: $order", canReorder(items)).ifAutocorrectAllowed {
+        val message = "The declaration '${name(item)}' is not in its place: $order"
+        emit(offset, message, canReorder(items)).ifAutocorrectAllowed {
             reorder(node, items, sorted) { keys.getValue(it).take(2) }
         }
     }
@@ -81,8 +82,8 @@ class DeclarationOrderRule : HardeningRule(
     }
 
     /**
-     * Moves each `const` after the `const` that it reads, because Kotlin needs them in this order. The other `const` keep their order by
-     * name.
+     * Moves each `const` after the `const` that it reads, because Kotlin needs them in this order. The other `const`
+     * keep their order by name.
      */
     private fun constantsFirstUsed(sorted: List<ASTNode>): List<ASTNode> {
         val constants = sorted.filter { (it.psi as? KtProperty)?.hasModifier(KtTokens.CONST_KEYWORD) == true }
@@ -98,7 +99,8 @@ class DeclarationOrderRule : HardeningRule(
         val ordered = mutableListOf<ASTNode>()
         val waiting = constants.toMutableList()
         while (waiting.isNotEmpty()) {
-            val next = waiting.firstOrNull { constant -> reads.getValue(constant).all { it in ordered } } ?: waiting.first()
+            val next = waiting.firstOrNull { constant -> reads.getValue(constant).all { it in ordered } }
+                ?: waiting.first()
             ordered.add(next)
             waiting.remove(next)
         }
@@ -129,7 +131,13 @@ class DeclarationOrderRule : HardeningRule(
                 .orEmpty()
             val owner = classes[type.removeSuffix("?")] ?: return listOf(4) + extensionKey(psi)
             val kind = if (psi is KtProperty) 0 else 1
-            return listOf(place(owner)) + typeKey(owner) + listOf(1, kind) + nameKey(psi.name.orEmpty()) + listOf(type.length)
+            return (
+                listOf(place(owner))
+                + typeKey(owner)
+                + listOf(1, kind)
+                + nameKey(psi.name.orEmpty())
+                + listOf(type.length)
+            )
         }
         if (psi is KtNamedFunction) return listOf(5)
         if (psi is KtClassOrObject) return listOf(place(psi)) + typeKey(psi) + listOf(0)
@@ -174,8 +182,8 @@ class DeclarationOrderRule : HardeningRule(
     }
 
     /**
-     * The parts of a key for a property: `const`, `lateinit`, then the properties with an initializer and the `init` blocks in their order,
-     * then the others by group and name.
+     * The parts of a key for a property: `const`, `lateinit`, then the properties with an initializer and the `init`
+     * blocks in their order, then the others by group and name.
      */
     private fun propertyKey(item: ASTNode): List<Comparable<*>> {
         val property = item.psi as? KtProperty ?: return listOf(2)

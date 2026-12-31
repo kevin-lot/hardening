@@ -94,6 +94,22 @@ clippy_level() {
     "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
 }
 
+# Fails when rustfmt.toml does not give the width of a line. cargo fmt reads the nearest file above the code.
+# hardening-rule: line-width
+check_rust_width() {
+  local folder_path width
+  if is_skipped line-width; then
+    return
+  fi
+  while IFS= read -r folder_path; do
+    width="$(yq --input-format=toml --output-format=yaml '.max_width | ... comments = ""' \
+      "$(nearest_file "${folder_path}" rustfmt.toml .rustfmt.toml)" 2>/dev/null || true)"
+    if [[ "${width}" != "${LINE_WIDTH}" ]]; then
+      fail "rustfmt.toml: set max_width = ${LINE_WIDTH} (rule line-width)."
+    fi
+  done < <(package_folders Cargo.toml)
+}
+
 # Moves the code that is not in order, and removes the simple `else` (rules no-else and order-rust). cargo
 # fmt runs before: the fix moves full lines. fix_rust_imports formats the code after it.
 fix_rust_code() {

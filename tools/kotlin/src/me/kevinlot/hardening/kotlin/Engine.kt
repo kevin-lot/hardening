@@ -51,7 +51,9 @@ fun interface Emit {
     ): AutocorrectDecision
 }
 
-/** A rule whose fix changes the text after the visit: a change of the tree would move the offsets of the next finding. */
+/**
+ * A rule whose fix changes the text after the visit: a change of the tree would move the offsets of the next finding.
+ */
 interface TextRule {
     /** The findings of the last [run]. */
     val findings: List<Finding>
@@ -141,8 +143,8 @@ object ElementType {
 }
 
 /**
- * The model that lets a rule change a tree: the parser has none. ktlint does the same. The change asks for the TreeAspect, which has no
- * constructor for a project without a model.
+ * The model that lets a rule change a tree: the parser has none. ktlint does the same. The change asks for the
+ * TreeAspect, which has no constructor for a project without a model.
  */
 private class TreeChanges : UserDataHolderBase(), PomModel {
     @Suppress("UNCHECKED_CAST")

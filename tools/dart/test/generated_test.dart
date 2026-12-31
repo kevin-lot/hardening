@@ -7,10 +7,7 @@ void main() {
   });
 
   test('a file without a mark is not generated', () {
-    expect(
-      isGenerated(content: 'var generated = 1;\n', path: 'a.dart'),
-      isFalse,
-    );
+    expect(isGenerated(content: 'var generated = 1;\n', path: 'a.dart'), isFalse);
   });
 
   test('a mark after the first 10 lines does not count', () {

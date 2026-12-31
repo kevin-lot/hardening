@@ -120,9 +120,7 @@ void main() {
 
     test('removes an else after a throw', () {
       expect(
-        _fixed(
-          'void f(bool a) {\n  if (a) throw 1; else {\n    h();\n  }\n}\n',
-        ),
+        _fixed('void f(bool a) {\n  if (a) throw 1; else {\n    h();\n  }\n}\n'),
         'void f(bool a) {\n  if (a) throw 1;\n  h();\n}\n',
       );
     });
@@ -132,8 +130,7 @@ void main() {
 /// [source] after the fix on its first `if` statement, or null.
 String? _fixed(String source) {
   final unit = parseString(content: source).unit;
-  final statement =
-      (_Ifs()..visitCompilationUnit(unit)).first ?? fail('No if.');
+  final statement = (_Ifs()..visitCompilationUnit(unit)).first ?? fail('No if.');
   final edit = dropElseEdit(statement, source);
   if (edit == null) return null;
   return source.replaceRange(edit.range.offset, edit.range.end, edit.text);

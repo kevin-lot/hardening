@@ -42,10 +42,7 @@ class SortedArguments extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     registry.addArgumentList(this, _Visitor(this, context));
   }
 }
@@ -86,8 +83,7 @@ int compareArgumentNames(String a, String b) {
 /// Whether a fix can move the named arguments of [list]: no value runs code. A
 /// tool cannot see that a method changes something, so a person moves these.
 bool isSortable(ArgumentList list) {
-  return namedArguments(list)
-      .every((argument) => runsNoCode(argument.argumentExpression));
+  return namedArguments(list).every((argument) => runsNoCode(argument.argumentExpression));
 }
 
 /// The named arguments of [list], in their order in the source.
@@ -100,14 +96,10 @@ List<NamedArgument> namedArguments(ArgumentList list) {
 bool runsNoCode(Expression expression) {
   if (expression.inConstantContext) return true;
   return switch (expression) {
-    FunctionExpression() ||
-    Identifier() ||
-    Literal() ||
-    ThisExpression() => _literalRunsNoCode(expression),
+    FunctionExpression() || Identifier() || Literal() || ThisExpression() => _literalRunsNoCode(expression),
     InstanceCreationExpression(:final isConst) => isConst,
     ParenthesizedExpression(:final expression) => runsNoCode(expression),
-    PrefixExpression(:final operator, :final operand) =>
-      operator.lexeme == '-' && operand is Literal,
+    PrefixExpression(:final operator, :final operand) => operator.lexeme == '-' && operand is Literal,
     PropertyAccess(:final target?) => runsNoCode(target),
     _ => false,
   };
@@ -115,19 +107,17 @@ bool runsNoCode(Expression expression) {
 
 /// The named arguments of [list], in the order of the rule.
 List<NamedArgument> sortedArguments(ArgumentList list) {
-  return namedArguments(list)
-    ..sort((a, b) => compareArgumentNames(a.name.lexeme, b.name.lexeme));
+  return namedArguments(list)..sort((a, b) => compareArgumentNames(a.name.lexeme, b.name.lexeme));
 }
 
 /// Whether the parts of a literal run no code: a string with values inside,
 /// or a list, a set or a map.
 bool _literalRunsNoCode(Expression literal) {
   return switch (literal) {
-    ListLiteral(:final elements) || SetOrMapLiteral(:final elements) =>
-      elements.every((element) => element is Expression && runsNoCode(element)),
+    ListLiteral(:final elements) ||
+    SetOrMapLiteral(:final elements) => elements.every((element) => element is Expression && runsNoCode(element)),
     StringInterpolation(:final elements) => elements.every(
-      (element) =>
-          element is! InterpolationExpression || runsNoCode(element.expression),
+      (element) => element is! InterpolationExpression || runsNoCode(element.expression),
     ),
     _ => true,
   };

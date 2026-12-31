@@ -29,7 +29,8 @@ class SortedFunctionsRuleTest {
 
     @Test
     fun `a line break in the parameters does not change the order`() {
-        assertThatRule("fun a(code: String) = 1\n\nfun a(\n    name: String,\n    code: String,\n) = 2\n").hasNoLintViolations()
+        assertThatRule("fun a(code: String) = 1\n\nfun a(\n    name: String,\n    code: String,\n) = 2\n")
+            .hasNoLintViolations()
     }
 
     @Test
@@ -58,10 +59,14 @@ class SortedFunctionsRuleTest {
 
     @Test
     fun `abstract functions come first, then open, override and public by name`() {
-        val code =
-            "abstract class C {\n    override fun c() = 3\n\n    fun a() = 1\n\n    open fun b() = 2\n\n    abstract fun d(): Int\n}\n"
-        val formatted =
-            "abstract class C {\n    abstract fun d(): Int\n\n    fun a() = 1\n\n    open fun b() = 2\n\n    override fun c() = 3\n}\n"
+        val code = (
+            "abstract class C {\n    override fun c() = 3\n\n    fun a() = 1\n\n    open fun b() = 2\n\n    "
+            + "abstract fun d(): Int\n}\n"
+        )
+        val formatted = (
+            "abstract class C {\n    abstract fun d(): Int\n\n    fun a() = 1\n\n    open fun b() = 2\n\n    "
+            + "override fun c() = 3\n}\n"
+        )
         assertThatRule(code)
             .hasLintViolation(2, 18, message("c"))
             .isFormattedAs(formatted)
@@ -74,8 +79,14 @@ class SortedFunctionsRuleTest {
 
     @Test
     fun `functions of a class are sorted with their doc and annotations`() {
-        val code = "class C {\n    /** Bee. */\n    @Deprecated(\"x\")\n    private fun b() = 2\n\n    override fun a() = 1\n}\n"
-        val formatted = "class C {\n    override fun a() = 1\n\n    /** Bee. */\n    @Deprecated(\"x\")\n    private fun b() = 2\n}\n"
+        val code = (
+            "class C {\n    /** Bee. */\n    @Deprecated(\"x\")\n    private fun b() = 2\n\n    override fun a() = "
+            + "1\n}\n"
+        )
+        val formatted = (
+            "class C {\n    override fun a() = 1\n\n    /** Bee. */\n    @Deprecated(\"x\")\n    private fun b() = "
+            + "2\n}\n"
+        )
         assertThatRule(code)
             .hasLintViolation(4, 17, message("b"))
             .isFormattedAs(formatted)
@@ -95,10 +106,14 @@ class SortedFunctionsRuleTest {
 
     @Test
     fun `internal comes between public and protected`() {
-        val code =
-            "open class C {\n    private fun a() = 1\n\n    protected fun b() = 2\n\n    internal fun c() = 3\n\n    fun d() = 4\n}\n"
-        val formatted =
-            "open class C {\n    fun d() = 4\n\n    internal fun c() = 3\n\n    protected fun b() = 2\n\n    private fun a() = 1\n}\n"
+        val code = (
+            "open class C {\n    private fun a() = 1\n\n    protected fun b() = 2\n\n    internal fun c() = 3\n\n   "
+            + " fun d() = 4\n}\n"
+        )
+        val formatted = (
+            "open class C {\n    fun d() = 4\n\n    internal fun c() = 3\n\n    protected fun b() = 2\n\n    "
+            + "private fun a() = 1\n}\n"
+        )
         assertThatRule(code)
             .hasLintViolation(2, 17, message("a"))
             .isFormattedAs(formatted)

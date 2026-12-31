@@ -18,11 +18,7 @@ const _tooMany = 4;
 /// names: a call with a wrong order compiles.
 // hardening-rule: named-parameters
 class NamedParameters extends AnalysisRule {
-  NamedParameters()
-    : super(
-        description: 'The parameters that a call can swap have names.',
-        name: 'named_parameters',
-      );
+  NamedParameters() : super(description: 'The parameters that a call can swap have names.', name: 'named_parameters');
 
   static const code = LintCode(
     'named_parameters',
@@ -36,10 +32,7 @@ class NamedParameters extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     registry.addFormalParameterList(this, _Visitor(this, context));
   }
 }
@@ -72,16 +65,9 @@ class _Visitor extends SimpleAstVisitor<void> {
 bool _choosesItsParameters(FormalParameterList list) {
   return switch (list.parent) {
     ConstructorDeclaration(:final externalKeyword) => externalKeyword == null,
-    FunctionExpression(parent: FunctionDeclaration(:final externalKeyword)) =>
-      externalKeyword == null,
-    MethodDeclaration(
-      :final externalKeyword,
-      :final isOperator,
-      :final metadata,
-    ) =>
-      externalKeyword == null &&
-          !isOperator &&
-          !metadata.any((annotation) => annotation.name.name == 'override'),
+    FunctionExpression(parent: FunctionDeclaration(:final externalKeyword)) => externalKeyword == null,
+    MethodDeclaration(:final externalKeyword, :final isOperator, :final metadata) =>
+      externalKeyword == null && !isOperator && !metadata.any((annotation) => annotation.name.name == 'override'),
     PrimaryConstructorDeclaration() => true,
     _ => false,
   };
@@ -96,9 +82,7 @@ bool _hasFixedPlace(FormalParameter parameter) {
 /// Whether [positional] is `(a, b)`: the two values have the same role, as in
 /// the comparator of a sort.
 bool _isSymmetric(List<FormalParameter> positional) {
-  return positional.length == 2 &&
-      positional.first.name?.lexeme == 'a' &&
-      positional.last.name?.lexeme == 'b';
+  return positional.length == 2 && positional.first.name?.lexeme == 'a' && positional.last.name?.lexeme == 'b';
 }
 
 /// The first of [positional] that a call can swap with one before it, or that

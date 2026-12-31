@@ -3,6 +3,8 @@ package me.kevinlot.hardening.kotlin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
+private val WIDTH = LineWidth(120)
+
 class LayoutTest {
     @Test
     fun `a block with one statement goes on one line`() {
@@ -14,7 +16,7 @@ class LayoutTest {
     }
 
     @Test
-    fun `a call over 140 characters has one argument on each line`() {
+    fun `a call over the width has one argument on each line`() {
         val name = "a".repeat(70)
         assertLayout("val a = f(\n    $name,\n    $name,\n)\n", "val a = f($name, $name)\n")
         assertLayout("class A : B(\n    $name,\n    $name,\n)\n", "class A : B($name, $name)\n")
@@ -32,7 +34,10 @@ class LayoutTest {
     fun `a callback counts as an argument`() {
         val name = "a".repeat(70)
         val body = "        val b = $name\n        g($name)\n    }\n}\n"
-        assertLayout("fun f() {\n    return h(\n        file,\n    ) {\n$body", "fun f() {\n    return h(file) {\n$body")
+        assertLayout(
+            "fun f() {\n    return h(\n        file,\n    ) {\n$body",
+            "fun f() {\n    return h(file) {\n$body",
+        )
         assertStays("fun f() {\n    h {\n$body")
         assertStays("fun f() {\n    h(file) {\n        a()\n        b()\n    }\n}\n")
     }
@@ -49,14 +54,17 @@ class LayoutTest {
     fun `a chain of a statement has one link on each line`() {
         assertLayout("val a = b\n    .c\n    .d { return }\n", "val a = b.c.d {\n    return\n}\n")
         val expected = "fun f() {\n    B[a]\n        ?.let { c(it) }\n        ?.let { return it }\n}\n"
-        assertLayout(expected, "fun f() {\n    B[a]?.let { c(it) }\n            ?.let {\n                return it\n            }\n}\n")
+        assertLayout(
+            expected,
+            "fun f() {\n    B[a]?.let { c(it) }\n            ?.let {\n                return it\n            }\n}\n",
+        )
         assertLayout("val a = b\n    .c()\n    ?.d\n    ?: e\n", "val a = b.c()?.d ?: e\n")
         val block = "val a = b\n    .c {\n        d()\n        e()\n    }\n    .f()\n"
         assertLayout(block, "val a = b.c {\n    d()\n    e()\n}.f()\n")
     }
 
     @Test
-    fun `a chain of elvis operators over 140 characters has one on each line`() {
+    fun `a chain of elvis operators over the width has one on each line`() {
         val name = "a".repeat(70)
         assertLayout("val a = b\n    ?: $name\n    ?: $name\n", "val a = b ?: $name ?: $name\n")
         assertStays("val a = b ?: c\n")
@@ -71,7 +79,7 @@ class LayoutTest {
     }
 
     @Test
-    fun `a chain over 140 characters has one call on each line`() {
+    fun `a chain over the width has one call on each line`() {
         val name = "a".repeat(70)
         val links = "    .c($name)\n    .d { $name }\n"
         assertLayout("val a = b\n$links", "val a =\n    b.c($name).d { $name }\n")
@@ -143,7 +151,10 @@ class LayoutTest {
     fun `a cut condition has its operators at the start of the lines, without parentheses`() {
         for (operator in listOf("&&", "||")) {
             assertLayout("val a = b\n    $operator c\n    $operator d\n", "val a = b $operator\n    c $operator d\n")
-            assertLayout("fun f() {\n    return b\n        $operator c\n}\n", "fun f() {\n    return b $operator\n        c\n}\n")
+            assertLayout(
+                "fun f() {\n    return b\n        $operator c\n}\n",
+                "fun f() {\n    return b $operator\n        c\n}\n",
+            )
         }
         val block = "val a = b {\n    c()\n    d()\n}\n    && e {\n        c()\n        d()\n    }\n"
         assertLayout(block, "val a = b {\n    c()\n    d()\n} &&\ne {\n    c()\n    d()\n}\n")
@@ -151,10 +162,19 @@ class LayoutTest {
 
     @Test
     fun `a cut expression uses the parentheses that are there`() {
-        assertLayout("val a = f(\n    \"b\"\n    + \"c\",\n    d,\n)\n", "val a = f(\n    \"b\" +\n        \"c\",\n    d,\n)\n")
+        assertLayout(
+            "val a = f(\n    \"b\"\n    + \"c\",\n    d,\n)\n",
+            "val a = f(\n    \"b\" +\n        \"c\",\n    d,\n)\n",
+        )
         assertLayout("val a = f(\n    d,\n    b\n    + c,\n)\n", "val a = f(d, b +\n    c)\n")
-        assertLayout("val a = f(\n    b = (\n        c\n        + d\n    ),\n)\n", "val a = f(\n    b = c +\n        d,\n)\n")
-        assertLayout("fun f() {\n    if (\n        b\n        && c\n    ) d()\n}\n", "fun f() {\n    if (b &&\n        c\n    ) d()\n}\n")
+        assertLayout(
+            "val a = f(\n    b = (\n        c\n        + d\n    ),\n)\n",
+            "val a = f(\n    b = c +\n        d,\n)\n",
+        )
+        assertLayout(
+            "fun f() {\n    if (\n        b\n        && c\n    ) d()\n}\n",
+            "fun f() {\n    if (b &&\n        c\n    ) d()\n}\n",
+        )
         assertLayout("val a = b\n    && (\n        c\n        || d\n    )\n", "val a = b &&\n    (c ||\n        d)\n")
     }
 
@@ -162,7 +182,10 @@ class LayoutTest {
     fun `a cut sum has its operators at the start of the lines, in parentheses`() {
         assertLayout("val a = (\n    b\n    + c\n    + d\n)\n", "val a = b +\n    c + d\n")
         assertLayout("val a = (\n    b\n    + c\n)\n", "val a =\n    b +\n        c\n")
-        assertLayout("fun f(): B {\n    return (\n        b\n        + c\n    )\n}\n", "fun f(): B {\n    return b +\n        c\n}\n")
+        assertLayout(
+            "fun f(): B {\n    return (\n        b\n        + c\n    )\n}\n",
+            "fun f(): B {\n    return b +\n        c\n}\n",
+        )
         val block = "val a = (\n    b {\n        c()\n        d()\n    }\n    + e\n)\n"
         assertLayout(block, "val a = b {\n    c()\n    d()\n} +\n    e\n")
     }
@@ -221,7 +244,10 @@ class LayoutTest {
     @Test
     fun `a parameter annotation stays in its line`() {
         assertStays("fun f(@Suppress(\"x\") a: Int) = a\n")
-        assertLayout("fun f(\n    @Suppress(\"x\") a: Int,\n    b: Int,\n) = a\n", "fun f(@Suppress(\"x\") a: Int, b: Int) = a\n")
+        assertLayout(
+            "fun f(\n    @Suppress(\"x\") a: Int,\n    b: Int,\n) = a\n",
+            "fun f(@Suppress(\"x\") a: Int, b: Int) = a\n",
+        )
     }
 
     @Test
@@ -263,7 +289,10 @@ class LayoutTest {
             "val a = b.c().d(\"$name $name\")\n",
         )
         assertLayout("val a = (\n    \"$name \"\n    + \"$name\"\n).b()\n", "val a = \"$name $name\".b()\n")
-        assertLayout("val a = (\n    b\n    + (\n        \"$name \"\n        + \"$name\"\n    )\n)\n", "val a = b + \"$name $name\"\n")
+        assertLayout(
+            "val a = (\n    b\n    + (\n        \"$name \"\n        + \"$name\"\n    )\n)\n",
+            "val a = b + \"$name $name\"\n",
+        )
     }
 
     @Test
@@ -290,10 +319,13 @@ class LayoutTest {
     }
 
     @Test
-    fun `an expression over 140 characters is cut at its operators`() {
+    fun `an expression over the width is cut at its operators`() {
         val name = "a".repeat(70)
         assertLayout("val a = (\n    $name\n    + $name\n)\n", "val a =\n    $name + $name\n")
-        assertLayout("fun f() {\n    if (\n        $name\n        && $name\n    ) b()\n}\n", "fun f() {\n    if ($name && $name) b()\n}\n")
+        assertLayout(
+            "fun f() {\n    if (\n        $name\n        && $name\n    ) b()\n}\n",
+            "fun f() {\n    if ($name && $name) b()\n}\n",
+        )
     }
 
     @Test
@@ -329,12 +361,15 @@ class LayoutTest {
 
     @Test
     fun `the layout of the author stays where no rule applies`() {
-        assertStays("fun f() {\n    // The first part\n    // and the second part.\n    a\n        .b()\n        .c { it + 1 }\n}\n")
+        assertStays(
+            "fun f() {\n    // The first part\n    // and the second part.\n    a\n        .b()\n        .c { it + "
+            + "1 }\n}\n",
+        )
     }
 
     @Test
     fun `the length counts the spaces and the commas of a string`() {
-        val text = "\"" + "  ,)".repeat(31) + "\""
+        val text = "\"" + "  ,)".repeat(26) + "\""
         assertStays("val a = f(\n    $text,\n    bcd,\n)\n")
     }
 
@@ -350,8 +385,8 @@ class LayoutTest {
         expected: String,
         code: String,
     ) {
-        assertEquals(expected, layout(code))
-        assertEquals(expected, layout(expected))
+        assertEquals(expected, layout(code, WIDTH))
+        assertEquals(expected, layout(expected, WIDTH))
     }
 
     private fun assertStays(code: String) {

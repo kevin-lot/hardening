@@ -17,10 +17,7 @@ import '../shows.dart';
 // hardening-rule: one-import
 class NoShowOfAllNames extends AnalysisRule {
   NoShowOfAllNames()
-    : super(
-        description: 'No show when the directives take all the names.',
-        name: 'no_show_of_all_names',
-      );
+    : super(description: 'No show when the directives take all the names.', name: 'no_show_of_all_names');
 
   static const code = LintCode(
     'no_show_of_all_names',
@@ -34,10 +31,7 @@ class NoShowOfAllNames extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     registry.addCompilationUnit(this, _Visitor(this, context));
   }
 }
@@ -83,8 +77,5 @@ LibraryElement? _library(NamespaceDirective directive) {
 /// The names that an import of [library] can show. A setter has the name of
 /// its getter.
 Set<String> _names(LibraryElement library) {
-  return {
-    for (final name in library.exportNamespace.definedNames2.keys)
-      name.replaceFirst(RegExp(r'(?<=\w)=$'), ''),
-  };
+  return {for (final name in library.exportNamespace.definedNames2.keys) name.replaceFirst(RegExp(r'(?<=\w)=$'), '')};
 }

@@ -50,11 +50,19 @@ private val NO_VALUE = setOf("Nothing", "Unit")
 private val SMALL_NUMBER = Regex("[0-9]{1,9}")
 
 /** The annotations of JUnit whose function gives no value: JUnit refuses the others. */
-private val TEST_ANNOTATIONS = setOf("AfterAll", "AfterEach", "BeforeAll", "BeforeEach", "ParameterizedTest", "RepeatedTest", "Test")
+private val TEST_ANNOTATIONS = setOf(
+    "AfterAll",
+    "AfterEach",
+    "BeforeAll",
+    "BeforeEach",
+    "ParameterizedTest",
+    "RepeatedTest",
+    "Test",
+)
 
 /**
- * A function with a name has a block, not a body after a `=` (rule function-body). The fix writes the block when the text gives the type of
- * the value. Checks the rule prompts-export/apply-guidelines-generated/rules/function-body.md.
+ * A function with a name has a block, not a body after a `=` (rule function-body). The fix writes the block when the
+ * text gives the type of the value. Checks the rule prompts-export/apply-guidelines-generated/rules/function-body.md.
  */
 // hardening-rule: function-body
 class FunctionBody : TextRule {
@@ -108,7 +116,10 @@ class FunctionBody : TextRule {
     }
 }
 
-/** The edits that write the body of [function] in a block. Empty when its type is not known, or when a comment is before its body. */
+/**
+ * The edits that write the body of [function] in a block. Empty when its type is not known, or when a comment is before
+ * its body.
+ */
 private fun blockEdits(
     code: String,
     function: KtDeclarationWithBody,
@@ -124,7 +135,11 @@ private fun blockEdits(
         .takeIf { written == null && type != "Unit" }
         ?.let { Edit(end = it, start = it, text = ": $type") }
     val space = if (code[start - 1].isWhitespace()) "" else " "
-    if (type == "Unit" && body.text == "Unit") return listOf(Edit(end = body.textRange.endOffset, start = start, text = "$space{}"))
+    if (type == "Unit" && body.text == "Unit") return listOf(Edit(
+        end = body.textRange.endOffset,
+        start = start,
+        text = "$space{}",
+    ))
     val outer = indent(code, start)
     val moved = outer.length + 4 - indent(code, body.textRange.startOffset).length
     // Without a `return`, the `if` is a statement, and the rule no_else refuses its `else`.
@@ -146,7 +161,8 @@ private fun literalType(value: KtExpression?): String? {
     if (value is KtStringTemplateExpression) return "String"
     if (value is KtThrowExpression) return "Nothing"
     if (value is KtBinaryExpression && value.operationToken in BOOLEAN_OPERATORS) return "Boolean"
-    if (value is KtBinaryExpression && value.operationToken == KtTokens.PLUS) return literalType(value.left).takeIf { it == "String" }
+    if (value is KtBinaryExpression && value.operationToken == KtTokens.PLUS) return literalType(value.left)
+        .takeIf { it == "String" }
     if (value is KtConstantExpression && value.text in setOf("false", "true")) return "Boolean"
     if (value is KtConstantExpression && SMALL_NUMBER.matches(value.text)) return "Int"
     return "Unit".takeIf { value?.text == "Unit" }
@@ -167,13 +183,17 @@ private fun typeOf(function: KtDeclarationWithBody): String? {
     if (named.annotationEntries.any { it.shortName?.asString() in TEST_ANNOTATIONS }) return "Unit"
     val inherited = FUNCTIONS_OF_ANY[named.name]
     val count = if (named.name == "equals") 1 else 0
-    if (inherited != null && named.hasModifier(KtTokens.OVERRIDE_KEYWORD) && named.valueParameters.size == count) return inherited
+    if (inherited != null && named.hasModifier(KtTokens.OVERRIDE_KEYWORD) && named.valueParameters.size == count) {
+        return inherited
+    }
     return literalType(named.bodyExpression)
 }
 
 private fun writtenType(function: KtDeclarationWithBody): String? {
     val accessor = function as? KtPropertyAccessor
     if (accessor?.isSetter == true) return "Unit"
-    val type = accessor?.typeReference ?: accessor?.property?.typeReference ?: (function as? KtNamedFunction)?.typeReference
+    val type = accessor?.typeReference
+        ?: accessor?.property?.typeReference
+        ?: (function as? KtNamedFunction)?.typeReference
     return type?.text
 }

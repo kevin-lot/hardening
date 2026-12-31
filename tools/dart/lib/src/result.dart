@@ -46,8 +46,8 @@ bool _holdsResult(DartType type) {
     return fields.any((field) => isResult(field.type));
   }
   if (type is! InterfaceType) return false;
-  return [type, ...type.allSupertypes].any(
-    (each) =>
-        each.isDartCoreIterable && isResult(each.typeArguments.firstOrNull),
-  );
+  return [
+    type,
+    ...type.allSupertypes,
+  ].any((each) => each.isDartCoreIterable && isResult(each.typeArguments.firstOrNull));
 }

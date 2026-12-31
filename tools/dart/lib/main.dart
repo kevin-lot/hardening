@@ -4,6 +4,7 @@ library;
 import 'package:analysis_server_plugin/plugin.dart';
 import 'package:analysis_server_plugin/registry.dart';
 
+import 'src/fixes/cut_comment.dart';
 import 'src/fixes/drop_else.dart';
 import 'src/fixes/order_declarations.dart';
 import 'src/fixes/sort_arguments.dart';
@@ -50,6 +51,7 @@ class HardeningPlugin extends Plugin {
       ..registerFixForRule(FunctionBodyForm.shortCode, WriteFunctionBody.new)
       ..registerFixForRule(NoElse.code, DropElse.new)
       ..registerFixForRule(OneImport.code, SplitImport.new)
+      ..registerFixForRule(ShortComments.widthCode, CutComment.new)
       ..registerFixForRule(SortedArguments.code, SortArguments.new)
       ..registerFixForRule(SortedFunctions.code, SortFunctions.new)
       ..registerFixForRule(SortedParameters.code, SortParameters.new)

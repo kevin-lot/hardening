@@ -20,6 +20,7 @@ a rule with `none`: read the diff for it.
 | `github-settings` | `mise-tasks/local/hardening/audit-github` |
 | `gradle-checksum` | `mise-tasks/local/lib/gradle.sh` |
 | `kotlin-layout` | `tools/kotlin/src/me/kevinlot/hardening/kotlin/Layout.kt` |
+| `line-width` | `mise-tasks/local/lib/dart.sh`, `mise-tasks/local/lib/rust.sh`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/LineWidthRule.kt` |
 | `mise-lock` | `mise-tasks/local/lib/mise.sh` |
 | `named-exit` | `mise-tasks/local/lib/rust.sh`, `tools/rust/src/exit.rs`, `tools/rust/src/main.rs` |
 | `named-parameters` | `tools/dart/lib/src/rules/named_parameters.dart` |
@@ -40,6 +41,6 @@ a rule with `none`: read the diff for it.
 | `project-tasks` | `mise-tasks/local/lib/mise.sh` |
 | `rust-layout` | `mise-tasks/local/lib/rust.sh` |
 | `shell` | `mise-tasks/local/lib/shell.sh` |
-| `short-comments` | `tools/dart/lib/src/rules/short_comments.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/ShortCommentsRule.kt`, `tools/rust/src/comments.rs` |
+| `short-comments` | `tools/dart/lib/src/rules/short_comments.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/ShortComments.kt`, `tools/rust/src/comments.rs`, `tools/rust/src/fix_comments.rs` |
 | `typed-errors` | `tools/dart/lib/src/rules/catch_only_exception.dart`, `tools/dart/lib/src/rules/no_ignored_result.dart`, `tools/dart/lib/src/rules/throw_only_error.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/CatchOnlyExceptionRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoKotlinResultRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoThrowRule.kt`, `tools/rust/src/main.rs` |
 | `value-objects` | `tools/dart/lib/src/rules/typed_identifier.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/TypedIdentifierRule.kt`, `tools/rust/src/main.rs` |

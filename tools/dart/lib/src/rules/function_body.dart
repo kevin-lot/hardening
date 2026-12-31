@@ -15,11 +15,7 @@ import '../generated.dart';
 /// the short form.
 // hardening-rule: function-body
 class FunctionBodyForm extends MultiAnalysisRule {
-  FunctionBodyForm()
-    : super(
-        description: 'A block for a name, the short form for a callback.',
-        name: 'function_body',
-      );
+  FunctionBodyForm() : super(description: 'A block for a name, the short form for a callback.', name: 'function_body');
 
   static const blockCode = LintCode(
     'function_body',
@@ -39,10 +35,7 @@ class FunctionBodyForm extends MultiAnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     final visitor = _Visitor(this, context);
     registry
       ..addBlockFunctionBody(this, visitor)
@@ -65,19 +58,13 @@ class _Visitor extends SimpleAstVisitor<void> {
   @override
   void visitBlockFunctionBody(BlockFunctionBody node) {
     if (_isGenerated || returnedValue(node) == null) return;
-    rule.reportAtToken(
-      formToken(node),
-      diagnosticCode: FunctionBodyForm.shortCode,
-    );
+    rule.reportAtToken(formToken(node), diagnosticCode: FunctionBodyForm.shortCode);
   }
 
   @override
   void visitExpressionFunctionBody(ExpressionFunctionBody node) {
     if (_isGenerated || !hasName(node)) return;
-    rule.reportAtToken(
-      formToken(node),
-      diagnosticCode: FunctionBodyForm.blockCode,
-    );
+    rule.reportAtToken(formToken(node), diagnosticCode: FunctionBodyForm.blockCode);
   }
 }
 
@@ -104,12 +91,7 @@ Expression? returnedValue(BlockFunctionBody body) {
   if (statement is! ReturnStatement) return null;
   final value = statement.expression;
   if (value == null) return null;
-  final outside = [
-    statement.returnKeyword,
-    value.beginToken,
-    statement.semicolon,
-    body.block.rightBracket,
-  ];
+  final outside = [statement.returnKeyword, value.beginToken, statement.semicolon, body.block.rightBracket];
   if (outside.any(_hasComment)) return null;
   return value;
 }

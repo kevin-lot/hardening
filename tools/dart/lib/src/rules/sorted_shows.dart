@@ -16,11 +16,7 @@ import '../shows.dart';
 /// `directives_ordering` compares only the libraries.
 // hardening-rule: one-import
 class SortedShows extends AnalysisRule {
-  SortedShows()
-    : super(
-        description: 'The imports of one library follow the order of names.',
-        name: 'sorted_shows',
-      );
+  SortedShows() : super(description: 'The imports of one library follow the order of names.', name: 'sorted_shows');
 
   static const code = LintCode(
     'sorted_shows',
@@ -34,10 +30,7 @@ class SortedShows extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     registry.addCompilationUnit(this, _Visitor(this, context));
   }
 }

@@ -11,7 +11,10 @@ data class Edit(
     val text: String,
 )
 
-/** Applies [edits] from the end, so that the next offsets do not move. An insertion goes before a replacement at the same place. */
+/**
+ * Applies [edits] from the end, so that the next offsets do not move. An insertion goes before a replacement at the
+ * same place.
+ */
 fun applyEdits(
     code: String,
     edits: List<Edit>,

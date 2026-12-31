@@ -102,6 +102,27 @@ void f() {
 }
 ''');
   }
+
+  void test_wide_code_or_link_stays() async {
+    final long = 'a' * 120;
+    await assertNoDiagnostics('''
+/// See https://$long now.
+void f() {}
+
+/// One:
+/// ```dart
+/// final a = b($long);
+/// ```
+void g() {}
+''');
+  }
+
+  void test_wide_comment() async {
+    final comment = '// ${'abcd ' * 24}abcd';
+    await assertDiagnostics('$comment\nvoid f() {}\n', [
+      lint(0, comment.length, messageContainsAll: ['127 characters']),
+    ]);
+  }
 }
 
 void main() {

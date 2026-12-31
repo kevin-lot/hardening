@@ -7,7 +7,5 @@ import 'package:analyzer/dart/element/type.dart';
 bool isError(DartType? type) {
   if (type is TypeParameterType) return isError(type.bound);
   if (type is! InterfaceType) return false;
-  return [type, ...type.allSupertypes].any(
-    (each) => each.element.name == 'Error' && each.element.library.isDartCore,
-  );
+  return [type, ...type.allSupertypes].any((each) => each.element.name == 'Error' && each.element.library.isDartCore);
 }

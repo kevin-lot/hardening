@@ -41,10 +41,7 @@ void g() {
   test('keeps child last and a comment at the end of a line', () {
     const commented = 'void g() => f(b: 1, // why\n a: 2);';
     expect(sortFile(commented, path: 'a.dart'), commented);
-    expect(
-      sortFile('void g() => f(child: 1, a: 2);', path: 'a.dart'),
-      'void g() => f(a: 2, child: 1);',
-    );
+    expect(sortFile('void g() => f(child: 1, a: 2);', path: 'a.dart'), 'void g() => f(a: 2, child: 1);');
   });
 
   test('keeps a file named .g.dart as it is, with no mark', () {

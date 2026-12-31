@@ -167,9 +167,7 @@ impl<'source> ElseFixer<'source> {
         let then_end = found.then_branch.brace_token.span.close().byte_range().end;
         let word = keyword.span.byte_range();
         // A comment around the word `else` has no place after the fix.
-        if !self.is_blank(then_end, word.start)
-            || !self.is_blank(word.end, other.span().byte_range().start)
-        {
+        if !self.is_blank(then_end, word.start) || !self.is_blank(word.end, other.span().byte_range().start) {
             return None;
         }
         let then_text = match exit {
@@ -194,10 +192,7 @@ impl<'source> ElseFixer<'source> {
         let (_, other) = found.else_branch.as_ref().or_none()?;
         let edit = self.split(found, Some(Exit::Value), true).or_none()?;
         let range = statement.span().byte_range();
-        if !self.is_blank(
-            range.start.checked_add("return".len()).or_none()?,
-            edit.start(),
-        ) {
+        if !self.is_blank(range.start.checked_add("return".len()).or_none()?, edit.start()) {
             return None;
         }
         // The next `if` of a chain takes the `return`: the next round removes its `else`.
@@ -215,37 +210,22 @@ impl<'source> ElseFixer<'source> {
     }
 
     fn text(&self, expr: &syn::Expr) -> &'source str {
-        return self
-            .source
-            .get(expr.span().byte_range())
-            .unwrap_or_default();
+        return self.source.get(expr.span().byte_range()).unwrap_or_default();
     }
 
     /// The text of `block` with a `;` after its last expression, when it needs one.
     fn with_semicolon(&self, block: &syn::Block) -> Option<String> {
         let inner = self.inner(block);
         let end = match block.stmts.last() {
-            Some(syn::Stmt::Expr(last, None)) if needs_semicolon(last) => {
-                last.span().byte_range().end
+            Some(syn::Stmt::Expr(last, None)) if needs_semicolon(last) => last.span().byte_range().end,
+            Some(syn::Stmt::Macro(last)) if last.semi_token.is_none() => last.span().byte_range().end,
+            None | Some(syn::Stmt::Expr(..) | syn::Stmt::Item(_) | syn::Stmt::Local(_) | syn::Stmt::Macro(_)) => {
+                return Some(inner.to_owned());
             }
-            Some(syn::Stmt::Macro(last)) if last.semi_token.is_none() => {
-                last.span().byte_range().end
-            }
-            None
-            | Some(
-                syn::Stmt::Expr(..)
-                | syn::Stmt::Item(_)
-                | syn::Stmt::Local(_)
-                | syn::Stmt::Macro(_),
-            ) => return Some(inner.to_owned()),
         };
         let start = block.brace_token.span.open().byte_range().end;
         let at = end.checked_sub(start).or_none()?;
-        return Some(format!(
-            "{};{}",
-            inner.get(..at).or_none()?,
-            inner.get(at..).or_none()?
-        ));
+        return Some(format!("{};{}", inner.get(..at).or_none()?, inner.get(at..).or_none()?));
     }
 
     /// The text of `block`, whose last expression is `last`, with a `return` before this expression.
@@ -388,12 +368,7 @@ fn plain_block(expr: &syn::Expr) -> Option<&syn::Block> {
         Shape::Block(found) if found.attrs.is_empty() && found.label.is_none() => {
             return Some(&found.block);
         }
-        Shape::Block(_)
-        | Shape::Braces
-        | Shape::If(_)
-        | Shape::Leaves
-        | Shape::Match(_)
-        | Shape::Other => return None,
+        Shape::Block(_) | Shape::Braces | Shape::If(_) | Shape::Leaves | Shape::Match(_) | Shape::Other => return None,
     }
 }
 

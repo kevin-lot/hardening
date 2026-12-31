@@ -92,39 +92,21 @@ void main() {
       // With a value.
       ('int f() => 1;', 'int f() {\n  return 1;\n}'),
       ('int get a => 1; // Why.', 'int get a {\n  return 1;\n} // Why.'),
-      (
-        'class A {\n  factory A.b() => A();\n}',
-        'class A {\n  factory A.b() {\n    return A();\n  }\n}',
-      ),
-      (
-        'Future<int> f() async => g();',
-        'Future<int> f() async {\n  return g();\n}',
-      ),
+      ('class A {\n  factory A.b() => A();\n}', 'class A {\n  factory A.b() {\n    return A();\n  }\n}'),
+      ('Future<int> f() async => g();', 'Future<int> f() async {\n  return g();\n}'),
       ('int f() => // Why.\n    1;', 'int f() {\n  // Why.\n  return 1;\n}'),
       // Without a value.
       ('void f() => g();', 'void f() {\n  g();\n}'),
       ('set a(int b) => c = b;', 'set a(int b) {\n  c = b;\n}'),
       ('int f() => throw g();', 'int f() {\n  throw g();\n}'),
-      (
-        'Future<void> f() async => await g();',
-        'Future<void> f() async {\n  await g();\n}',
-      ),
-      (
-        'Future<void> f() async => a = await g();',
-        'Future<void> f() async {\n  a = await g();\n}',
-      ),
+      ('Future<void> f() async => await g();', 'Future<void> f() async {\n  await g();\n}'),
+      ('Future<void> f() async => a = await g();', 'Future<void> f() async {\n  a = await g();\n}'),
       ('Future<void> f() => g();', 'Future<void> f() {\n  return g();\n}'),
       // A callback.
       ('final a = b((c) { return c; });', 'final a = b((c) => c);'),
-      (
-        'final a = b((c) async { return await c; });',
-        'final a = b((c) async => await c);',
-      ),
+      ('final a = b((c) async { return await c; });', 'final a = b((c) async => await c);'),
       // The next `..` would go in the short form.
-      (
-        'final a = b..c = () { return 1; }..d();',
-        'final a = b..c = (() => 1)..d();',
-      ),
+      ('final a = b..c = () { return 1; }..d();', 'final a = b..c = (() => 1)..d();'),
       // One inside another.
       ('int f() => g(() { return h; });', 'int f() {\n  return g(() => h);\n}'),
     ]) {

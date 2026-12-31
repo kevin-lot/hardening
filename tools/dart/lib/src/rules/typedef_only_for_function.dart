@@ -15,10 +15,7 @@ import '../generated.dart';
 // hardening-rule: aliases
 class TypedefOnlyForFunction extends AnalysisRule {
   TypedefOnlyForFunction()
-    : super(
-        description: 'A typedef names only a function type.',
-        name: 'typedef_only_for_function',
-      );
+    : super(description: 'A typedef names only a function type.', name: 'typedef_only_for_function');
 
   static const code = LintCode(
     'typedef_only_for_function',
@@ -32,10 +29,7 @@ class TypedefOnlyForFunction extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     registry.addGenericTypeAlias(this, _Visitor(this, context));
   }
 }

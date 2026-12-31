@@ -18,11 +18,7 @@ import 'no_else.dart';
 /// No `Result` that nobody reads: its failure would be lost.
 // hardening-rule: typed-errors
 class NoIgnoredResult extends AnalysisRule {
-  NoIgnoredResult()
-    : super(
-        description: 'No Result that nobody reads.',
-        name: 'no_ignored_result',
-      );
+  NoIgnoredResult() : super(description: 'No Result that nobody reads.', name: 'no_ignored_result');
 
   static const code = LintCode(
     'no_ignored_result',
@@ -36,10 +32,7 @@ class NoIgnoredResult extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     final visitor = _Visitor(this, context);
     registry
       ..addArgumentList(this, visitor)
@@ -93,10 +86,7 @@ class _Visitor extends SimpleAstVisitor<void> {
   @override
   void visitArgumentList(ArgumentList node) {
     for (final argument in node.arguments) {
-      _checkGiven(
-        argument.argumentExpression,
-        wanted: argument.correspondingParameter?.type,
-      );
+      _checkGiven(argument.argumentExpression, wanted: argument.correspondingParameter?.type);
     }
   }
 
@@ -238,16 +228,16 @@ class _Visitor extends SimpleAstVisitor<void> {
 /// The values that [value] can give: `a ?? b` and `c ? a : b` give two.
 Iterable<Expression> _branches(Expression value) {
   return switch (value) {
-    BinaryExpression(:final leftOperand, :final operator, :final rightOperand)
-        when operator.lexeme == '??' =>
-      [leftOperand, rightOperand].expand(_branches),
+    BinaryExpression(:final leftOperand, :final operator, :final rightOperand) when operator.lexeme == '??' => [
+      leftOperand,
+      rightOperand,
+    ].expand(_branches),
     ConditionalExpression(:final elseExpression, :final thenExpression) => [
       thenExpression,
       elseExpression,
     ].expand(_branches),
     ParenthesizedExpression(:final expression) => _branches(expression),
-    SwitchExpression(:final cases) =>
-      cases.map((each) => each.expression).expand(_branches),
+    SwitchExpression(:final cases) => cases.map((each) => each.expression).expand(_branches),
     _ => [value],
   };
 }
@@ -312,10 +302,7 @@ Iterable<Expression> _values(CollectionElement element) {
   return switch (element) {
     Expression() => [element],
     ForElement(:final body) => _values(body),
-    IfElement(:final elseElement, :final thenElement) => [
-      thenElement,
-      ?elseElement,
-    ].expand(_values),
+    IfElement(:final elseElement, :final thenElement) => [thenElement, ?elseElement].expand(_values),
     MapLiteralEntry(:final value) => [value],
     _ => [],
   };

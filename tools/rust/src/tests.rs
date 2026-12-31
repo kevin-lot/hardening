@@ -32,6 +32,12 @@ struct Place {
     name: &'static str,
 }
 
+/// A code with a wide comment, before and after the fix.
+struct Wide {
+    after: String,
+    before: String,
+}
+
 #[test]
 fn a_catch_all_arm_stays_last() {
     let source = "fn f(x: u8) { match x { 2 => (), 10 => (), _ => () } }";
@@ -56,15 +62,26 @@ fn a_comment_of_two_lines_is_accepted() {
 }
 
 #[test]
+fn a_comment_over_the_width_is_accepted_with_a_code_or_a_link() {
+    let long = "a".repeat(120);
+    for source in [
+        format!("// See https://{long} now.\nfn f() {{}}\n"),
+        format!("/// One.\n/// ```\n/// let a = {long};\n/// ```\nfn f() {{}}\n"),
+        format!("// order-check: keep {}\nfn f() {{}}\n", "why ".repeat(40)),
+        format!("// {}\nfn f() {{}}\n", "é".repeat(117)),
+    ] {
+        assert_eq!(findings(&source), Vec::<String>::new(), "{source}");
+        assert_eq!(fixed(&source), source);
+    }
+}
+
+#[test]
 fn a_file_that_cannot_be_read_is_reported() {
     let file = env::temp_dir().join(format!("order-check-none-{}.rs", process::id()));
     let name = file.display().to_string();
     let found = check_file(&name, &ActiveRules::All);
     assert_eq!(found.len(), 1);
-    assert!(
-        found[0].starts_with(&format!("{name}: cannot read: ")),
-        "{found:?}"
-    );
+    assert!(found[0].starts_with(&format!("{name}: cannot read: ")), "{found:?}");
 }
 
 #[test]
@@ -92,11 +109,7 @@ fn a_general_error_is_reported() {
         "anyhow::Result<u8>",
     ] {
         let source = format!("fn f() -> {ty} {{}}");
-        assert_eq!(
-            findings(&source),
-            [format!("t.rs:1: {GENERAL_ERROR}")],
-            "{source}"
-        );
+        assert_eq!(findings(&source), [format!("t.rs:1: {GENERAL_ERROR}")], "{source}");
     }
 }
 
@@ -104,11 +117,7 @@ fn a_general_error_is_reported() {
 fn a_general_error_outside_the_tests_is_reported() {
     for predicate in ["not(test)", "any(test, unix)", "all(unix, not(test))"] {
         let source = format!("#[cfg({predicate})]\nfn f() -> Result<u8, String> {{}}");
-        assert_eq!(
-            findings(&source),
-            [format!("t.rs:2: {GENERAL_ERROR}")],
-            "{source}"
-        );
+        assert_eq!(findings(&source), [format!("t.rs:2: {GENERAL_ERROR}")], "{source}");
     }
 }
 
@@ -121,11 +130,7 @@ fn a_general_error_that_has_a_name_is_reported() {
         "impl FromStr for S { type Err = String; }",
         "impl TryFrom<u8> for S { type Error = Box<dyn Error>; }",
     ] {
-        assert_eq!(
-            findings(source),
-            [format!("t.rs:1: {GENERAL_ERROR}")],
-            "{source}"
-        );
+        assert_eq!(findings(source), [format!("t.rs:1: {GENERAL_ERROR}")], "{source}");
     }
 }
 
@@ -163,11 +168,7 @@ fn a_list_of_imports_is_reported() {
         "pub use a::{\n    // Why.\n    b,\n    c,\n};",
         "fn f() { use a::{b, c}; }",
     ] {
-        assert_eq!(
-            findings(source),
-            [format!("t.rs:1: {LIST_OF_IMPORTS}")],
-            "{source}"
-        );
+        assert_eq!(findings(source), [format!("t.rs:1: {LIST_OF_IMPORTS}")], "{source}");
     }
 }
 
@@ -229,10 +230,7 @@ fn a_typed_error_is_accepted() {
     }
     let in_a_test = "fn f() -> Result<u8, String> {}";
     for file in ["crates/a/tests/b.rs", "src/tests.rs"] {
-        assert_eq!(
-            check_source(file, in_a_test, &ActiveRules::All),
-            Vec::<String>::new()
-        );
+        assert_eq!(check_source(file, in_a_test, &ActiveRules::All), Vec::<String>::new());
     }
 }
 
@@ -332,8 +330,7 @@ fn arguments_keep_their_order() {
 
 #[test]
 fn arms_that_can_overlap_keep_their_order() {
-    let guarded =
-        "fn f(x: Option<u8>) { match x { Some(n) if n > 1 => (), None => (), Some(_) => () } }";
+    let guarded = "fn f(x: Option<u8>) { match x { Some(n) if n > 1 => (), None => (), Some(_) => () } }";
     assert_eq!(findings(guarded), Vec::<String>::new());
     let same_head = "fn f(x: Option<Option<u8>>) { match x { Some(None) => (), Some(Some(_)) => (), None => () } }";
     assert_eq!(findings(same_head), Vec::<String>::new());
@@ -363,8 +360,7 @@ fn assert_section(section: &str, codes: &[Place], wrap: fn(&str) -> String) {
 fn derived_comparisons_keep_the_business_order() {
     let variants = "#[derive(PartialEq, PartialOrd)]\nenum Rank { Jack, Queen, King }";
     assert_eq!(findings(variants), Vec::<String>::new());
-    let fields =
-        "#[derive(Eq, Ord, PartialEq, PartialOrd)]\nstruct Version { major: u8, minor: u8 }";
+    let fields = "#[derive(Eq, Ord, PartialEq, PartialOrd)]\nstruct Version { major: u8, minor: u8 }";
     assert_eq!(findings(fields), Vec::<String>::new());
 }
 
@@ -374,12 +370,10 @@ fn each_marker_has_its_rule() {
     let markers = main
         .lines()
         .chain(include_str!("comments.rs").lines())
+        .chain(include_str!("fix_comments.rs").lines())
         .filter_map(|line| return line.trim_start().strip_prefix("// hardening-rule: "));
     for marker in markers {
-        assert!(
-            main.contains(&format!("=> return \"{marker}\",")),
-            "{marker}"
-        );
+        assert!(main.contains(&format!("=> return \"{marker}\",")), "{marker}");
     }
 }
 
@@ -393,8 +387,7 @@ fn early_returns_are_accepted() {
 fn else_in_a_macro_is_reported() {
     let source = "fn f(a: bool) {\n    g!(if a {\n        1\n    } else {\n        2\n    });\n}";
     assert_eq!(findings(source), [format!("t.rs:4: {ELSE}")]);
-    let with_let =
-        "fn f(x: Option<u8>) {\n    g! {\n        let Some(n) = x else { return; };\n    }\n}";
+    let with_let = "fn f(x: Option<u8>) {\n    g! {\n        let Some(n) = x else { return; };\n    }\n}";
     assert_eq!(findings(with_let), [format!("t.rs:3: {LET_ELSE}")]);
     // This `else` is an arm of the macro.
     let arm = "fn f() {\n    select! { x = g() => { h(x) } else => {} }\n}";
@@ -403,39 +396,29 @@ fn else_in_a_macro_is_reported() {
 
 #[test]
 fn else_is_reported() {
-    let statement =
-        "fn f(a: bool) {\n    if a {\n        g();\n    } else {\n        h();\n    }\n}";
+    let statement = "fn f(a: bool) {\n    if a {\n        g();\n    } else {\n        h();\n    }\n}";
     assert_eq!(findings(statement), [format!("t.rs:4: {ELSE}")]);
     let value = "fn f(a: bool) {\n    let n = if a { 1 } else { 2 };\n}";
     assert_eq!(findings(value), [format!("t.rs:2: {ELSE}")]);
     let chain = "fn f(a: bool, b: bool) {\n    let n = if a {\n        1\n    } else if b {\n        2\n    } else {\n        3\n    };\n}";
-    assert_eq!(
-        findings(chain),
-        [format!("t.rs:4: {ELSE}"), format!("t.rs:6: {ELSE}")]
-    );
+    assert_eq!(findings(chain), [format!("t.rs:4: {ELSE}"), format!("t.rs:6: {ELSE}")]);
 }
 
 #[test]
 fn exits_with_a_name_are_accepted() {
-    let error =
-        "fn f() -> Result<u8, E> {\n    let n = g().await.or_error()?;\n    return Ok(n);\n}";
+    let error = "fn f() -> Result<u8, E> {\n    let n = g().await.or_error()?;\n    return Ok(n);\n}";
     assert_eq!(findings(error), Vec::<String>::new());
     let none = "fn f(x: Option<A>) -> Option<u8> {\n    return x.or_none()?.b().or_none()?.c;\n}";
     assert_eq!(findings(none), Vec::<String>::new());
-    let in_macro =
-        "fn f() -> Result<(), E> {\n    println!(\"{}\", g().or_error()?);\n    return Ok(());\n}";
+    let in_macro = "fn f() -> Result<(), E> {\n    println!(\"{}\", g().or_error()?);\n    return Ok(());\n}";
     assert_eq!(findings(in_macro), Vec::<String>::new());
 }
 
 #[test]
 fn exits_without_a_name_are_reported() {
     let alone = "fn f() -> Result<u8, E> {\n    let n = g()?;\n    return Ok(n);\n}";
-    assert_eq!(
-        findings(alone),
-        ["t.rs:2: `?`: write `.or_error()?` or `.or_none()?`"]
-    );
-    let on_its_line =
-        "fn f() -> Option<u8> {\n    let n = g()\n        .h()\n        ?;\n    return Some(n);\n}";
+    assert_eq!(findings(alone), ["t.rs:2: `?`: write `.or_error()?` or `.or_none()?`"]);
+    let on_its_line = "fn f() -> Option<u8> {\n    let n = g()\n        .h()\n        ?;\n    return Some(n);\n}";
     assert_eq!(
         findings(on_its_line),
         ["t.rs:4: `?`: write `.or_error()?` or `.or_none()?`"]
@@ -460,9 +443,7 @@ fn exits_without_a_name_are_reported_in_a_macro() {
         "or_error()",
         "g().or_error()?",
     ] {
-        let source = format!(
-            "fn f() -> Result<(), E> {{\n    println!(\"{{}}\", {value}?);\n    return Ok(());\n}}"
-        );
+        let source = format!("fn f() -> Result<(), E> {{\n    println!(\"{{}}\", {value}?);\n    return Ok(());\n}}");
         assert_eq!(
             findings(&source),
             ["t.rs:2: `?`: write `.or_error()?` or `.or_none()?`"],
@@ -507,7 +488,8 @@ fn if_let_is_reported() {
     assert_eq!(findings(with_if), [format!("t.rs:2: {message}")]);
     let chain = "fn f(x: Option<u8>) {\n    if a\n        && let Some(n) = x\n    {\n        g(n);\n    }\n}";
     assert_eq!(findings(chain), [format!("t.rs:3: {message}")]);
-    let guard = "fn f(x: Option<u8>) {\n    match y {\n        _ if let Some(n) = x => g(n),\n        _ => {}\n    }\n}";
+    let guard =
+        "fn f(x: Option<u8>) {\n    match y {\n        _ if let Some(n) = x => g(n),\n        _ => {}\n    }\n}";
     assert_eq!(findings(guard), [format!("t.rs:3: {message}")]);
 }
 
@@ -534,19 +516,16 @@ fn if_let_is_reported_in_a_macro() {
 
 #[test]
 fn integer_arms_are_sorted_by_value() {
-    let sorted =
-        "fn f(x: u16) { match x { 2_u16 => (), 10_u16 => (), 0x10 => (), 1_000 => (), _ => () } }";
+    let sorted = "fn f(x: u16) { match x { 2_u16 => (), 10_u16 => (), 0x10 => (), 1_000 => (), _ => () } }";
     assert_eq!(findings(sorted), Vec::<String>::new());
     let unsorted = "fn f(x: u8) { match x { 10_u8 => (), 2_u8 => (), _ => () } }";
-    assert_eq!(
-        findings(unsorted),
-        ["t.rs:1: match arm `2_u8` comes before `10_u8`"]
-    );
+    assert_eq!(findings(unsorted), ["t.rs:1: match arm `2_u8` comes before `10_u8`"]);
 }
 
 #[test]
 fn keep_comments_keep_the_order() {
-    let fields = "// The guard drops before the data.\n// order-check: keep\nstruct S {\n    guard: u8,\n    data: u8,\n}";
+    let fields =
+        "// The guard drops before the data.\n// order-check: keep\nstruct S {\n    guard: u8,\n    data: u8,\n}";
     assert_eq!(findings(fields), Vec::<String>::new());
     let variants = "// The steps of the protocol.\n// order-check: keep\n#[derive(Debug)]\nenum E {\n    B,\n    A,\n}";
     assert_eq!(findings(variants), Vec::<String>::new());
@@ -561,17 +540,12 @@ fn keep_comments_keep_the_order() {
 fn layout_and_serde_keep_the_order_of_fields() {
     let layout = "#[repr(C)]\nstruct Header { size: u32, kind: u8 }";
     assert_eq!(findings(layout), Vec::<String>::new());
-    let serde =
-        "#[derive(serde::Deserialize, serde::Serialize)]\nstruct Row { name: String, age: u8 }";
+    let serde = "#[derive(serde::Deserialize, serde::Serialize)]\nstruct Row { name: String, age: u8 }";
     assert_eq!(findings(serde), Vec::<String>::new());
-    let conditional =
-        "#[cfg_attr(feature = \"serde\", derive(Serialize))]\nstruct Row { name: String, age: u8 }";
+    let conditional = "#[cfg_attr(feature = \"serde\", derive(Serialize))]\nstruct Row { name: String, age: u8 }";
     assert_eq!(findings(conditional), Vec::<String>::new());
     let other_condition = "#[cfg_attr(test, derive(Debug))]\nstruct S { b: u8, a: u8 }";
-    assert_eq!(
-        findings(other_condition),
-        ["t.rs:2: field `a` comes before `b`"]
-    );
+    assert_eq!(findings(other_condition), ["t.rs:2: field `a` comes before `b`"]);
     let discriminants = "#[repr(u8)]\nenum Kind { B, A }";
     assert_eq!(findings(discriminants), Vec::<String>::new());
     let unsorted = "#[derive(Debug)]\nstruct S { b: u8, a: u8 }";
@@ -611,10 +585,7 @@ fn lints_of_a_forced_value_stay_on() {
 #[test]
 fn match_arms_are_sorted() {
     let source = "enum E { A, B }\nfn f(e: E) {\n    match e {\n        E::B => (),\n        E::A => (),\n    }\n}";
-    assert_eq!(
-        findings(source),
-        ["t.rs:5: match arm `E::A` comes before `E::B`"]
-    );
+    assert_eq!(findings(source), ["t.rs:5: match arm `E::A` comes before `E::B`"]);
 }
 
 #[test]
@@ -630,9 +601,11 @@ fn names_are_sorted_in_each_part() {
 
 #[test]
 fn none_that_stays_none_is_reported() {
-    let source = "fn f(x: Option<u8>) {\n    let n = match x {\n        None => None,\n        Some(n) => g(n),\n    };\n}";
+    let source =
+        "fn f(x: Option<u8>) {\n    let n = match x {\n        None => None,\n        Some(n) => g(n),\n    };\n}";
     assert_eq!(findings(source), [format!("t.rs:3: {NONE_STAYS_NONE}")]);
-    let other_value = "fn f(x: Option<u8>) {\n    let n = match x {\n        None => Some(0),\n        Some(_) => None,\n    };\n}";
+    let other_value =
+        "fn f(x: Option<u8>) {\n    let n = match x {\n        None => Some(0),\n        Some(_) => None,\n    };\n}";
     assert_eq!(findings(other_value), Vec::<String>::new());
     let exit = "fn f(x: Option<u8>) -> Option<u8> {\n    match x {\n        None => return None,\n        Some(n) => return g(n),\n    }\n}";
     assert_eq!(findings(exit), Vec::<String>::new());
@@ -646,10 +619,7 @@ fn only_the_active_rules_report() {
     // The list can have rules of other tools.
     let arguments = ["--rules=no-else,order-kotlin".to_owned(), "t.rs".to_owned()];
     let active = ActiveRules::of_arguments(&arguments);
-    assert_eq!(
-        check_source("t.rs", source, &active),
-        [format!("t.rs:1: {ELSE}")]
-    );
+    assert_eq!(check_source("t.rs", source, &active), [format!("t.rs:1: {ELSE}")]);
     let none = ActiveRules::of_arguments(&["--rules=".to_owned()]);
     assert_eq!(check_source("t.rs", source, &none), Vec::<String>::new());
     // Without the rules, a file that does not parse is still an error.
@@ -670,10 +640,9 @@ fn other_attributes_are_accepted() {
 
 /// The places of `section` in order-rust.md, from its table or from its list.
 fn places(section: &str) -> Vec<&'static str> {
-    let (_, text) =
-        include_str!("../../../prompts-export/apply-guidelines-generated/rules/order-rust.md")
-            .split_once(&format!("\n## {section}\n"))
-            .unwrap();
+    let (_, text) = include_str!("../../../prompts-export/apply-guidelines-generated/rules/order-rust.md")
+        .split_once(&format!("\n## {section}\n"))
+        .unwrap();
     return text
         .lines()
         .take_while(|line| return !line.starts_with("## "))
@@ -694,8 +663,7 @@ fn places(section: &str) -> Vec<&'static str> {
 fn question_marks_that_are_not_exits_are_accepted() {
     let fields = "fn f(x: u8) {\n    debug!(?x, y = ?x, \"text\");\n}";
     assert_eq!(findings(fields), Vec::<String>::new());
-    let bound =
-        "fn f<T: ?Sized>(x: &T) {}\nm! { fn g<T: ?Sized>(x: &T, y: &(impl ?Sized + A)) {} }";
+    let bound = "fn f<T: ?Sized>(x: &T) {}\nm! { fn g<T: ?Sized>(x: &T, y: &(impl ?Sized + A)) {} }";
     assert_eq!(findings(bound), Vec::<String>::new());
     let repetition = "macro_rules! m {\n    ($x:expr $(, $y:expr)? $(,)?) => { $x $(+ $y)? };\n}";
     assert_eq!(findings(repetition), Vec::<String>::new());
@@ -724,10 +692,7 @@ fn struct_fields_and_literals_are_sorted() {
     let literal = "struct S { a: u8, b: u8 }\nfn f() -> S {\n    S { b: 1, a: 2 }\n}";
     assert_eq!(findings(literal), ["t.rs:3: field `a` comes before `b`"]);
     let variant_fields = "enum E {\n    V {\n        b: u8,\n        a: u8,\n    },\n}";
-    assert_eq!(
-        findings(variant_fields),
-        ["t.rs:4: field `a` comes before `b`"]
-    );
+    assert_eq!(findings(variant_fields), ["t.rs:4: field `a` comes before `b`"]);
     let pattern = "fn f(x: S) {\n    let S { b, a } = x;\n}";
     assert_eq!(findings(pattern), ["t.rs:2: field `a` comes before `b`"]);
 }
@@ -762,9 +727,61 @@ fn the_fix_can_run_only_one_rule() {
 }
 
 #[test]
+fn the_fix_cuts_a_wide_comment() {
+    let long = "abcd ".repeat(23);
+    let short = "abcd ".repeat(22);
+    for Wide { after, before } in [
+        Wide {
+            after: format!("// {}\n// efgh\n// hardening-rule: order\nfn f() {{}}\n", long.trim()),
+            before: format!("// {long}efgh\n// hardening-rule: order\nfn f() {{}}\n"),
+        },
+        Wide {
+            after: format!("//! {}\n//! efgh\n\nfn f() {{}}\n", long.trim()),
+            before: format!("//! {long}efgh\n\nfn f() {{}}\n"),
+        },
+        // The words go to the second line.
+        Wide {
+            after: format!(
+                "mod a {{\n    /// {}\n    /// efgh ijkl\n    fn f() {{}}\n}}\n",
+                short.trim()
+            ),
+            before: format!("mod a {{\n    /// {short}efgh\n    /// ijkl\n    fn f() {{}}\n}}\n"),
+        },
+        // Each section has its own 2 lines.
+        Wide {
+            after: format!(
+                "/// One.\n/// Two.\n///\n/// # Errors\n///\n/// {}\n/// efgh\nfn f() {{}}\n",
+                long.trim()
+            ),
+            before: format!("/// One.\n/// Two.\n///\n/// # Errors\n///\n/// {long}efgh\nfn f() {{}}\n"),
+        },
+    ] {
+        assert_eq!(fixed(&before), after);
+        assert_eq!(findings(&after), Vec::<String>::new());
+    }
+}
+
+#[test]
 fn the_fix_keeps_a_file_that_it_cannot_parse() {
     let error = fix_source("fn", &ActiveRules::All).unwrap_err();
     assert!(matches!(error, FixError::Parse(_)), "{error}");
+}
+
+/// More than 2 lines, a cut before a sign of Markdown, a list, and a block: a person writes them again.
+#[test]
+fn the_fix_keeps_a_wide_comment_that_it_cannot_cut() {
+    let words = "abcd ".repeat(23);
+    for comment in [
+        format!("// {words}{words}abcd"),
+        format!("// {words}a - abcd"),
+        format!("// - {words}abcd"),
+        format!("/* {words}abcd */"),
+        format!("// {words}\n//\n// abcd {words}"),
+    ] {
+        let source = format!("{comment}\nfn f() {{}}\n");
+        assert_eq!(fixed(&source), source);
+        assert_eq!(findings(&source).len(), 1, "{source}");
+    }
 }
 
 /// Without its `else`, each of these codes would need a new function, change its behaviour, or lose the

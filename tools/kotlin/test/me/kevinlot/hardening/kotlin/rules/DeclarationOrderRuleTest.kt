@@ -21,8 +21,10 @@ class DeclarationOrderRuleTest {
     @Test
     fun `a class body in order`() {
         val code = (
-            "abstract class C(val a: Int) {\n    companion object {}\n\n    constructor() : this(0)\n\n    lateinit var b: String\n\n"
-            + "    val x = 1\n\n    init {}\n\n    abstract val y: Int\n\n    val z get() = 2\n\n    private val w get() = 3\n\n"
+            "abstract class C(val a: Int) {\n    companion object {}\n\n    constructor() : this(0)\n\n    lateinit "
+            + "var b: String\n\n"
+            + "    val x = 1\n\n    init {}\n\n    abstract val y: Int\n\n    val z get() = 2\n\n    private val w "
+            + "get() = 3\n\n"
             + "    fun f() = x\n\n    fun Int.g() = 2\n\n    class A\n\n    object B\n}\n"
         )
         assertThatRule(code).hasNoLintViolations()
@@ -30,7 +32,8 @@ class DeclarationOrderRuleTest {
 
     @Test
     fun `a const comes after the const that it reads`() {
-        assertThatRule("object O {\n    const val B = 1\n\n    const val A = \"${'$'}B\"\n\n    const val C = 2\n}\n").hasNoLintViolations()
+        assertThatRule("object O {\n    const val B = 1\n\n    const val A = \"${'$'}B\"\n\n    const val C = 2\n}\n")
+            .hasNoLintViolations()
     }
 
     @Test
@@ -127,10 +130,14 @@ class DeclarationOrderRuleTest {
 
     @Test
     fun `moved properties keep their blank lines, and a long one gets one`() {
-        val code =
-            "object O {\n    val a = 1\n    val b = 2\n\n    const val C = 3\n    const val D = 4\n    val e =\n        listOf(1)\n}\n"
-        val formatted =
-            "object O {\n    const val C = 3\n    const val D = 4\n\n    val a = 1\n    val b = 2\n\n    val e =\n        listOf(1)\n}\n"
+        val code = (
+            "object O {\n    val a = 1\n    val b = 2\n\n    const val C = 3\n    const val D = 4\n    val e =\n    "
+            + "    listOf(1)\n}\n"
+        )
+        val formatted = (
+            "object O {\n    const val C = 3\n    const val D = 4\n\n    val a = 1\n    val b = 2\n\n    val e =\n  "
+            + "      listOf(1)\n}\n"
+        )
         assertThatRule(code)
             .hasLintViolation(2, 9, message("a", CLASS_ORDER))
             .isFormattedAs(formatted)
@@ -138,7 +145,8 @@ class DeclarationOrderRuleTest {
 
     @Test
     fun `properties with an initializer keep their order`() {
-        assertThatRule("class C {\n    private val b = 1\n\n    val a = b\n\n    init {}\n\n    val c = a\n}\n").hasNoLintViolations()
+        assertThatRule("class C {\n    private val b = 1\n\n    val a = b\n\n    init {}\n\n    val c = a\n}\n")
+            .hasNoLintViolations()
     }
 
     @Test
@@ -162,11 +170,13 @@ class DeclarationOrderRuleTest {
     @Test
     fun `the companion object moves first, and the nested classes last`() {
         val code = (
-            "class C {\n    val x = 1\n\n    class A\n\n    fun f() = x\n\n    /** Shared. */\n    companion object {\n        const "
+            "class C {\n    val x = 1\n\n    class A\n\n    fun f() = x\n\n    /** Shared. */\n    companion object "
+            + "{\n        const "
             + "val Y = 2\n    }\n}\n"
         )
         val formatted = (
-            "class C {\n    /** Shared. */\n    companion object {\n        const val Y = 2\n    }\n\n    val x = 1\n\n    fun f() = x\n"
+            "class C {\n    /** Shared. */\n    companion object {\n        const val Y = 2\n    }\n\n    val x = "
+            + "1\n\n    fun f() = x\n"
             + "\n    class A\n}\n"
         )
         assertThatRule(code)
@@ -176,6 +186,7 @@ class DeclarationOrderRuleTest {
 
     @Test
     fun `the entries of an enum stay first`() {
-        assertThatRule("enum class E {\n    B,\n    A,\n    ;\n\n    companion object\n\n    fun f() = 1\n}\n").hasNoLintViolations()
+        assertThatRule("enum class E {\n    B,\n    A,\n    ;\n\n    companion object\n\n    fun f() = 1\n}\n")
+            .hasNoLintViolations()
     }
 }

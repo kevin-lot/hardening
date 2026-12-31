@@ -13,14 +13,12 @@ import '../generated.dart';
 /// No `else` after an `if` statement: the special case leaves first.
 // hardening-rule: no-else
 class NoElse extends AnalysisRule {
-  NoElse()
-    : super(description: 'No else after an if statement.', name: 'no_else');
+  NoElse() : super(description: 'No else after an if statement.', name: 'no_else');
 
   static const code = LintCode(
     'no_else',
     'No else after an if statement.',
-    correctionMessage:
-        'Try to leave early in the if branch, then write the main path.',
+    correctionMessage: 'Try to leave early in the if branch, then write the main path.',
   );
 
   @override
@@ -29,10 +27,7 @@ class NoElse extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     registry.addIfStatement(this, _Visitor(this, context));
   }
 }

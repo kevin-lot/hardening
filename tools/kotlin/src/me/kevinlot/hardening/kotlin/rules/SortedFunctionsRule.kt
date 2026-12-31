@@ -24,8 +24,8 @@ private val GROUPS = listOf("abstract", "public", "internal", "protected", "priv
 private val ORDER = GROUPS.joinToString(", ")
 
 /**
- * Checks the rule prompts-export/apply-guidelines-generated/rules/order-kotlin.md for the functions of a file and of a class: in the order
- * of [GROUPS], each group by name. The fix moves each function with its comments; [DeclarationOrderRule] orders the extensions of a file.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/order-kotlin.md for the functions: in the order of
+ * [GROUPS], each group by name. [DeclarationOrderRule] orders the extensions of a file.
  */
 // hardening-rule: order-kotlin
 class SortedFunctionsRule : HardeningRule(
@@ -49,9 +49,8 @@ class SortedFunctionsRule : HardeningRule(
             ?: return
         val function = functions[first]
         val offset = (function.psi as? KtNamedFunction)?.nameIdentifier?.textOffset ?: function.startOffset
-        emit(offset, "The function '${name(function)}' is not in order: $ORDER, each by name", canReorder(functions)).ifAutocorrectAllowed {
-            reorder(node, functions, sorted)
-        }
+        val message = "The function '${name(function)}' is not in order: $ORDER, each by name"
+        emit(offset, message, canReorder(functions)).ifAutocorrectAllowed { reorder(node, functions, sorted) }
     }
 
     /** The group of [function]. A function of an interface without a body is abstract. */
@@ -62,13 +61,14 @@ class SortedFunctionsRule : HardeningRule(
         return GROUPS[visibilityRank(psi) + 1]
     }
 
-    /** The functions before the extensions, the group, the name without case, then the parameters: they order the overloads. */
+    /**
+     * The functions before the extensions, the group, the name without case, then the parameters: they order the
+     * overloads.
+     */
     private fun key(function: ASTNode): List<Comparable<*>> {
         val parameters = parametersKey((function.psi as? KtNamedFunction)?.valueParameterList)
-        return listOf(if (isExtension(function)) 1 else 0, GROUPS.indexOf(group(function))) + nameKey(name(function)) + listOf(
-            parameters.lowercase(),
-            parameters,
-        )
+        val group = listOf(if (isExtension(function)) 1 else 0, GROUPS.indexOf(group(function)))
+        return group + nameKey(name(function)) + listOf(parameters.lowercase(), parameters)
     }
 
     private fun name(function: ASTNode): String {

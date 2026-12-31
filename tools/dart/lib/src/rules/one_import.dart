@@ -14,11 +14,7 @@ import '../generated.dart';
 /// One name for each `show`: a new name adds one line to the diff.
 // hardening-rule: one-import
 class OneImport extends AnalysisRule {
-  OneImport()
-    : super(
-        description: 'One name for each show of an import or an export.',
-        name: 'one_import',
-      );
+  OneImport() : super(description: 'One name for each show of an import or an export.', name: 'one_import');
 
   static const code = LintCode(
     'one_import',
@@ -32,10 +28,7 @@ class OneImport extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     registry.addShowCombinator(this, _Visitor(this, context));
   }
 }

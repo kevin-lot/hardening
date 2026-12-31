@@ -22,7 +22,10 @@ class GeneratedTest {
 
     @Test
     fun `a file with the mark is not checked`() {
-        assertEquals(emptyList<String>(), errors("// GENERATED CODE - DO NOT MODIFY BY HAND\n$unsorted", "src/main/kotlin/T.kt"))
+        assertEquals(
+            emptyList<String>(),
+            errors("// GENERATED CODE - DO NOT MODIFY BY HAND\n$unsorted", "src/main/kotlin/T.kt"),
+        )
     }
 
     @Test
@@ -58,8 +61,8 @@ class GeneratedTest {
         val file = dir.resolve(path)
         Files.createDirectories(file.parent)
         Files.writeString(file, content)
-        if (run(listOf(file.toString()), write = false) == 0) return emptyList()
-        return findings("T.kt", content)
+        if (run(listOf(SourceFile(file.toString(), LineWidth.NONE)), write = false) == 0) return emptyList()
+        return findings("T.kt", content, LineWidth.NONE)
             .map { it.rule }
             .distinct()
             .sorted()

@@ -16,6 +16,7 @@
 mod comments;
 mod exit;
 mod fix;
+mod fix_comments;
 mod fix_else;
 mod fix_order;
 
@@ -62,8 +63,8 @@ const GENERAL_ERROR: &str = "general error in a `Result`: write an `enum` with `
 
 /// The types that rule value-objects refuses for an identifier.
 const GENERAL_TYPES: [&str; 23] = [
-    "OsStr", "OsString", "Path", "PathBuf", "String", "Url", "Uuid", "char", "f32", "f64", "i128",
-    "i16", "i32", "i64", "i8", "isize", "str", "u128", "u16", "u32", "u64", "u8", "usize",
+    "OsStr", "OsString", "Path", "PathBuf", "String", "Url", "Uuid", "char", "f32", "f64", "i128", "i16", "i32", "i64",
+    "i8", "isize", "str", "u128", "u16", "u32", "u64", "u8", "usize",
 ];
 
 /// The message of rule no-if-let.
@@ -73,8 +74,7 @@ const IF_LET: &str = "`if let`: write a `match` that names each case";
 const LET_ELSE: &str = "`let … else`: write a `match` that names each case";
 
 /// The message of rule no-forced-value.
-const LINT_OFF: &str =
-    "`expect_used` or `unwrap_used` is off: write what the code does without the value";
+const LINT_OFF: &str = "`expect_used` or `unwrap_used` is off: write what the code does without the value";
 
 /// The message of rule one-import.
 const LIST_OF_IMPORTS: &str = "list of imports: write one `use` for each name";
@@ -101,8 +101,7 @@ const UNNAMED_EXIT: &str = "`?`: write `.or_error()?` or `.or_none()?`";
 const UNREADABLE: u8 = 101;
 
 /// The message of rule value-objects.
-const UNTYPED_IDENTIFIER: &str =
-    "identifier with a general type: write a `struct` with one private field";
+const UNTYPED_IDENTIFIER: &str = "identifier with a general type: write a `struct` with one private field";
 
 /// The rules to check.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -243,10 +242,7 @@ impl Checker<'_> {
             None => return,
             Some(pair) => pair,
         };
-        let message = format!(
-            "match arm `{}` comes before `{}`",
-            second.key.text, first.key.text
-        );
+        let message = format!("match arm `{}` comes before `{}`", second.key.text, first.key.text);
         self.report(Rule::OrderRust, second.line, &message);
     }
 
@@ -262,10 +258,7 @@ impl Checker<'_> {
                 {
                     self.report(Rule::NoForcedValue, line(before.span()), LINT_OFF);
                 }
-                TokenTree::Group(_)
-                | TokenTree::Ident(_)
-                | TokenTree::Literal(_)
-                | TokenTree::Punct(_) => {}
+                TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Literal(_) | TokenTree::Punct(_) => {}
             }
         }
     }
@@ -298,11 +291,7 @@ impl Checker<'_> {
             None => return,
             Some(pair) => pair,
         };
-        let message = format!(
-            "{} is out of order: {} comes here",
-            found.label(),
-            wanted.label()
-        );
+        let message = format!("{} is out of order: {} comes here", found.label(), wanted.label());
         self.report(Rule::OrderRust, found.line, &message);
     }
 
@@ -412,8 +401,7 @@ impl Checker<'_> {
         if !self.active.has(rule) {
             return;
         }
-        self.findings
-            .push(format!("{}:{line}: {message}", self.file));
+        self.findings.push(format!("{}:{line}: {message}", self.file));
     }
 }
 
@@ -571,10 +559,7 @@ impl Visit<'_> for Checker<'_> {
     fn visit_item_enum(&mut self, i: &syn::ItemEnum) {
         if !keeps_order(&i.attrs) && !self.is_kept(line(i.span()), line(i.ident.span())) {
             // A value `A = 1` gives the number of a variant: the variants keep their order.
-            if i.variants
-                .iter()
-                .all(|variant| return variant.discriminant.is_none())
-            {
+            if i.variants.iter().all(|variant| return variant.discriminant.is_none()) {
                 let names: Vec<_> = i
                     .variants
                     .iter()
@@ -644,10 +629,7 @@ impl Visit<'_> for Checker<'_> {
 
     /// Reports a `let … else` (rule no-else): a `match` names each case.
     fn visit_local(&mut self, i: &syn::Local) {
-        if i.init
-            .as_ref()
-            .is_some_and(|init| return init.diverge.is_some())
-        {
+        if i.init.as_ref().is_some_and(|init| return init.diverge.is_some()) {
             self.report(Rule::NoElse, line(i.let_token.span), LET_ELSE);
         }
         visit::visit_local(self, i);
@@ -756,12 +738,7 @@ impl Entry {
             syn::ImplItem::Type(item) => (Group::Alias, &item.ident, &item.vis),
             syn::ImplItem::Macro(_) | syn::ImplItem::Verbatim(_) | _ => return None,
         };
-        return Some(Self::new(
-            group,
-            ident.to_string(),
-            is_public(vis),
-            ident.span(),
-        ));
+        return Some(Self::new(group, ident.to_string(), is_public(vis), ident.span()));
     }
 
     fn of_item(item: &syn::Item) -> Option<Self> {
@@ -796,9 +773,7 @@ impl Entry {
                 }
             }
             syn::Item::Macro(item) => return proptest_entry(item, span),
-            syn::Item::Mod(item) if is_test_module(item) => {
-                entry(Group::Test, &item.ident, &item.vis)
-            }
+            syn::Item::Mod(item) if is_test_module(item) => entry(Group::Test, &item.ident, &item.vis),
             syn::Item::Mod(item) => entry(Group::Mod, &item.ident, &item.vis),
             syn::Item::Static(item) => entry(Group::Const, &item.ident, &item.vis),
             syn::Item::Struct(item) => type_entry(Kind::Struct, &item.ident, &item.vis),
@@ -806,9 +781,7 @@ impl Entry {
             syn::Item::Type(item) => entry(Group::Alias, &item.ident, &item.vis),
             syn::Item::Union(item) => type_entry(Kind::Union, &item.ident, &item.vis),
             // `use` keeps the order of rustfmt: an empty name.
-            syn::Item::Use(item) => {
-                Self::new(Group::Use, String::new(), is_public(&item.vis), span)
-            }
+            syn::Item::Use(item) => Self::new(Group::Use, String::new(), is_public(&item.vis), span),
             syn::Item::ForeignMod(_) | syn::Item::TraitAlias(_) | syn::Item::Verbatim(_) | _ => {
                 return None;
             }
@@ -847,8 +820,7 @@ impl Name {
 
 fn arm_key(head: &str) -> ArmKey {
     // The value of `10_u8`, `1_000` and `0x10` too.
-    let number =
-        syn::parse_str::<syn::LitInt>(head).and_then(|literal| return literal.base10_parse());
+    let number = syn::parse_str::<syn::LitInt>(head).and_then(|literal| return literal.base10_parse());
     match number {
         Err(_) => {
             return ArmKey {
@@ -914,10 +886,7 @@ fn check_source(file: &str, source: &str, active: &ActiveRules) -> Vec<String> {
     };
     let syntax = match syn::parse_file(source) {
         Err(error) => {
-            return vec![format!(
-                "{file}:{}: cannot parse: {error}",
-                line(error.span())
-            )];
+            return vec![format!("{file}:{}: cannot parse: {error}", line(error.span()))];
         }
         Ok(syntax) => syntax,
     };
@@ -972,10 +941,7 @@ fn expected_order(entries: &[Entry]) -> Vec<&Entry> {
         .map(|entry| return entry.name.as_str())
         .collect();
     let (attached, mut main) = entries.iter().partition::<Vec<&Entry>, _>(|entry| {
-        return entry
-            .impl_of
-            .as_deref()
-            .is_some_and(|of| return types.contains(of));
+        return entry.impl_of.as_deref().is_some_and(|of| return types.contains(of));
     });
     main.sort_by_cached_key(|entry| {
         return (
@@ -1054,10 +1020,7 @@ fn fix_files(files: &[String], active: &ActiveRules) -> ExitCode {
 /// Whether the fields of a struct literal can move. Rust runs the values in the order of the text: a
 /// literal with a value that runs code keeps its order.
 fn has_free_order(literal: &syn::ExprStruct) -> bool {
-    return literal
-        .fields
-        .iter()
-        .all(|field| return runs_no_code(&field.expr));
+    return literal.fields.iter().all(|field| return runs_no_code(&field.expr));
 }
 
 /// Whether `tree` has a list `{ … }`, also of one name: `cargo fmt` writes `{self}`.
@@ -1198,8 +1161,7 @@ fn is_long_closure(expr: &syn::Expr) -> bool {
 
 /// Whether `arm` is `None => None`.
 fn is_none_to_none(arm: &Arm) -> bool {
-    return arm.pat.to_token_stream().to_string() == "None"
-        && arm.body.to_token_stream().to_string() == "None";
+    return arm.pat.to_token_stream().to_string() == "None" && arm.body.to_token_stream().to_string() == "None";
 }
 
 const fn is_public(vis: &syn::Visibility) -> bool {
@@ -1223,8 +1185,7 @@ fn is_test_file(file: &str) -> bool {
 fn is_test_module(module: &syn::ItemMod) -> bool {
     return module.ident == "tests"
         && module.attrs.iter().any(|attr| {
-            return attr.path().is_ident("cfg")
-                && attr.meta.to_token_stream().to_string().contains("test");
+            return attr.path().is_ident("cfg") && attr.meta.to_token_stream().to_string().contains("test");
         });
 }
 
@@ -1298,10 +1259,7 @@ fn main() -> ExitCode {
             Ok(found) => found,
         };
         // An empty list would check nothing: stop instead.
-        assert!(
-            !files.is_empty(),
-            "no Rust file under crates/: run from the workspace"
-        );
+        assert!(!files.is_empty(), "no Rust file under crates/: run from the workspace");
     }
     if is_fix {
         return fix_files(&files, &active);
@@ -1434,10 +1392,8 @@ fn proptest_entry(item: &syn::ItemMacro, span: Span) -> Option<Entry> {
 /// Whether `expr` gives a value without code that runs: a literal, a name, a closure or a
 /// reference to one of them.
 fn runs_no_code(expr: &syn::Expr) -> bool {
-    return matches!(
-        expr,
-        syn::Expr::Closure(_) | syn::Expr::Lit(_) | syn::Expr::Path(_)
-    ) || matches!(expr, syn::Expr::Reference(reference) if runs_no_code(&reference.expr));
+    return matches!(expr, syn::Expr::Closure(_) | syn::Expr::Lit(_) | syn::Expr::Path(_))
+        || matches!(expr, syn::Expr::Reference(reference) if runs_no_code(&reference.expr));
 }
 
 /// The Rust files under `dir`, sorted.
@@ -1457,10 +1413,7 @@ fn rust_files(dir: &Path) -> Result<Vec<String>, FolderError> {
             files.extend(rust_files(&path).or_error()?);
             continue;
         }
-        if path
-            .extension()
-            .is_some_and(|extension| return extension == "rs")
-        {
+        if path.extension().is_some_and(|extension| return extension == "rs") {
             files.push(path.display().to_string());
         }
     }
@@ -1500,11 +1453,7 @@ fn trait_item_attributes(item: &syn::TraitItem) -> &[syn::Attribute] {
 /// has these lints.
 fn turns_off_forced_value(tokens: TokenStream) -> bool {
     const KINDS: [&str; 4] = ["allow", "cfg_attr", "expect", "warn"];
-    const LINTS: [&str; 3] = [
-        "clippy::expect_used",
-        "clippy::restriction",
-        "clippy::unwrap_used",
-    ];
+    const LINTS: [&str; 3] = ["clippy::expect_used", "clippy::restriction", "clippy::unwrap_used"];
     let text = tokens.to_string().replace(' ', "");
     return tokens
         .into_iter()

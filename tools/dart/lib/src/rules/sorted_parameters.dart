@@ -37,10 +37,7 @@ class SortedParameters extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     registry.addFormalParameterList(this, _Visitor(this, context));
   }
 }

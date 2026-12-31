@@ -75,6 +75,23 @@ check_dart_format() {
   fi
 }
 
+# Fails when analysis_options.yaml does not give the width of a line. dart format reads the nearest file above
+# the code.
+# hardening-rule: line-width
+check_dart_width() {
+  local folder_path width
+  if is_skipped line-width; then
+    return
+  fi
+  while IFS= read -r folder_path; do
+    width="$(yq '.formatter.page_width | ... comments = ""' \
+      "$(nearest_file "${folder_path}" analysis_options.yaml)" 2>/dev/null || true)"
+    if [[ "${width}" != "${LINE_WIDTH}" ]]; then
+      fail "analysis_options.yaml: set page_width: ${LINE_WIDTH} in formatter (rule line-width)."
+    fi
+  done < <(package_folders pubspec.yaml)
+}
+
 # The Dart plugin in the clone, with the rules given.
 dart_block() {
   local rule

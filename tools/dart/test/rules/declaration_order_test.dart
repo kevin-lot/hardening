@@ -177,19 +177,14 @@ void main() {
 
     test('moves the constructors before the fields and the methods', () {
       expect(
-        _fixed(
-          'class C {\n  void m() {}\n\n  final int x;\n\n  C(this.x);\n}\n',
-          inClass: true,
-        ),
+        _fixed('class C {\n  void m() {}\n\n  final int x;\n\n  C(this.x);\n}\n', inClass: true),
         'class C {\n  C(this.x);\n\n  final int x;\n\n  void m() {}\n}\n',
       );
     });
 
     test('sorts the types in their places, extensions at the end', () {
       expect(
-        _fixed(
-          'extension on int {}\n\nclass B {}\n\nvoid f() {}\n\nclass A {}\n',
-        ),
+        _fixed('extension on int {}\n\nclass B {}\n\nvoid f() {}\n\nclass A {}\n'),
         'class A {}\n\nclass B {}\n\nextension on int {}\n\nvoid f() {}\n',
       );
     });

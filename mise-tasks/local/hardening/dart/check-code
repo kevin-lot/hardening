@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Check the Dart code with the analyzer plugin of Hardening, and its format"
+#MISE tools={yq="4.54.3"}
 set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
@@ -28,6 +29,7 @@ main() {
   local rules
   cd "${PROJECT_PATH}"
   check_dart_block_removed
+  check_dart_width
   trap clean_project EXIT
   add_dart_block "$(dart_rules)"
   check_dart_canary

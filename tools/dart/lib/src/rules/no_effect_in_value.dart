@@ -16,17 +16,12 @@ import '../generated.dart';
 /// the value then changes the result, with no error.
 // hardening-rule: no-effect-in-value
 class NoEffectInValue extends AnalysisRule {
-  NoEffectInValue()
-    : super(
-        description: 'A value does not change a variable.',
-        name: 'no_effect_in_value',
-      );
+  NoEffectInValue() : super(description: 'A value does not change a variable.', name: 'no_effect_in_value');
 
   static const code = LintCode(
     'no_effect_in_value',
     "This '{0}' changes a variable inside a value.",
-    correctionMessage:
-        'Try writing the change on its own line, before or after.',
+    correctionMessage: 'Try writing the change on its own line, before or after.',
   );
 
   @override
@@ -35,10 +30,7 @@ class NoEffectInValue extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     final visitor = _Visitor(this, context);
     registry
       ..addAssignmentExpression(this, visitor)
@@ -89,11 +81,7 @@ class _Visitor extends SimpleAstVisitor<void> {
 /// Whether [node] is a part of an argument. The body of a function in an
 /// argument is not: it runs later.
 bool _isInArgument(AstNode node) {
-  for (
-    AstNode? parent = node.parent;
-    parent != null && parent is! FunctionBody;
-    parent = parent.parent
-  ) {
+  for (AstNode? parent = node.parent; parent != null && parent is! FunctionBody; parent = parent.parent) {
     if (parent is ArgumentList) return true;
   }
   return false;
@@ -118,8 +106,7 @@ bool _isPlainStore(AstNode node, Token operator) {
 }
 
 bool _isStep(Token operator) {
-  return operator.type == TokenType.PLUS_PLUS ||
-      operator.type == TokenType.MINUS_MINUS;
+  return operator.type == TokenType.PLUS_PLUS || operator.type == TokenType.MINUS_MINUS;
 }
 
 /// Whether no code reads the value of [node]: a statement, the update of a
@@ -128,8 +115,7 @@ bool _isWholeStep(AstNode node) {
   return switch (node.parent) {
     CascadeExpression(:final cascadeSections) => cascadeSections.contains(node),
     ExpressionFunctionBody() || ExpressionStatement() => true,
-    ForPartsWithExpression(:final initialization, :final updaters) =>
-      node == initialization || updaters.contains(node),
+    ForPartsWithExpression(:final initialization, :final updaters) => node == initialization || updaters.contains(node),
     ForParts(:final updaters) => updaters.contains(node),
     _ => false,
   };
@@ -138,11 +124,7 @@ bool _isWholeStep(AstNode node) {
 /// [node] with the parentheses around it.
 AstNode _withParentheses(AstNode node) {
   var whole = node;
-  for (
-    AstNode? parent = node.parent;
-    parent is ParenthesizedExpression;
-    parent = parent.parent
-  ) {
+  for (AstNode? parent = node.parent; parent is ParenthesizedExpression; parent = parent.parent) {
     whole = parent;
   }
   return whole;

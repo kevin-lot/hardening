@@ -30,10 +30,8 @@ List<Edit>? reorderEdits({
         ),
   ];
   if (moves.isEmpty) return moves;
-  return [
-    ...moves,
-    ..._gapEdits(content: content, group: group, items: items, sorted: sorted),
-  ]..sort((a, b) => a.range.offset.compareTo(b.range.offset));
+  return [...moves, ..._gapEdits(content: content, group: group, items: items, sorted: sorted)]
+    ..sort((a, b) => a.range.offset.compareTo(b.range.offset));
 }
 
 /// Whether a blank line goes between [a] and [b], after the sort: between two
@@ -53,8 +51,7 @@ bool _blankBetween({
   final first = items.indexOf(a) < items.indexOf(b) ? a : b;
   final second = first == a ? b : a;
   if (items.indexOf(second) - items.indexOf(first) == 1) {
-    return '\n'.allMatches(content.substring(first.end, second.offset)).length >
-        1;
+    return '\n'.allMatches(content.substring(first.end, second.offset)).length > 1;
   }
   return !_isVariable(a) || !_isVariable(b);
 }
@@ -82,13 +79,7 @@ List<Edit> _gapEdits({
       ?_gapEdit(
         content,
         SourceRange(items[i - 1].end, items[i].offset - items[i - 1].end),
-        _blankBetween(
-          a: sorted[i - 1],
-          b: sorted[i],
-          content: content,
-          group: group,
-          items: items,
-        ),
+        _blankBetween(a: sorted[i - 1], b: sorted[i], content: content, group: group, items: items),
       ),
   ];
 }
@@ -102,8 +93,6 @@ bool _isVariable(Declaration item) {
 /// The last token before [item], its doc and its annotations: comment tokens
 /// are not in the list of tokens, annotations are.
 Token? _tokenBefore(Declaration item) {
-  final first = item.metadata.isEmpty
-      ? item.firstTokenAfterCommentAndMetadata
-      : item.metadata.first.beginToken;
+  final first = item.metadata.isEmpty ? item.firstTokenAfterCommentAndMetadata : item.metadata.first.beginToken;
   return first.previous;
 }

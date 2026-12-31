@@ -17,8 +17,7 @@ import '../generated.dart';
 /// in a `Result`. A test can throw what a library throws.
 // hardening-rule: typed-errors
 class ThrowOnlyError extends AnalysisRule {
-  ThrowOnlyError()
-    : super(description: 'Only an Error is thrown.', name: 'throw_only_error');
+  ThrowOnlyError() : super(description: 'Only an Error is thrown.', name: 'throw_only_error');
 
   static const code = LintCode(
     'throw_only_error',
@@ -32,10 +31,7 @@ class ThrowOnlyError extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     final visitor = _Visitor(this, context);
     registry
       ..addInstanceCreationExpression(this, visitor)
@@ -68,8 +64,7 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitMethodInvocation(MethodInvocation node) {
     final throws = switch (node.methodName.name) {
       // Any class can have a method with one of these names.
-      'addError' ||
-      'completeError' => _takesErrors(node.realTarget?.staticType),
+      'addError' || 'completeError' => _takesErrors(node.realTarget?.staticType),
       'throwWithStackTrace' => true,
       _ => false,
     };
@@ -102,7 +97,6 @@ bool _takesErrors(DartType? type) {
   if (type is! InterfaceType) return false;
   return [type, ...type.allSupertypes].any(
     (each) =>
-        each.element.library.isDartAsync &&
-        (each.element.name == 'Completer' || each.element.name == 'EventSink'),
+        each.element.library.isDartAsync && (each.element.name == 'Completer' || each.element.name == 'EventSink'),
   );
 }

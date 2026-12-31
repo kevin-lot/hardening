@@ -26,24 +26,17 @@ const _places = {
   },
   'File': {
     '`typedef`': ['typedef N = void Function();'],
-    '`extension type`, each one followed by its extensions': [
-      'extension type N(int i) {}',
-    ],
+    '`extension type`, each one followed by its extensions': ['extension type N(int i) {}'],
     'Variables': ['const N = 1;'],
     'Functions': ['void N() {}'],
     'Types, each one followed by its extensions': ['class N {}'],
-    'Extensions of the types that the file does not declare': [
-      'extension N on int {}',
-    ],
+    'Extensions of the types that the file does not declare': ['extension N on int {}'],
   },
   'Getters and setters': {
     '`static`': ['static int get N => 1;'],
     '`static`, private': ['static int get _N => 1;'],
     'Abstract: a getter without a body': ['int get N;'],
-    'Public, with `@override`': [
-      'int get N => 1;',
-      '@override int get N => 1;',
-    ],
+    'Public, with `@override`': ['int get N => 1;', '@override int get N => 1;'],
     '`@protected`': ['@protected int get N => 1;'],
     'Private': ['int get _N => 1;'],
   },
@@ -58,10 +51,7 @@ const _places = {
   },
   'Types': {
     '`sealed class`': ['sealed class N {}'],
-    '`abstract interface class` and `interface class`': [
-      'abstract interface class N {}',
-      'interface class N {}',
-    ],
+    '`abstract interface class` and `interface class`': ['abstract interface class N {}', 'interface class N {}'],
     '`abstract class`, also with `base` or `final`': [
       'abstract class N {}',
       'abstract base class N {}',
@@ -79,9 +69,7 @@ const _places = {
 /// Its place is a rule of the language: the plugin does not check it.
 const _values = 'The values of an `enum`';
 
-final _rule = File(
-  '../../prompts-export/apply-guidelines-generated/rules/order-dart.md',
-).readAsStringSync();
+final _rule = File('../../prompts-export/apply-guidelines-generated/rules/order-dart.md').readAsStringSync();
 
 void main() {
   for (final MapEntry(key: section, value: codes) in _places.entries) {
@@ -113,10 +101,7 @@ void main() {
 
   test('the example is in the order of the plugin', () {
     final example =
-        RegExp(
-          r'## Example\n\n```dart\n(.*?)```',
-          dotAll: true,
-        ).firstMatch(_rule)?.group(1) ??
+        RegExp(r'## Example\n\n```dart\n(.*?)```', dotAll: true).firstMatch(_rule)?.group(1) ??
         fail('No example in the rule.');
     expect(_isInOrder([example], inFile: true), isTrue);
   });
@@ -124,9 +109,7 @@ void main() {
 
 bool _isInOrder(List<String> codes, {required bool inFile}) {
   final body = codes.join('\n');
-  final unit = parseString(
-    content: inFile ? body : 'abstract class C {\n$body\n}',
-  ).unit;
+  final unit = parseString(content: inFile ? body : 'abstract class C {\n$body\n}').unit;
   for (final container in containers(unit)) {
     final functions = functionsOf(container);
     final isSorted =
@@ -142,10 +125,7 @@ bool _isInOrder(List<String> codes, {required bool inFile}) {
 List<String> _placesOf(String section) {
   final text = _rule.split('\n## $section\n')[1].split('\n## ').first;
   return [
-    for (final match in RegExp(
-      r'^(?:\| \d+ \| ([^|]*) \||\d+\. (.*)$)',
-      multiLine: true,
-    ).allMatches(text))
+    for (final match in RegExp(r'^(?:\| \d+ \| ([^|]*) \||\d+\. (.*)$)', multiLine: true).allMatches(text))
       (match.group(1) ?? match.group(2) ?? '').split(RegExp(r'\.( |$)')).first,
   ];
 }

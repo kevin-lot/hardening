@@ -18,17 +18,11 @@ class NoEffectInValueTest extends AnalysisRuleTest {
   }
 
   void test_assignment_in_condition() async {
-    await _assertFinding(
-      code: 'void f(bool a) { if (a = true) {} }',
-      text: '= t',
-    );
+    await _assertFinding(code: 'void f(bool a) { if (a = true) {} }', text: '= t');
   }
 
   void test_assignment_in_ternary() async {
-    await _assertFinding(
-      code: 'int f(bool a, bool b) => (a |= b) ? 1 : 0;',
-      text: '|=',
-    );
+    await _assertFinding(code: 'int f(bool a, bool b) => (a |= b) ? 1 : 0;', text: '|=');
   }
 
   void test_body_of_closure() async {
@@ -95,17 +89,11 @@ Iterable<int> f(int a) sync* {
   }
 
   void test_compound_as_value() async {
-    await _assertFinding(
-      code: 'void f(int a) { final b = a += 1; g(b); }',
-      text: '+=',
-    );
+    await _assertFinding(code: 'void f(int a) { final b = a += 1; g(b); }', text: '+=');
   }
 
   void test_compound_in_chain() async {
-    await _assertFinding(
-      code: 'void f(int a, int b) { b += a = 1; }',
-      text: '= 1',
-    );
+    await _assertFinding(code: 'void f(int a, int b) { b += a = 1; }', text: '= 1');
   }
 
   void test_decrement_in_argument() async {
@@ -128,24 +116,15 @@ void f(int a) => print(a++);
   }
 
   void test_increment_as_index() async {
-    await _assertFinding(
-      code: 'int f(List<int> a, int b) { return a[b++]; }',
-      text: '++',
-    );
+    await _assertFinding(code: 'int f(List<int> a, int b) { return a[b++]; }', text: '++');
   }
 
   void test_increment_as_value() async {
-    await _assertFinding(
-      code: 'void f(int a) { final b = ++a; g(b); }',
-      text: '++',
-    );
+    await _assertFinding(code: 'void f(int a) { final b = ++a; g(b); }', text: '++');
   }
 
   void test_increment_in_calculation_of_closure() async {
-    await _assertFinding(
-      code: 'void f(int a, List<int> b) { b.map((c) => c + a++); }',
-      text: '++',
-    );
+    await _assertFinding(code: 'void f(int a, List<int> b) { b.map((c) => c + a++); }', text: '++');
   }
 
   void test_increment_in_named_argument() async {
@@ -161,10 +140,7 @@ void f(int a) => print(a++);
   }
 
   void test_increment_of_field_initializer() async {
-    await _assertFinding(
-      code: 'class A { A() : b = _c++; static int _c = 0; final int b; }',
-      text: '++',
-    );
+    await _assertFinding(code: 'class A { A() : b = _c++; static int _c = 0; final int b; }', text: '++');
   }
 
   void test_loop() async {
@@ -177,10 +153,7 @@ void f(int a) {
   }
 
   void test_loop_in_condition() async {
-    await _assertFinding(
-      code: 'void f(int a) { for (; a++ < 3;) {} }',
-      text: '++',
-    );
+    await _assertFinding(code: 'void f(int a) { for (; a++ < 3;) {} }', text: '++');
   }
 
   void test_loop_of_collection_in_argument() async {
@@ -200,10 +173,7 @@ void f(bool a, int b) => print([!a, -b]);
   }
 
   void test_pattern_in_argument() async {
-    await _assertFinding(
-      code: 'void f(int a, int b) { g((a, b) = (1, 2)); }',
-      text: '=',
-    );
+    await _assertFinding(code: 'void f(int a, int b) { g((a, b) = (1, 2)); }', text: '=');
   }
 
   void test_statement() async {
@@ -220,10 +190,9 @@ void f(int a, int b) {
 
   /// One finding in [code], at the first [text], for the operator there.
   Future<void> _assertFinding({required String code, required String text}) {
-    return assertDiagnostics(
-      '$code\nvoid g(Object? a) {}\nvoid h({int? b}) {}\n',
-      [lint(code.indexOf(text), text.split(' ').first.length)],
-    );
+    return assertDiagnostics('$code\nvoid g(Object? a) {}\nvoid h({int? b}) {}\n', [
+      lint(code.indexOf(text), text.split(' ').first.length),
+    ]);
   }
 }
 

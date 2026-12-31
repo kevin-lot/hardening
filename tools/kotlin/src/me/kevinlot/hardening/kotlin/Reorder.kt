@@ -8,8 +8,8 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 
 /**
- * Whether the fix can move [items]: each one starts a line, and no comment is apart from an item, like a section title, which would stay in
- * its place.
+ * Whether the fix can move [items]: each one starts a line, and no comment is apart from an item, like a section title,
+ * which would stay in its place.
  */
 fun canReorder(items: List<ASTNode>): Boolean {
     if (items.drop(1).any { lineBreaksBefore(leadingComments(it).firstOrNull() ?: it) == 0 }) return false
@@ -27,8 +27,8 @@ fun isExtension(node: ASTNode): Boolean {
 }
 
 /**
- * The comment lines just above [node], with the whitespace between them: no blank line, and no code before them on their line. A fix moves
- * them with [node].
+ * The comment lines just above [node], with the whitespace between them: no blank line, and no code before them on
+ * their line. A fix moves them with [node].
  */
 fun leadingComments(node: ASTNode): List<ASTNode> {
     val nodes = mutableListOf<ASTNode>()
@@ -46,8 +46,8 @@ fun leadingComments(node: ASTNode): List<ASTNode> {
 }
 
 /**
- * Puts a copy of each of [sorted], with its comment lines, in the place of the item of [items] at its index. A blank line separates the
- * groups. In a [group], short properties stay together, and former neighbours keep their gap.
+ * Puts a copy of each of [sorted], with its comment lines, in the place of the item of [items] at its index. A blank
+ * line separates the groups. In a [group], short properties stay together, and former neighbours keep their gap.
  */
 fun reorder(
     parent: ASTNode,

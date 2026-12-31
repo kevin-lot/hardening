@@ -187,10 +187,7 @@ bool f() {
         '// The order of the protocol.\n'
         '// ignore: hardening/sorted_parameters\n'
         'void g({int? d, int? c}) {}\n';
-    expect(
-      fixFile(forLine, path: 'a.dart'),
-      forLine.replaceFirst('int? b, int? a', 'int? a, int? b'),
-    );
+    expect(fixFile(forLine, path: 'a.dart'), forLine.replaceFirst('int? b, int? a', 'int? a, int? b'));
   });
 
   test('sorts the methods of a class, public then private', () {
@@ -228,5 +225,34 @@ void a(bool c) {
     final fixed = fixFile(source, path: 'a.dart', rules: {'no_else'});
     expect(fixed, isNot(contains('else')));
     expect(fixed, startsWith('void b()'));
+  });
+
+  test('cuts a comment over 120 characters between two words', () {
+    final words = 'abcd ' * 22;
+    expect(
+      fixFile('/// ${words}abcd efgh\n// ignore: b\nvoid f() {}\n', path: 'a.dart'),
+      '/// ${words}abcd\n/// efgh\n// ignore: b\nvoid f() {}\n',
+    );
+    final indented = 'class A {\n  // ${words}abcd\n  // efgh ijkl\n  void f() {}\n}\n';
+    expect(fixFile(indented, path: 'a.dart'), indented);
+    expect(
+      fixFile('class A {\n  // ${words}abcd efgh\n  // ijkl\n  void f() {}\n}\n', path: 'a.dart'),
+      'class A {\n  // ${words}abcd\n  // efgh ijkl\n  void f() {}\n}\n',
+    );
+  });
+
+  test('keeps a wide comment that it cannot cut', () {
+    final words = 'abcd ' * 23;
+    for (final comment in [
+      '// $words${words}abcd',
+      '// ${words}a - abcd',
+      '// - ${words}abcd',
+      '/* ${words}abcd */',
+      '// ${words}abcd\n//',
+      '// ignore: hardening/short_comments, why\n// ${words}abcd',
+    ]) {
+      final source = '$comment\nvoid f() {}\n';
+      expect(fixFile(source, path: 'a.dart'), source);
+    }
   });
 }

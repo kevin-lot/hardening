@@ -58,11 +58,7 @@ List<Edit>? sortShowsEdits(List<NamespaceDirective> group, String content) {
   final sorted = sortedNames(names);
   return [
     for (var i = 0; i < names.length; i++)
-      if (names[i] != sorted[i])
-        Edit(
-          range: SourceRange(names[i].offset, names[i].length),
-          text: sorted[i].name,
-        ),
+      if (names[i] != sorted[i]) Edit(range: SourceRange(names[i].offset, names[i].length), text: sorted[i].name),
   ];
 }
 
@@ -74,9 +70,5 @@ bool _hasComment(NamespaceDirective directive, String content) {
   final after = content.substring(directive.end).split('\n').first;
   final aboveLine = above.length > 1 ? above[above.length - 2] : '';
   if (RegExp(r'^\s*(//|/\*)|\*/\s*$').hasMatch(aboveLine)) return true;
-  return [
-    above.last,
-    content.substring(start, directive.end),
-    after,
-  ].any(RegExp(r'//|/\*').hasMatch);
+  return [above.last, content.substring(start, directive.end), after].any(RegExp(r'//|/\*').hasMatch);
 }

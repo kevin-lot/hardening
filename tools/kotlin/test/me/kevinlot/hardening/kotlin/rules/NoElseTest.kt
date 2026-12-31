@@ -13,9 +13,14 @@ class NoElseTest {
 
     @Test
     fun `a comment between the branches stays`() {
-        val code =
-            "fun f(a: Boolean) {\n    if (a) {\n        return\n    } // a is the fast path\n    else {\n        print(1)\n    }\n}\n"
-        assertEquals("fun f(a: Boolean) {\n    if (a) {\n        return\n    }\n    // a is the fast path\n    print(1)\n}\n", fixed(code))
+        val code = (
+            "fun f(a: Boolean) {\n    if (a) {\n        return\n    } // a is the fast path\n    else {\n        "
+            + "print(1)\n    }\n}\n"
+        )
+        assertEquals(
+            "fun f(a: Boolean) {\n    if (a) {\n        return\n    }\n    // a is the fast path\n    print(1)\n}\n",
+            fixed(code),
+        )
     }
 
     @Test
@@ -40,7 +45,10 @@ class NoElseTest {
 
     @Test
     fun `a raw string in the else keeps its text`() {
-        val code = "fun f(a: Boolean) {\n    if (a) return else {\n        val s = \"\"\"\n    keep  \n\"\"\"\n        print(s)\n    }\n}\n"
+        val code = (
+            "fun f(a: Boolean) {\n    if (a) return else {\n        val s = \"\"\"\n    keep  \n\"\"\"\n        "
+            + "print(s)\n    }\n}\n"
+        )
         val fixed = fixed(code).orEmpty()
         assertEquals(true, "\n    keep  \n" in fixed, fixed)
     }
@@ -60,7 +68,10 @@ class NoElseTest {
             "fun f(a: Boolean) {\n    if (a) {\n        print(1)\n        return\n"
             + "    } else {\n        print(2)\n        print(3)\n    }\n}\n"
         )
-        val formatted = "fun f(a: Boolean) {\n    if (a) {\n        print(1)\n        return\n    }\n    print(2)\n    print(3)\n}\n"
+        val formatted = (
+            "fun f(a: Boolean) {\n    if (a) {\n        print(1)\n        return\n    }\n    print(2)\n    "
+            + "print(3)\n}\n"
+        )
         val findings = lint(code)
         assertEquals(listOf(message), findings.map { it.message })
         assertEquals(Position(column = 7, line = 5), linePosition(code, findings.single().offset))
@@ -103,7 +114,10 @@ class NoElseTest {
             + "    } catch (e: Exception) {\n        0\n    }\n    print(x)\n}\n"
         )
         val whenCode = "fun f(a: Boolean, b: Int) = when (b) {\n    1 -> {\n        if (a) 1 else 2\n    }\n    else -> 0\n}\n"
-        val ifCode = "fun f(a: Boolean, b: Boolean) {\n    val x = if (b) {\n        if (a) 1 else 2\n    } else 3\n    print(x)\n}\n"
+        val ifCode = (
+            "fun f(a: Boolean, b: Boolean) {\n    val x = if (b) {\n        if (a) 1 else 2\n    } else 3\n    "
+            + "print(x)\n}\n"
+        )
         assertEquals(0, lint(tryCode).size)
         assertEquals(0, lint(whenCode).size)
         assertEquals(0, lint(ifCode).size)

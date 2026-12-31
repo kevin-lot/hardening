@@ -10,6 +10,7 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/rust.sh"
 
 main() {
   cd "${PROJECT_PATH}"
+  check_rust_width
   check_rust_format
   check_rust_lints
   check_rust_order

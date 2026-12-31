@@ -15,9 +15,7 @@ void main(List<String> arguments) {
   ];
   final rules = _rules(arguments);
   if (paths.isEmpty) {
-    stderr.writeln(
-      'Usage: dart run hardening:fix [--rules=<rule>,...] <path>...',
-    );
+    stderr.writeln('Usage: dart run hardening:fix [--rules=<rule>,...] <path>...');
     exitCode = 64;
     return;
   }
@@ -36,10 +34,7 @@ void main(List<String> arguments) {
 /// The Dart files at [path]. [fixFile] leaves generated files as they are.
 Iterable<File> _dartFiles(String path) {
   if (FileSystemEntity.isFileSync(path)) return [File(path)];
-  return Directory(path)
-      .listSync(recursive: true)
-      .whereType<File>()
-      .where((file) => file.path.endsWith('.dart'));
+  return Directory(path).listSync(recursive: true).whereType<File>().where((file) => file.path.endsWith('.dart'));
 }
 
 /// The rules of the option, or null without it: each fix runs.

@@ -73,10 +73,7 @@ List<Edit> _blockEdits(ExpressionFunctionBody body, String content) {
   }
   final indent = _indentAt(content, start.offset);
   final comments = content.substring(start.end, value.offset).trim();
-  final lines = [
-    if (comments.isNotEmpty) comments,
-    '$word${content.substring(value.offset, value.end)};',
-  ];
+  final lines = [if (comments.isNotEmpty) comments, '$word${content.substring(value.offset, value.end)};'];
   return [
     Edit(
       range: SourceRange(start.offset, semicolon.end - start.offset),
@@ -93,16 +90,8 @@ String? _firstWord(ExpressionFunctionBody body) {
   final parent = body.parent;
   final function = parent is FunctionExpression ? parent.parent : parent;
   final (type, isSetter, name) = switch (function) {
-    FunctionDeclaration(:final isSetter, :final name, :final returnType) => (
-      returnType,
-      isSetter,
-      name.lexeme,
-    ),
-    MethodDeclaration(:final isSetter, :final name, :final returnType) => (
-      returnType,
-      isSetter,
-      name.lexeme,
-    ),
+    FunctionDeclaration(:final isSetter, :final name, :final returnType) => (returnType, isSetter, name.lexeme),
+    MethodDeclaration(:final isSetter, :final name, :final returnType) => (returnType, isSetter, name.lexeme),
     _ => (null, false, ''),
   };
   if (isSetter || name == '[]=' || type?.toSource() == 'void') return '';
@@ -146,8 +135,5 @@ List<Edit> _shortEdits(BlockFunctionBody body, String content) {
   final short = '=> ${content.substring(value.offset, value.end)}';
   final range = SourceRange(offset, body.end - offset);
   if (!_needsParentheses(callback)) return [Edit(range: range, text: short)];
-  return [
-    Edit(range: SourceRange(callback.offset, 0), text: '('),
-    Edit(range: range, text: '$short)'),
-  ];
+  return [Edit(range: SourceRange(callback.offset, 0), text: '('), Edit(range: range, text: '$short)')];
 }

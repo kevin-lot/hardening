@@ -13,8 +13,8 @@ private const val MESSAGE = "the caller cannot see this failure: return an `Outc
 private val CALLS = setOf("completeExceptionally", "resumeWithException")
 
 /**
- * Checks the rule prompts-export/apply-guidelines-generated/rules/typed-errors.md: the code throws nothing. A test can throw what a library
- * throws.
+ * Checks the rule prompts-export/apply-guidelines-generated/rules/typed-errors.md: the code throws nothing. A test can
+ * throw what a library throws.
  */
 // hardening-rule: typed-errors
 class NoThrowRule : HardeningRule(

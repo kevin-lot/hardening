@@ -16,11 +16,7 @@ import '../keys.dart';
 /// and texts. Cases that can overlap keep their order.
 // hardening-rule: order
 class SortedCases extends AnalysisRule {
-  SortedCases()
-    : super(
-        description: 'The constant cases of a switch are in order.',
-        name: 'sorted_cases',
-      );
+  SortedCases() : super(description: 'The constant cases of a switch are in order.', name: 'sorted_cases');
 
   static const code = LintCode(
     'sorted_cases',
@@ -34,10 +30,7 @@ class SortedCases extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     final visitor = _Visitor(this, context);
     registry
       ..addSwitchExpression(this, visitor)
@@ -115,9 +108,10 @@ List<Object>? constantKey(Expression expression) {
     NullLiteral() ||
     PropertyAccess() => [1, ...nameKey(expression.toSource())],
     IntegerLiteral(:final value?) => [0, value],
-    PrefixExpression(operand: IntegerLiteral(:final value?), :final operator)
-        when operator.lexeme == '-' =>
-      [0, -value],
+    PrefixExpression(operand: IntegerLiteral(:final value?), :final operator) when operator.lexeme == '-' => [
+      0,
+      -value,
+    ],
     SimpleStringLiteral(:final value) => [1, ...nameKey(value)],
     _ => null,
   };
@@ -137,9 +131,7 @@ List<DartPattern> _alternatives(DartPattern pattern) {
 _Case _caseOf(List<GuardedPattern> guarded) {
   final patterns = [for (final item in guarded) ..._alternatives(item.pattern)];
   return _Case(
-    isCatchAll: guarded.any(
-      (item) => item.whenClause == null && item.pattern is WildcardPattern,
-    ),
+    isCatchAll: guarded.any((item) => item.whenClause == null && item.pattern is WildcardPattern),
     patterns: guarded.any((item) => item.whenClause != null) ? null : patterns,
   );
 }

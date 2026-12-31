@@ -29,13 +29,15 @@ class SortedCasesRuleTest {
 
     @Test
     fun `numbers are sorted by value`() {
-        assertThatRule(choice("-1 -> 0", "2 -> 1", "10L -> 2", "0x10 -> 3", "1_000 -> 4", "else -> 5")).hasNoLintViolations()
+        assertThatRule(choice("-1 -> 0", "2 -> 1", "10L -> 2", "0x10 -> 3", "1_000 -> 4", "else -> 5"))
+            .hasNoLintViolations()
         assertThatRule(choice("10 -> 1", "2 -> 2", "else -> 3")).hasLintViolationWithoutAutoCorrect(3, 5, message("2"))
     }
 
     @Test
     fun `texts are sorted`() {
-        assertThatRule(choice("\"b\" -> 1", "\"a\" -> 2", "else -> 3")).hasLintViolationWithoutAutoCorrect(3, 5, message("\"a\""))
+        assertThatRule(choice("\"b\" -> 1", "\"a\" -> 2", "else -> 3"))
+            .hasLintViolationWithoutAutoCorrect(3, 5, message("\"a\""))
     }
 
     @Test

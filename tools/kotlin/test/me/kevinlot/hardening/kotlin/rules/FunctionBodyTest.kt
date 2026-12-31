@@ -44,7 +44,8 @@ class FunctionBodyTest {
     @Test
     fun `a function in the body of another one is fixed too`() {
         assertFixed(
-            "fun f(): A {\n    return object : A {\n        override fun g(): Int {\n            return 1\n        }\n    }\n}\n",
+            "fun f(): A {\n    return object : A {\n        override fun g(): Int {\n            return 1\n        "
+            + "}\n    }\n}\n",
             "fun f(): A = object : A {\n    override fun g(): Int = 1\n}\n",
         )
     }

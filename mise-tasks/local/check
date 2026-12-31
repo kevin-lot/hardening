@@ -22,6 +22,10 @@ check_repository_rules() {
   source mise-tasks/local/lib/mise.sh
   # shellcheck source=mise-tasks/local/lib/kotlin.sh
   source mise-tasks/local/lib/kotlin.sh
+  # shellcheck source=mise-tasks/local/lib/dart.sh
+  source mise-tasks/local/lib/dart.sh
+  # shellcheck source=mise-tasks/local/lib/rust.sh
+  source mise-tasks/local/lib/rust.sh
   # shellcheck source=mise-tasks/local/lib/rules.sh
   source mise-tasks/local/lib/rules.sh
   # shellcheck source=mise-tasks/local/lib/shell.sh
@@ -31,6 +35,8 @@ check_repository_rules() {
   # shellcheck source=mise-tasks/local/lib/sync.sh
   source mise-tasks/local/lib/sync.sh
   check_repository
+  check_dart_width
+  check_rust_width
   HARDENING_LANGUAGES="$(project_languages "$(hardening_name)" .)" check_synced_files
   check_tool_index
 }
@@ -51,7 +57,7 @@ check_kotlin() {
   cd "${KOTLIN_PATH}"
   jbang --quiet test.kt
   # The tool checks its own code, as check-code checks a project.
-  git ls-files -z -- '*.kt' | xargs --null jbang --quiet hardening-kotlin.kt check
+  git ls-files -z -- '*.kt' | xargs --null jbang --quiet hardening-kotlin.kt check --width=120
 }
 
 check_rust() {

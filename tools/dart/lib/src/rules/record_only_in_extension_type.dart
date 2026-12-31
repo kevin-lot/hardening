@@ -14,10 +14,7 @@ import '../generated.dart';
 // hardening-rule: no-tuple
 class RecordOnlyInExtensionType extends AnalysisRule {
   RecordOnlyInExtensionType()
-    : super(
-        description: 'A record type is written only in an extension type.',
-        name: 'record_only_in_extension_type',
-      );
+    : super(description: 'A record type is written only in an extension type.', name: 'record_only_in_extension_type');
 
   static const code = LintCode(
     'record_only_in_extension_type',
@@ -31,10 +28,7 @@ class RecordOnlyInExtensionType extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     registry.addRecordTypeAnnotation(this, _Visitor(this, context));
   }
 }
@@ -61,6 +55,5 @@ bool isRepresentation(RecordTypeAnnotation type) {
   final parameter = type.parent;
   if (parameter is! FormalParameter) return false;
   final constructor = parameter.parent?.parent;
-  return constructor is PrimaryConstructorDeclaration &&
-      constructor.parent is ExtensionTypeDeclaration;
+  return constructor is PrimaryConstructorDeclaration && constructor.parent is ExtensionTypeDeclaration;
 }

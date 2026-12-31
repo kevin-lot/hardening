@@ -16,11 +16,7 @@ import 'reorder.dart';
 class SortFunctions extends ResolvedCorrectionProducer {
   SortFunctions({required super.context});
 
-  static const _kind = FixKind(
-    'hardening.fix.sortFunctions',
-    DartFixKindPriority.standard,
-    'Sort the functions',
-  );
+  static const _kind = FixKind('hardening.fix.sortFunctions', DartFixKindPriority.standard, 'Sort the functions');
 
   @override
   CorrectionApplicability get applicability {
@@ -34,9 +30,7 @@ class SortFunctions extends ResolvedCorrectionProducer {
 
   @override
   Future<void> compute(ChangeBuilder builder) async {
-    final function =
-        node.thisOrAncestorOfType<MethodDeclaration>() ??
-        node.thisOrAncestorOfType<FunctionDeclaration>();
+    final function = node.thisOrAncestorOfType<MethodDeclaration>() ?? node.thisOrAncestorOfType<FunctionDeclaration>();
     final container = function?.parent;
     if (container == null) return;
     final edits = sortFunctionsEdits(container, unitResult.content);
@@ -53,10 +47,5 @@ class SortFunctions extends ResolvedCorrectionProducer {
 /// annotations. Null when a plain comment is before a function: it would stay.
 List<Edit>? sortFunctionsEdits(AstNode container, String content) {
   final functions = functionsOf(container);
-  return reorderEdits(
-    content: content,
-    group: groupOf,
-    items: functions,
-    sorted: sortedFunctions(functions),
-  );
+  return reorderEdits(content: content, group: groupOf, items: functions, sorted: sortedFunctions(functions));
 }

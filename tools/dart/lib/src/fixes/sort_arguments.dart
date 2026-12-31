@@ -16,11 +16,7 @@ import '../rules/sorted_arguments.dart';
 class SortArguments extends ResolvedCorrectionProducer {
   SortArguments({required super.context});
 
-  static const _kind = FixKind(
-    'hardening.fix.sortArguments',
-    DartFixKindPriority.standard,
-    'Sort the named arguments',
-  );
+  static const _kind = FixKind('hardening.fix.sortArguments', DartFixKindPriority.standard, 'Sort the named arguments');
 
   @override
   CorrectionApplicability get applicability {
@@ -73,11 +69,7 @@ List<Edit>? sortEdits(ArgumentList list, String content) {
 Map<Argument, int>? _commentsAbove(ArgumentList list, String content) {
   final offsets = <Argument, int>{};
   final end = list.rightParenthesis.next;
-  for (
-    var token = list.leftParenthesis.next;
-    token != null && token != end;
-    token = token.next
-  ) {
+  for (var token = list.leftParenthesis.next; token != null && token != end; token = token.next) {
     final comment = token.precedingComments;
     if (comment == null) continue;
     if (_isInside(list, token)) continue;
@@ -94,9 +86,7 @@ Map<Argument, int>? _commentsAbove(ArgumentList list, String content) {
 /// Whether [token] is inside an argument of [list], after its first token:
 /// a comment there moves with the argument.
 bool _isInside(ArgumentList list, Token token) {
-  return list.arguments.any(
-    (argument) => token.offset > argument.offset && token.end <= argument.end,
-  );
+  return list.arguments.any((argument) => token.offset > argument.offset && token.end <= argument.end);
 }
 
 /// The argument of [list] that starts with [token].

@@ -73,7 +73,11 @@ class OrderKotlinRuleTest {
             "Functions",
             mapOf(
                 "`abstract`, and a function of an interface without a body" to listOf("abstract fun N()"),
-                "Public, with `open` and `override`" to listOf("fun N() = 1", "open fun N() = 1", "override fun N() = 1"),
+                "Public, with `open` and `override`" to listOf(
+                    "fun N() = 1",
+                    "open fun N() = 1",
+                    "override fun N() = 1",
+                ),
                 "`internal`" to listOf("internal fun N() = 1"),
                 "`protected`" to listOf("protected fun N() = 1"),
                 "`private`" to listOf("private fun N() = 1"),
@@ -89,7 +93,10 @@ class OrderKotlinRuleTest {
                 "`const`" to listOf("const val N = 1"),
                 "`lateinit`" to listOf("lateinit var N: String"),
                 "Properties with an initializer, and the `init` blocks" to listOf("val N = 1", "init {}"),
-                "Properties without an initializer: `abstract`, or with a getter only" to listOf("abstract val N: Int", "val N get() = 1"),
+                "Properties without an initializer: `abstract`, or with a getter only" to listOf(
+                    "abstract val N: Int",
+                    "val N get() = 1",
+                ),
             ),
         )
     }
@@ -111,8 +118,16 @@ class OrderKotlinRuleTest {
         for ((before, after) in variants.zipWithNext()) {
             for (first in before) {
                 for (second in after) {
-                    assertEquals(emptyList<String>(), findings(wrap("$first\n\n$second", inFile)), "$first, then $second")
-                    assertNotEquals(emptyList<String>(), findings(wrap("$second\n\n$first", inFile)), "$second, then $first")
+                    assertEquals(
+                        emptyList<String>(),
+                        findings(wrap("$first\n\n$second", inFile)),
+                        "$first, then $second",
+                    )
+                    assertNotEquals(
+                        emptyList<String>(),
+                        findings(wrap("$second\n\n$first", inFile)),
+                        "$second, then $first",
+                    )
                 }
             }
         }

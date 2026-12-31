@@ -19,10 +19,7 @@ final _positional = RegExp(r'^\$[1-9][0-9]*$');
 // hardening-rule: no-tuple
 class NoPositionalRecordGetter extends AnalysisRule {
   NoPositionalRecordGetter()
-    : super(
-        description: 'No positional getter of a record.',
-        name: 'no_positional_record_getter',
-      );
+    : super(description: 'No positional getter of a record.', name: 'no_positional_record_getter');
 
   static const code = LintCode(
     'no_positional_record_getter',
@@ -36,10 +33,7 @@ class NoPositionalRecordGetter extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(
-    RuleVisitorRegistry registry,
-    RuleContext context,
-  ) {
+  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
     final visitor = _Visitor(this, context);
     registry
       ..addPrefixedIdentifier(this, visitor)

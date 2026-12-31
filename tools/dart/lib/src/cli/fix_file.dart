@@ -6,6 +6,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 
 import '../edit.dart';
+import '../fixes/cut_comment.dart';
 import '../fixes/drop_else.dart';
 import '../fixes/order_declarations.dart';
 import '../fixes/sort_functions.dart';
@@ -16,6 +17,7 @@ import '../fixes/write_function_body.dart';
 import '../generated.dart';
 import '../rules/declaration_order.dart';
 import '../rules/function_body.dart';
+import '../rules/short_comments.dart';
 import '../rules/sorted_functions.dart';
 import '../rules/sorted_parameters.dart';
 import '../shows.dart';
@@ -95,6 +97,9 @@ String fixFile(String source, {required String path, Set<String>? rules}) {
   if (runs('sorted_arguments')) {
     text = sortFile(text, path: path);
   }
+  if (runs('short_comments')) {
+    text = _applyAll(text, _cutCommentEdits);
+  }
   return text;
 }
 
@@ -103,13 +108,21 @@ String fixFile(String source, {required String path, Set<String>? rules}) {
 String _applyAll(String source, List<Edit> Function(String) find) {
   var text = source;
   while (true) {
-    final edits = find(text)
-      ..sort((a, b) => a.range.offset.compareTo(b.range.offset));
+    final edits = find(text)..sort((a, b) => a.range.offset.compareTo(b.range.offset));
     if (edits.isEmpty) return text;
     for (final Edit(:range, text: replacement) in edits.reversed) {
       text = text.replaceRange(range.offset, range.end, replacement);
     }
   }
+}
+
+/// The edits that cut the comments that are too wide.
+List<Edit> _cutCommentEdits(String text) {
+  final unit = parseString(content: text, throwIfDiagnostics: false).unit;
+  return [
+    for (final block in commentBlocks(unit.beginToken, unit.lineInfo))
+      if (!isIgnored(offset: block.first.offset, rule: 'short_comments', text: text)) ?cutCommentEdit(block, text),
+  ];
 }
 
 /// The edits that remove an `else`, without one inside another.
@@ -122,8 +135,7 @@ List<Edit> _dropElseEdits(String text) {
   for (final statement in statements.found) {
     if (statement.offset < end) continue;
     final keyword = statement.elseKeyword;
-    if (keyword == null ||
-        isIgnored(offset: keyword.offset, rule: 'no_else', text: text)) {
+    if (keyword == null || isIgnored(offset: keyword.offset, rule: 'no_else', text: text)) {
       continue;
     }
     final edit = dropElseEdit(statement, text);
@@ -151,11 +163,7 @@ List<Edit> _functionBodyEdits(String text) {
   var end = -1;
   for (final body in bodies.found) {
     if (body.offset < end) continue;
-    if (isIgnored(
-      offset: formToken(body).offset,
-      rule: 'function_body',
-      text: text,
-    )) {
+    if (isIgnored(offset: formToken(body).offset, rule: 'function_body', text: text)) {
       continue;
     }
     final edits = functionBodyEdits(body, text);
@@ -187,10 +195,7 @@ List<Edit> _orderDeclarationsEdits(String text) {
 
 /// Whether an `ignore` comment keeps the named parameters of [list].
 bool _parametersIgnored(FormalParameterList list, String text) {
-  final first = _firstMismatch(
-    items: namedParameters(list),
-    sorted: sortedParameters(list),
-  );
+  final first = _firstMismatch(items: namedParameters(list), sorted: sortedParameters(list));
   final name = first?.name;
   if (name == null) return false;
   return isIgnored(offset: name.offset, rule: 'sorted_parameters', text: text);
@@ -209,16 +214,9 @@ List<Edit> _sortFunctionsEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
   for (final container in containers(unit)) {
     final functions = functionsOf(container);
-    final first = _firstMismatch(
-      items: functions,
-      sorted: sortedFunctions(functions),
-    );
+    final first = _firstMismatch(items: functions, sorted: sortedFunctions(functions));
     if (first == null) continue;
-    if (isIgnored(
-      offset: nameOf(first).offset,
-      rule: 'sorted_functions',
-      text: text,
-    )) {
+    if (isIgnored(offset: nameOf(first).offset, rule: 'sorted_functions', text: text)) {
       continue;
     }
     final edits = sortFunctionsEdits(container, text);
@@ -253,11 +251,7 @@ List<Edit> _splitImportEdits(String text) {
   final unit = parseString(content: text, throwIfDiagnostics: false).unit;
   return [
     for (final directive in unit.directives.whereType<NamespaceDirective>())
-      if (!isIgnored(
-        offset: directive.firstTokenAfterCommentAndMetadata.offset,
-        rule: 'one_import',
-        text: text,
-      ))
+      if (!isIgnored(offset: directive.firstTokenAfterCommentAndMetadata.offset, rule: 'one_import', text: text))
         ?splitImportEdit(directive, text),
   ];
 }
