@@ -66,6 +66,8 @@ fn a_comment_over_the_width_is_accepted_with_a_code_or_a_link() {
     let long = "a".repeat(120);
     for source in [
         format!("// See https://{long} now.\nfn f() {{}}\n"),
+        format!("// See https://{} now.\nfn f() {{}}\n", "a".repeat(110)),
+        format!("/// See https://{} now.\nfn f() {{}}\n", "a".repeat(109)),
         format!("/// One.\n/// ```\n/// let a = {long};\n/// ```\nfn f() {{}}\n"),
         format!("// order-check: keep {}\nfn f() {{}}\n", "why ".repeat(40)),
         format!("// {}\nfn f() {{}}\n", "é".repeat(117)),

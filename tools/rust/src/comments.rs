@@ -195,9 +195,19 @@ fn body(text: &str) -> &str {
 
 /// Whether a word of `text` is too long for a line of its own.
 fn has_long_word(text: &str) -> bool {
-    let indent = text.len().saturating_sub(text.trim_start().len());
+    let start = text.trim_start();
+    let signs = start
+        .chars()
+        .take_while(|sign| return matches!(sign, '/' | '*' | '!'))
+        .count();
+    // The space after the signs counts too.
+    let prefix = text
+        .len()
+        .saturating_sub(start.len())
+        .saturating_add(signs)
+        .saturating_add(1);
     return text.split_whitespace().any(|word| {
-        return indent.saturating_add(word.chars().count()) >= MAX_WIDTH;
+        return prefix.saturating_add(word.chars().count()) > MAX_WIDTH;
     });
 }
 
