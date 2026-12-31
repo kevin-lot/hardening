@@ -205,7 +205,7 @@ Two folders of Hardening hold only what the sync copies into the projects. A pro
 
 - The project has no agent: the agents of Hardening work on it.
 - The CI of the project does not need Hardening. A clone of the project alone passes its check.
-- The CI of a project never runs a tool of Hardening: no `order-check`, no shellcheck, shfmt,
+- The CI of a project never runs a tool of Hardening: no `check-rust-rules`, no shellcheck, shfmt,
   actionlint or zizmor, no check of the copies.
 - Only Hardening writes and checks the format. `local:check` of a project does not run `cargo fmt` or
   `dart format`, also not to check: a second place that decides the format can refuse the code of

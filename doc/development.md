@@ -7,7 +7,7 @@ Install the tools with `mise install`, then run all the checks with `mise run lo
 | Folder | Commands |
 |---|---|
 | `tools/dart/` | `dart test`, `dart analyze` |
-| `tools/kotlin/` | `jbang test.kt`, `jbang hardening-kotlin.kt check <files>` |
+| `tools/kotlin/` | `jbang test.kt`, `jbang check-kotlin-rules.kt <files>`, `jbang format-kotlin.kt --check <files>` |
 | `tools/rust/` | `cargo test --locked`, `cargo clippy --all-targets --locked` |
 
 ## Test a change in a project
@@ -30,4 +30,4 @@ The source of the rules is `prompts-export/apply-guidelines-generated/rules/`. A
 ## Update the Kotlin parser
 
 Change the version of `kotlin-compiler-embeddable` in the `//DEPS` lines of
-`tools/kotlin/hardening-kotlin.kt` and `tools/kotlin/test.kt`. Then run `mise run local:check`.
+`tools/kotlin/src/me/kevinlot/hardening/kotlin/CommandLine.kt`. Then run `mise run local:check`.

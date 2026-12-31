@@ -11,7 +11,7 @@ a rule with `none`: read the diff for it.
 
 | Rule | Code |
 |---|---|
-| `aliases` | `tools/dart/lib/src/rules/typedef_only_for_function.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/AliasOnlyForFunctionRule.kt`, `tools/rust/src/main.rs` |
+| `aliases` | `tools/dart/lib/src/rules/typedef_only_for_function.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/AliasOnlyForFunctionRule.kt`, `tools/rust/src/lib.rs` |
 | `dependency-audit` | `mise-tasks-export/generated/hardening/audit` |
 | `function-body` | `tools/dart/lib/src/rules/function_body.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/FunctionBody.kt` |
 | `github-actions-ci` | `mise-tasks-export/generated/hardening/create-release`, `mise-tasks-export/generated/hardening/create-tag`, `mise-tasks/local/lib/github-actions.sh` |
@@ -22,26 +22,26 @@ a rule with `none`: read the diff for it.
 | `kotlin-layout` | `tools/kotlin/src/me/kevinlot/hardening/kotlin/Layout.kt` |
 | `line-width` | `mise-tasks/local/lib/dart.sh`, `mise-tasks/local/lib/rust.sh`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/LineWidthRule.kt` |
 | `mise-lock` | `mise-tasks/local/lib/mise.sh` |
-| `named-exit` | `mise-tasks/local/lib/rust.sh`, `tools/rust/src/exit.rs`, `tools/rust/src/main.rs` |
+| `named-exit` | `mise-tasks/local/lib/rust.sh`, `tools/rust/src/exit.rs`, `tools/rust/src/lib.rs` |
 | `named-parameters` | `tools/dart/lib/src/rules/named_parameters.dart` |
 | `no-effect-in-value` | `tools/dart/lib/src/rules/no_effect_in_value.dart` |
-| `no-else` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_else.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoElse.kt`, `tools/rust/src/fix.rs`, `tools/rust/src/fix_else.rs`, `tools/rust/src/main.rs` |
-| `no-forced-value` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_forced_value.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoForcedValueRule.kt`, `tools/rust/src/main.rs` |
-| `no-if-let` | `mise-tasks/local/lib/rust.sh`, `tools/rust/src/main.rs` |
+| `no-else` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_else.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoElse.kt`, `tools/rust/src/fix.rs`, `tools/rust/src/fix_else.rs`, `tools/rust/src/lib.rs` |
+| `no-forced-value` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_forced_value.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoForcedValueRule.kt`, `tools/rust/src/lib.rs` |
+| `no-if-let` | `mise-tasks/local/lib/rust.sh`, `tools/rust/src/lib.rs` |
 | `no-infix` | `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoInfixDeclarationRule.kt` |
-| `no-nested-match` | `tools/rust/src/main.rs` |
-| `no-tuple` | `tools/dart/lib/src/rules/no_positional_record_getter.dart`, `tools/dart/lib/src/rules/record_only_in_extension_type.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoTupleRule.kt`, `tools/rust/src/main.rs` |
+| `no-nested-match` | `tools/rust/src/lib.rs` |
+| `no-tuple` | `tools/dart/lib/src/rules/no_positional_record_getter.dart`, `tools/dart/lib/src/rules/record_only_in_extension_type.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoTupleRule.kt`, `tools/rust/src/lib.rs` |
 | `one-argument-per-line` | `mise-tasks/local/lib/dart.sh`, `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/one_argument_per_line.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/ArgumentLimit.kt` |
-| `one-import` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_show_of_all_names.dart`, `tools/dart/lib/src/rules/one_import.dart`, `tools/dart/lib/src/rules/sorted_shows.dart`, `tools/rust/src/main.rs` |
-| `option-chain` | `tools/rust/src/main.rs` |
+| `one-import` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_show_of_all_names.dart`, `tools/dart/lib/src/rules/one_import.dart`, `tools/dart/lib/src/rules/sorted_shows.dart`, `tools/rust/src/lib.rs` |
+| `option-chain` | `tools/rust/src/lib.rs` |
 | `order-dart` | `tools/dart/lib/src/rules/declaration_order.dart`, `tools/dart/lib/src/rules/sorted_arguments.dart`, `tools/dart/lib/src/rules/sorted_functions.dart`, `tools/dart/lib/src/rules/sorted_parameters.dart` |
 | `order-kotlin` | `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/DeclarationOrderRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/SortedArgumentsRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/SortedFunctionsRule.kt` |
-| `order-rust` | `tools/rust/src/fix.rs`, `tools/rust/src/fix_order.rs`, `tools/rust/src/main.rs` |
+| `order-rust` | `tools/rust/src/fix.rs`, `tools/rust/src/fix_order.rs`, `tools/rust/src/lib.rs` |
 | `order` | `tools/dart/lib/src/rules/sorted_cases.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/SortedCasesRule.kt` |
 | `positive-condition` | none |
 | `project-tasks` | `mise-tasks/local/lib/mise.sh` |
 | `rust-layout` | `mise-tasks/local/lib/rust.sh` |
 | `shell` | `mise-tasks/local/lib/shell.sh` |
 | `short-comments` | `tools/dart/lib/src/rules/short_comments.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/ShortComments.kt`, `tools/rust/src/comments.rs`, `tools/rust/src/fix_comments.rs` |
-| `typed-errors` | `tools/dart/lib/src/rules/catch_only_exception.dart`, `tools/dart/lib/src/rules/no_ignored_result.dart`, `tools/dart/lib/src/rules/throw_only_error.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/CatchOnlyExceptionRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoKotlinResultRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoThrowRule.kt`, `tools/rust/src/main.rs` |
-| `value-objects` | `tools/dart/lib/src/rules/typed_identifier.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/TypedIdentifierRule.kt`, `tools/rust/src/main.rs` |
+| `typed-errors` | `tools/dart/lib/src/rules/catch_only_exception.dart`, `tools/dart/lib/src/rules/no_ignored_result.dart`, `tools/dart/lib/src/rules/throw_only_error.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/CatchOnlyExceptionRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoKotlinResultRule.kt`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoThrowRule.kt`, `tools/rust/src/lib.rs` |
+| `value-objects` | `tools/dart/lib/src/rules/typed_identifier.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/TypedIdentifierRule.kt`, `tools/rust/src/lib.rs` |

@@ -9,7 +9,7 @@ source "${HARDENING_PATH}/mise-tasks/local/lib/rust.sh"
 
 main() {
   cd "${PROJECT_PATH}"
-  fix_rust_code
+  apply_rust_rules
   fix_rust_imports
 }
 

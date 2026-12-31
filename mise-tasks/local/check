@@ -58,8 +58,9 @@ check_dart() {
 check_kotlin() {
   cd "${KOTLIN_PATH}"
   jbang --quiet test.kt
-  # The tool checks its own code, as check-code checks a project.
-  git ls-files -z -- '*.kt' | xargs --null jbang --quiet hardening-kotlin.kt check --width=120
+  # The programs check their own code, as check-code checks a project.
+  git ls-files -z -- '*.kt' | xargs --null jbang --quiet check-kotlin-rules.kt --width=120
+  git ls-files -z -- '*.kt' | xargs --null jbang --quiet format-kotlin.kt --check
 }
 
 check_rust() {
@@ -67,8 +68,8 @@ check_rust() {
   cargo fmt --check -- --config imports_granularity=Item
   cargo clippy --all-targets --locked --quiet -- --deny warnings
   cargo test --locked --quiet
-  # The tool checks the order of its own code.
-  cargo run --locked --quiet -- src/*.rs
+  # The tool checks its own code.
+  cargo run --bin=check-rust-rules --locked --quiet -- src/*.rs src/bin/*.rs
 }
 
 main() {

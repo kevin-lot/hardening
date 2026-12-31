@@ -1,5 +1,5 @@
-//! Checks the Rust code with the rules of the lines `hardening-rule`. With `--fix`, it corrects what it can.
-//! Usage: `cargo run -- [--fix] [--rules=RULE,…] [FILE…]`. By default: all the rules, the files of `crates/`.
+//! The Rust rules of the lines `hardening-rule`: `check-rust-rules` reports, `apply-rust-rules` corrects what it can.
+//! The two programs take `[--rules=RULE,…] [FILE…]`. By default: all the rules, the files of `crates/`.
 
 // hardening-rule: named-exit
 // hardening-rule: no-else
@@ -54,9 +54,6 @@ const ALIAS: &str = "`type` without a function type: write a `struct`, or the ty
 
 /// The message of rule no-else.
 const ELSE: &str = "`else`: return early, in a function of its own when the code continues";
-
-/// The option that corrects the files.
-const FIX_OPTION: &str = "--fix";
 
 /// The message of rule typed-errors.
 const GENERAL_ERROR: &str = "general error in a `Result`: write an `enum` with `thiserror`";
@@ -248,7 +245,7 @@ struct Checker<'rules> {
     in_trait_impl: bool,
     /// Whether the visit is in the condition of a `while`: rule no-if-let accepts a `while let`.
     in_while: bool,
-    /// The lines of the comments `// order-check: keep`.
+    /// The lines of the comments `// hardening: keep`.
     kept: HashSet<usize>,
 }
 
@@ -1076,6 +1073,16 @@ impl Name {
     }
 }
 
+/// Corrects the files of the command line.
+pub fn apply_rust_rules() -> ExitCode {
+    return run(fix_files);
+}
+
+/// Reports the findings in the files of the command line.
+pub fn check_rust_rules() -> ExitCode {
+    return run(check_files);
+}
+
 fn arm_key(head: &str) -> ArmKey {
     // The value of `10_u8`, `1_000` and `0x10` too.
     let number = syn::parse_str::<syn::LitInt>(head).and_then(|literal| return literal.base10_parse());
@@ -1132,6 +1139,27 @@ fn check_file(
         Err(error) => return vec![format!("{file}: cannot read: {error}")],
         Ok(source) => return check_source(file, &source, active),
     }
+}
+
+fn check_files(
+    files: &[String],
+    active: &ActiveRules,
+) -> ExitCode {
+    let mut findings = Vec::new();
+    for file in files {
+        findings.extend(check_file(file, active));
+    }
+    for finding in &findings {
+        print_error(finding);
+    }
+    if findings.is_empty() {
+        return ExitCode::SUCCESS;
+    }
+    print_error(&format!(
+        "{} finding(s): see prompts-export/apply-guidelines-generated/rules/",
+        findings.len()
+    ));
+    return ExitCode::FAILURE;
 }
 
 /// The findings in `source`, read from `file`.
@@ -1519,57 +1547,18 @@ fn keeps_order(attrs: &[syn::Attribute]) -> bool {
     });
 }
 
-/// The lines of the comments `// order-check: keep`.
+/// The lines of the comments `// hardening: keep`.
 fn kept_lines(source: &str) -> HashSet<usize> {
     return source
         .lines()
         .zip(1_usize..)
-        .filter(|(text, _)| return text.trim_start().starts_with("// order-check: keep"))
+        .filter(|(text, _)| return text.trim_start().starts_with("// hardening: keep"))
         .map(|(_, at)| return at)
         .collect();
 }
 
 fn line(span: Span) -> usize {
     return span.start().line;
-}
-
-fn main() -> ExitCode {
-    let mut files: Vec<String> = env::args().skip(1).collect();
-    let active = ActiveRules::of_arguments(&files);
-    let is_fix = files.iter().any(|file| return file == FIX_OPTION);
-    files.retain(|file| return file != FIX_OPTION && !file.starts_with(RULES_OPTION));
-    if files.is_empty() {
-        files = match rust_files(Path::new("crates")) {
-            Err(error) => {
-                print_error(&error.to_string());
-                return ExitCode::from(UNREADABLE);
-            }
-            Ok(found) => found,
-        };
-        // An empty list would check nothing: stop instead.
-        assert!(
-            !files.is_empty(),
-            "no Rust file under crates/: run from the workspace"
-        );
-    }
-    if is_fix {
-        return fix_files(&files, &active);
-    }
-    let mut findings = Vec::new();
-    for file in &files {
-        findings.extend(check_file(file, &active));
-    }
-    for finding in &findings {
-        print_error(finding);
-    }
-    if findings.is_empty() {
-        return ExitCode::SUCCESS;
-    }
-    print_error(&format!(
-        "{} finding(s): see prompts-export/apply-guidelines-generated/rules/",
-        findings.len()
-    ));
-    return ExitCode::FAILURE;
 }
 
 fn member_name(member: &syn::Member) -> Option<Name> {
@@ -1681,6 +1670,28 @@ fn proptest_entry(
         .find(|[keyword, _]| return keyword == "fn")
         .map_or_default(|[_, name]| return name.clone());
     return Some(Entry::new(Group::Fn, name, false, span));
+}
+
+/// Runs `action` on the files and with the rules of the command line.
+fn run(action: fn(&[String], &ActiveRules) -> ExitCode) -> ExitCode {
+    let mut files: Vec<String> = env::args().skip(1).collect();
+    let active = ActiveRules::of_arguments(&files);
+    files.retain(|file| return !file.starts_with(RULES_OPTION));
+    if files.is_empty() {
+        files = match rust_files(Path::new("crates")) {
+            Err(error) => {
+                print_error(&error.to_string());
+                return ExitCode::from(UNREADABLE);
+            }
+            Ok(found) => found,
+        };
+        // An empty list would check nothing: stop instead.
+        assert!(
+            !files.is_empty(),
+            "no Rust file under crates/: run from the workspace"
+        );
+    }
+    return action(&files, &active);
 }
 
 /// Whether `expr` gives a value without code that runs: a literal, a name, a closure or a

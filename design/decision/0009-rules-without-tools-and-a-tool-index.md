@@ -24,7 +24,7 @@ the project. Claude could not run them, and the text was noise.
 ### A rule tells only the code
 
 - The front matter of a rule has no key `check`.
-- The text of a rule names no tool of Hardening: no `order-check`, no `hardening:check-code`, no
+- The text of a rule names no tool of Hardening: no `check-rust-rules`, no `hardening:check-code`, no
   rule id of a tool, except in the comment that turns the rule off, as
   `@Suppress("hardening:declaration_order")`.
 - The `Fix` section tells how to fix the code by hand.

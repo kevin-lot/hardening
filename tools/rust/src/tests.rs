@@ -51,7 +51,7 @@ fn a_comment_of_two_lines_is_accepted() {
         "/// One.\n/// Two.\n// Why.\nfn f() {}",
         "/// One.\n/// ```\n/// a();\n/// b();\n/// ```\nfn f() {}",
         "/// One.\n/// Two.\n///\n/// # Errors\n///\n/// Three.\n/// Four.\nfn f() {}",
-        "// Why.\n// order-check: keep\n// hardening-rule: order\nfn f() {}",
+        "// Why.\n// hardening: keep\n// hardening-rule: order\nfn f() {}",
         "// One.\n// Two.\n\n// Three.\nfn f() {}",
         "/*\n One.\n Two.\n*/\nfn f() {}",
         "const A: &str = \"\n// 1\n// 2\n// 3\n\";",
@@ -80,7 +80,7 @@ fn a_comment_over_the_width_is_accepted_with_a_code_or_a_link() {
         ),
         format!("/// One.\n/// ```\n/// let a = {long};\n/// ```\nfn f() {{}}\n"),
         format!(
-            "// order-check: keep {}\nfn f() {{}}\n",
+            "// hardening: keep {}\nfn f() {{}}\n",
             "why ".repeat(40)
         ),
         format!("// {}\nfn f() {{}}\n", "é".repeat(117)),
@@ -97,7 +97,7 @@ fn a_comment_over_the_width_is_accepted_with_a_code_or_a_link() {
 #[test]
 fn a_file_that_cannot_be_read_is_reported() {
     let file = env::temp_dir().join(format!(
-        "order-check-none-{}.rs",
+        "hardening-none-{}.rs",
         process::id()
     ));
     let name = file.display().to_string();
@@ -112,7 +112,7 @@ fn a_file_that_cannot_be_read_is_reported() {
 #[test]
 fn a_folder_that_cannot_be_read_is_an_error() {
     let dir = env::temp_dir().join(format!(
-        "order-check-no-folder-{}",
+        "hardening-no-folder-{}",
         process::id()
     ));
     let error = rust_files(&dir).unwrap_err();
@@ -264,7 +264,7 @@ fn a_typed_error_is_accepted() {
     for source in [
         "fn f() -> Result<String, FeedError> {}",
         "fn f() -> io::Result<String> {}",
-        "// The plugin API.\n// order-check: keep\nfn f() -> Result<u8, String> {}",
+        "// The plugin API.\n// hardening: keep\nfn f() -> Result<u8, String> {}",
         "impl T for S {\n    fn f() -> Result<u8, String> {}\n}",
         "#[cfg(test)]\nmod tests {\n    fn f() -> Result<u8, String> {}\n}",
         "#[cfg(test)]\nmod fixtures {\n    fn f() -> Result<u8, String> {}\n}",
@@ -300,7 +300,7 @@ fn a_typed_identifier_is_accepted() {
     for source in [
         "fn f(feed_id: FeedId, grid: u8, valid: bool) {}",
         "struct FeedId(u64);",
-        "// The format of the server.\n// order-check: keep\nfn f(feed_id: u64) {}",
+        "// The format of the server.\n// hardening: keep\nfn f(feed_id: u64) {}",
         "impl T for S {\n    const ID: u8 = 1;\n    fn f(id: u8) {}\n}",
         "extern \"C\" {\n    fn f(id: u8);\n}",
         "fn f() {\n    let id: u8 = 1;\n    g(id);\n}",
@@ -377,7 +377,7 @@ fn an_import_of_one_name_is_accepted() {
         "use a::b as _;",
         "use std::io;",
         "// The table of the server.\n#[rustfmt::skip]\nuse a::{b, c};",
-        "// The table of the server.\n// order-check: keep\nuse a::{b, c};",
+        "// The table of the server.\n// hardening: keep\nuse a::{b, c};",
     ] {
         assert_eq!(
             findings(source),
@@ -463,15 +463,15 @@ fn derived_comparisons_keep_the_business_order() {
 
 #[test]
 fn each_marker_has_its_rule() {
-    let main = include_str!("main.rs");
-    let markers = main
+    let library = include_str!("lib.rs");
+    let markers = library
         .lines()
         .chain(include_str!("comments.rs").lines())
         .chain(include_str!("fix_comments.rs").lines())
         .filter_map(|line| return line.trim_start().strip_prefix("// hardening-rule: "));
     for marker in markers {
         assert!(
-            main.contains(&format!("=> return \"{marker}\",")),
+            library.contains(&format!("=> return \"{marker}\",")),
             "{marker}"
         );
     }
@@ -658,14 +658,14 @@ fn integer_arms_are_sorted_by_value() {
 #[test]
 fn keep_comments_keep_the_order() {
     let fields =
-        "// The guard drops before the data.\n// order-check: keep\nstruct S {\n    guard: u8,\n    data: u8,\n}";
+        "// The guard drops before the data.\n// hardening: keep\nstruct S {\n    guard: u8,\n    data: u8,\n}";
     assert_eq!(findings(fields), Vec::<String>::new());
-    let variants = "// The steps of the protocol.\n// order-check: keep\n#[derive(Debug)]\nenum E {\n    B,\n    A,\n}";
+    let variants = "// The steps of the protocol.\n// hardening: keep\n#[derive(Debug)]\nenum E {\n    B,\n    A,\n}";
     assert_eq!(findings(variants), Vec::<String>::new());
-    let arms = "fn f(x: u8) {\n    // order-check: keep\n    match x {\n        2 => (),\n        1 => (),\n        _ => (),\n    }\n}";
+    let arms = "fn f(x: u8) {\n    // hardening: keep\n    match x {\n        2 => (),\n        1 => (),\n        _ => (),\n    }\n}";
     assert_eq!(findings(arms), Vec::<String>::new());
     // A comment two lines above does not count.
-    let too_far = "// order-check: keep\n\nstruct S {\n    b: u8,\n    a: u8,\n}";
+    let too_far = "// hardening: keep\n\nstruct S {\n    b: u8,\n    a: u8,\n}";
     assert_eq!(
         findings(too_far),
         ["t.rs:5: field `a` comes before `b`"]
@@ -853,7 +853,7 @@ fn question_marks_that_are_not_exits_are_accepted() {
 
 #[test]
 fn rust_files_are_found_in_sub_folders() {
-    let dir = env::temp_dir().join(format!("order-check-{}", process::id()));
+    let dir = env::temp_dir().join(format!("hardening-{}", process::id()));
     fs::create_dir_all(dir.join("a/b")).unwrap();
     fs::write(dir.join("a/b/c.rs"), "").unwrap();
     fs::write(dir.join("a/notes.md"), "").unwrap();
@@ -1024,7 +1024,7 @@ fn the_fix_keeps_an_order_that_has_a_meaning() {
         "fn f() {\n    g(S { b: c(), a: d() });\n}\n",
         // The first arm that matches wins.
         "fn f(x: u8) {\n    match x {\n        5..=9 => a(),\n        1 => b(),\n        _ => c(),\n    }\n}\n",
-        "fn f(x: u8) {\n    // Why.\n    // order-check: keep\n    match x {\n        2 => a(),\n        1 => b(),\n        _ => c(),\n    }\n}\n",
+        "fn f(x: u8) {\n    // Why.\n    // hardening: keep\n    match x {\n        2 => a(),\n        1 => b(),\n        _ => c(),\n    }\n}\n",
         // A macro comes before its first use.
         "macro_rules! m {\n    () => {};\n}\n\nfn b() {}\n\nfn a() {}\n",
         "#[macro_use]\nmod z;\n\nmod a;\n",

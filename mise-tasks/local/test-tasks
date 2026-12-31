@@ -311,17 +311,17 @@ test_check_needs_a_reason() {
   fi
   printf '%s\n' 'void f() {' '  // The legacy API needs the else.' '  // ignore: hardening/no_else' '}' >"${project_path}/a.dart"
   run_in "${project_path}" check_reasons
-  printf '%s\n' '// order-check: keep' 'struct S {}' >"${project_path}/a.rs"
+  printf '%s\n' '// hardening: keep' 'struct S {}' >"${project_path}/a.rs"
   git -C "${project_path}" add a.rs
   if run_in "${project_path}" check_reasons 2>/dev/null; then
-    echo "FAIL: an order-check keep without a reason passes" >&2
+    echo "FAIL: a hardening keep without a reason passes" >&2
     exit 1
   fi
-  printf '%s\n' '// The guard drops before the data.' '// order-check: keep' 'struct S {}' >"${project_path}/a.rs"
+  printf '%s\n' '// The guard drops before the data.' '// hardening: keep' 'struct S {}' >"${project_path}/a.rs"
   run_in "${project_path}" check_reasons
 }
 
-# The Kotlin tool takes a rule id with or without its rule set, and "all" for all the rules.
+# The Kotlin programs take a rule id with or without its rule set, and "all" for all the rules.
 test_check_needs_a_reason_for_each_form_of_suppression() {
   local form project_path
   project_path="$(new_project kotlin)"
@@ -1452,10 +1452,10 @@ test_rust_lints_forbid_unwrap() {
 test_rust_order_is_checked() {
   local project_path
   project_path="$(new_project rust)"
-  run_in "${project_path}" check_rust_order
+  run_in "${project_path}" check_rust_rules
   printf 'fn b() {}\nfn a() {}\n' >"${project_path}/lib.rs"
-  if run_in "${project_path}" check_rust_order 2>/dev/null; then
-    echo "FAIL: order-check accepts fn b before fn a" >&2
+  if run_in "${project_path}" check_rust_rules 2>/dev/null; then
+    echo "FAIL: check-rust-rules accepts fn b before fn a" >&2
     exit 1
   fi
 }
@@ -1473,10 +1473,10 @@ test_rust_order_is_fixed() {
     cat "${project_path}/lib.rs" >&2
     exit 1
   fi
-  run_in "${project_path}" check_rust_order
+  run_in "${project_path}" check_rust_rules
   printf 'struct A {\n    b: u8,\n    a: u8,\n}\n' >"${project_path}/lib.rs"
   MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/rust/fix-code"
-  output="$(run_in "${project_path}" check_rust_order 2>&1 || true)"
+  output="$(run_in "${project_path}" check_rust_rules 2>&1 || true)"
   # The backticks are text of the message, not a command.
   # shellcheck disable=SC2016
   assert_reports "${output}" 'field `a` comes before `b`'
@@ -1488,7 +1488,7 @@ test_rust_order_skips_a_deleted_file() {
   printf 'fn a() {}\n' >"${project_path}/gone.rs"
   git -C "${project_path}" add gone.rs
   rm "${project_path}/gone.rs"
-  run_in "${project_path}" check_rust_order
+  run_in "${project_path}" check_rust_rules
 }
 
 test_rust_width_is_needed() {
@@ -1833,7 +1833,47 @@ test_shell_scripts_are_found() {
   fi
 }
 
-# The Kotlin tool reads the Kotlin files that git does not ignore, also a new one, without the
+# The check runs the rules, then the format. The fix runs them two times. A false jbang keeps its arguments.
+test_kotlin_code_has_the_rules_and_the_format() {
+  local jbang_path project_path
+  project_path="$(new_project kotlin)"
+  mkdir "${project_path}/bin"
+  jbang_path="${project_path}/bin/jbang"
+  # The false jbang writes its arguments, and fails.
+  # shellcheck disable=SC2016
+  printf '%s\n' '#!/usr/bin/env bash' 'echo "$(basename "$2" .kt) ${*:3}" >>runs.txt' 'exit 1' >"${jbang_path}"
+  chmod +x "${jbang_path}"
+  if HARDENING_ALLOWED_RULES="kotlin-layout line-width no-else" MISE_PROJECT_ROOT="${project_path}" \
+    PATH="${project_path}/bin:${PATH}" "${REPO_PATH}/mise-tasks/local/hardening/kotlin/check-code"; then
+    echo "FAIL: the check passes when a program fails" >&2
+    exit 1
+  fi
+  sed --in-place 's/exit 1/exit 0/' "${jbang_path}"
+  HARDENING_ALLOWED_RULES="kotlin-layout no-else" MISE_PROJECT_ROOT="${project_path}" PATH="${project_path}/bin:${PATH}" \
+    "${REPO_PATH}/mise-tasks/local/hardening/kotlin/fix-code"
+  HARDENING_ALLOWED_RULES=no-else MISE_PROJECT_ROOT="${project_path}" PATH="${project_path}/bin:${PATH}" \
+    "${REPO_PATH}/mise-tasks/local/hardening/kotlin/check-code"
+  if ! diff "${project_path}/runs.txt" - <<'EOF'
+check-kotlin-rules --rules=line_width,no_else --width=120 A.kt
+format-kotlin --rules=line_width,no_else --check A.kt
+apply-kotlin-rules --rules=no_else A.kt
+format-kotlin --rules=no_else A.kt
+apply-kotlin-rules --rules=no_else A.kt
+format-kotlin --rules=no_else A.kt
+check-kotlin-rules --rules=no_else A.kt
+EOF
+  then
+    echo "FAIL: the runs of the Kotlin programs" >&2
+    exit 1
+  fi
+  # A rule without its marker: no program runs with an empty list of rules.
+  if run_in "${project_path}" list_without_markers check_kotlin_rules >/dev/null 2>&1; then
+    echo "FAIL: the Kotlin check passes without the list of the rules" >&2
+    exit 1
+  fi
+}
+
+# The Kotlin programs read the Kotlin files that git does not ignore, also a new one, without the
 # excluded paths.
 test_kotlin_files_skip_the_excluded_paths() {
   local found project_path
@@ -2492,7 +2532,7 @@ test_sync_copies_the_tasks_of_the_ci() {
   assert_contains "${tasks_path}/mine" "echo mine"
 }
 
-# A project has only the rules of its key allow: for the sync, the check and order-check.
+# A project has only the rules of its key allow: for the sync, the check and the programs of the tools.
 test_sync_and_check_keep_only_the_allowed_rules() {
   local config_path output project_path rules_path task
   project_path="$(new_project rust)"
@@ -2522,8 +2562,8 @@ test_sync_and_check_keep_only_the_allowed_rules() {
   fi
   HARDENING_ALLOWED_RULES=no-else run_in "${project_path}" is_skipped github-actions-ci
   printf 'fn f() -> Option<u8> {\n    return Some(g()?);\n}\n' >"${project_path}/lib.rs"
-  HARDENING_ALLOWED_RULES=no-else run_in "${project_path}" check_rust_order
-  if output="$(HARDENING_ALLOWED_RULES=named-exit run_in "${project_path}" check_rust_order 2>&1)"; then
+  HARDENING_ALLOWED_RULES=no-else run_in "${project_path}" check_rust_rules
+  if output="$(HARDENING_ALLOWED_RULES=named-exit run_in "${project_path}" check_rust_rules 2>&1)"; then
     echo "FAIL: a ? without its name passes" >&2
     exit 1
   fi
@@ -2542,8 +2582,8 @@ test_tools_get_only_the_allowed_rules() {
   project_path="$(new_project rust)"
   printf '%s\n' '[env]' '# A reason.' 'HARDENING_SKIP = "no-tuple"' >"${project_path}/mise.toml"
   output="$(HARDENING_ALLOWED_RULES="kotlin-layout no-else no-tuple one-argument-per-line order-kotlin" run_in "${project_path}" active_kotlin_rules)"
-  if [[ "$(tr ' ' '\n' <<<"${output}" | LC_ALL=C sort | paste --delimiters=' ' --serial)" != "declaration_order kotlin_layout no_else one_argument_per_line sorted_arguments sorted_functions" ]]; then
-    echo "FAIL: the rules of the Kotlin tool: ${output}" >&2
+  if [[ "$(tr ' ' '\n' <<<"${output}" | LC_ALL=C sort | paste --delimiters=' ' --serial)" != "declaration_order no_else one_argument_per_line sorted_arguments sorted_functions" ]]; then
+    echo "FAIL: the rules of the Kotlin programs: ${output}" >&2
     exit 1
   fi
   # Each file of a rule has one marker: without it, the list of the rules fails, also in $(...).
@@ -2557,8 +2597,8 @@ test_tools_get_only_the_allowed_rules() {
   printf 'fn b( ) { if a { c(); } else { d(); } }\nfn a() {}\n' >"${project_path}/lib.rs"
   HARDENING_ALLOWED_RULES=order run_in "${project_path}" check_rust_lints
   HARDENING_ALLOWED_RULES=order run_in "${project_path}" check_rust_format
-  HARDENING_ALLOWED_RULES=order run_in "${project_path}" check_rust_order
-  output="$(HARDENING_ALLOWED_RULES=no-else run_in "${project_path}" check_rust_order 2>&1 || true)"
+  HARDENING_ALLOWED_RULES=order run_in "${project_path}" check_rust_rules
+  output="$(HARDENING_ALLOWED_RULES=no-else run_in "${project_path}" check_rust_rules 2>&1 || true)"
   assert_reports "${output}" "1 finding(s)" "lib.rs:1: \`else\`"
   output="$(HARDENING_ALLOWED_RULES=no-if-let run_in "${project_path}" check_rust_lints 2>&1 || true)"
   assert_reports "${output}" "(rule no-if-let)"

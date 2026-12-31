@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Apply the fixes of the Dart plugin of Hardening, then dart format, to the files given or to all the Dart files"
+#MISE description="Apply the rules of Hardening, then dart format, to the files given or to all the Dart files"
 set -o errexit -o nounset -o pipefail
 
 # shellcheck source=mise-tasks/local/lib/common.sh
@@ -7,9 +7,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../lib/common.sh"
 # shellcheck source=mise-tasks/local/lib/dart.sh
 source "${HARDENING_PATH}/mise-tasks/local/lib/dart.sh"
 
-# dart fix does not apply the fixes of a plugin: the fix tool does it.
 main() {
-  local rules
   local -a files=("$@")
   cd "${PROJECT_PATH}"
   if (($# == 0)); then
@@ -18,10 +16,8 @@ main() {
   if ((${#files[@]} == 0)); then
     return
   fi
-  dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
-  rules="$(active_dart_rules)"
-  dart "${HARDENING_PATH}/tools/dart/bin/fix.dart" "--rules=${rules// /,}" "${files[@]}"
-  # After the fixes: they move code, and do not format it.
+  apply_dart_rules "${files[@]}"
+  # After the rules: they move code, and do not format it.
   format_dart "${files[@]}"
 }
 
