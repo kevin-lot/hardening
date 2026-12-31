@@ -831,6 +831,25 @@ test_dart_format_is_fixed_and_checked() {
   run_in "${project_path}" check_dart_format >/dev/null
 }
 
+# The format joins the argument on one line only after the first pass of the rules.
+test_dart_fix_leaves_nothing_for_a_second_run() {
+  local after_one_run project_path
+  project_path="$(new_project dart)"
+  printf 'name: p\nenvironment:\n  sdk: ^3.9.0\n' >"${project_path}/pubspec.yaml"
+  printf 'formatter:\n  page_width: 120\n  trailing_commas: preserve\n' >"${project_path}/analysis_options.yaml"
+  printf '%s\n' 'final a = f(' '  (bool isLong) => isLong' "      ? 'one text of the example'" \
+    "      : 'the other text'," ');' >"${project_path}/a.dart"
+  git -C "${project_path}" add .
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/dart/fix-code" >/dev/null
+  after_one_run="$(cat "${project_path}/a.dart")"
+  MISE_PROJECT_ROOT="${project_path}" "${REPO_PATH}/mise-tasks/local/hardening/dart/fix-code" >/dev/null
+  if [[ "$(cat "${project_path}/a.dart")" != "${after_one_run}" ]]; then
+    echo "FAIL: a second run of the Dart fix changes the code again" >&2
+    echo "${after_one_run}" >&2
+    exit 1
+  fi
+}
+
 test_dart_commas_are_needed() {
   local config output project_path
   project_path="$(new_project)"

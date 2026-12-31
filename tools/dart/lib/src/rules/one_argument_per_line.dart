@@ -122,12 +122,15 @@ bool needsLines(AstNode list) {
   return outer != null && _isLong(outer) && !hasLongInner;
 }
 
-/// The call of [argument]: `b(c)`, or `A.b(c)` after the name of a class. A chain is not one.
+/// The call of [argument]: `b(c)`, `A.b(c)` after the name of a class, or `p.A(c)`. A chain is not one. Without the
+/// types of the code, the analyzer gives `p.A(c)`, the class of an import with a prefix, as the call of a method.
 ArgumentList? _calledArguments(AstNode argument) {
   final value = argument is NamedArgument ? argument.argumentExpression : argument;
   return switch (value) {
     InstanceCreationExpression(:final argumentList) => argumentList,
-    MethodInvocation(:final argumentList, :final target) when target == null || _isClass(target) => argumentList,
+    MethodInvocation(:final argumentList, :final methodName, :final target)
+        when target == null || _isClass(target) || _isClass(methodName) =>
+      argumentList,
     _ => null,
   };
 }
