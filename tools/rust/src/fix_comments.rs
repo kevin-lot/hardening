@@ -46,7 +46,10 @@ impl<'source> TextLine<'source> {
 }
 
 /// The edits that cut each comment over the width, when it then has 2 lines at most.
-pub(crate) fn comment_edits(source: &str, syntax: &syn::File) -> Vec<Edit> {
+pub(crate) fn comment_edits(
+    source: &str,
+    syntax: &syn::File,
+) -> Vec<Edit> {
     let starts: Vec<usize> = iter::once(0)
         .chain(
             source
@@ -56,13 +59,21 @@ pub(crate) fn comment_edits(source: &str, syntax: &syn::File) -> Vec<Edit> {
         .collect();
     return comments(source, syntax.to_token_stream())
         .iter()
-        .filter(|comment| return matches!(comment.excess(), Some(Excess::Characters(_))))
+        .filter(|comment| {
+            return matches!(
+                comment.excess(),
+                Some(Excess::Characters(_))
+            );
+        })
         .filter_map(|comment| return comment_edit(comment, &starts))
         .collect();
 }
 
 /// The edit that cuts `comment`. `starts` are the places of the lines of the source.
-fn comment_edit(comment: &Comment<'_>, starts: &[usize]) -> Option<Edit> {
+fn comment_edit(
+    comment: &Comment<'_>,
+    starts: &[usize],
+) -> Option<Edit> {
     let lines = cut_lines(comment.texts()).or_none()?;
     let cut = comment.with_texts(lines.iter().map(String::as_str).collect());
     if cut.excess().is_some() {

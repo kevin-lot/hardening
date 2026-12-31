@@ -17,7 +17,11 @@ import '../generated.dart';
 /// in a `Result`. A test can throw what a library throws.
 // hardening-rule: typed-errors
 class ThrowOnlyError extends AnalysisRule {
-  ThrowOnlyError() : super(description: 'Only an Error is thrown.', name: 'throw_only_error');
+  ThrowOnlyError()
+    : super(
+        description: 'Only an Error is thrown.',
+        name: 'throw_only_error',
+      );
 
   static const code = LintCode(
     'throw_only_error',
@@ -31,7 +35,10 @@ class ThrowOnlyError extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     final visitor = _Visitor(this, context);
     registry
       ..addInstanceCreationExpression(this, visitor)
@@ -41,7 +48,10 @@ class ThrowOnlyError extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -81,7 +91,12 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (type == null || type is InvalidType || isError(type)) return;
     final unit = context.currentUnit;
     if (unit == null || context.isInTestDirectory) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     rule.reportAtNode(value);
   }
 

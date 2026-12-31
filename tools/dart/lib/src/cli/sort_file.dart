@@ -24,7 +24,10 @@ class _Lists extends RecursiveAstVisitor<void> {
 
 /// [source], the file at [path], with the named arguments of each list
 /// sorted. A generated file stays as it is.
-String sortFile(String source, {required String path}) {
+String sortFile(
+  String source, {
+  required String path,
+}) {
   if (isGenerated(content: source, path: path)) return source;
   var text = source;
   // An argument can hold a list of its own: edit the outer lists first,
@@ -39,12 +42,19 @@ String sortFile(String source, {required String path}) {
 }
 
 /// Whether an `ignore` comment keeps the named arguments of [list].
-bool _ignored(ArgumentList list, String text) {
+bool _ignored(
+  ArgumentList list,
+  String text,
+) {
   final named = namedArguments(list);
   final sorted = sortedArguments(list);
   for (var i = 0; i < named.length; i++) {
     if (named[i] == sorted[i]) continue;
-    return isIgnored(offset: named[i].name.offset, rule: 'sorted_arguments', text: text);
+    return isIgnored(
+      offset: named[i].name.offset,
+      rule: 'sorted_arguments',
+      text: text,
+    );
   }
   return false;
 }

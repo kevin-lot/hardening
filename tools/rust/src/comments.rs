@@ -58,7 +58,10 @@ impl<'source> Comment<'source> {
     }
 
     /// The same comment with other `texts`.
-    pub(crate) const fn with_texts<'text>(&self, texts: Vec<&'text str>) -> Comment<'text> {
+    pub(crate) const fn with_texts<'text>(
+        &self,
+        texts: Vec<&'text str>,
+    ) -> Comment<'text> {
         return Comment {
             kind: self.kind,
             line: self.line,
@@ -134,7 +137,10 @@ enum Kind {
 }
 
 /// The comments of `source` that have their own lines. `tokens` are its tokens.
-pub(crate) fn comments(source: &str, tokens: TokenStream) -> Vec<Comment<'_>> {
+pub(crate) fn comments(
+    source: &str,
+    tokens: TokenStream,
+) -> Vec<Comment<'_>> {
     let texts: Vec<&str> = source.lines().collect();
     let strings = string_lines(&texts, tokens);
     let mut comments: Vec<Comment<'_>> = Vec::new();
@@ -171,7 +177,10 @@ pub(crate) fn is_directive(body: &str) -> bool {
 }
 
 /// The comments of `source` that are too long. `tokens` are its tokens: a text can hold a `//`.
-pub(crate) fn long_comments(source: &str, tokens: TokenStream) -> Vec<LongComment> {
+pub(crate) fn long_comments(
+    source: &str,
+    tokens: TokenStream,
+) -> Vec<LongComment> {
     return comments(source, tokens)
         .iter()
         .filter_map(|comment| {
@@ -235,7 +244,11 @@ fn length(part: &[&str]) -> usize {
 }
 
 /// The kind of a line that can be in a block comment or in a text.
-fn line_kind(text: &str, in_block: bool, in_string: bool) -> Option<Kind> {
+fn line_kind(
+    text: &str,
+    in_block: bool,
+    in_string: bool,
+) -> Option<Kind> {
     if in_block {
         return Some(Kind::Block);
     }
@@ -246,7 +259,10 @@ fn line_kind(text: &str, in_block: bool, in_string: bool) -> Option<Kind> {
 }
 
 /// The lines that start inside a text. `texts` are the lines of the source.
-fn string_lines(texts: &[&str], tokens: TokenStream) -> HashSet<usize> {
+fn string_lines(
+    texts: &[&str],
+    tokens: TokenStream,
+) -> HashSet<usize> {
     let mut lines = HashSet::new();
     for token in tokens {
         match token {

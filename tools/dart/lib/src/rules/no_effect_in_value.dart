@@ -16,7 +16,11 @@ import '../generated.dart';
 /// the value then changes the result, with no error.
 // hardening-rule: no-effect-in-value
 class NoEffectInValue extends AnalysisRule {
-  NoEffectInValue() : super(description: 'A value does not change a variable.', name: 'no_effect_in_value');
+  NoEffectInValue()
+    : super(
+        description: 'A value does not change a variable.',
+        name: 'no_effect_in_value',
+      );
 
   static const code = LintCode(
     'no_effect_in_value',
@@ -30,7 +34,10 @@ class NoEffectInValue extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     final visitor = _Visitor(this, context);
     registry
       ..addAssignmentExpression(this, visitor)
@@ -41,7 +48,10 @@ class NoEffectInValue extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -67,10 +77,18 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (_isStep(node.operator)) _check(node, node.operator);
   }
 
-  void _check(Expression node, Token operator) {
+  void _check(
+    Expression node,
+    Token operator,
+  ) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     final whole = _withParentheses(node);
     if (_isWholeStep(whole)) return;
     if (!_isInArgument(whole) && _isPlainStore(whole, operator)) return;
@@ -89,7 +107,10 @@ bool _isInArgument(AstNode node) {
 
 /// Whether [operator] stores a value that the code gives as it is to another
 /// variable or to the caller: `a = b = c`. `??=` makes a value one time.
-bool _isPlainStore(AstNode node, Token operator) {
+bool _isPlainStore(
+  AstNode node,
+  Token operator,
+) {
   if (operator.type == TokenType.QUESTION_QUESTION_EQ) return true;
   if (operator.type != TokenType.EQ) return false;
   return switch (node.parent) {

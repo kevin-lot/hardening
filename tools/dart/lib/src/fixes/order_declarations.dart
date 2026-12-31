@@ -39,17 +39,23 @@ class OrderDeclarations extends ResolvedCorrectionProducer {
     if (container == null) return;
     final edits = orderDeclarationsEdits(container, unitResult.content);
     if (edits == null) return;
-    await builder.addDartFileEdit(file, (builder) {
-      for (final Edit(:range, :text) in edits) {
-        builder.addSimpleReplacement(range, text);
-      }
-    });
+    await builder.addDartFileEdit(
+      file,
+      (builder) {
+        for (final Edit(:range, :text) in edits) {
+          builder.addSimpleReplacement(range, text);
+        }
+      },
+    );
   }
 }
 
 /// The edits that order the declarations of [container]. Null when a plain
 /// comment is before a declaration: it would stay.
-List<Edit>? orderDeclarationsEdits(AstNode container, String content) {
+List<Edit>? orderDeclarationsEdits(
+  AstNode container,
+  String content,
+) {
   final items = declarationsOf(container);
   return reorderEdits(
     content: content,

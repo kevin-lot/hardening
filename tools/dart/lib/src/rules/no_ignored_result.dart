@@ -18,7 +18,11 @@ import 'no_else.dart';
 /// No `Result` that nobody reads: its failure would be lost.
 // hardening-rule: typed-errors
 class NoIgnoredResult extends AnalysisRule {
-  NoIgnoredResult() : super(description: 'No Result that nobody reads.', name: 'no_ignored_result');
+  NoIgnoredResult()
+    : super(
+        description: 'No Result that nobody reads.',
+        name: 'no_ignored_result',
+      );
 
   static const code = LintCode(
     'no_ignored_result',
@@ -32,7 +36,10 @@ class NoIgnoredResult extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     final visitor = _Visitor(this, context);
     registry
       ..addArgumentList(this, visitor)
@@ -77,7 +84,10 @@ class _NextUse extends RecursiveAstVisitor<void> {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -86,14 +96,20 @@ class _Visitor extends SimpleAstVisitor<void> {
   @override
   void visitArgumentList(ArgumentList node) {
     for (final argument in node.arguments) {
-      _checkGiven(argument.argumentExpression, wanted: argument.correspondingParameter?.type);
+      _checkGiven(
+        argument.argumentExpression,
+        wanted: argument.correspondingParameter?.type,
+      );
     }
   }
 
   /// `button.onPressed = save`.
   @override
   void visitAssignmentExpression(AssignmentExpression node) {
-    _checkGiven(node.rightHandSide, wanted: node.writeType);
+    _checkGiven(
+      node.rightHandSide,
+      wanted: node.writeType,
+    );
   }
 
   @override
@@ -183,13 +199,19 @@ class _Visitor extends SimpleAstVisitor<void> {
       _report(node);
       return;
     }
-    _checkGiven(value, wanted: node.declaredFragment?.element.type);
+    _checkGiven(
+      value,
+      wanted: node.declaredFragment?.element.type,
+    );
   }
 
   void _checkDefault(FormalParameter node) {
     final value = node.defaultClause?.value;
     if (value == null) return;
-    _checkGiven(value, wanted: node.declaredFragment?.element.type);
+    _checkGiven(
+      value,
+      wanted: node.declaredFragment?.element.type,
+    );
   }
 
   void _checkDropped(Expression value) {
@@ -200,7 +222,10 @@ class _Visitor extends SimpleAstVisitor<void> {
   }
 
   /// The last type argument of a list, a set or a map is the type of its values.
-  void _checkElements(List<CollectionElement> elements, DartType? type) {
+  void _checkElements(
+    List<CollectionElement> elements,
+    DartType? type,
+  ) {
     if (type is! InterfaceType) return;
     final wanted = type.typeArguments.lastOrNull;
     for (final value in elements.expand(_values)) {
@@ -208,7 +233,10 @@ class _Visitor extends SimpleAstVisitor<void> {
     }
   }
 
-  void _checkGiven(Expression value, {required DartType? wanted}) {
+  void _checkGiven(
+    Expression value, {
+    required DartType? wanted,
+  }) {
     for (final branch in _branches(value)) {
       if (!dropsResult(type: branch.staticType, wanted: wanted)) continue;
       // The variable still holds the result, and its next read has its own check.
@@ -220,7 +248,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void _report(AstNode node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     rule.reportAtNode(node);
   }
 }
@@ -244,7 +277,10 @@ Iterable<Expression> _branches(Expression value) {
 
 /// Whether the code that runs [value] never comes to [use], which is after it:
 /// it returns before, or [use] is in another branch of an `if` or a `switch`.
-bool _isOutOfReach(AstNode use, {required AstNode value}) {
+bool _isOutOfReach(
+  AstNode use, {
+  required AstNode value,
+}) {
   var branch = value;
   var isLeft = false;
   var parent = branch.parent;

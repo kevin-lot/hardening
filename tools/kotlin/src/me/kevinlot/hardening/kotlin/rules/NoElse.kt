@@ -56,7 +56,10 @@ class NoElse : KtTreeVisitorVoid(), TextRule {
             val moved = each.moved(changes)
             val replacement = dropElse(text, moved)
             text = text.substring(0, moved.start) + replacement + text.substring(moved.end)
-            changes.add(Change(end = each.end, growth = replacement.length - (moved.end - moved.start)))
+            changes.add(Change(
+                end = each.end,
+                growth = replacement.length - (moved.end - moved.start),
+            ))
         }
         return text
     }
@@ -85,16 +88,14 @@ class NoElse : KtTreeVisitorVoid(), TextRule {
             .filter { it.textRange.endOffset <= otherwise.textRange.startOffset }
             .sortedBy { it.textRange.startOffset }
             .map { it.text }
-        fixes.add(
-            Fix(
-                comments = comments,
-                end = expression.textRange.endOffset,
-                isBlock = otherwise is KtBlockExpression,
-                otherwise = otherwise.textRange.startOffset,
-                start = expression.textRange.startOffset,
-                thenEnd = then.textRange.endOffset,
-            ),
-        )
+        fixes.add(Fix(
+            comments = comments,
+            end = expression.textRange.endOffset,
+            isBlock = otherwise is KtBlockExpression,
+            otherwise = otherwise.textRange.startOffset,
+            start = expression.textRange.startOffset,
+            thenEnd = then.textRange.endOffset,
+        ))
     }
 
     /**
@@ -107,9 +108,14 @@ class NoElse : KtTreeVisitorVoid(), TextRule {
     ): List<String> {
         val lines = body.lines()
         val file = parse("block.kts", body)
-        val starts = lines.runningFold(0) { start, line -> start + line.length + 1 }
+        val starts = lines.runningFold(
+            0,
+        ) { start, line -> start + line.length + 1 }
         val strings = PsiTreeUtil
-            .collectElementsOfType(file, KtStringTemplateExpression::class.java)
+            .collectElementsOfType(
+                file,
+                KtStringTemplateExpression::class.java,
+            )
             .map { it.textRange }
         val inString = { offset: Int -> strings.any { it.startOffset < offset && offset < it.endOffset } }
         // The line break after a line tells if its end is in a string.

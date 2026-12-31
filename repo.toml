@@ -25,6 +25,7 @@ allow = [
   "no-infix",
   "no-nested-match",
   "no-tuple",
+  "one-argument-per-line",
   "one-import",
   "option-chain",
   "order",

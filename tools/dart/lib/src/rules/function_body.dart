@@ -15,7 +15,11 @@ import '../generated.dart';
 /// the short form.
 // hardening-rule: function-body
 class FunctionBodyForm extends MultiAnalysisRule {
-  FunctionBodyForm() : super(description: 'A block for a name, the short form for a callback.', name: 'function_body');
+  FunctionBodyForm()
+    : super(
+        description: 'A block for a name, the short form for a callback.',
+        name: 'function_body',
+      );
 
   static const blockCode = LintCode(
     'function_body',
@@ -35,7 +39,10 @@ class FunctionBodyForm extends MultiAnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     final visitor = _Visitor(this, context);
     registry
       ..addBlockFunctionBody(this, visitor)
@@ -44,7 +51,10 @@ class FunctionBodyForm extends MultiAnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final FunctionBodyForm rule;
@@ -52,19 +62,28 @@ class _Visitor extends SimpleAstVisitor<void> {
   bool get _isGenerated {
     final unit = context.currentUnit;
     if (unit == null) return true;
-    return isGenerated(content: unit.content, path: unit.file.path);
+    return isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    );
   }
 
   @override
   void visitBlockFunctionBody(BlockFunctionBody node) {
     if (_isGenerated || returnedValue(node) == null) return;
-    rule.reportAtToken(formToken(node), diagnosticCode: FunctionBodyForm.shortCode);
+    rule.reportAtToken(
+      formToken(node),
+      diagnosticCode: FunctionBodyForm.shortCode,
+    );
   }
 
   @override
   void visitExpressionFunctionBody(ExpressionFunctionBody node) {
     if (_isGenerated || !hasName(node)) return;
-    rule.reportAtToken(formToken(node), diagnosticCode: FunctionBodyForm.blockCode);
+    rule.reportAtToken(
+      formToken(node),
+      diagnosticCode: FunctionBodyForm.blockCode,
+    );
   }
 }
 

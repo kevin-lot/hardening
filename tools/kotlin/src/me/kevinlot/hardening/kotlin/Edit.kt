@@ -37,7 +37,9 @@ fun indent(
 
 /** The leaves of the tree from the first one of [root] to the end of the file. */
 fun leaves(root: PsiElement): Sequence<PsiElement> {
-    return generateSequence(PsiTreeUtil.firstChild(root)) { PsiTreeUtil.nextLeaf(it) }
+    return generateSequence(
+        PsiTreeUtil.firstChild(root),
+    ) { PsiTreeUtil.nextLeaf(it) }
 }
 
 fun leaves(
@@ -58,7 +60,11 @@ fun shift(
         .map {
             val width = it.text.substringAfterLast('\n').length + spaces
             val text = it.text.substringBeforeLast('\n') + "\n" + " ".repeat(maxOf(0, width))
-            Edit(end = it.textRange.endOffset, start = it.textRange.startOffset, text = text)
+            Edit(
+                end = it.textRange.endOffset,
+                start = it.textRange.startOffset,
+                text = text,
+            )
         }
         .toList()
 }

@@ -72,7 +72,11 @@ class ShortComments(
                 message = "This comment has a line of $longest characters; the most is ${width.value}",
             )
             if (cut == null) continue
-            edits += Edit(end = block.last().textRange.endOffset, start = comment.start, text = cut.joinToString("\n"))
+            edits += Edit(
+                end = block.last().textRange.endOffset,
+                start = comment.start,
+                text = cut.joinToString("\n"),
+            )
         }
         return if (fix) applyEdits(text, edits) else text
     }
@@ -102,7 +106,10 @@ class ShortComments(
         val others = lines.take(start) + lines.drop(start + texts.size)
         if (!isOneText || others.any { !isDirective(it) && it.trim() !in setOf("/*", "/**", "*/") }) return null
         if (parts.drop(1).any { MARKER.containsMatchIn(it.component2()) }) return null
-        val cut = wrap(prefix, parts.joinToString(" ") { it.component2() }) ?: return null
+        val cut = wrap(
+            prefix,
+            parts.joinToString(" ") { it.component2() },
+        ) ?: return null
         return (lines.take(start) + cut + lines.drop(start + texts.size)).takeIf { cut.size <= MAX_COMMENT_LINES }
     }
 
@@ -208,7 +215,10 @@ private fun commentLines(
     text: String,
 ): CommentLines? {
     if (block.any { !isAlone(it, text) }) return null
-    val start = text.lastIndexOf('\n', block.first().textRange.startOffset - 1) + 1
+    val start = text.lastIndexOf(
+        '\n',
+        block.first().textRange.startOffset - 1,
+    ) + 1
     val lines = text
         .substring(start, block.last().textRange.endOffset)
         .lines()
@@ -242,7 +252,10 @@ private fun startsItsLine(
 ): Boolean {
     val start = comment.textRange.startOffset
     return text
-        .substring(text.lastIndexOf('\n', start - 1) + 1, start)
+        .substring(
+            text.lastIndexOf('\n', start - 1) + 1,
+            start,
+        )
         .isBlank()
 }
 

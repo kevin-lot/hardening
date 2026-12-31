@@ -48,15 +48,24 @@ void h() {
   }
 
   void test_assigned_function() async {
-    await _reports(code: 'void f(void Function() a) {\n  a = save;\n}', reported: 'save');
+    await _reports(
+      code: 'void f(void Function() a) {\n  a = save;\n}',
+      reported: 'save',
+    );
   }
 
   void test_async_function() async {
-    await _reports(code: 'Future<void> f() async => await save();', reported: 'await save()');
+    await _reports(
+      code: 'Future<void> f() async => await save();',
+      reported: 'await save()',
+    );
   }
 
   void test_awaited() async {
-    await _reports(code: 'void f() async {\n  await save();\n}', reported: 'await save()');
+    await _reports(
+      code: 'void f() async {\n  await save();\n}',
+      reported: 'await save()',
+    );
   }
 
   void test_block_closure() async {
@@ -67,7 +76,10 @@ void h() {
   }
 
   void test_branches() async {
-    await _reports(code: 'void f(void Function()? a) => run(a ?? save);', reported: 'save');
+    await _reports(
+      code: 'void f(void Function()? a) => run(a ?? save);',
+      reported: 'save',
+    );
   }
 
   void test_cascade() async {
@@ -80,35 +92,59 @@ void h() {
   }
 
   void test_case_of_a_result() async {
-    await _reports(code: 'void f() {\n  ok();\n}', reported: 'ok()');
+    await _reports(
+      code: 'void f() {\n  ok();\n}',
+      reported: 'ok()',
+    );
   }
 
   void test_closure() async {
-    await _reports(code: 'void f() => run(() => save());', reported: 'save()');
+    await _reports(
+      code: 'void f() => run(() => save());',
+      reported: 'save()',
+    );
   }
 
   void test_closure_in_the_place_of_a_void_future() async {
-    await _reports(code: 'void f() => run(() {}, g: () => save());', reported: '() => save()');
+    await _reports(
+      code: 'void f() => run(() {}, g: () => save());',
+      reported: '() => save()',
+    );
   }
 
   void test_default_value() async {
-    await _reports(code: 'void f({void Function() a = save}) {}', reported: 'save');
+    await _reports(
+      code: 'void f({void Function() a = save}) {}',
+      reported: 'save',
+    );
   }
 
   void test_default_value_of_a_field() async {
-    await _reports(code: 'class C {\n  C({this.a = save});\n  final void Function() a;\n}', reported: 'save');
+    await _reports(
+      code: 'class C {\n  C({this.a = save});\n  final void Function() a;\n}',
+      reported: 'save',
+    );
   }
 
   void test_field_initializer() async {
-    await _reports(code: 'class C {\n  C() : a = save;\n  final void Function() a;\n}', reported: 'save');
+    await _reports(
+      code: 'class C {\n  C() : a = save;\n  final void Function() a;\n}',
+      reported: 'save',
+    );
   }
 
   void test_function_in_the_place_of_a_void_function() async {
-    await _reports(code: 'void f() => run(save);', reported: 'save');
+    await _reports(
+      code: 'void f() => run(save);',
+      reported: 'save',
+    );
   }
 
   void test_function_in_the_place_of_a_void_future() async {
-    await _reports(code: 'void f() => run(() {}, g: save);', reported: 'save');
+    await _reports(
+      code: 'void f() => run(() {}, g: save);',
+      reported: 'save',
+    );
   }
 
   void test_future_of_a_record() async {
@@ -296,7 +332,10 @@ Future<Object> f(Future<Result<int, String>> saved) {
   }
 
   void test_list_literal() async {
-    await _reports(code: 'List<void Function()> f(bool a) => [if (a) save];', reported: 'save');
+    await _reports(
+      code: 'List<void Function()> f(bool a) => [if (a) save];',
+      reported: 'save',
+    );
   }
 
   void test_list_of_results() async {
@@ -309,19 +348,31 @@ void f(List<Result<int, String>> results) {
   }
 
   void test_loop_update() async {
-    await _reports(code: 'void f() {\n  for (var i = 0; i < 2; save()) {}\n}', reported: 'save()');
+    await _reports(
+      code: 'void f() {\n  for (var i = 0; i < 2; save()) {}\n}',
+      reported: 'save()',
+    );
   }
 
   void test_map_literal() async {
-    await _reports(code: "Map<String, void Function()> f = {'a': save};", reported: 'save');
+    await _reports(
+      code: "Map<String, void Function()> f = {'a': save};",
+      reported: 'save',
+    );
   }
 
   void test_method() async {
-    await _reports(code: 'class C {\n  void m() => now();\n}', reported: 'now()');
+    await _reports(
+      code: 'class C {\n  void m() => now();\n}',
+      reported: 'now()',
+    );
   }
 
   void test_not_awaited() async {
-    await _reports(code: 'void f() {\n  save();\n}', reported: 'save()');
+    await _reports(
+      code: 'void f() {\n  save();\n}',
+      reported: 'save()',
+    );
   }
 
   void test_read() async {
@@ -349,36 +400,61 @@ Future<Result<int, String>> f() async {
   }
 
   void test_return_in_a_void_future() async {
-    await _reports(code: 'Future<void> f() {\n  return save();\n}', reported: 'save()');
+    await _reports(
+      code: 'Future<void> f() {\n  return save();\n}',
+      reported: 'save()',
+    );
   }
 
   void test_returned_function() async {
-    await _reports(code: 'void Function() f() => save;', reported: 'save');
+    await _reports(
+      code: 'void Function() f() => save;',
+      reported: 'save',
+    );
   }
 
   void test_switch_branch() async {
-    await _reports(code: 'void f(int a) => run(switch (a) {\n  1 => () {},\n  _ => (save),\n});', reported: 'save');
+    await _reports(
+      code: 'void f(int a) => run(switch (a) {\n  1 => () {},\n  _ => (save),\n});',
+      reported: 'save',
+    );
   }
 
   void test_unawaited() async {
-    await _reports(code: 'void f() {\n  unawaited(save());\n}', reported: 'save()');
+    await _reports(
+      code: 'void f() {\n  unawaited(save());\n}',
+      reported: 'save()',
+    );
   }
 
   void test_unread_parameter() async {
-    await _reports(code: 'void f() {\n  save().then((_) {});\n}', reported: '_');
+    await _reports(
+      code: 'void f() {\n  save().then((_) {});\n}',
+      reported: '_',
+    );
   }
 
   void test_variable_of_a_void_function() async {
-    await _reports(code: 'void Function() f = save;', reported: 'save');
+    await _reports(
+      code: 'void Function() f = save;',
+      reported: 'save',
+    );
   }
 
   void test_wildcard() async {
-    await _reports(code: 'void f() {\n  final _ = now();\n}', reported: '_ = now()');
+    await _reports(
+      code: 'void f() {\n  final _ = now();\n}',
+      reported: '_ = now()',
+    );
   }
 
   /// The only finding in [code] is on the last [reported], or on the one just
   /// [after] a text.
-  Future<void> _reports({required String code, required String reported, String after = ''}) async {
+  Future<void> _reports({
+    required String code,
+    required String reported,
+    String after = '',
+  }) async {
     final source = '$_start\n$code\n';
     final start = source.lastIndexOf('$after$reported') + after.length;
     await assertDiagnostics(source, [lint(start, reported.length)]);

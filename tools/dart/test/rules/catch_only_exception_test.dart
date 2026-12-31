@@ -24,7 +24,10 @@ class CatchOnlyExceptionTest extends AnalysisRuleTest {
   }
 
   void test_catch_error() async {
-    await _reports(code: 'void f(Future<int> a) => a.catchError((_) => 1);', reported: 'catchError');
+    await _reports(
+      code: 'void f(Future<int> a) => a.catchError((_) => 1);',
+      reported: 'catchError',
+    );
   }
 
   void test_catch_error_of_a_class() async {
@@ -65,7 +68,10 @@ void f() {
   }
 
   void test_exception() async {
-    await _catches(clause: 'on Exception catch (_)', reported: 'Exception');
+    await _catches(
+      clause: 'on Exception catch (_)',
+      reported: 'Exception',
+    );
   }
 
   void test_generated_file() async {
@@ -95,7 +101,10 @@ void f() {
   }
 
   void test_on_error() async {
-    await _reports(code: '${_onError}void f(Future<int> a) => a.onError<Object>();', reported: 'onError');
+    await _reports(
+      code: '${_onError}void f(Future<int> a) => a.onError<Object>();',
+      reported: 'onError',
+    );
   }
 
   void test_on_error_with_an_exact_type() async {
@@ -103,7 +112,10 @@ void f() {
   }
 
   void test_then() async {
-    await _reports(code: 'void f(Future<int> a) => a.then((x) => x, onError: (_) => 1);', reported: 'then');
+    await _reports(
+      code: 'void f(Future<int> a) => a.then((x) => x, onError: (_) => 1);',
+      reported: 'then',
+    );
   }
 
   void test_then_without_on_error() async {
@@ -111,20 +123,40 @@ void f() {
   }
 
   void test_type_of_error() async {
-    await _catches(clause: 'on ArgumentError', reported: 'ArgumentError');
+    await _catches(
+      clause: 'on ArgumentError',
+      reported: 'ArgumentError',
+    );
   }
 
   void test_without_a_type() async {
     await _catches(clause: 'catch (_)', reported: 'catch');
   }
 
-  Future<void> _catches({required String clause, required String reported}) async {
-    await _reports(code: 'void f() {\n  try {\n    print(1);\n  } $clause {}\n}', reported: reported);
+  Future<void> _catches({
+    required String clause,
+    required String reported,
+  }) async {
+    await _reports(
+      code: 'void f() {\n  try {\n    print(1);\n  } $clause {}\n}',
+      reported: reported,
+    );
   }
 
   /// The only finding in [code] is on the last [reported].
-  Future<void> _reports({required String code, required String reported}) async {
-    await assertDiagnostics('$code\n', [lint(code.lastIndexOf(reported), reported.length)]);
+  Future<void> _reports({
+    required String code,
+    required String reported,
+  }) async {
+    await assertDiagnostics(
+      '$code\n',
+      [
+        lint(
+          code.lastIndexOf(reported),
+          reported.length,
+        ),
+      ],
+    );
   }
 }
 

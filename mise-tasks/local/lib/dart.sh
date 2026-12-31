@@ -63,6 +63,15 @@ check_dart_canary() {
   fail "The Dart plugin of Hardening does not run: ${HARDENING_PATH}/tools/dart."
 }
 
+# Fails when dart format does not keep the last comma of a list: the comma gives one argument on each line.
+# hardening-rule: one-argument-per-line
+check_dart_commas() {
+  if is_skipped one-argument-per-line; then
+    return
+  fi
+  check_dart_formatter one-argument-per-line trailing_commas preserve
+}
+
 # Fails when a Dart file is not as format_dart writes it.
 check_dart_format() {
   local -a files=()
@@ -75,21 +84,26 @@ check_dart_format() {
   fi
 }
 
-# Fails when analysis_options.yaml does not give the width of a line. dart format reads the nearest file above
-# the code.
+# Fails when analysis_options.yaml does not give the value of a setting of the formatter. The arguments are the
+# rule, the setting and its value. dart format reads the nearest file above the code.
+check_dart_formatter() {
+  local found folder_path rule="$1" setting="$2" value="$3"
+  while IFS= read -r folder_path; do
+    found="$(yq ".formatter.${setting} | ... comments = \"\"" \
+      "$(nearest_file "${folder_path}" analysis_options.yaml)" 2>/dev/null || true)"
+    if [[ "${found}" != "${value}" ]]; then
+      fail "analysis_options.yaml: set ${setting}: ${value} in formatter (rule ${rule})."
+    fi
+  done < <(package_folders pubspec.yaml)
+}
+
+# Fails when analysis_options.yaml does not give the width of a line.
 # hardening-rule: line-width
 check_dart_width() {
-  local folder_path width
   if is_skipped line-width; then
     return
   fi
-  while IFS= read -r folder_path; do
-    width="$(yq '.formatter.page_width | ... comments = ""' \
-      "$(nearest_file "${folder_path}" analysis_options.yaml)" 2>/dev/null || true)"
-    if [[ "${width}" != "${LINE_WIDTH}" ]]; then
-      fail "analysis_options.yaml: set page_width: ${LINE_WIDTH} in formatter (rule line-width)."
-    fi
-  done < <(package_folders pubspec.yaml)
+  check_dart_formatter line-width page_width "${LINE_WIDTH}"
 }
 
 # The Dart plugin in the clone, with the rules given.

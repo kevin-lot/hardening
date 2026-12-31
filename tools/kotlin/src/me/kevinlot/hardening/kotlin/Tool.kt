@@ -218,16 +218,26 @@ private fun rules(
     FIX_RULES
         .map { it() }
         .filter { active.has(it.ruleName) }
-        .forEach { it.run(file, fix = true, findings = mutableListOf()) }
+        .forEach { it.run(
+            file,
+            fix = true,
+            findings = mutableListOf(),
+        ) }
     val fixed = textRules(width)
         .filter { active.has(it.ruleName) }
-        .fold(file.text) { text, rule -> rule.run(parse(name, text), fix = true) }
+        .fold(
+            file.text,
+        ) { text, rule -> rule.run(parse(name, text), fix = true) }
     return Outcome.Ok(fixed)
 }
 
 /** The rules that change the text after the others, in this order. */
 private fun textRules(width: LineWidth): List<TextRule> {
-    return listOf(FunctionBody(), NoElse(), ShortComments(width))
+    return listOf(
+        FunctionBody(),
+        NoElse(),
+        ShortComments(width),
+    )
 }
 
 /** The [code] with the line end that [source] has the most. */

@@ -44,13 +44,19 @@ class SortedFunctions extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     registry.addCompilationUnit(this, _Visitor(this, context));
   }
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -59,7 +65,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitCompilationUnit(CompilationUnit node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     for (final container in containers(node)) {
       final functions = functionsOf(container);
       final sorted = sortedFunctions(functions);
@@ -130,5 +141,8 @@ Token nameOf(Declaration function) {
 /// [functions] sorted: in the order of [groups], each group by name.
 /// Functions with the same name, as a getter and its setter, keep their order.
 List<Declaration> sortedFunctions(List<Declaration> functions) {
-  return stableSort(functions, (function) => [groups.indexOf(groupOf(function)), ...nameKey(nameOf(function).lexeme)]);
+  return stableSort(
+    functions,
+    (function) => [groups.indexOf(groupOf(function)), ...nameKey(nameOf(function).lexeme)],
+  );
 }

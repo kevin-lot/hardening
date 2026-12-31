@@ -38,7 +38,14 @@ fun main(args: Array<String>) {
         ?.map { RuleName(it) }
         ?.toSet()
     val active = ActiveRules(names)
-    val code = exitCode(problems = run(files(paths, active, options), active = active, write = write), write = write)
+    val code = exitCode(
+        problems = run(
+            files(paths, active, options),
+            active = active,
+            write = write,
+        ),
+        write = write,
+    )
     if (code != 0) exitProcess(code)
 }
 

@@ -8,7 +8,10 @@ import org.junit.jupiter.api.Test
 class ShortCommentsTest {
     @Test
     fun `a block comment of three lines`() {
-        assertReported("/* One.\n   Two.\n   Three. */\nval x = 1\n", lines(3))
+        assertReported(
+            "/* One.\n   Two.\n   Three. */\nval x = 1\n",
+            lines(3),
+        )
     }
 
     @Test
@@ -28,9 +31,18 @@ class ShortCommentsTest {
 
     @Test
     fun `a cut before a sign that has a meaning is only reported`() {
-        assertReported("/** One two three four five six seven\n * - eight\n */\nval x = 1\n", width(37))
-        assertReported("// One two three four five sixes ab - seven eight\nval x = 1\n", width(49))
-        assertReported("// - One two three four five six seven\nval x = 1\n", width(38))
+        assertReported(
+            "/** One two three four five six seven\n * - eight\n */\nval x = 1\n",
+            width(37),
+        )
+        assertReported(
+            "// One two three four five sixes ab - seven eight\nval x = 1\n",
+            width(49),
+        )
+        assertReported(
+            "// - One two three four five six seven\nval x = 1\n",
+            width(38),
+        )
     }
 
     @Test
@@ -61,7 +73,10 @@ class ShortCommentsTest {
 
     @Test
     fun `a doc comment of three lines`() {
-        assertReported("/**\n * One.\n * Two.\n * Three.\n */\nval x = 1\n", lines(3))
+        assertReported(
+            "/**\n * One.\n * Two.\n * Three.\n */\nval x = 1\n",
+            lines(3),
+        )
     }
 
     @Test
@@ -75,7 +90,10 @@ class ShortCommentsTest {
     @Test
     fun `a line that does not fit in two lines is only reported`() {
         val comment = "// " + "abcd ".repeat(13).trim()
-        assertReported("$comment\nval x = 1\n", width(comment.length))
+        assertReported(
+            "$comment\nval x = 1\n",
+            width(comment.length),
+        )
     }
 
     @Test
@@ -100,7 +118,10 @@ class ShortCommentsTest {
 
     @Test
     fun `line comments of three lines`() {
-        assertReported("fun f() {\n    // One.\n    // Two.\n    // Three.\n    g()\n}\n", lines(3))
+        assertReported(
+            "fun f() {\n    // One.\n    // Two.\n    // Three.\n    g()\n}\n",
+            lines(3),
+        )
     }
 
     @Test

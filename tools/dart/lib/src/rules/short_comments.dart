@@ -26,7 +26,11 @@ final _directive = RegExp(r'^//\s*(coverage:|dart format|hardening-rule:|ignore:
 /// A comment has 1 or 2 lines of the width. Code blocks do not count.
 // hardening-rule: short-comments
 class ShortComments extends MultiAnalysisRule {
-  ShortComments() : super(description: 'A comment has $maxCommentLines lines at most.', name: 'short_comments');
+  ShortComments()
+    : super(
+        description: 'A comment has $maxCommentLines lines at most.',
+        name: 'short_comments',
+      );
 
   static const linesCode = LintCode(
     'short_comments',
@@ -46,13 +50,19 @@ class ShortComments extends MultiAnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     registry.addCompilationUnit(this, _Visitor(this, context));
   }
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final ShortComments rule;
@@ -61,7 +71,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitCompilationUnit(CompilationUnit node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     for (final block in commentBlocks(node.beginToken, node.lineInfo)) {
       final lines = countedLines(block);
       final longest = longestLine(block, unit.content);
@@ -80,7 +95,10 @@ class _Visitor extends SimpleAstVisitor<void> {
 
 /// The comments of the file, in blocks: `//` lines that follow each other,
 /// of the same kind (doc or not). A `/* */` comment is a block of its own.
-List<List<Token>> commentBlocks(Token first, LineInfo lineInfo) {
+List<List<Token>> commentBlocks(
+  Token first,
+  LineInfo lineInfo,
+) {
   final blocks = <List<Token>>[];
   int line(int offset) {
     return lineInfo.getLocation(offset).lineNumber;
@@ -112,7 +130,10 @@ List<List<Token>> commentBlocks(Token first, LineInfo lineInfo) {
 }
 
 /// The full lines of [block], with the spaces before it. Empty when they have code too.
-List<String> commentLines(List<Token> block, String content) {
+List<String> commentLines(
+  List<Token> block,
+  String content,
+) {
   final offset = block.first.offset;
   final start = offset == 0 ? 0 : content.lastIndexOf('\n', offset - 1) + 1;
   final after = content.substring(block.last.end).split('\n').first;
@@ -132,7 +153,10 @@ bool isDirective(String line) {
 
 /// The length of the longest line that a reader reads in [block]. 0 when a word is too long for one line, as a link,
 /// or when the lines have code too.
-int longestLine(List<Token> block, String content) {
+int longestLine(
+  List<Token> block,
+  String content,
+) {
   final lines = _textLines(commentLines(block, content));
   var longest = 0;
   for (final line in lines) {

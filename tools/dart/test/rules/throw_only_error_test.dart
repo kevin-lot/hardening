@@ -60,11 +60,17 @@ Future<int> j() => Future.error(ArgumentError('a'));
   }
 
   void test_exception() async {
-    await _reports(code: "void f() => throw Exception('a');", reported: "Exception('a')");
+    await _reports(
+      code: "void f() => throw Exception('a');",
+      reported: "Exception('a')",
+    );
   }
 
   void test_future_error() async {
-    await _reports(code: "Future<int> f() => Future.error(Exception('a'));", reported: "Exception('a')");
+    await _reports(
+      code: "Future<int> f() => Future.error(Exception('a'));",
+      reported: "Exception('a')",
+    );
   }
 
   void test_generated_file() async {
@@ -78,11 +84,17 @@ Future<int> j() => Future.error(ArgumentError('a'));
   }
 
   void test_in_an_expression() async {
-    await _reports(code: 'int f(int? a) => a ?? (throw 1);', reported: '1');
+    await _reports(
+      code: 'int f(int? a) => a ?? (throw 1);',
+      reported: '1',
+    );
   }
 
   void test_object() async {
-    await _reports(code: 'void f(Object a) => throw a;', reported: 'a');
+    await _reports(
+      code: 'void f(Object a) => throw a;',
+      reported: 'a',
+    );
   }
 
   void test_rethrow() async {
@@ -109,8 +121,20 @@ void f() {
   }
 
   /// The only finding in [code] is on the last [reported].
-  Future<void> _reports({required String code, required String reported, int? length}) async {
-    await assertDiagnostics('$code\n', [lint(code.lastIndexOf(reported), length ?? reported.length)]);
+  Future<void> _reports({
+    required String code,
+    required String reported,
+    int? length,
+  }) async {
+    await assertDiagnostics(
+      '$code\n',
+      [
+        lint(
+          code.lastIndexOf(reported),
+          length ?? reported.length,
+        ),
+      ],
+    );
   }
 }
 

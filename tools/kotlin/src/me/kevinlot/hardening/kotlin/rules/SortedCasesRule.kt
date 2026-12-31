@@ -40,7 +40,11 @@ class SortedCasesRule : HardeningRule(
         val case = entries[index]
             .conditions
             .first()
-        emit(case.textOffset, "The case '${case.text}' is not in order", false)
+        emit(
+            case.textOffset,
+            "The case '${case.text}' is not in order",
+            false,
+        )
     }
 
     /**

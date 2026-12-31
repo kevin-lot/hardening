@@ -13,6 +13,7 @@ import 'src/fixes/sort_parameters.dart';
 import 'src/fixes/sort_shows.dart';
 import 'src/fixes/split_import.dart';
 import 'src/fixes/write_function_body.dart';
+import 'src/fixes/write_last_comma.dart';
 import 'src/rules/catch_only_exception.dart';
 import 'src/rules/declaration_order.dart';
 import 'src/rules/function_body.dart';
@@ -23,6 +24,7 @@ import 'src/rules/no_forced_value.dart';
 import 'src/rules/no_ignored_result.dart';
 import 'src/rules/no_positional_record_getter.dart';
 import 'src/rules/no_show_of_all_names.dart';
+import 'src/rules/one_argument_per_line.dart';
 import 'src/rules/one_import.dart';
 import 'src/rules/record_only_in_extension_type.dart';
 import 'src/rules/short_comments.dart';
@@ -46,15 +48,31 @@ class HardeningPlugin extends Plugin {
   @override
   void register(PluginRegistry registry) {
     registry
-      ..registerFixForRule(DeclarationOrder.code, OrderDeclarations.new)
-      ..registerFixForRule(FunctionBodyForm.blockCode, WriteFunctionBody.new)
-      ..registerFixForRule(FunctionBodyForm.shortCode, WriteFunctionBody.new)
+      ..registerFixForRule(
+        DeclarationOrder.code,
+        OrderDeclarations.new,
+      )
+      ..registerFixForRule(
+        FunctionBodyForm.blockCode,
+        WriteFunctionBody.new,
+      )
+      ..registerFixForRule(
+        FunctionBodyForm.shortCode,
+        WriteFunctionBody.new,
+      )
       ..registerFixForRule(NoElse.code, DropElse.new)
+      ..registerFixForRule(
+        OneArgumentPerLine.code,
+        WriteLastComma.new,
+      )
       ..registerFixForRule(OneImport.code, SplitImport.new)
       ..registerFixForRule(ShortComments.widthCode, CutComment.new)
       ..registerFixForRule(SortedArguments.code, SortArguments.new)
       ..registerFixForRule(SortedFunctions.code, SortFunctions.new)
-      ..registerFixForRule(SortedParameters.code, SortParameters.new)
+      ..registerFixForRule(
+        SortedParameters.code,
+        SortParameters.new,
+      )
       ..registerFixForRule(SortedShows.code, SortShows.new)
       ..registerLintRule(CatchOnlyException())
       ..registerLintRule(DeclarationOrder())
@@ -66,6 +84,7 @@ class HardeningPlugin extends Plugin {
       ..registerLintRule(NoIgnoredResult())
       ..registerLintRule(NoPositionalRecordGetter())
       ..registerLintRule(NoShowOfAllNames())
+      ..registerLintRule(OneArgumentPerLine())
       ..registerLintRule(OneImport())
       ..registerLintRule(RecordOnlyInExtensionType())
       ..registerLintRule(ShortComments())

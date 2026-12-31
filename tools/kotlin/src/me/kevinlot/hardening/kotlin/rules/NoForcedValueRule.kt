@@ -31,6 +31,10 @@ class NoForcedValueRule : HardeningRule(
             is KtCallableReferenceExpression -> element.callableReference
             else -> null
         } ?: return
-        if (function.text in FUNCTIONS) emit(function.textOffset, "`${function.text}` $MESSAGE", false)
+        if (function.text in FUNCTIONS) emit(
+            function.textOffset,
+            "`${function.text}` $MESSAGE",
+            false,
+        )
     }
 }

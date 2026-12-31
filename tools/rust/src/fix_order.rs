@@ -35,11 +35,15 @@ struct Chunk {
 
 impl Chunk {
     /// The lines of `element`, which start after `floor`. None when it shares a line with other code.
-    fn of(source: &str, element: &Element, floor: usize) -> Option<Self> {
+    fn of(
+        source: &str,
+        element: &Element,
+        floor: usize,
+    ) -> Option<Self> {
         let before = source.get(floor..element.range.start).or_none()?;
-        let indent = before
-            .rfind('\n')
-            .map_or(before, |at| return before.get(at..).unwrap_or_default());
+        let indent = before.rfind('\n').map_or(before, |at| {
+            return before.get(at..).unwrap_or_default();
+        });
         if !indent.trim().is_empty() || floor > 0 && !before.contains('\n') {
             return None;
         }
@@ -57,7 +61,10 @@ impl Chunk {
         });
     }
 
-    fn text(&self, source: &str) -> String {
+    fn text(
+        &self,
+        source: &str,
+    ) -> String {
         match self.missing_comma {
             None => {
                 return source.get(self.start..self.end).unwrap_or_default().to_owned();
@@ -91,8 +98,11 @@ struct OrderFixer<'source> {
 
 impl OrderFixer<'_> {
     /// Sorts the items of a file, of a module or of an `impl`. An item without an entry keeps its place.
-    fn sort_entries<T>(&mut self, items: &[T], entry_of: fn(&T) -> Option<Entry>)
-    where
+    fn sort_entries<T>(
+        &mut self,
+        items: &[T],
+        entry_of: fn(&T) -> Option<Entry>,
+    ) where
         T: Spanned,
     {
         let found: Vec<Option<Entry>> = items.iter().map(entry_of).collect();
@@ -133,12 +143,19 @@ impl OrderFixer<'_> {
                 return at;
             })
             .collect();
-        self.edits.extend(sort_lines(self.source, &elements, &order));
+        self.edits.extend(sort_lines(
+            self.source,
+            &elements,
+            &order,
+        ));
     }
 
     /// Sorts the fields of a struct literal or of a pattern.
-    fn sort_fields<T>(&mut self, fields: &Punctuated<T, syn::Token![,]>, member_of: fn(&T) -> &syn::Member)
-    where
+    fn sort_fields<T>(
+        &mut self,
+        fields: &Punctuated<T, syn::Token![,]>,
+        member_of: fn(&T) -> &syn::Member,
+    ) where
         T: Spanned,
     {
         let names: Vec<Name> = fields
@@ -157,10 +174,9 @@ impl OrderFixer<'_> {
                 return Element {
                     missing_comma: pair.punct().is_none(),
                     part: None,
-                    range: value.start
-                        ..pair
-                            .punct()
-                            .map_or(value.end, |comma| return comma.span().byte_range().end),
+                    range: value.start..pair.punct().map_or(value.end, |comma| {
+                        return comma.span().byte_range().end;
+                    }),
                 };
             })
             .collect();
@@ -171,7 +187,10 @@ impl OrderFixer<'_> {
 }
 
 impl Visit<'_> for OrderFixer<'_> {
-    fn visit_expr_match(&mut self, i: &syn::ExprMatch) {
+    fn visit_expr_match(
+        &mut self,
+        i: &syn::ExprMatch,
+    ) {
         visit::visit_expr_match(self, i);
         let at = line(i.match_token.span);
         if is_kept(&self.kept, at, at) {
@@ -195,10 +214,17 @@ impl Visit<'_> for OrderFixer<'_> {
                 };
             })
             .collect();
-        self.edits.extend(sort_lines(self.source, &elements, &order));
+        self.edits.extend(sort_lines(
+            self.source,
+            &elements,
+            &order,
+        ));
     }
 
-    fn visit_expr_struct(&mut self, i: &syn::ExprStruct) {
+    fn visit_expr_struct(
+        &mut self,
+        i: &syn::ExprStruct,
+    ) {
         visit::visit_expr_struct(self, i);
         let at = line(i.path.span());
         if !is_kept(&self.kept, at, at) && has_free_order(i) {
@@ -206,12 +232,18 @@ impl Visit<'_> for OrderFixer<'_> {
         }
     }
 
-    fn visit_item_impl(&mut self, i: &syn::ItemImpl) {
+    fn visit_item_impl(
+        &mut self,
+        i: &syn::ItemImpl,
+    ) {
         visit::visit_item_impl(self, i);
         self.sort_entries(&i.items, Entry::of_impl_item);
     }
 
-    fn visit_item_mod(&mut self, i: &syn::ItemMod) {
+    fn visit_item_mod(
+        &mut self,
+        i: &syn::ItemMod,
+    ) {
         visit::visit_item_mod(self, i);
         match &i.content {
             None => {}
@@ -220,7 +252,10 @@ impl Visit<'_> for OrderFixer<'_> {
         }
     }
 
-    fn visit_pat_struct(&mut self, i: &syn::PatStruct) {
+    fn visit_pat_struct(
+        &mut self,
+        i: &syn::PatStruct,
+    ) {
         visit::visit_pat_struct(self, i);
         self.sort_fields(&i.fields, |field| return &field.member);
     }
@@ -245,7 +280,10 @@ impl Part {
 }
 
 /// The edits that put `syntax`, read from `source`, in order.
-pub(crate) fn order_edits(source: &str, syntax: &syn::File) -> Vec<Edit> {
+pub(crate) fn order_edits(
+    source: &str,
+    syntax: &syn::File,
+) -> Vec<Edit> {
     let mut fixer = OrderFixer {
         edits: Vec::new(),
         kept: kept_lines(source),
@@ -259,7 +297,10 @@ pub(crate) fn order_edits(source: &str, syntax: &syn::File) -> Vec<Edit> {
 }
 
 /// The lines of the elements. None when a comment between two elements is not just above one of them.
-fn chunks(source: &str, elements: &[Element]) -> Option<Vec<Chunk>> {
+fn chunks(
+    source: &str,
+    elements: &[Element],
+) -> Option<Vec<Chunk>> {
     let mut found: Vec<Chunk> = Vec::new();
     // The code before the first element stays: only its line and the comments just above matter.
     let mut floor = 0;
@@ -299,7 +340,11 @@ fn is_plain_comment(text: &str) -> bool {
 
 /// The edit that sorts elements with only commas and spaces between them. None when it has nothing to
 /// sort, or when a comment is between them.
-fn sort_in_line(source: &str, values: &[Range<usize>], order: &[usize]) -> Option<Edit> {
+fn sort_in_line(
+    source: &str,
+    values: &[Range<usize>],
+    order: &[usize],
+) -> Option<Edit> {
     if order.is_sorted() {
         return None;
     }
@@ -329,7 +374,11 @@ fn sort_in_line(source: &str, values: &[Range<usize>], order: &[usize]) -> Optio
 
 /// The edit that puts the lines of `elements` in `order`. None when it has nothing to sort, or when it
 /// does not know the place of a comment.
-fn sort_lines(source: &str, elements: &[Element], order: &[usize]) -> Option<Edit> {
+fn sort_lines(
+    source: &str,
+    elements: &[Element],
+    order: &[usize],
+) -> Option<Edit> {
     if order.is_sorted() {
         return None;
     }
@@ -352,7 +401,10 @@ fn sort_lines(source: &str, elements: &[Element], order: &[usize]) -> Option<Edi
 }
 
 /// The places of `values` in the order of their keys.
-fn sorted_places<T, K>(values: &[T], key: impl Fn(&T) -> K) -> Vec<usize>
+fn sorted_places<T, K>(
+    values: &[T],
+    key: impl Fn(&T) -> K,
+) -> Vec<usize>
 where
     K: Ord,
 {
@@ -363,7 +415,12 @@ where
 
 /// The space between two elements that follow each other after the sort: `pair` gives their places
 /// before it. Old neighbours keep their space.
-fn space(source: &str, elements: &[Element], chunks: &[Chunk], pair: Range<usize>) -> Option<String> {
+fn space(
+    source: &str,
+    elements: &[Element],
+    chunks: &[Chunk],
+    pair: Range<usize>,
+) -> Option<String> {
     let first = chunks.get(pair.start).or_none()?;
     let second = chunks.get(pair.end).or_none()?;
     if pair.start.checked_add(1) == Some(pair.end) {
@@ -386,7 +443,10 @@ fn space(source: &str, elements: &[Element], chunks: &[Chunk], pair: Range<usize
 }
 
 /// Where the comments just above an element start: the last lines of `before`, which starts at `floor`.
-fn start_of_comments(before: &str, floor: usize) -> Option<usize> {
+fn start_of_comments(
+    before: &str,
+    floor: usize,
+) -> Option<usize> {
     let mut end = before.rfind('\n').or_none()?;
     let mut start = None;
     loop {

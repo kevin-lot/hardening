@@ -10,18 +10,17 @@ paths: ["**/*.kt", "**/*.kts"]
 
 Level HARD_STYLE: obey this rule. Only the native configuration of the project can turn it off, with a reason.
 
-A line has the width of the rule [line-width.md](line-width.md).
+A line has the width of the rule [line-width.md](line-width.md). The rule
+[one-argument-per-line.md](one-argument-per-line.md) gives the lines of the arguments and of the parameters.
 
 - The indentation has spaces, not tabs, and the line ends are those of Unix.
-- A list on more lines ends with a comma: parameters, arguments, type parameters, indices, the
-  entries of an enum. The `;` after these entries is on its own line.
-- A function with 2 parameters or more has one parameter on each line.
+- The comma at the end of a list on more lines is also for the type parameters, the indices and the entries
+  of an enum. The `;` after these entries is on its own line.
 - A constructor has one parameter on each line, also when it has only one.
 - In the declaration of a class, the arguments of the parent are on their own lines too. The
   interfaces follow it on the same line: `), PsiReference {`.
-- A call with 2 arguments or more that does not fit on one line has one argument on each line. The
-  callback after the parentheses counts as an argument, in the number and in the length.
-- A call that fits on one line is on one line.
+- A call with 2 arguments or more that does not fit on one line has one argument on each line, also with
+  40 characters or fewer.
 - A statement, a value after a `=` or a `return` whose chain has 2 links or more has one link on each
   line. The name of a class is not a link: `Files.list(path)` has one, and `java.util.Properties()`
   has none. A chain in the arguments of a call or in a condition stays on its line.
@@ -70,14 +69,6 @@ val text = (
     "The first part of a long text, "
     + "and the second part."
 )
-
-// Good: the call and its callback do not fit on one line.
-return cached(
-    file,
-) {
-    val declared = findDeclarations(file)
-    …
-}
 ```
 
 Follow the layout of the code around for the rest.

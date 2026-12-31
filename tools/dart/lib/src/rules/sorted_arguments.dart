@@ -42,13 +42,19 @@ class SortedArguments extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     registry.addArgumentList(this, _Visitor(this, context));
   }
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -57,13 +63,22 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitArgumentList(ArgumentList node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     final named = namedArguments(node);
     final sorted = sortedArguments(node);
     for (var i = 0; i < named.length; i++) {
       if (named[i] == sorted[i]) continue;
       final name = named[i].name;
-      rule.reportAtOffset(name.offset, name.length, arguments: [name.lexeme]);
+      rule.reportAtOffset(
+        name.offset,
+        name.length,
+        arguments: [name.lexeme],
+      );
       return;
     }
   }
@@ -71,7 +86,10 @@ class _Visitor extends SimpleAstVisitor<void> {
 
 /// Alphabetical order without case, then the names of [_last] in their own
 /// order.
-int compareArgumentNames(String a, String b) {
+int compareArgumentNames(
+  String a,
+  String b,
+) {
   final lastA = _last.indexOf(a);
   final lastB = _last.indexOf(b);
   if (lastA == -1 && lastB == -1) return compareKeys(nameKey(a), nameKey(b));

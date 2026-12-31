@@ -21,7 +21,10 @@ class LineWidthTest {
     @Test
     fun `a file has the width of the editorconfig of its project`() {
         write("root = true\n\n[*.{kt,kts}]\nmax_line_length = 100\n")
-        assertEquals(Outcome.Ok(listOf(SourceFile(path, LineWidth(100)))), sourceFiles(listOf(path)))
+        assertEquals(
+            Outcome.Ok(listOf(SourceFile(path, LineWidth(100)))),
+            sourceFiles(listOf(path)),
+        )
     }
 
     @Test
@@ -32,16 +35,29 @@ class LineWidthTest {
             "root = true\n\n[*]\nmax_line_length = off\n",
         )) {
             write(config)
-            assertInstanceOf(WidthFailure.Missing::class.java, (sourceFiles(listOf(path)) as Outcome.Err).failure)
+            assertInstanceOf(
+                WidthFailure.Missing::class.java,
+                (sourceFiles(listOf(path)) as Outcome.Err).failure,
+            )
         }
     }
 
     @Test
     fun `another width than the wanted one fails`() {
         write("root = true\n\n[*]\nmax_line_length = 140\n")
-        val failure = WidthFailure.Other(found = LineWidth(140), path = path, wanted = LineWidth(120))
-        assertEquals(Outcome.Err(failure), sourceFiles(listOf(path), LineWidth(120)))
-        assertInstanceOf(Outcome.Ok::class.java, sourceFiles(listOf(path), LineWidth(140)))
+        val failure = WidthFailure.Other(
+            found = LineWidth(140),
+            path = path,
+            wanted = LineWidth(120),
+        )
+        assertEquals(
+            Outcome.Err(failure),
+            sourceFiles(listOf(path), LineWidth(120)),
+        )
+        assertInstanceOf(
+            Outcome.Ok::class.java,
+            sourceFiles(listOf(path), LineWidth(140)),
+        )
     }
 
     private fun write(config: String) {

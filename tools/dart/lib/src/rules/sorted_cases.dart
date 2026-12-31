@@ -16,7 +16,11 @@ import '../keys.dart';
 /// and texts. Cases that can overlap keep their order.
 // hardening-rule: order
 class SortedCases extends AnalysisRule {
-  SortedCases() : super(description: 'The constant cases of a switch are in order.', name: 'sorted_cases');
+  SortedCases()
+    : super(
+        description: 'The constant cases of a switch are in order.',
+        name: 'sorted_cases',
+      );
 
   static const code = LintCode(
     'sorted_cases',
@@ -30,7 +34,10 @@ class SortedCases extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     final visitor = _Visitor(this, context);
     registry
       ..addSwitchExpression(this, visitor)
@@ -40,7 +47,10 @@ class SortedCases extends AnalysisRule {
 
 /// A case of a `switch`, with all the patterns that run the same code.
 class _Case {
-  _Case({required this.isCatchAll, required this.patterns});
+  _Case({
+    required this.isCatchAll,
+    required this.patterns,
+  });
 
   /// Whether the case takes each value: `default` or `_`.
   final bool isCatchAll;
@@ -50,7 +60,10 @@ class _Case {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -93,7 +106,12 @@ class _Visitor extends SimpleAstVisitor<void> {
     if (wrong == null) return;
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     rule.reportAtNode(wrong, arguments: [wrong.toSource()]);
   }
 }

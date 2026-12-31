@@ -26,6 +26,10 @@ class NoInfixDeclarationRule : HardeningRule(
             .modifierList
             ?.getModifier(KtTokens.INFIX_KEYWORD)
             ?: return
-        emit(infix.textOffset, "No `infix` function: write a plain function, called as `a.f(b)`", false)
+        emit(
+            infix.textOffset,
+            "No `infix` function: write a plain function, called as `a.f(b)`",
+            false,
+        )
     }
 }

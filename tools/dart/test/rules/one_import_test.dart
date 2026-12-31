@@ -11,13 +11,16 @@ class OneImportTest extends AnalysisRuleTest {
   void setUp() {
     rule = OneImport();
     super.setUp();
-    newFile('$testPackageLibPath/a.dart', '''
+    newFile(
+      '$testPackageLibPath/a.dart',
+      '''
 int get a => 0;
 set a(int value) {}
 int _hidden = 0;
 class B {}
 class C {}
-''');
+''',
+    );
   }
 
   void test_deferred() async {

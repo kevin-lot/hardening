@@ -30,7 +30,16 @@ class TypedIdentifierRule : HardeningRule(
 ) {
     private companion object {
         val DECIMALS = setOf("Double", "Float")
-        val INTEGERS = setOf("Byte", "Int", "Long", "Short", "UByte", "UInt", "ULong", "UShort")
+        val INTEGERS = setOf(
+            "Byte",
+            "Int",
+            "Long",
+            "Short",
+            "UByte",
+            "UInt",
+            "ULong",
+            "UShort",
+        )
         val OTHERS = setOf(
             "Any",
             "BigInteger",
@@ -57,7 +66,11 @@ class TypedIdentifierRule : HardeningRule(
         val name = declaration.nameIdentifier ?: return
         if (!IDENTIFIER.containsMatchIn(name.text) || !isChecked(declaration)) return
         val type = generalType(declaration.typeReference?.typeElement) ?: return
-        emit(name.textOffset, "The identifier '${name.text}' has the general type '$type': write a value class", false)
+        emit(
+            name.textOffset,
+            "The identifier '${name.text}' has the general type '$type': write a value class",
+            false,
+        )
     }
 
     /** The name of [type] when it is a general type, also when it can be null. */

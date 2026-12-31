@@ -18,7 +18,13 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.psiUtil.containingClass
 
 /** The groups of functions, in their order. The public group also has `open` and `override`. */
-private val GROUPS = listOf("abstract", "public", "internal", "protected", "private")
+private val GROUPS = listOf(
+    "abstract",
+    "public",
+    "internal",
+    "protected",
+    "private",
+)
 
 /** The order of the groups, for the messages. */
 private val ORDER = GROUPS.joinToString(", ")
@@ -67,7 +73,10 @@ class SortedFunctionsRule : HardeningRule(
      */
     private fun key(function: ASTNode): List<Comparable<*>> {
         val parameters = parametersKey((function.psi as? KtNamedFunction)?.valueParameterList)
-        val group = listOf(if (isExtension(function)) 1 else 0, GROUPS.indexOf(group(function)))
+        val group = listOf(
+            if (isExtension(function)) 1 else 0,
+            GROUPS.indexOf(group(function)),
+        )
         return group + nameKey(name(function)) + listOf(parameters.lowercase(), parameters)
     }
 

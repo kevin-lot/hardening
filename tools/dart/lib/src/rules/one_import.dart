@@ -14,7 +14,11 @@ import '../generated.dart';
 /// One name for each `show`: a new name adds one line to the diff.
 // hardening-rule: one-import
 class OneImport extends AnalysisRule {
-  OneImport() : super(description: 'One name for each show of an import or an export.', name: 'one_import');
+  OneImport()
+    : super(
+        description: 'One name for each show of an import or an export.',
+        name: 'one_import',
+      );
 
   static const code = LintCode(
     'one_import',
@@ -28,13 +32,19 @@ class OneImport extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     registry.addShowCombinator(this, _Visitor(this, context));
   }
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -43,7 +53,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitShowCombinator(ShowCombinator node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     if (node.shownNames.length < 2) return;
     final directive = node.parent;
     if (directive is! NamespaceDirective) return;

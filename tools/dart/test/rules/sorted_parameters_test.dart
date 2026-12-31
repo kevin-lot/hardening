@@ -90,18 +90,30 @@ void main() {
     defineReflectiveTests(SortedParametersTest);
   });
 
-  group('the fix', () {
-    test('puts super.key, then the required ones, then the others', () {
-      expect(
-        _fixed('void f(int a, {int? c, required int d, required int b}) {}'),
-        'void f(int a, {required int b, required int d, int? c}) {}',
+  group(
+    'the fix',
+    () {
+      test(
+        'puts super.key, then the required ones, then the others',
+        () {
+          expect(
+            _fixed('void f(int a, {int? c, required int d, required int b}) {}'),
+            'void f(int a, {required int b, required int d, int? c}) {}',
+          );
+        },
       );
-    });
 
-    test('keeps a list with a comment as it is', () {
-      expect(_fixed('void f({int? b, // why\n int? a}) {}'), isNull);
-    });
-  });
+      test(
+        'keeps a list with a comment as it is',
+        () {
+          expect(
+            _fixed('void f({int? b, // why\n int? a}) {}'),
+            isNull,
+          );
+        },
+      );
+    },
+  );
 }
 
 /// [source] after the fix on its first list of parameters.

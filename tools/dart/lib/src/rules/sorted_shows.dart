@@ -16,7 +16,11 @@ import '../shows.dart';
 /// `directives_ordering` compares only the libraries.
 // hardening-rule: one-import
 class SortedShows extends AnalysisRule {
-  SortedShows() : super(description: 'The imports of one library follow the order of names.', name: 'sorted_shows');
+  SortedShows()
+    : super(
+        description: 'The imports of one library follow the order of names.',
+        name: 'sorted_shows',
+      );
 
   static const code = LintCode(
     'sorted_shows',
@@ -30,13 +34,19 @@ class SortedShows extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     registry.addCompilationUnit(this, _Visitor(this, context));
   }
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -45,7 +55,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitCompilationUnit(CompilationUnit node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     for (final group in showGroups(node)) {
       final names = [for (final directive in group) ...shownNames(directive)];
       final sorted = sortedNames(names);

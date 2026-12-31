@@ -57,7 +57,10 @@ fun sourceFiles(
         .build()
     val files = mutableListOf<SourceFile>()
     for (path in paths) {
-        val resource = Resources.ofPath(Path.of(path).toAbsolutePath().normalize(), StandardCharsets.UTF_8)
+        val resource = Resources.ofPath(
+            Path.of(path).toAbsolutePath().normalize(),
+            StandardCharsets.UTF_8,
+        )
         val width = service
             .queryProperties(resource)
             .properties[WIDTH_KEY]

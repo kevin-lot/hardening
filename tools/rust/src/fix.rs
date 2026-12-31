@@ -48,7 +48,10 @@ pub(crate) struct Edit {
 }
 
 impl Edit {
-    pub(crate) const fn new(range: Range<usize>, text: String) -> Self {
+    pub(crate) const fn new(
+        range: Range<usize>,
+        text: String,
+    ) -> Self {
         return Self { range, text };
     }
 
@@ -62,7 +65,10 @@ impl Edit {
 }
 
 /// `source` with the fixes of the active rules.
-pub(crate) fn fix_source(source: &str, active: &ActiveRules) -> Result<String, FixError> {
+pub(crate) fn fix_source(
+    source: &str,
+    active: &ActiveRules,
+) -> Result<String, FixError> {
     let mut text = source.to_owned();
     if active.has(Rule::NoElse) {
         text = apply_all(&text, else_edits, &ELSE_WORDS).or_error()?;
@@ -77,7 +83,10 @@ pub(crate) fn fix_source(source: &str, active: &ActiveRules) -> Result<String, F
 }
 
 /// `source` with `edits`. An edit inside another one waits for the next round.
-fn apply(source: &str, mut edits: Vec<Edit>) -> String {
+fn apply(
+    source: &str,
+    mut edits: Vec<Edit>,
+) -> String {
     edits.sort_by_key(|edit| return edit.range.start);
     let mut text = String::new();
     let mut end = 0;
@@ -94,7 +103,11 @@ fn apply(source: &str, mut edits: Vec<Edit>) -> String {
 }
 
 /// Applies the edits of `find` until it finds none: a block can hold another one to correct.
-fn apply_all(source: &str, find: FindEdits, free: &[&str]) -> Result<String, FixError> {
+fn apply_all(
+    source: &str,
+    find: FindEdits,
+    free: &[&str],
+) -> Result<String, FixError> {
     let mut text = source.to_owned();
     for _ in 0..MAX_ROUNDS {
         let syntax = syn::parse_file(&text).map_err(FixError::Parse).or_error()?;
@@ -133,7 +146,10 @@ fn leaves(tokens: TokenStream) -> Vec<Range<usize>> {
 }
 
 /// The sorted words of `source`, in the code and in the comments, without the words of `free`.
-fn words(source: &str, free: &[&str]) -> Result<Vec<String>, FixError> {
+fn words(
+    source: &str,
+    free: &[&str],
+) -> Result<Vec<String>, FixError> {
     let syntax = syn::parse_file(source).map_err(FixError::Parse).or_error()?;
     let mut places = leaves(syntax.to_token_stream());
     places.sort_by_key(|place| return place.start);

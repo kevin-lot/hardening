@@ -16,7 +16,11 @@ import 'reorder.dart';
 class SortFunctions extends ResolvedCorrectionProducer {
   SortFunctions({required super.context});
 
-  static const _kind = FixKind('hardening.fix.sortFunctions', DartFixKindPriority.standard, 'Sort the functions');
+  static const _kind = FixKind(
+    'hardening.fix.sortFunctions',
+    DartFixKindPriority.standard,
+    'Sort the functions',
+  );
 
   @override
   CorrectionApplicability get applicability {
@@ -35,17 +39,28 @@ class SortFunctions extends ResolvedCorrectionProducer {
     if (container == null) return;
     final edits = sortFunctionsEdits(container, unitResult.content);
     if (edits == null) return;
-    await builder.addDartFileEdit(file, (builder) {
-      for (final Edit(:range, :text) in edits) {
-        builder.addSimpleReplacement(range, text);
-      }
-    });
+    await builder.addDartFileEdit(
+      file,
+      (builder) {
+        for (final Edit(:range, :text) in edits) {
+          builder.addSimpleReplacement(range, text);
+        }
+      },
+    );
   }
 }
 
 /// The edits that sort the functions of [container], with docs and
 /// annotations. Null when a plain comment is before a function: it would stay.
-List<Edit>? sortFunctionsEdits(AstNode container, String content) {
+List<Edit>? sortFunctionsEdits(
+  AstNode container,
+  String content,
+) {
   final functions = functionsOf(container);
-  return reorderEdits(content: content, group: groupOf, items: functions, sorted: sortedFunctions(functions));
+  return reorderEdits(
+    content: content,
+    group: groupOf,
+    items: functions,
+    sorted: sortedFunctions(functions),
+  );
 }

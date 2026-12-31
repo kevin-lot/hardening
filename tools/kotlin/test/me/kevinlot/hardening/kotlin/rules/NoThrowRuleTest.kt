@@ -44,7 +44,14 @@ class NoThrowRuleTest {
         path: String,
         count: Int,
     ) {
-        assertEquals(count, findings(path, "fun f() { throw IOException() }\n", LineWidth.NONE).size)
+        assertEquals(
+            count,
+            findings(
+                path,
+                "fun f() { throw IOException() }\n",
+                LineWidth.NONE,
+            ).size,
+        )
     }
 
     @ParameterizedTest

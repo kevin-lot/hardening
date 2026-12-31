@@ -30,7 +30,10 @@ value class RuleName(
 /** The project of the Kotlin parser: one for all the files. The rules can change its trees. */
 private val PROJECT: MockProject by lazy {
     val configuration = CompilerConfiguration()
-    configuration.put(CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY, MessageCollector.NONE)
+    configuration.put(
+        CommonConfigurationKeys.MESSAGE_COLLECTOR_KEY,
+        MessageCollector.NONE,
+    )
     val environment = KotlinCoreEnvironment.createForProduction(
         Disposer.newDisposable(),
         configuration,
@@ -96,7 +99,12 @@ abstract class HardeningRule(
         val emit = Emit { offset, message, fixable ->
             val element = file.findElementAt(offset) ?: file
             if (element.isSuppressed(ruleName)) return@Emit AutocorrectDecision.NO_AUTOCORRECT
-            findings += Finding(fixable = fixable, message = message, offset = offset, rule = ruleName.value)
+            findings += Finding(
+                fixable = fixable,
+                message = message,
+                offset = offset,
+                rule = ruleName.value,
+            )
             if (fix && fixable) AutocorrectDecision.ALLOW_AUTOCORRECT else AutocorrectDecision.NO_AUTOCORRECT
         }
         visit(file.node, emit)
@@ -152,7 +160,10 @@ private class TreeChanges : UserDataHolderBase(), PomModel {
         if (aspect != TreeAspect::class.java) return null
         val constructor = ReflectionFactory
             .getReflectionFactory()
-            .newConstructorForSerialization(aspect, Any::class.java.getDeclaredConstructor())
+            .newConstructorForSerialization(
+                aspect,
+                Any::class.java.getDeclaredConstructor(),
+            )
         return constructor.newInstance() as T
     }
 

@@ -11,7 +11,14 @@ private val SUPPRESSIONS = setOf("Suppress", "SuppressWarnings")
  * does not run.
  */
 fun PsiElement.isSuppressed(rule: RuleName): Boolean {
-    val ids = setOf("all", "ALL", "All", rule.value, "$RULE_SET:${rule.value}", "$RULE_SET.${rule.value}")
+    val ids = setOf(
+        "all",
+        "ALL",
+        "All",
+        rule.value,
+        "$RULE_SET:${rule.value}",
+        "$RULE_SET.${rule.value}",
+    )
     return generateSequence(this) { it.parent }
         .filterIsInstance<KtAnnotated>()
         .flatMap { it.annotationEntries }

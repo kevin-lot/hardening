@@ -14,7 +14,10 @@ import '../generated.dart';
 // hardening-rule: no-tuple
 class RecordOnlyInExtensionType extends AnalysisRule {
   RecordOnlyInExtensionType()
-    : super(description: 'A record type is written only in an extension type.', name: 'record_only_in_extension_type');
+    : super(
+        description: 'A record type is written only in an extension type.',
+        name: 'record_only_in_extension_type',
+      );
 
   static const code = LintCode(
     'record_only_in_extension_type',
@@ -28,13 +31,19 @@ class RecordOnlyInExtensionType extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     registry.addRecordTypeAnnotation(this, _Visitor(this, context));
   }
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -43,7 +52,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitRecordTypeAnnotation(RecordTypeAnnotation node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     if (isRepresentation(node)) return;
     rule.reportAtNode(node);
   }

@@ -41,7 +41,11 @@ private val BOOLEAN_OPERATORS = setOf(
 )
 
 /** The functions of `Any`: the text does not need their type, the language gives it. */
-private val FUNCTIONS_OF_ANY = mapOf("equals" to "Boolean", "hashCode" to "Int", "toString" to "String")
+private val FUNCTIONS_OF_ANY = mapOf(
+    "equals" to "Boolean",
+    "hashCode" to "Int",
+    "toString" to "String",
+)
 
 /** The types that give no value. */
 private val NO_VALUE = setOf("Nothing", "Unit")
@@ -93,7 +97,10 @@ class FunctionBody : TextRule {
                 end = function.textRange.endOffset
             }
             if (!fix || edits.isEmpty()) return current.text
-            current = parse(file.name, applyEdits(current.text, edits))
+            current = parse(
+                file.name,
+                applyEdits(current.text, edits),
+            )
         }
     }
 
@@ -103,7 +110,12 @@ class FunctionBody : TextRule {
     ): Finding {
         val message = if (fixable || typeOf(function) != null) MESSAGE else "$MESSAGE (write its type first)"
         val offset = function.equalsToken?.textOffset ?: function.textOffset
-        return Finding(fixable = fixable, message = message, offset = offset, rule = ruleName.value)
+        return Finding(
+            fixable = fixable,
+            message = message,
+            offset = offset,
+            rule = ruleName.value,
+        )
     }
 
     /** The functions and the accessors of [file] with a `=`. A function without a name is a callback. */
@@ -128,7 +140,10 @@ private fun blockEdits(
     val equals = function.equalsToken ?: return emptyList()
     val type = typeOf(function) ?: return emptyList()
     val start = equals.textRange.startOffset
-    if (code.substring(equals.textRange.endOffset, body.textRange.startOffset).isNotBlank()) return emptyList()
+    if (code.substring(
+        equals.textRange.endOffset,
+        body.textRange.startOffset,
+    ).isNotBlank()) return emptyList()
     val written = writtenType(function)
     // In a block without a type, the value is `Unit`.
     val typeEdit = typeEnd(function)
@@ -150,8 +165,16 @@ private fun blockEdits(
     val word = if (hasValue) "return " else ""
     val open = if (isAnnotated) "(" else ""
     val close = if (isAnnotated) ")" else ""
-    val head = Edit(end = body.textRange.startOffset, start = start, text = "$space{\n$outer    $word$open")
-    val tail = Edit(end = body.textRange.endOffset, start = body.textRange.endOffset, text = "$close\n$outer}")
+    val head = Edit(
+        end = body.textRange.startOffset,
+        start = start,
+        text = "$space{\n$outer    $word$open",
+    )
+    val tail = Edit(
+        end = body.textRange.endOffset,
+        start = body.textRange.endOffset,
+        text = "$close\n$outer}",
+    )
     return listOfNotNull(typeEdit, head) + shift(body, moved) + tail
 }
 

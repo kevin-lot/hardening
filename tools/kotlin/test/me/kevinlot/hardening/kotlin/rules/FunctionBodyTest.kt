@@ -14,12 +14,18 @@ class FunctionBodyTest {
             "class A {\n    fun f(): Int =\n        g(\n            1,\n        )\n}\n",
         )
         val raw = "\"\"\"\n  a\n\"\"\""
-        assertFixed("fun f(): String {\n    return $raw\n}\n", "fun f(): String = $raw\n")
+        assertFixed(
+            "fun f(): String {\n    return $raw\n}\n",
+            "fun f(): String = $raw\n",
+        )
     }
 
     @Test
     fun `a body that starts with an annotation has parentheses`() {
-        assertFixed("fun f(): Int {\n    return (@Suppress(\"b\") g())\n}\n", "fun f(): Int = @Suppress(\"b\") g()\n")
+        assertFixed(
+            "fun f(): Int {\n    return (@Suppress(\"b\") g())\n}\n",
+            "fun f(): Int = @Suppress(\"b\") g()\n",
+        )
     }
 
     @Test
@@ -31,7 +37,10 @@ class FunctionBodyTest {
 
     @Test
     fun `a comment after the body stays on its line`() {
-        assertFixed("fun f(): Int {\n    return 1\n} // Why.\n", "fun f(): Int = 1 // Why.\n")
+        assertFixed(
+            "fun f(): Int {\n    return 1\n} // Why.\n",
+            "fun f(): Int = 1 // Why.\n",
+        )
     }
 
     @Test
@@ -53,34 +62,79 @@ class FunctionBodyTest {
     @Test
     fun `a function without a type is reported only`() {
         val code = "fun f() = g()\n\nval a\n    get() = b\n"
-        assertEquals(listOf("$message (write its type first)", "$message (write its type first)"), messages(code))
+        assertEquals(
+            listOf(
+                "$message (write its type first)",
+                "$message (write its type first)",
+            ),
+            messages(code),
+        )
         assertEquals(code, fixed(code))
     }
 
     @Test
     fun `a function without a type takes the one that the text gives`() {
-        assertFixed("fun f(): String {\n    return \"a\"\n}\n", "fun f() = \"a\"\n")
-        assertFixed("fun f(): String {\n    return \"a\" + b\n}\n", "fun f()= \"a\" + b\n")
-        assertFixed("fun f(): Boolean {\n    return a in b\n}\n", "fun f() = a in b\n")
-        assertFixed("fun f(): Int {\n    return 1\n}\n", "fun f() = 1\n")
-        assertFixed("fun f(): Nothing {\n    throw A()\n}\n", "fun f() = throw A()\n")
-        assertFixed("override fun toString(): String {\n    return a\n}\n", "override fun toString() = a\n")
-        assertFixed("val a: Boolean\n    get() {\n        return b == c\n    }\n", "val a\n    get() = b == c\n")
+        assertFixed(
+            "fun f(): String {\n    return \"a\"\n}\n",
+            "fun f() = \"a\"\n",
+        )
+        assertFixed(
+            "fun f(): String {\n    return \"a\" + b\n}\n",
+            "fun f()= \"a\" + b\n",
+        )
+        assertFixed(
+            "fun f(): Boolean {\n    return a in b\n}\n",
+            "fun f() = a in b\n",
+        )
+        assertFixed(
+            "fun f(): Int {\n    return 1\n}\n",
+            "fun f() = 1\n",
+        )
+        assertFixed(
+            "fun f(): Nothing {\n    throw A()\n}\n",
+            "fun f() = throw A()\n",
+        )
+        assertFixed(
+            "override fun toString(): String {\n    return a\n}\n",
+            "override fun toString() = a\n",
+        )
+        assertFixed(
+            "val a: Boolean\n    get() {\n        return b == c\n    }\n",
+            "val a\n    get() = b == c\n",
+        )
     }
 
     @Test
     fun `a function without a value has no return`() {
-        assertFixed("fun f(): Unit {\n    g()\n}\n", "fun f(): Unit = g()\n")
-        assertFixed("fun f(): Nothing {\n    error(\"a\")\n}\n", "fun f(): Nothing = error(\"a\")\n")
-        assertFixed("@Test\nfun f() {\n    g()\n}\n", "@Test\nfun f() = g()\n")
-        assertFixed("fun f(): Int {\n    throw A()\n}\n", "fun f(): Int = throw A()\n")
+        assertFixed(
+            "fun f(): Unit {\n    g()\n}\n",
+            "fun f(): Unit = g()\n",
+        )
+        assertFixed(
+            "fun f(): Nothing {\n    error(\"a\")\n}\n",
+            "fun f(): Nothing = error(\"a\")\n",
+        )
+        assertFixed(
+            "@Test\nfun f() {\n    g()\n}\n",
+            "@Test\nfun f() = g()\n",
+        )
+        assertFixed(
+            "fun f(): Int {\n    throw A()\n}\n",
+            "fun f(): Int = throw A()\n",
+        )
         assertFixed("fun f() {}\n", "fun f() = Unit\n")
-        assertFixed("fun f(): Unit {\n    return if (a) g() else h()\n}\n", "fun f(): Unit = if (a) g() else h()\n")
+        assertFixed(
+            "fun f(): Unit {\n    return if (a) g() else h()\n}\n",
+            "fun f(): Unit = if (a) g() else h()\n",
+        )
     }
 
     @Test
     fun `a getter and a setter have a block`() {
-        assertFixed("val a: Int\n    get() {\n        return b\n    }\n", "val a: Int\n    get() = b\n")
+        assertFixed(
+            "val a: Int\n    get() {\n        return b\n    }\n",
+            "val a: Int\n    get() = b\n",
+        )
         assertFixed(
             "var a: Int\n    get() {\n        return b\n    }\n    set(v) {\n        c(v)\n    }\n",
             "var a: Int\n    get() = b\n    set(v) = c(v)\n",

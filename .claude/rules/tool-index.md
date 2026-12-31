@@ -31,6 +31,7 @@ a rule with `none`: read the diff for it.
 | `no-infix` | `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoInfixDeclarationRule.kt` |
 | `no-nested-match` | `tools/rust/src/main.rs` |
 | `no-tuple` | `tools/dart/lib/src/rules/no_positional_record_getter.dart`, `tools/dart/lib/src/rules/record_only_in_extension_type.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/rules/NoTupleRule.kt`, `tools/rust/src/main.rs` |
+| `one-argument-per-line` | `mise-tasks/local/lib/dart.sh`, `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/one_argument_per_line.dart`, `tools/kotlin/src/me/kevinlot/hardening/kotlin/ArgumentLimit.kt` |
 | `one-import` | `mise-tasks/local/lib/rust.sh`, `tools/dart/lib/src/rules/no_show_of_all_names.dart`, `tools/dart/lib/src/rules/one_import.dart`, `tools/dart/lib/src/rules/sorted_shows.dart`, `tools/rust/src/main.rs` |
 | `option-chain` | `tools/rust/src/main.rs` |
 | `order-dart` | `tools/dart/lib/src/rules/declaration_order.dart`, `tools/dart/lib/src/rules/sorted_arguments.dart`, `tools/dart/lib/src/rules/sorted_functions.dart`, `tools/dart/lib/src/rules/sorted_parameters.dart` |

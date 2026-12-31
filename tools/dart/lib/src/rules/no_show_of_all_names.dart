@@ -17,7 +17,10 @@ import '../shows.dart';
 // hardening-rule: one-import
 class NoShowOfAllNames extends AnalysisRule {
   NoShowOfAllNames()
-    : super(description: 'No show when the directives take all the names.', name: 'no_show_of_all_names');
+    : super(
+        description: 'No show when the directives take all the names.',
+        name: 'no_show_of_all_names',
+      );
 
   static const code = LintCode(
     'no_show_of_all_names',
@@ -31,13 +34,19 @@ class NoShowOfAllNames extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     registry.addCompilationUnit(this, _Visitor(this, context));
   }
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -46,7 +55,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitCompilationUnit(CompilationUnit node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     for (final group in showGroups(node)) {
       final first = group.first;
       // A condition can give another library, with other names.

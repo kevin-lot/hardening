@@ -11,7 +11,13 @@ import org.jetbrains.kotlin.psi.KtUserType
 private const val MESSAGE = "it is too general, or it catches a bug: catch the exact exception that the library throws"
 
 /** The functions that catch all the types: those of `kotlin.Result`, of a `Flow` and of a `CompletableFuture`. */
-private val CALLS = setOf("catch", "exceptionally", "mapCatching", "recoverCatching", "runCatching")
+private val CALLS = setOf(
+    "catch",
+    "exceptionally",
+    "mapCatching",
+    "recoverCatching",
+    "runCatching",
+)
 
 /** The exceptions that are too general, and those that tell a bug: `error()`, `check()` and `require()` throw them. */
 private val EXCEPTIONS = setOf(
@@ -47,12 +53,20 @@ class CatchOnlyExceptionRule : HardeningRule(
         when (val element = node.psi) {
             is KtCallExpression -> {
                 val callee = element.calleeExpression ?: return
-                if (callee.text in CALLS) emit(callee.textOffset, "`${callee.text}`: $MESSAGE", false)
+                if (callee.text in CALLS) emit(
+                    callee.textOffset,
+                    "`${callee.text}`: $MESSAGE",
+                    false,
+                )
             }
             is KtCatchClause -> {
                 val type = element.catchParameter?.typeReference ?: return
                 val name = (type.typeElement as? KtUserType)?.referencedName ?: return
-                if (name in EXCEPTIONS || name.endsWith("Error")) emit(type.textOffset, "`$name`: $MESSAGE", false)
+                if (name in EXCEPTIONS || name.endsWith("Error")) emit(
+                    type.textOffset,
+                    "`$name`: $MESSAGE",
+                    false,
+                )
             }
         }
     }

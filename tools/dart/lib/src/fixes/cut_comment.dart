@@ -21,7 +21,11 @@ final _textLine = RegExp(r'^( *///? )(\S.*)$');
 class CutComment extends ResolvedCorrectionProducer {
   CutComment({required super.context});
 
-  static const _kind = FixKind('hardening.fix.cutComment', DartFixKindPriority.standard, 'Cut the comment in 2 lines');
+  static const _kind = FixKind(
+    'hardening.fix.cutComment',
+    DartFixKindPriority.standard,
+    'Cut the comment in 2 lines',
+  );
 
   @override
   CorrectionApplicability get applicability {
@@ -41,16 +45,22 @@ class CutComment extends ResolvedCorrectionProducer {
       if (block.first.offset != offset) continue;
       final edit = cutCommentEdit(block, unitResult.content);
       if (edit == null) return;
-      await builder.addDartFileEdit(file, (builder) {
-        builder.addSimpleReplacement(edit.range, edit.text);
-      });
+      await builder.addDartFileEdit(
+        file,
+        (builder) {
+          builder.addSimpleReplacement(edit.range, edit.text);
+        },
+      );
     }
   }
 }
 
 /// The replacement of [block] with its text cut at the width. Null when it does not fit in 2 lines, or when a cut
 /// changes its meaning.
-Edit? cutCommentEdit(List<Token> block, String content) {
+Edit? cutCommentEdit(
+  List<Token> block,
+  String content,
+) {
   if (countedLines(block) > maxCommentLines) return null;
   if (longestLine(block, content) <= maxCommentWidth) return null;
   final lines = commentLines(block, content);
@@ -73,7 +83,10 @@ Edit? cutCommentEdit(List<Token> block, String content) {
 }
 
 /// [text] in lines that start with [prefix]. Null when a line would start with a sign that has a meaning.
-List<String>? _wrap({required String prefix, required String text}) {
+List<String>? _wrap({
+  required String prefix,
+  required String text,
+}) {
   if (text.contains('  ')) return null;
   final lines = <String>[];
   for (final word in text.split(' ')) {

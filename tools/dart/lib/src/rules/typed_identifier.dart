@@ -23,7 +23,11 @@ final _identifier = RegExp(r'(^_*(id|ID)|_(id|ID)|[a-z0-9]I[dD])$');
 /// An identifier has its own type in a parameter, a return type and a field.
 // hardening-rule: value-objects
 class TypedIdentifier extends AnalysisRule {
-  TypedIdentifier() : super(description: 'An identifier has its own type.', name: 'typed_identifier');
+  TypedIdentifier()
+    : super(
+        description: 'An identifier has its own type.',
+        name: 'typed_identifier',
+      );
 
   static const code = LintCode(
     'typed_identifier',
@@ -37,7 +41,10 @@ class TypedIdentifier extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     final visitor = _Visitor(this, context);
     registry
       ..addFieldDeclaration(this, visitor)
@@ -49,7 +56,10 @@ class TypedIdentifier extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -73,7 +83,10 @@ class _Visitor extends SimpleAstVisitor<void> {
       if (parameter is FieldFormalParameter || parameter is SuperFormalParameter) {
         continue;
       }
-      _check(parameter.name, parameter.declaredFragment?.element.type);
+      _check(
+        parameter.name,
+        parameter.declaredFragment?.element.type,
+      );
     }
   }
 
@@ -93,18 +106,32 @@ class _Visitor extends SimpleAstVisitor<void> {
     _checkVariables(node.variables);
   }
 
-  void _check(Token? name, DartType? type) {
+  void _check(
+    Token? name,
+    DartType? type,
+  ) {
     if (name == null || !_identifier.hasMatch(name.lexeme)) return;
     if (type == null || !isGeneral(type)) return;
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
-    rule.reportAtToken(name, arguments: [name.lexeme, type.getDisplayString()]);
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
+    rule.reportAtToken(
+      name,
+      arguments: [name.lexeme, type.getDisplayString()],
+    );
   }
 
   void _checkVariables(VariableDeclarationList list) {
     for (final variable in list.variables) {
-      _check(variable.name, variable.declaredFragment?.element.type);
+      _check(
+        variable.name,
+        variable.declaredFragment?.element.type,
+      );
     }
   }
 }

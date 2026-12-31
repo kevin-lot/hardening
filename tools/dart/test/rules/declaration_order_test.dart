@@ -144,55 +144,82 @@ void main() {
     defineReflectiveTests(DeclarationOrderTest);
   });
 
-  group('the fix', () {
-    test('keeps a file with a comment before a declaration as it is', () {
-      expect(_fixed('// Why B.\nclass B {}\n\nclass A {}\n'), isNull);
-    });
-
-    test('keeps the blank lines of short fields, and adds one for others', () {
-      expect(
-        _fixed(
-          'class C {\n  final int a;\n  final int b;\n\n'
-          '  static const c = 1;\n  static const d = 2;\n  void m() {}\n'
-          '  C(this.a, this.b);\n}\n',
-          inClass: true,
-        ),
-        'class C {\n  C(this.a, this.b);\n\n'
-        '  static const c = 1;\n  static const d = 2;\n\n'
-        '  final int a;\n  final int b;\n\n  void m() {}\n}\n',
+  group(
+    'the fix',
+    () {
+      test(
+        'keeps a file with a comment before a declaration as it is',
+        () {
+          expect(
+            _fixed('// Why B.\nclass B {}\n\nclass A {}\n'),
+            isNull,
+          );
+        },
       );
-    });
 
-    test('keeps the short fields of one group together', () {
-      expect(
-        _fixed(
-          'class C {\n  C();\n\n  final int _c;\n  final int _a;\n'
-          '  final int b;\n  bool _d = false;\n}\n',
-          inClass: true,
-        ),
-        'class C {\n  C();\n\n  bool _d = false;\n\n'
-        '  final int b;\n  final int _a;\n  final int _c;\n}\n',
+      test(
+        'keeps the blank lines of short fields, and adds one for others',
+        () {
+          expect(
+            _fixed(
+              'class C {\n  final int a;\n  final int b;\n\n'
+              '  static const c = 1;\n  static const d = 2;\n  void m() {}\n'
+              '  C(this.a, this.b);\n}\n',
+              inClass: true,
+            ),
+            'class C {\n  C(this.a, this.b);\n\n'
+            '  static const c = 1;\n  static const d = 2;\n\n'
+            '  final int a;\n  final int b;\n\n  void m() {}\n}\n',
+          );
+        },
       );
-    });
 
-    test('moves the constructors before the fields and the methods', () {
-      expect(
-        _fixed('class C {\n  void m() {}\n\n  final int x;\n\n  C(this.x);\n}\n', inClass: true),
-        'class C {\n  C(this.x);\n\n  final int x;\n\n  void m() {}\n}\n',
+      test(
+        'keeps the short fields of one group together',
+        () {
+          expect(
+            _fixed(
+              'class C {\n  C();\n\n  final int _c;\n  final int _a;\n'
+              '  final int b;\n  bool _d = false;\n}\n',
+              inClass: true,
+            ),
+            'class C {\n  C();\n\n  bool _d = false;\n\n'
+            '  final int b;\n  final int _a;\n  final int _c;\n}\n',
+          );
+        },
       );
-    });
 
-    test('sorts the types in their places, extensions at the end', () {
-      expect(
-        _fixed('extension on int {}\n\nclass B {}\n\nvoid f() {}\n\nclass A {}\n'),
-        'class A {}\n\nclass B {}\n\nextension on int {}\n\nvoid f() {}\n',
+      test(
+        'moves the constructors before the fields and the methods',
+        () {
+          expect(
+            _fixed(
+              'class C {\n  void m() {}\n\n  final int x;\n\n  C(this.x);\n}\n',
+              inClass: true,
+            ),
+            'class C {\n  C(this.x);\n\n  final int x;\n\n  void m() {}\n}\n',
+          );
+        },
       );
-    });
-  });
+
+      test(
+        'sorts the types in their places, extensions at the end',
+        () {
+          expect(
+            _fixed('extension on int {}\n\nclass B {}\n\nvoid f() {}\n\nclass A {}\n'),
+            'class A {}\n\nclass B {}\n\nextension on int {}\n\nvoid f() {}\n',
+          );
+        },
+      );
+    },
+  );
 }
 
 /// [source] after the fix on the file, or on its first class.
-String? _fixed(String source, {bool inClass = false}) {
+String? _fixed(
+  String source, {
+  bool inClass = false,
+}) {
   final unit = parseString(content: source).unit;
   final container = inClass ? containers(unit)[1] : unit;
   final edits = orderDeclarationsEdits(container, source);

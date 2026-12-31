@@ -42,7 +42,10 @@ class OrderKotlinRuleTest {
         val kinds = mapOf(
             "`sealed interface`" to listOf("sealed interface N"),
             "`sealed class`" to listOf("sealed class N"),
-            "`interface` and `fun interface`" to listOf("interface N", "fun interface N { fun f() }"),
+            "`interface` and `fun interface`" to listOf(
+                "interface N",
+                "fun interface N { fun f() }",
+            ),
             "`abstract class`" to listOf("abstract class N"),
             "`open class`" to listOf("open class N"),
             "`enum class`" to listOf("enum class N"),
@@ -113,7 +116,10 @@ class OrderKotlinRuleTest {
         val variants = places.mapIndexed { index, place ->
             codes
                 .getValue(place)
-                .map { it.replace(Regex("\\bN\\b"), ('z' - index).toString()) }
+                .map { it.replace(
+                    Regex("\\bN\\b"),
+                    ('z' - index).toString(),
+                ) }
         }
         for ((before, after) in variants.zipWithNext()) {
             for (first in before) {
@@ -135,8 +141,15 @@ class OrderKotlinRuleTest {
 
     private fun findings(code: String): List<String> {
         val findings = mutableListOf<Finding>()
-        for (rule in listOf(DeclarationOrderRule(), SortedFunctionsRule())) {
-            rule.run(parse("Test.kt", code), findings = findings, fix = false)
+        for (rule in listOf(
+            DeclarationOrderRule(),
+            SortedFunctionsRule(),
+        )) {
+            rule.run(
+                parse("Test.kt", code),
+                findings = findings,
+                fix = false,
+            )
         }
         return findings.map { it.message }
     }
@@ -146,7 +159,10 @@ class OrderKotlinRuleTest {
         val text = rule
             .substringAfter("\n## $section\n")
             .substringBefore("\n## ")
-        return Regex("^(?:\\| \\d+ \\| ([^|]*) \\||\\d+\\. (.*)$)", RegexOption.MULTILINE)
+        return Regex(
+            "^(?:\\| \\d+ \\| ([^|]*) \\||\\d+\\. (.*)$)",
+            RegexOption.MULTILINE,
+        )
             .findAll(text)
             .map { it.groupValues[1] + it.groupValues[2] }
             .map { it.split(Regex("\\.( |$)")).first() }

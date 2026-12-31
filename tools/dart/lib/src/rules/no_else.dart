@@ -13,7 +13,11 @@ import '../generated.dart';
 /// No `else` after an `if` statement: the special case leaves first.
 // hardening-rule: no-else
 class NoElse extends AnalysisRule {
-  NoElse() : super(description: 'No else after an if statement.', name: 'no_else');
+  NoElse()
+    : super(
+        description: 'No else after an if statement.',
+        name: 'no_else',
+      );
 
   static const code = LintCode(
     'no_else',
@@ -27,13 +31,19 @@ class NoElse extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     registry.addIfStatement(this, _Visitor(this, context));
   }
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -42,7 +52,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitIfStatement(IfStatement node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     final keyword = node.elseKeyword;
     if (keyword == null) return;
     rule.reportAtToken(keyword);

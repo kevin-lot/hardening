@@ -65,7 +65,11 @@ class DeclarationOrderRule : HardeningRule(
         val order = if (inFile) FILE_ORDER else CLASS_ORDER
         val message = "The declaration '${name(item)}' is not in its place: $order"
         emit(offset, message, canReorder(items)).ifAutocorrectAllowed {
-            reorder(node, items, sorted) { keys.getValue(it).take(2) }
+            reorder(
+                node,
+                items,
+                sorted,
+            ) { keys.getValue(it).take(2) }
         }
     }
 
@@ -74,7 +78,10 @@ class DeclarationOrderRule : HardeningRule(
         val psi = item.psi
         // Kotlin initializes the companion before the first object of the class: its place in the text changes nothing.
         if ((psi as? KtObjectDeclaration)?.isCompanion() == true) return listOf(0)
-        if (psi is KtSecondaryConstructor) return listOf(1, parametersKey(psi.valueParameterList).lowercase())
+        if (psi is KtSecondaryConstructor) return listOf(
+            1,
+            parametersKey(psi.valueParameterList).lowercase(),
+        )
         if (isExtension(item)) return listOf(4)
         if (psi is KtNamedFunction) return listOf(3)
         if (psi is KtClassOrObject) return listOf(5) + typeKey(psi)
@@ -90,7 +97,10 @@ class DeclarationOrderRule : HardeningRule(
         val names = constants.associateBy { (it.psi as KtProperty).name.orEmpty() }
         val reads = constants.associateWith { constant ->
             val initializer = (constant.psi as KtProperty).initializer
-            val used = PsiTreeUtil.collectElementsOfType(initializer, KtNameReferenceExpression::class.java)
+            val used = PsiTreeUtil.collectElementsOfType(
+                initializer,
+                KtNameReferenceExpression::class.java,
+            )
             used
                 .mapNotNull { names[it.getReferencedName()] }
                 .filter { it != constant }

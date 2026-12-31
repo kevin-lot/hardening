@@ -18,7 +18,11 @@ const _tooMany = 4;
 /// names: a call with a wrong order compiles.
 // hardening-rule: named-parameters
 class NamedParameters extends AnalysisRule {
-  NamedParameters() : super(description: 'The parameters that a call can swap have names.', name: 'named_parameters');
+  NamedParameters()
+    : super(
+        description: 'The parameters that a call can swap have names.',
+        name: 'named_parameters',
+      );
 
   static const code = LintCode(
     'named_parameters',
@@ -32,13 +36,19 @@ class NamedParameters extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     registry.addFormalParameterList(this, _Visitor(this, context));
   }
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -47,7 +57,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitFormalParameterList(FormalParameterList node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     if (!_choosesItsParameters(node)) return;
     final positional = [
       for (final parameter in node.parameters)

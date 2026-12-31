@@ -45,13 +45,19 @@ class DeclarationOrder extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     registry.addCompilationUnit(this, _Visitor(this, context));
   }
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -60,7 +66,12 @@ class _Visitor extends SimpleAstVisitor<void> {
   void visitCompilationUnit(CompilationUnit node) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     for (final container in containers(node)) {
       final items = declarationsOf(container);
       final ordered = orderedDeclarations(container);
@@ -77,7 +88,10 @@ class _Visitor extends SimpleAstVisitor<void> {
 
 /// The group of [item] in [container]: the first parts of its key, before
 /// the name. The fixes keep short items of one group together.
-String declarationGroup(AstNode container, Declaration item) {
+String declarationGroup(
+  AstNode container,
+  Declaration item,
+) {
   final key = container is CompilationUnit ? _fileKey(item, const {}) : _memberKey(item);
   return key.take(2).join(' ');
 }
@@ -141,7 +155,10 @@ List<Object> _fieldKey(FieldDeclaration field) {
 
 /// The key of [item] in a file. An extension of a type of the file comes just
 /// after that type.
-List<Object> _fileKey(Declaration item, Map<String, Declaration> types) {
+List<Object> _fileKey(
+  Declaration item,
+  Map<String, Declaration> types,
+) {
   final name = _plainName(item);
   if (item is TopLevelVariableDeclaration) {
     return [2, if (item.variables.isConst) 0 else 1, ...nameKey(name)];

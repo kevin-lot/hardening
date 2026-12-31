@@ -67,7 +67,10 @@ void f() {}
 
   void test_file_named_g_dart() async {
     final path = '$testPackageLibPath/a.g.dart';
-    newFile(path, '/// One.\n/// Two.\n/// Three.\nvoid f() {}\n');
+    newFile(
+      path,
+      '/// One.\n/// Two.\n/// Three.\nvoid f() {}\n',
+    );
     await assertNoDiagnosticsInFile(path);
   }
 
@@ -119,9 +122,16 @@ void g() {}
 
   void test_wide_comment() async {
     final comment = '// ${'abcd ' * 24}abcd';
-    await assertDiagnostics('$comment\nvoid f() {}\n', [
-      lint(0, comment.length, messageContainsAll: ['127 characters']),
-    ]);
+    await assertDiagnostics(
+      '$comment\nvoid f() {}\n',
+      [
+        lint(
+          0,
+          comment.length,
+          messageContainsAll: ['127 characters'],
+        ),
+      ],
+    );
   }
 }
 

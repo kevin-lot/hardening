@@ -38,15 +38,21 @@ class SplitImport extends ResolvedCorrectionProducer {
     if (directive == null) return;
     final edit = splitImportEdit(directive, unitResult.content);
     if (edit == null) return;
-    await builder.addDartFileEdit(file, (builder) {
-      builder.addSimpleReplacement(edit.range, edit.text);
-    });
+    await builder.addDartFileEdit(
+      file,
+      (builder) {
+        builder.addSimpleReplacement(edit.range, edit.text);
+      },
+    );
   }
 }
 
 /// The replacement of [directive] by one for each name. Null with one name, or
 /// with a comment or an annotation: the new directives would not have it.
-Edit? splitImportEdit(NamespaceDirective directive, String content) {
+Edit? splitImportEdit(
+  NamespaceDirective directive,
+  String content,
+) {
   final names = shownNames(directive);
   if (names.length < 2) return null;
   if (directive is ImportDirective && directive.deferredKeyword != null) {
@@ -55,7 +61,13 @@ Edit? splitImportEdit(NamespaceDirective directive, String content) {
   if (directive.metadata.isNotEmpty) return null;
   final start = directive.firstTokenAfterCommentAndMetadata.offset;
   if (_hasComment(directive)) return null;
-  if (_hasIgnore(content, end: directive.end, start: start)) return null;
+  if (_hasIgnore(
+    content,
+    end: directive.end,
+    start: start,
+  )) {
+    return null;
+  }
   final before = content.substring(start, names.first.offset);
   return Edit(
     range: SourceRange(start, directive.end - start),
@@ -77,7 +89,11 @@ bool _hasComment(NamespaceDirective directive) {
 
 /// Whether an `ignore` comment applies to the lines from [start] to [end]: it
 /// is on the line above, or after the directive.
-bool _hasIgnore(String content, {required int end, required int start}) {
+bool _hasIgnore(
+  String content, {
+  required int end,
+  required int start,
+}) {
   final ignore = RegExp(r'//\s*ignore:');
   final above = content.substring(0, start).trimRight().split('\n').last;
   final after = content.substring(end).split('\n').first;

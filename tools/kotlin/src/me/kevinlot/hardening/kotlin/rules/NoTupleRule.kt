@@ -44,7 +44,11 @@ class NoTupleRule : HardeningRule(
             is KtUserType -> element.referencedName
             else -> null
         }
-        if (name in TUPLES && !isOverridden(element)) emit(node.startOffset, "`$name`: $MESSAGE", false)
+        if (name in TUPLES && !isOverridden(element)) emit(
+            node.startOffset,
+            "`$name`: $MESSAGE",
+            false,
+        )
         val to = givenTo(undeclaredValue(element)) ?: return
         emit(to.textOffset, "`to`: $MESSAGE", false)
     }

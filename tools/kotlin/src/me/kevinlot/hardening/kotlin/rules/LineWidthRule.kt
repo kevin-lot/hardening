@@ -33,7 +33,10 @@ class LineWidthRule(
     ) {
         if (node.elementType != ElementType.FILE) return
         val texts = PsiTreeUtil
-            .findChildrenOfType(node.psi, KtStringTemplateExpression::class.java)
+            .findChildrenOfType(
+                node.psi,
+                KtStringTemplateExpression::class.java,
+            )
             .map { it.textRange }
         val names = namesAndComments(node.psi)
         var start = 0
@@ -68,9 +71,15 @@ class LineWidthRule(
      * The places that no one can cut: an import, a name between backticks. The rule short-comments has the comments.
      */
     private fun namesAndComments(file: PsiElement): List<TextRange> {
-        val imports = PsiTreeUtil.findChildrenOfAnyType(file, KtImportList::class.java, KtPackageDirective::class.java)
+        val imports = PsiTreeUtil.findChildrenOfAnyType(
+            file,
+            KtImportList::class.java,
+            KtPackageDirective::class.java,
+        )
         val names = PsiTreeUtil
-            .collectElements(file) { it.firstChild == null && it.text.startsWith('`') }
+            .collectElements(
+                file,
+            ) { it.firstChild == null && it.text.startsWith('`') }
             .toList()
         val comments = commentBlocks(file)
             .flatten()

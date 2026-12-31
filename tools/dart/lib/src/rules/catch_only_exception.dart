@@ -18,7 +18,11 @@ import '../generated.dart';
 /// and the failures that nobody expects.
 // hardening-rule: typed-errors
 class CatchOnlyException extends AnalysisRule {
-  CatchOnlyException() : super(description: 'A catch names the exception of a library.', name: 'catch_only_exception');
+  CatchOnlyException()
+    : super(
+        description: 'A catch names the exception of a library.',
+        name: 'catch_only_exception',
+      );
 
   static const code = LintCode(
     'catch_only_exception',
@@ -32,7 +36,10 @@ class CatchOnlyException extends AnalysisRule {
   }
 
   @override
-  void registerNodeProcessors(RuleVisitorRegistry registry, RuleContext context) {
+  void registerNodeProcessors(
+    RuleVisitorRegistry registry,
+    RuleContext context,
+  ) {
     final visitor = _Visitor(this, context);
     registry
       ..addCatchClause(this, visitor)
@@ -41,7 +48,10 @@ class CatchOnlyException extends AnalysisRule {
 }
 
 class _Visitor extends SimpleAstVisitor<void> {
-  _Visitor(this.rule, this.context);
+  _Visitor(
+    this.rule,
+    this.context,
+  );
 
   final RuleContext context;
   final AnalysisRule rule;
@@ -75,13 +85,21 @@ class _Visitor extends SimpleAstVisitor<void> {
   void _report(Token token) {
     final unit = context.currentUnit;
     if (unit == null) return;
-    if (isGenerated(content: unit.content, path: unit.file.path)) return;
+    if (isGenerated(
+      content: unit.content,
+      path: unit.file.path,
+    )) {
+      return;
+    }
     rule.reportAtToken(token);
   }
 }
 
 /// Whether [call] has an argument with this [name].
-bool _hasArgument(MethodInvocation call, String name) {
+bool _hasArgument(
+  MethodInvocation call,
+  String name,
+) {
   return call.argumentList.arguments.whereType<NamedArgument>().any((argument) => argument.name.lexeme == name);
 }
 

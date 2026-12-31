@@ -29,6 +29,7 @@ main() {
   local rules
   cd "${PROJECT_PATH}"
   check_dart_block_removed
+  check_dart_commas
   check_dart_width
   trap clean_project EXIT
   add_dart_block "$(dart_rules)"

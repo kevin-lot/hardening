@@ -19,7 +19,11 @@ const _indent = '  ';
 class DropElse extends ResolvedCorrectionProducer {
   DropElse({required super.context});
 
-  static const _kind = FixKind('hardening.fix.dropElse', DartFixKindPriority.standard, "Remove the 'else'");
+  static const _kind = FixKind(
+    'hardening.fix.dropElse',
+    DartFixKindPriority.standard,
+    "Remove the 'else'",
+  );
 
   @override
   CorrectionApplicability get applicability {
@@ -37,15 +41,21 @@ class DropElse extends ResolvedCorrectionProducer {
     if (statement == null) return;
     final edit = dropElseEdit(statement, unitResult.content);
     if (edit == null) return;
-    await builder.addDartFileEdit(file, (builder) {
-      builder.addSimpleReplacement(edit.range, edit.text);
-    });
+    await builder.addDartFileEdit(
+      file,
+      (builder) {
+        builder.addSimpleReplacement(edit.range, edit.text);
+      },
+    );
   }
 }
 
 /// The replacement that removes the `else` of [statement]. Null when the
 /// `if` branch does not leave, or when a comment is next to the `else`.
-Edit? dropElseEdit(IfStatement statement, String content) {
+Edit? dropElseEdit(
+  IfStatement statement,
+  String content,
+) {
   final otherwise = statement.elseStatement;
   final keyword = statement.elseKeyword;
   if (otherwise == null || keyword == null) return null;
@@ -58,9 +68,15 @@ Edit? dropElseEdit(IfStatement statement, String content) {
   final indent = content.substring(lineStart, statement.offset).replaceAll(RegExp(r'\S.*'), '');
   final range = SourceRange(then.end, statement.end - then.end);
   if (otherwise is! Block) {
-    return Edit(range: range, text: '\n$indent${content.substring(otherwise.offset, otherwise.end)}');
+    return Edit(
+      range: range,
+      text: '\n$indent${content.substring(otherwise.offset, otherwise.end)}',
+    );
   }
-  final inside = content.substring(otherwise.leftBracket.end, otherwise.rightBracket.offset);
+  final inside = content.substring(
+    otherwise.leftBracket.end,
+    otherwise.rightBracket.offset,
+  );
   final lines = inside.split('\n');
   // The line of `{` and the line of `}` hold no statement.
   while (lines.isNotEmpty && lines.first.trim().isEmpty) {

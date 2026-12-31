@@ -30,8 +30,15 @@ List<Edit>? reorderEdits({
         ),
   ];
   if (moves.isEmpty) return moves;
-  return [...moves, ..._gapEdits(content: content, group: group, items: items, sorted: sorted)]
-    ..sort((a, b) => a.range.offset.compareTo(b.range.offset));
+  return [
+    ...moves,
+    ..._gapEdits(
+      content: content,
+      group: group,
+      items: items,
+      sorted: sorted,
+    ),
+  ]..sort((a, b) => a.range.offset.compareTo(b.range.offset));
 }
 
 /// Whether a blank line goes between [a] and [b], after the sort: between two
@@ -58,7 +65,11 @@ bool _blankBetween({
 
 /// The edit that puts one blank line or none in [gap]. Null when the gap is
 /// not only whitespace, or when it is right.
-Edit? _gapEdit(String content, SourceRange gap, bool blank) {
+Edit? _gapEdit(
+  String content,
+  SourceRange gap,
+  bool blank,
+) {
   final text = content.substring(gap.offset, gap.end);
   if (text.trim().isNotEmpty || !text.contains('\n')) return null;
   final indent = text.substring(text.lastIndexOf('\n') + 1);
@@ -78,8 +89,17 @@ List<Edit> _gapEdits({
     for (var i = 1; i < items.length; i++)
       ?_gapEdit(
         content,
-        SourceRange(items[i - 1].end, items[i].offset - items[i - 1].end),
-        _blankBetween(a: sorted[i - 1], b: sorted[i], content: content, group: group, items: items),
+        SourceRange(
+          items[i - 1].end,
+          items[i].offset - items[i - 1].end,
+        ),
+        _blankBetween(
+          a: sorted[i - 1],
+          b: sorted[i],
+          content: content,
+          group: group,
+          items: items,
+        ),
       ),
   ];
 }
