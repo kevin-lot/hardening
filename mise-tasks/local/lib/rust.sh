@@ -103,12 +103,14 @@ clippy_level() {
     "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
 }
 
-# Fails when rustfmt.toml does not give the lines of the arguments and of the parameters.
+# Fails when rustfmt.toml does not give the lines of the arguments, of the elements and of the parameters.
 # hardening-rule: one-argument-per-line
 check_rust_arguments() {
   if is_skipped one-argument-per-line; then
     return
   fi
+  # Without it, cargo fmt takes 60 % of the width of a line.
+  check_rust_formatter one-argument-per-line array_width 40
   check_rust_formatter one-argument-per-line fn_call_width 40
   check_rust_formatter one-argument-per-line fn_params_layout Vertical
   check_rust_formatter one-argument-per-line short_array_element_width_threshold 0

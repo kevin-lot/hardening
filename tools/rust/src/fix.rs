@@ -23,7 +23,15 @@ type FindEdits = fn(&str, &syn::File) -> Vec<Edit>;
 const COMMENT_WORDS: [&str; 3] = ["//", "//!", "///"];
 
 /// The words that the fix of rule no-else adds or removes.
-const ELSE_WORDS: [&str; 7] = [",", ";", "continue", "else", "return", "{", "}"];
+const ELSE_WORDS: [&str; 7] = [
+    ",",
+    ";",
+    "continue",
+    "else",
+    "return",
+    "{",
+    "}",
+];
 
 /// More rounds than the depth of any code: a round corrects one level of the blocks at least.
 const MAX_ROUNDS: usize = 100;

@@ -13,6 +13,7 @@ paths: ["**/*.dart", "**/*.kt", "**/*.kts", "**/*.rs"]
   arguments of the inner call are on their own lines, also when it has only one.
 - **Function:** with 2 parameters or more, each parameter is on its own line. The parameters of a callback
   stay on one line.
+- **Array, in Rust:** with more than 40 characters of elements, each element is on its own line.
 - **Comma:** a list on more lines ends with a comma.
 
 The 40 characters are those between the parentheses, with the commas and the spaces, as if they were on one
@@ -47,6 +48,15 @@ let config = read_config(find_project_folder(
     current_folder,
     home_folder,
 ));
+
+// Good: the elements have more than 40 characters.
+let names = [
+    "first name",
+    "second name",
+    "third name",
+    "fourth",
+];
+let short = ["one", "two", "three"];
 ```
 
 ## Settings
@@ -54,7 +64,7 @@ let config = read_config(find_project_folder(
 | Language | File | Settings |
 |---|---|---|
 | Dart | `analysis_options.yaml` | `trailing_commas: preserve`, in `formatter:` |
-| Rust | `rustfmt.toml` | `fn_call_width = 40`, `fn_params_layout = "Vertical"`, `short_array_element_width_threshold = 0` |
+| Rust | `rustfmt.toml` | `array_width = 40`, `fn_call_width = 40`, `fn_params_layout = "Vertical"`, `short_array_element_width_threshold = 0` |
 
 ## Reason
 
