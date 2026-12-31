@@ -1833,8 +1833,8 @@ test_shell_scripts_are_found() {
   fi
 }
 
-# The check and the fix run the rules, then the format. A false jbang keeps its arguments.
-test_kotlin_code_has_the_rules_then_the_format() {
+# The check runs the rules, then the format. The fix runs them two times. A false jbang keeps its arguments.
+test_kotlin_code_has_the_rules_and_the_format() {
   local jbang_path project_path
   project_path="$(new_project kotlin)"
   mkdir "${project_path}/bin"
@@ -1856,6 +1856,8 @@ test_kotlin_code_has_the_rules_then_the_format() {
   if ! diff "${project_path}/runs.txt" - <<'EOF'
 check-kotlin-rules --rules=line_width,no_else --width=120 A.kt
 format-kotlin --rules=line_width,no_else --check A.kt
+apply-kotlin-rules --rules=no_else A.kt
+format-kotlin --rules=no_else A.kt
 apply-kotlin-rules --rules=no_else A.kt
 format-kotlin --rules=no_else A.kt
 check-kotlin-rules --rules=no_else A.kt

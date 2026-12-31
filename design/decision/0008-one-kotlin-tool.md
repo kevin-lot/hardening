@@ -31,7 +31,9 @@ before it, to remove the choices of the author, and after it, to correct its own
 | `check-kotlin-rules` | Reports each finding of the rules. It writes nothing. |
 | `format-kotlin` | Writes the layout, in `Layout.kt`: each round edits the outer code first, until no rule changes the code. With `--check`, it only reports. |
 
-`format-kotlin` runs after `apply-kotlin-rules`, as `cargo fmt` and `dart format` run after their rules.
+A correction runs `apply-kotlin-rules`, then `format-kotlin`, two times: the format can move a comment past
+the width of a line, and the second round cuts it. The rules are first: the format keeps the line that it
+cuts, also when a rule then makes this line short.
 
 ### The layout grows rule by rule
 
@@ -82,7 +84,8 @@ before it, to remove the choices of the author, and after it, to correct its own
 ## Consequences
 
 - `local:hardening:kotlin:check-code` runs `check-kotlin-rules` and `format-kotlin --check` on the Kotlin
-  files of the project. `local:hardening:kotlin:fix-code` runs `apply-kotlin-rules`, then `format-kotlin`.
+  files of the project. `local:hardening:kotlin:fix-code` runs `apply-kotlin-rules`,
+  then `format-kotlin`, two times.
   The project needs no Java and no jbang: the tools of the task give them.
 - A Kotlin project holds no file of Hardening for Kotlin. It can remove `detekt-hardening.yml`.
 - Two layouts of the same code can stay different, where no rule applies.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Apply the rules of Hardening to the Kotlin code, then format it, the files given or all the Kotlin files"
+#MISE description="Apply the rules of Hardening to the Kotlin code and format it, the files given or all the Kotlin files"
 #MISE tools={java="temurin-25", jbang="0.145.0"}
 set -o errexit -o nounset -o pipefail
 
@@ -15,9 +15,12 @@ main() {
   if ((${#files[@]} == 0)); then
     return
   fi
-  apply_kotlin_rules "${files[@]}"
-  # After the rules: they change code, and do not format it.
-  format_kotlin "${files[@]}"
+  # Two times: the format can move a comment past the width of a line, and the rules then cut it. The rules are first:
+  # the format keeps the line that it cuts, also when a rule makes this line short.
+  for _ in 1 2; do
+    apply_kotlin_rules "${files[@]}"
+    format_kotlin "${files[@]}"
+  done
 }
 
 main "$@"
