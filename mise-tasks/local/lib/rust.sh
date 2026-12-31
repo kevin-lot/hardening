@@ -103,33 +103,36 @@ clippy_level() {
     "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
 }
 
-# Fails when rustfmt.toml does not give the lines of the arguments, of the elements and of the parameters.
+# Fails when rustfmt.toml does not give the lines of the arguments, of the elements and of the parameters, or when
+# clippy.toml refuses the functions that this layout makes longer.
 # hardening-rule: one-argument-per-line
 check_rust_arguments() {
   if is_skipped one-argument-per-line; then
     return
   fi
   # Without it, cargo fmt takes 60 % of the width of a line.
-  check_rust_formatter one-argument-per-line array_width 40
-  check_rust_formatter one-argument-per-line fn_call_width 40
-  check_rust_formatter one-argument-per-line fn_params_layout Vertical
-  check_rust_formatter one-argument-per-line short_array_element_width_threshold 0
+  check_rust_setting rustfmt.toml one-argument-per-line array_width 40
+  check_rust_setting rustfmt.toml one-argument-per-line fn_call_width 40
+  check_rust_setting rustfmt.toml one-argument-per-line fn_params_layout Vertical
+  check_rust_setting rustfmt.toml one-argument-per-line short_array_element_width_threshold 0
+  # One argument on each line makes a function up to two times longer. The default of Clippy is 100.
+  check_rust_setting clippy.toml one-argument-per-line too-many-lines-threshold 200
 }
 
-# Fails when rustfmt.toml does not give the value of a setting. The arguments are the rule, the setting and its
-# value. cargo fmt reads the nearest file above the code.
-check_rust_formatter() {
-  local expected found folder_path rule="$1" setting="$2" value="$3"
+# Fails when rustfmt.toml or clippy.toml does not give the value of a setting. The arguments are the file, the rule,
+# the setting and its value. cargo fmt and Clippy read the nearest file above the code.
+check_rust_setting() {
+  local expected file="$1" found folder_path rule="$2" setting="$3" value="$4"
   expected="${value}"
   # TOML has a text between quotes, and a number without them.
   if [[ ! "${value}" =~ ^[0-9]+$ ]]; then
     expected="\"${value}\""
   fi
   while IFS= read -r folder_path; do
-    found="$(yq --input-format=toml --output-format=yaml ".${setting} | ... comments = \"\"" \
-      "$(nearest_file "${folder_path}" rustfmt.toml .rustfmt.toml)" 2>/dev/null || true)"
+    found="$(yq --input-format=toml --output-format=yaml ".\"${setting}\" | ... comments = \"\"" \
+      "$(nearest_file "${folder_path}" "${file}" ".${file}")" 2>/dev/null || true)"
     if [[ "${found}" != "${value}" ]]; then
-      fail "rustfmt.toml: set ${setting} = ${expected} (rule ${rule})."
+      fail "${file}: set ${setting} = ${expected} (rule ${rule})."
     fi
   done < <(package_folders Cargo.toml)
 }
@@ -140,7 +143,7 @@ check_rust_width() {
   if is_skipped line-width; then
     return
   fi
-  check_rust_formatter line-width max_width "${LINE_WIDTH}"
+  check_rust_setting rustfmt.toml line-width max_width "${LINE_WIDTH}"
 }
 
 # Writes `use a;` in place of `use a::{self};`, which cargo fmt gives and clippy refuses. check-rust-rules

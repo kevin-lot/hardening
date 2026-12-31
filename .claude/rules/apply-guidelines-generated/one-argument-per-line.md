@@ -67,7 +67,11 @@ let short = ["one", "two", "three"];
 | Language | File | Settings |
 |---|---|---|
 | Dart | `analysis_options.yaml` | `trailing_commas: preserve`, in `formatter:` |
+| Rust | `clippy.toml` | `too-many-lines-threshold = 200` |
 | Rust | `rustfmt.toml` | `array_width = 40`, `fn_call_width = 40`, `fn_params_layout = "Vertical"`, `short_array_element_width_threshold = 0` |
+
+This layout makes a function longer, up to two times. Without its setting, Clippy refuses a function of more
+than 100 lines.
 
 ## Reason
 
