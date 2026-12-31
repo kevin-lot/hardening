@@ -137,6 +137,14 @@ void main() {
         'final a = f(g($_name + $_name,)); // Why.\n',
       );
       expect(
+        fixed('final a = f(p.G($_name + $_name));\n'),
+        'final a = f(p.G($_name + $_name,));\n',
+      );
+      expect(
+        fixed('final a = f(p.g($_name + $_name));\n'),
+        'final a = f(p.g($_name + $_name));\n',
+      );
+      expect(
         fixed('void f({int? a, int? b}) {}\n'),
         'void f({int? a, int? b,}) {}\n',
       );
