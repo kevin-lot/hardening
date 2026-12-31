@@ -178,6 +178,14 @@ void main() {
   );
 
   test(
+    'keeps an if whose callback has two parameters',
+    () {
+      const source = 'void f() {\n  if (g((a, b) => a)) return;\n}\n';
+      expect(fixed(source), source);
+    },
+  );
+
+  test(
     'keeps what an ignore comment turns off',
     () {
       const source = '// ignore: hardening/one_argument_per_line, why\nvoid f(int a, int b) {}\n';

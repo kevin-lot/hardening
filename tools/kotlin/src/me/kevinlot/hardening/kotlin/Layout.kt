@@ -112,18 +112,20 @@ fun isParent(call: KtCallElement): Boolean {
 }
 
 /**
- * The layout of [code] with lines of [width], once no rule changes it. What no rule names stays as the author wrote it.
+ * The layout of [code] with lines of [width] and the [limit] of the arguments, once no rule changes it. What no rule
+ * names stays as the author wrote it.
  */
 // hardening-rule: kotlin-layout
 fun layout(
     code: String,
     width: LineWidth,
+    limit: ArgumentLimit = ArgumentLimit.DEFAULT,
 ): String {
     var current = code
     repeat(
         MAX_ROUNDS,
     ) {
-        val next = applyEdits(current, edits(current, width))
+        val next = applyEdits(current, edits(current, width, limit))
         if (next == current) return current
         current = next
     }
@@ -176,6 +178,7 @@ private fun callEdits(
     code: String,
     call: KtCallElement,
     width: LineWidth,
+    limit: ArgumentLimit,
 ): List<Edit> {
     val hasCut = call
         .valueArgumentList
@@ -188,10 +191,10 @@ private fun callEdits(
                 && isCut(code, value)
                 && !startsLine(code, argument.textRange.startOffset)
         }
-    if (isParent(call) || hasArgumentLines(call) || isTooLong(code, call, width) || hasCut) {
+    if (isParent(call) || hasArgumentLines(call, limit) || isTooLong(code, call, width) || hasCut) {
         return argumentLines(code, call)
     }
-    if (hasInnerLines(call)) return innerLines(code, call)
+    if (hasInnerLines(call, limit)) return innerLines(code, call)
     return joinedArguments(code, call, width)
 }
 
@@ -203,6 +206,7 @@ private fun callLines(
     code: String,
     file: KtFile,
     width: LineWidth,
+    limit: ArgumentLimit,
 ): List<Edit> {
     val edits = mutableListOf<Edit>()
     var end = 0
@@ -215,7 +219,7 @@ private fun callLines(
     for (element in PsiTreeUtil.findChildrenOfAnyType(file, *types)) {
         if (element.textRange.startOffset < end) continue
         val lines = when {
-            element is KtCallElement -> callEdits(code, element, width)
+            element is KtCallElement -> callEdits(code, element, width, limit)
             element is KtStringTemplateExpression -> stringLines(code, element, width)
             operations(element).isNotEmpty() -> operatorLines(code, element, width)
             else -> chainLines(code, element, width)
@@ -298,6 +302,7 @@ private fun constructorIndex(links: List<KtQualifiedExpression>): Int {
 private fun edits(
     code: String,
     width: LineWidth,
+    limit: ArgumentLimit,
 ): List<Edit> {
     val file = parse("layout.kts", code)
     val spaces = tabSpaces(file)
@@ -322,7 +327,7 @@ private fun edits(
     if (parents.isNotEmpty()) return parents
     val values = valueLines(code, file, width)
     if (values.isNotEmpty()) return values
-    return callLines(code, file, width)
+    return callLines(code, file, width, limit)
 }
 
 /** The `;` after the last entry of an enum goes on its own line, after the comma. The entries on one line keep it. */

@@ -120,13 +120,14 @@ fun fix(
     width: LineWidth,
     active: ActiveRules = ActiveRules(null),
 ): Outcome<String, FixFailure> {
+    val limit = if (active.has(ONE_ARGUMENT_PER_LINE)) ArgumentLimit.DEFAULT else ArgumentLimit.NONE
     var current = code
     repeat(
         MAX_RUNS,
     ) {
         val next = when (val ruled = rules(name, current, active, width)) {
             is Outcome.Err -> return ruled
-            is Outcome.Ok -> if (active.has(LAYOUT)) layout(ruled.value, width) else ruled.value
+            is Outcome.Ok -> if (active.has(LAYOUT)) layout(ruled.value, width, limit) else ruled.value
         }
         if (next == current) return Outcome.Ok(current)
         current = next

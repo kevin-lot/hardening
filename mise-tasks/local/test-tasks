@@ -2541,8 +2541,8 @@ test_tools_get_only_the_allowed_rules() {
   local output project_path
   project_path="$(new_project rust)"
   printf '%s\n' '[env]' '# A reason.' 'HARDENING_SKIP = "no-tuple"' >"${project_path}/mise.toml"
-  output="$(HARDENING_ALLOWED_RULES="kotlin-layout no-else no-tuple order-kotlin" run_in "${project_path}" active_kotlin_rules)"
-  if [[ "$(tr ' ' '\n' <<<"${output}" | LC_ALL=C sort | paste --delimiters=' ' --serial)" != "declaration_order kotlin_layout no_else sorted_arguments sorted_functions" ]]; then
+  output="$(HARDENING_ALLOWED_RULES="kotlin-layout no-else no-tuple one-argument-per-line order-kotlin" run_in "${project_path}" active_kotlin_rules)"
+  if [[ "$(tr ' ' '\n' <<<"${output}" | LC_ALL=C sort | paste --delimiters=' ' --serial)" != "declaration_order kotlin_layout no_else one_argument_per_line sorted_arguments sorted_functions" ]]; then
     echo "FAIL: the rules of the Kotlin tool: ${output}" >&2
     exit 1
   fi

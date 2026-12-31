@@ -14,6 +14,25 @@ class ToolTest {
     lateinit var dir: Path
 
     @Test
+    fun `a call keeps its line without the rule of the arguments`() {
+        val code = "val a = f(${"a".repeat(30)}, ${"b".repeat(30)})\n"
+        val layoutOnly = ActiveRules(setOf(LAYOUT))
+        val fixed = fix(
+            "a.kts",
+            code,
+            LineWidth(120),
+            layoutOnly,
+        )
+        assertEquals(Outcome.Ok(code), fixed)
+        val both = ActiveRules(setOf(LAYOUT, ONE_ARGUMENT_PER_LINE))
+        val cut = "val a = f(\n    ${"a".repeat(30)},\n    ${"b".repeat(30)},\n)\n"
+        assertEquals(
+            Outcome.Ok(cut),
+            fix("a.kts", code, LineWidth(120), both),
+        )
+    }
+
+    @Test
     fun `a file in the layout and without finding has no problem`() {
         assertEquals(
             0,

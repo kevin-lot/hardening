@@ -113,8 +113,9 @@ int listLength(AstNode list) {
 
 /// Whether each item of [list] has its own line.
 bool needsLines(AstNode list) {
+  if (lastItem(list) == null) return false;
   if (list is FormalParameterList) return list.parameters.length > 1;
-  if (list is! ArgumentList || lastItem(list) == null) return false;
+  if (list is! ArgumentList) return false;
   final hasLongInner = _innerArguments(list) != null && _isLong(list);
   if (list.arguments.length > 1 && _isLong(list)) return true;
   final outer = _outerArguments(list);
