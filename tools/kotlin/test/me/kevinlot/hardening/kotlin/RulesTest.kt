@@ -9,86 +9,21 @@ import org.junit.jupiter.api.io.TempDir
 
 private val WIDTH = LineWidth(120)
 
-class ToolTest {
+class RulesTest {
     @TempDir
     lateinit var dir: Path
 
     @Test
-    fun `a call keeps its line without the rule of the arguments`() {
-        val code = "val a = f(${"a".repeat(30)}, ${"b".repeat(30)})\n"
-        val layoutOnly = ActiveRules(setOf(LAYOUT))
-        val fixed = fix(
-            "a.kts",
-            code,
-            LineWidth(120),
-            layoutOnly,
-        )
-        assertEquals(Outcome.Ok(code), fixed)
-        val both = ActiveRules(setOf(LAYOUT, ONE_ARGUMENT_PER_LINE))
-        val cut = "val a = f(\n    ${"a".repeat(30)},\n    ${"b".repeat(30)},\n)\n"
-        assertEquals(
-            Outcome.Ok(cut),
-            fix("a.kts", code, LineWidth(120), both),
-        )
-    }
-
-    @Test
-    fun `a file in the layout and without finding has no problem`() {
-        assertEquals(
-            0,
-            run(
-                sources(file(
-                    "fun f(): Int {\n    return 1\n}\n",
-                )),
-                write = false,
-            ),
-        )
-    }
-
-    @Test
-    fun `a file keeps the line ends of Windows without the layout`() {
-        val source = "fun b() = 1\r\n\r\nfun a() = 1\r\n"
-        val path = file(source)
-        val none = ActiveRules(emptySet())
-        assertEquals(
-            0,
-            run(
-                sources(path),
-                active = none,
-                write = false,
-            ),
-        )
-        assertEquals(
-            0,
-            run(
-                sources(path),
-                active = none,
-                write = true,
-            ),
-        )
-        assertEquals(source, Files.readString(Path.of(path)))
+    fun `a file keeps its line ends`() {
         val order = ActiveRules(setOf(RuleName("sorted_functions")))
-        assertEquals(
-            0,
-            run(
-                sources(path),
-                active = order,
-                write = true,
-            ),
-        )
+        val path = file("fun b() = 1\r\n\r\nfun a() = 1\r\n")
+        assertEquals(0, applyRules(sources(path), order))
         assertEquals(
             "fun a() = 1\r\n\r\nfun b() = 1\r\n",
             Files.readString(Path.of(path)),
         )
         val mixed = file("fun b() = 1\n\nfun a() = 1\r\n")
-        assertEquals(
-            0,
-            run(
-                sources(mixed),
-                active = order,
-                write = true,
-            ),
-        )
+        assertEquals(0, applyRules(sources(mixed), order))
         assertEquals(
             "fun a() = 1\n\nfun b() = 1\n",
             Files.readString(Path.of(mixed)),
@@ -96,14 +31,12 @@ class ToolTest {
     }
 
     @Test
-    fun `a file with the line ends of Windows gets those of Unix`() {
-        val path = file("val a = 1\r\n\r\nval b = 1\r\n")
-        assertEquals(1, run(sources(path), write = false))
-        assertEquals(0, run(sources(path), write = true))
-        assertEquals(
-            "val a = 1\n\nval b = 1\n",
-            Files.readString(Path.of(path)),
-        )
+    fun `a file without a finding has no problem and stays`() {
+        val code = "fun f(a: Int, b: Int): Int {\r\n    return a\r\n}\r\n"
+        val path = file(code)
+        assertEquals(0, checkRules(sources(path)))
+        assertEquals(0, applyRules(sources(path)))
+        assertEquals(code, Files.readString(Path.of(path)))
     }
 
     @Test
@@ -173,17 +106,10 @@ class ToolTest {
     fun `only the active rules run`() {
         val code = "fun b(): Int {\n    if (a) { return 1 } else { return 2 }\n}\n\nfun a() = 1\n"
         val none = ActiveRules(emptySet())
+        assertEquals(0, checkRules(sources(file(code)), none))
         assertEquals(
-            0,
-            run(
-                sources(file(code)),
-                active = none,
-                write = false,
-            ),
-        )
-        assertEquals(
-            code,
-            (fix("A.kt", code, WIDTH, none) as Outcome.Ok).value,
+            Outcome.Ok(code),
+            fix("A.kt", code, WIDTH, none),
         )
         val order = ActiveRules(setOf(RuleName("sorted_functions")))
         assertEquals(
@@ -198,24 +124,30 @@ class ToolTest {
     }
 
     @Test
-    fun `the check fails on a problem`() {
-        assertEquals(1, exitCode(problems = 1, write = false))
-        assertEquals(0, exitCode(problems = 0, write = false))
-    }
-
-    @Test
-    fun `the check reports a file that the fix would change`() {
-        val path = file("fun f(a: Int, b: Int) {}\n")
-        assertEquals(1, run(sources(path), write = false))
+    fun `the check reports a file that does not parse`() {
         assertEquals(
-            "fun f(a: Int, b: Int) {}\n",
-            Files.readString(Path.of(path)),
+            1,
+            checkRules(sources(file("fun f( {\n"))),
         )
     }
 
     @Test
-    fun `the fix does not fail on a finding that it cannot fix`() {
-        assertEquals(0, exitCode(problems = 1, write = true))
+    fun `the check reports each finding and does not write`() {
+        val code = "fun b() {}\n\nfun a() {}\n"
+        val path = file(code)
+        assertEquals(1, checkRules(sources(path)))
+        assertEquals(code, Files.readString(Path.of(path)))
+    }
+
+    @Test
+    fun `the fix counts the files that do not parse, not the findings that stay`() {
+        assertEquals(
+            1,
+            applyRules(sources(file("fun f( {\n"))),
+        )
+        val path = file("infix fun Int.plus2(b: Int) {}\n")
+        assertEquals(0, applyRules(sources(path)))
+        assertEquals(1, checkRules(sources(path)))
     }
 
     @Test
@@ -235,19 +167,12 @@ class ToolTest {
     }
 
     @Test
-    fun `the fix reports what it cannot fix`() {
-        val path = file("infix fun Int.plus2(b: Int) {}\n")
-        assertEquals(1, run(sources(path), write = true))
-    }
-
-    @Test
-    fun `the fix writes the file`() {
-        val path = file("fun f(a: Int, b: Int) {}\n")
-        assertEquals(0, run(sources(path), write = true))
-        assertEquals(
-            "fun f(\n    a: Int,\n    b: Int,\n) {}\n",
-            Files.readString(Path.of(path)),
-        )
+    fun `the rules do not change the layout`() {
+        val code = "fun f(a: Int, b: Int) {}\n"
+        val path = file(code)
+        assertEquals(0, checkRules(sources(path)))
+        assertEquals(0, applyRules(sources(path)))
+        assertEquals(code, Files.readString(Path.of(path)))
     }
 
     private fun file(code: String): String {
@@ -256,12 +181,13 @@ class ToolTest {
         return path.toString()
     }
 
-    /** The text that the fix of [code] gives. */
+    /** The text that the fix of [code] gives, then the format. */
     private fun fixed(
         name: String,
         code: String,
     ): String {
-        return (fix(name, code, WIDTH) as Outcome.Ok).value
+        val ruled = (fix(name, code, WIDTH) as Outcome.Ok).value
+        return (formatted(name, ruled, WIDTH) as Outcome.Ok).value
     }
 
     private fun sources(path: String): List<SourceFile> {

@@ -4,6 +4,15 @@
 
 readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
 
+# Moves the code that is not in order, and removes the simple `else` (rules no-else and order-rust). cargo
+# fmt runs before: apply-rust-rules moves full lines. fix_rust_imports formats the code after it.
+apply_rust_rules() {
+  if ! is_skipped rust-layout; then
+    format_rust
+  fi
+  run_rust_program apply-rust-rules
+}
+
 # Fails when a Rust file is not as format_rust writes it.
 # hardening-rule: one-import
 # hardening-rule: rust-layout
@@ -80,9 +89,9 @@ check_rust_lints_of_no_else() {
   fi
 }
 
-# Checks the Rust files of git with order-check.
-check_rust_order() {
-  run_order_check
+# Checks the Rust files of git with check-rust-rules.
+check_rust_rules() {
+  run_rust_program check-rust-rules
 }
 
 # The level of a clippy lint in the Cargo.toml of the project: its value,
@@ -132,16 +141,7 @@ check_rust_width() {
   check_rust_formatter line-width max_width "${LINE_WIDTH}"
 }
 
-# Moves the code that is not in order, and removes the simple `else` (rules no-else and order-rust). cargo
-# fmt runs before: the fix moves full lines. fix_rust_imports formats the code after it.
-fix_rust_code() {
-  if ! is_skipped rust-layout; then
-    format_rust
-  fi
-  run_order_check --fix
-}
-
-# Writes `use a;` in place of `use a::{self};`, which cargo fmt gives and clippy refuses. order-check
+# Writes `use a;` in place of `use a::{self};`, which cargo fmt gives and clippy refuses. check-rust-rules
 # gives the lines: the same text in a string or in a macro stays. cargo fmt writes the full layout, so
 # nothing runs without rule rust-layout.
 fix_rust_imports() {
@@ -150,7 +150,7 @@ fix_rust_imports() {
     return
   fi
   format_rust
-  output="$(check_rust_order 2>&1)" || status=$?
+  output="$(check_rust_rules 2>&1)" || status=$?
   # 1 means findings. More is an error of the tool or of its build.
   if ((status > 1)); then
     fail "${output}"
@@ -182,16 +182,16 @@ format_rust() {
   return "${status}"
 }
 
-# Runs order-check on the Rust files of git, with the options given and with the active rules only.
-run_order_check() {
-  local rules
+# Runs a program of tools/rust on the Rust files of git, with the active rules only.
+run_rust_program() {
+  local program="$1" rules
   local -a files=()
   mapfile -d '' -t files < <(written_rust_files)
   if ((${#files[@]} == 0)); then
     return
   fi
   rules="$(active_rules)"
-  cargo run --locked --manifest-path="${RUST_PATH}/Cargo.toml" --quiet -- "--rules=${rules// /,}" "$@" "${files[@]}"
+  cargo run --bin="${program}" --locked --manifest-path="${RUST_PATH}/Cargo.toml" --quiet -- "--rules=${rules// /,}" "${files[@]}"
 }
 
 # The Rust files of git that a person wrote: not the generated ones, and not those that git has but

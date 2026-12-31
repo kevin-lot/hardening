@@ -1,5 +1,5 @@
-/// Applies the fixes of Hardening to the files and folders given:
-/// `dart run hardening:fix [--rules=no_else,one_import] lib test`.
+/// Corrects the files and folders given with the Dart rules of Hardening:
+/// `dart run hardening:apply_dart_rules [--rules=no_else,one_import] lib test`.
 library;
 
 import 'dart:io';
@@ -15,7 +15,7 @@ void main(List<String> arguments) {
   ];
   final rules = _rules(arguments);
   if (paths.isEmpty) {
-    stderr.writeln('Usage: dart run hardening:fix [--rules=<rule>,...] <path>...');
+    stderr.writeln('Usage: dart run hardening:apply_dart_rules [--rules=<rule>,...] <path>...');
     exitCode = 64;
     return;
   }

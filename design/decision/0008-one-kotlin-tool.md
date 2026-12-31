@@ -21,17 +21,17 @@ before it, to remove the choices of the author, and after it, to correct its own
 
 ## Decision
 
-### One tool
+### One tool, three programs
 
-`tools/kotlin` is one program, `hardening-kotlin.kt`. It runs on a file in this order:
+`tools/kotlin` has one code, and one program for each job, as for Rust and Dart:
 
-1. The rules of Hardening that change the code: `declaration_order`, `sorted_functions`,
-   `sorted_arguments`, then `function_body` and `no_else`.
-2. The layout, in `Layout.kt`: each round edits the outer code first, until no rule changes the code.
-3. Again from step 1, until the file does not change, 5 times at most.
+| Program | What it does |
+|---|---|
+| `apply-kotlin-rules` | Corrects the code with the rules, until it does not change, 5 times at most. It reports no finding: the format can still correct some. |
+| `check-kotlin-rules` | Reports each finding of the rules. It writes nothing. |
+| `format-kotlin` | Writes the layout, in `Layout.kt`: each round edits the outer code first, until no rule changes the code. With `--check`, it only reports. |
 
-Then the rules that only report run: `no_infix_declaration`, `short_comments`, and each finding
-that has no fix.
+`format-kotlin` runs after `apply-kotlin-rules`, as `cargo fmt` and `dart format` run after their rules.
 
 ### The layout grows rule by rule
 
@@ -54,10 +54,11 @@ that has no fix.
 
 ### Built from the sources by jbang
 
-- jbang compiles the tool from its sources at the first run after a change, about 9 s, and keeps
+- jbang compiles each program from the sources at its first run after a change, about 9 s, and keeps
   the result in its cache. A run on 389 files takes 10 to 14 s.
 - No jar to publish, no Gradle. The sources are in Hardening, as for `dart run`.
-- The parser and JUnit come from Maven Central, at the versions of the `//DEPS` lines.
+- The parser and JUnit come from Maven Central, at the versions of the `//DEPS` lines of
+  `CommandLine.kt` and of `test.kt`.
 - The tests run with `jbang test.kt`.
 
 ### What goes away
@@ -80,9 +81,9 @@ that has no fix.
 
 ## Consequences
 
-- `local:hardening:kotlin:check-code` and `local:hardening:kotlin:fix-code` run
-  `jbang hardening-kotlin.kt check` and `fix` on the Kotlin files of the project. The project needs
-  no Java and no jbang: the tools of the task give them.
+- `local:hardening:kotlin:check-code` runs `check-kotlin-rules` and `format-kotlin --check` on the Kotlin
+  files of the project. `local:hardening:kotlin:fix-code` runs `apply-kotlin-rules`, then `format-kotlin`.
+  The project needs no Java and no jbang: the tools of the task give them.
 - A Kotlin project holds no file of Hardening for Kotlin. It can remove `detekt-hardening.yml`.
 - Two layouts of the same code can stay different, where no rule applies.
 - The simple check of a project (decision 0007) has no tool for this layout. It is open.

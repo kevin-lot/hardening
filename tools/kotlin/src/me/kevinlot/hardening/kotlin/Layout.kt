@@ -83,9 +83,6 @@ private val OPERATORS = setOf(
     KtTokens.PLUS,
 )
 
-/** The id of the layout, for the rules that run. */
-val LAYOUT = RuleName("kotlin_layout")
-
 /** An operator and the code on its two sides. */
 private data class Operation(
     val left: KtExpression,

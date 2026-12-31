@@ -91,7 +91,7 @@ struct Element {
 /// The edits that put a source in order.
 struct OrderFixer<'source> {
     edits: Vec<Edit>,
-    /// The lines of the comments `// order-check: keep`.
+    /// The lines of the comments `// hardening: keep`.
     kept: HashSet<usize>,
     source: &'source str,
 }

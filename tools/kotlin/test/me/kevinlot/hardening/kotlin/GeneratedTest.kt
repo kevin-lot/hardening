@@ -97,13 +97,10 @@ class GeneratedTest {
         val file = dir.resolve(path)
         Files.createDirectories(file.parent)
         Files.writeString(file, content)
-        if (run(
-            listOf(SourceFile(
-                file.toString(),
-                LineWidth.NONE,
-            )),
-            write = false,
-        ) == 0) return emptyList()
+        if (checkRules(listOf(SourceFile(
+            file.toString(),
+            LineWidth.NONE,
+        ))) == 0) return emptyList()
         return findings("T.kt", content, LineWidth.NONE)
             .map { it.rule }
             .distinct()

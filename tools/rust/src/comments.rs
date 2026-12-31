@@ -173,7 +173,7 @@ pub(crate) fn comments(
 
 /// Whether the line is for a tool, not for the reader.
 pub(crate) fn is_directive(body: &str) -> bool {
-    return body.starts_with("hardening-rule: ") || body.starts_with("order-check: ");
+    return body.starts_with("hardening-rule: ") || body.starts_with("hardening: ");
 }
 
 /// The comments of `source` that are too long. `tokens` are its tokens: a text can hold a `//`.

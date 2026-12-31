@@ -35,13 +35,13 @@ Code that the simple check accepts
 
 | Language | Native tool | What Hardening changes | Invariant |
 |---|---|---|---|
-| Rust | clippy | `cargo fmt` gives the format. `order-check --fix` sorts and removes the simple `else`, and `order-check` reports the others. | Only with the `allow` of clippy |
-| Dart | `dart analyze` | The fix tool sorts and removes `else`, then `dart format` gives the format. | Yes, with no configuration |
-| Kotlin | the native check of the project | The Kotlin tool gives the layout of Hardening (decision 0008). | Open |
+| Rust | clippy | `cargo fmt` gives the format. `apply-rust-rules` sorts and removes the simple `else`, and `check-rust-rules` reports the others. | Only with the `allow` of clippy |
+| Dart | `dart analyze` | `apply_dart_rules` sorts and removes `else`, then `dart format` gives the format. | Yes, with no configuration |
+| Kotlin | the native check of the project | `format-kotlin` gives the layout of Hardening (decision 0008). | Open |
 
 ### The measure for Rust
 
-rustfmt and clippy 1.100.1 checked a project of 23 files and `tools/rust`, 3 files. `order-check`
+rustfmt and clippy 1.100.1 checked a project of 23 files and `tools/rust`, 3 files. `check-rust-rules`
 gives 0 on both. rustfmt gives 0 in each run. Each run gives the number of findings of clippy.
 
 | Configuration | Project | `tools/rust` |
@@ -91,8 +91,8 @@ project declares nothing.
 | Language | How Hardening runs its rules |
 |---|---|
 | Rust | `cargo run` of `tools/rust` on the files of the project. |
-| Dart | A block in `analysis_options.yaml`, only while the task runs (decision 0006), and `tools/dart/bin/fix.dart` for the fixes. |
-| Kotlin | `jbang` of `tools/kotlin/hardening-kotlin.kt` on the files of the project (decision 0008). |
+| Dart | A block in `analysis_options.yaml`, only while the task runs (decision 0006), and `tools/dart/bin/apply_dart_rules.dart` for the corrections. |
+| Kotlin | `jbang` of the programs of `tools/kotlin` on the files of the project (decision 0008). |
 
 ## Other options
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Check the Rust code: its format, the clippy lints of Hardening, and the order with order-check"
+#MISE description="Check the Rust code: its format, the clippy lints of Hardening, and the rules with check-rust-rules"
 #MISE tools={yq="4.54.3"}
 set -o errexit -o nounset -o pipefail
 
@@ -14,7 +14,7 @@ main() {
   check_rust_width
   check_rust_format
   check_rust_lints
-  check_rust_order
+  check_rust_rules
 }
 
 main "$@"

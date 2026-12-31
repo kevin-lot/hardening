@@ -41,6 +41,23 @@ add_dart_block() {
   replace_content "${DART_OPTIONS_PATH}" "${tmp_path}"
 }
 
+# Runs the analyzer on the project: the lints of the project, and the rules of the block.
+analyze_dart() {
+  if uses_flutter; then
+    flutter analyze
+    return
+  fi
+  dart analyze --fatal-infos
+}
+
+# Corrects the files given with the active rules. dart fix does not apply the fixes of a plugin: a program does it.
+apply_dart_rules() {
+  local rules
+  dart pub get --directory="${HARDENING_PATH}/tools/dart" >/dev/null
+  rules="$(active_dart_rules)"
+  dart "${HARDENING_PATH}/tools/dart/bin/apply_dart_rules.dart" "--rules=${rules// /,}" "$@"
+}
+
 # Fails when analysis_options.yaml has a block of Hardening: a task that
 # stopped left it, or an old version wrote it. It must not go into a commit.
 check_dart_block_removed() {
@@ -95,6 +112,20 @@ check_dart_formatter() {
       fail "analysis_options.yaml: set ${setting}: ${value} in formatter (rule ${rule})."
     fi
   done < <(package_folders pubspec.yaml)
+}
+
+# Checks the active rules with the plugin. The plugin is at a path of this computer: its block is in
+# analysis_options.yaml only while the analyzer runs. The canary needs all the rules: the project can have no-else off.
+check_dart_rules() {
+  local rules
+  add_dart_block "$(dart_rules)"
+  check_dart_canary
+  remove_dart_block
+  rules="$(active_dart_rules)"
+  if [[ -n "${rules}" ]]; then
+    add_dart_block "${rules}"
+  fi
+  analyze_dart
 }
 
 # Fails when analysis_options.yaml does not give the width of a line.

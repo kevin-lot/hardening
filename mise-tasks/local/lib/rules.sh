@@ -58,7 +58,7 @@ has_reason() {
     END {
       for (n = target - 1; n >= 1; n--) {
         if (lines[n] ~ /^[[:space:]]*$/) exit 1
-        if (lines[n] ~ /^[[:space:]]*(\/\/|#)/ && lines[n] !~ /ignore(_for_file)?:|Suppress|zizmor:|(options|order)-check:|[<>]{3} hardening/) exit 0
+        if (lines[n] ~ /^[[:space:]]*(\/\/|#)/ && lines[n] !~ /ignore(_for_file)?:|Suppress|zizmor:|options-check:|hardening: keep|[<>]{3} hardening/) exit 0
       }
       exit 1
     }
@@ -72,7 +72,7 @@ rules_turned_off() {
   local -a patterns=()
   kotlin_rules="$(active_kotlin_rules)" || return
   if [[ -n "${kotlin_rules}" ]]; then
-    # The Kotlin tool takes each of these forms: "all", "no_else", "hardening:no_else", "hardening.no_else".
+    # The Kotlin programs take each of these forms: "all", "no_else", "hardening:no_else", "hardening.no_else".
     patterns+=(-e "Suppress(Warnings)?\\(.*\"(all|ALL|All|(hardening[:.])?(${kotlin_rules// /|}))\"")
   fi
   if ! is_skipped github-actions-security; then
@@ -81,7 +81,7 @@ rules_turned_off() {
   git -C "${PROJECT_PATH}" grep \
     -e 'ignore(_for_file)?:.*hardening/' \
     -e '^HARDENING_(AUDIT|KOTLIN|SHELL)_EXCLUDE' \
-    -e '(//|#) (options|order)-check: keep' \
+    -e '(# options-check|// hardening): keep' \
     -e '^HARDENING_SKIP' \
     "${patterns[@]}" \
     --extended-regexp --line-number \
