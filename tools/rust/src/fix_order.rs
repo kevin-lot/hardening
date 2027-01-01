@@ -41,9 +41,10 @@ impl Chunk {
         floor: usize,
     ) -> Option<Self> {
         let before = source.get(floor..element.range.start).or_none()?;
-        let indent = before.rfind('\n').map_or(before, |at| {
-            return before.get(at..).unwrap_or_default();
-        });
+        let indent = match before.rfind('\n') {
+            None => before,
+            Some(at) => before.get(at..).unwrap_or_default(),
+        };
         if !indent.trim().is_empty() || floor > 0 && !before.contains('\n') {
             return None;
         }
@@ -56,8 +57,8 @@ impl Chunk {
         }
         return Some(Self {
             end: element.range.end.checked_add(rest.trim_end().len()).or_none()?,
-            missing_comma: element.missing_comma.then_some(element.range.end),
-            start: start_of_comments(before, floor).unwrap_or(element.range.start),
+            missing_comma: element.place_of_comma(),
+            start: start_of_comments(before, floor).unwrap_or_else(|| return element.range.start),
         });
     }
 
@@ -86,6 +87,16 @@ struct Element {
     /// For an item: its part of the file. A blank line is between two parts.
     part: Option<Part>,
     range: Range<usize>,
+}
+
+impl Element {
+    /// Where the comma of the element goes, when it has none.
+    const fn place_of_comma(&self) -> Option<usize> {
+        if self.missing_comma {
+            return Some(self.range.end);
+        }
+        return None;
+    }
 }
 
 /// The edits that put a source in order.
@@ -138,7 +149,7 @@ impl OrderFixer<'_> {
         let order: Vec<usize> = (0..items.len())
             .map(|at| {
                 if places.contains(&at) {
-                    return wanted.next().unwrap_or(at);
+                    return wanted.next().unwrap_or_else(|| return at);
                 }
                 return at;
             })
@@ -171,18 +182,25 @@ impl OrderFixer<'_> {
             .pairs()
             .zip(&values)
             .map(|(pair, value)| {
+                let end = match pair.punct() {
+                    None => value.end,
+                    Some(comma) => comma.span().byte_range().end,
+                };
                 return Element {
                     missing_comma: pair.punct().is_none(),
                     part: None,
-                    range: value.start..pair.punct().map_or(value.end, |comma| {
-                        return comma.span().byte_range().end;
-                    }),
+                    range: value.start..end,
                 };
             })
             .collect();
-        self.edits.extend(
-            sort_in_line(self.source, &values, &order).or_else(|| return sort_lines(self.source, &elements, &order)),
-        );
+        match sort_in_line(self.source, &values, &order) {
+            None => self.edits.extend(sort_lines(
+                self.source,
+                &elements,
+                &order,
+            )),
+            Some(edit) => self.edits.push(edit),
+        }
     }
 }
 
@@ -430,7 +448,8 @@ fn space(
         .get(..second.start)
         .or_none()?
         .rfind('\n')
-        .map_or(0, |at| return at.saturating_add(1));
+        .map(|at| return at.saturating_add(1))
+        .unwrap_or_default();
     let indent = source.get(line_start..second.start).or_none()?;
     let first_part = elements.get(pair.start).or_none()?.part;
     let second_part = elements.get(pair.end).or_none()?.part;
@@ -454,7 +473,8 @@ fn start_of_comments(
             .get(..end)
             .or_none()?
             .rfind('\n')
-            .map_or(0, |at| return at.saturating_add(1));
+            .map(|at| return at.saturating_add(1))
+            .unwrap_or_default();
         let text = before.get(line_start..end).or_none()?;
         if !is_plain_comment(text) {
             return start;

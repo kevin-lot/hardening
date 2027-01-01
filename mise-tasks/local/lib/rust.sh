@@ -2,6 +2,23 @@
 # A task sources it after common.sh.
 # shellcheck shell=bash
 
+# The methods that hide a choice, as clippy.toml names them (rule visible-choice).
+readonly -a HIDDEN_CHOICES=(
+  bool::then
+  bool::then_some
+  core::option::Option::map_or
+  core::option::Option::map_or_else
+  core::option::Option::ok_or
+  core::option::Option::ok_or_else
+  core::option::Option::or_else
+  core::option::Option::unwrap_or
+  core::result::Result::map_or
+  core::result::Result::map_or_else
+  core::result::Result::ok
+  core::result::Result::or_else
+  core::result::Result::unwrap_or
+)
+
 readonly RUST_PATH="${HARDENING_PATH}/tools/rust"
 
 # Moves the code that is not in order, and removes the simple `else` (rules no-else and order-rust). cargo
@@ -117,6 +134,42 @@ check_rust_arguments() {
   check_rust_setting rustfmt.toml one-argument-per-line short_array_element_width_threshold 0
   # One argument on each line makes a function up to two times longer. The default of Clippy is 100.
   check_rust_setting clippy.toml one-argument-per-line too-many-lines-threshold 200
+}
+
+# Fails when clippy.toml accepts a method that hides a choice, or when a lint of Cargo.toml goes against the rule.
+# hardening-rule: visible-choice
+check_rust_choices() {
+  local folder_path level method missing refused
+  if is_skipped visible-choice; then
+    return
+  fi
+  while IFS= read -r folder_path; do
+    # An entry is a path, or a table with a path.
+    refused="$(yq --input-format=toml --output-format=yaml \
+      '.["disallowed-methods"][] | (select(tag == "!!map") | .path) // . | ... comments = ""' \
+      "$(nearest_file "${folder_path}" clippy.toml .clippy.toml)" 2>/dev/null || true)"
+    missing=""
+    for method in "${HIDDEN_CHOICES[@]}"; do
+      if ! in_list "${method}" "${refused}"; then
+        missing+=" ${method}"
+      fi
+    done
+    if [[ -n "${missing}" ]]; then
+      fail "clippy.toml: add to disallowed-methods:${missing} (rule visible-choice)."
+    fi
+  done < <(package_folders Cargo.toml)
+  # It is on by default.
+  if [[ "$(clippy_level disallowed_methods)" == allow ]]; then
+    fail "Cargo.toml: remove disallowed_methods = \"allow\". It refuses the methods that hide a choice (rule visible-choice)."
+  fi
+  # pedantic turns on map_unwrap_or, which asks for map_or.
+  level="$(clippy_level map_unwrap_or)"
+  if [[ -z "${level}" ]]; then
+    level="$(clippy_level pedantic)"
+  fi
+  if in_list "${level}" "deny forbid warn"; then
+    fail "Cargo.toml: set map_unwrap_or = \"allow\". It asks for map_or (rule visible-choice)."
+  fi
 }
 
 # Fails when rustfmt.toml or clippy.toml does not give the value of a setting. The arguments are the file, the rule,

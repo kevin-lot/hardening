@@ -8,13 +8,12 @@ decides before the code.
 In this order. A rule for all the languages is one general rule, not one rule for each language. Each
 one comes with its check in the tool of each language.
 
-### 1. `andThen` in Dart and Kotlin, `and_then` in Rust
+### 1. `andThen` in Dart, and the long `?.let` in Kotlin
 
-In Rust, the rule `option-chain` already asks for a closure of one expression, without a `match`, and
-`check-rust-rules` reports the others. Dart and Kotlin have no rule.
+In Rust, the rule `visible-choice` asks for a `match` in place of a choice in a chain, and for a short closure.
+Dart and Kotlin have no rule.
 
-Proposal: the same limit in the three languages. More code goes in a function
-that has a name.
+Proposal: the same limit in the three languages. More code goes in a function that has a name.
 
 ```dart
 // Not good
@@ -29,7 +28,7 @@ return json.andThen(
 return json.andThen(_snapshotOf);
 ```
 
-Other option: forbid it. Each short chain then takes several lines.
+To decide: in Dart, `andThen` is a name of the projects, not of the language. `ifOk` tells more.
 
 ### 2. A `when` without `else` on an enum or a sealed class
 
