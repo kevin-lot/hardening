@@ -111,13 +111,12 @@ check_rust_rules() {
   run_rust_program check-rust-rules
 }
 
-# The level of a clippy lint in the Cargo.toml of the project: its value,
-# or the level of its table, without its comments. Empty when the lint is
-# not set.
+# The level of a clippy lint in the Cargo.toml of a folder, by default the one of the project: its value,
+# or the level of its table, without its comments. Empty when the lint is not set.
 clippy_level() {
   yq --input-format=toml --output-format=yaml \
     "(.workspace.lints.clippy.$1 // .lints.clippy.$1 // \"\") | (.level // .) | ... comments = \"\"" \
-    "${PROJECT_PATH}/Cargo.toml" 2>/dev/null || true
+    "${2:-${PROJECT_PATH}}/Cargo.toml" 2>/dev/null || true
 }
 
 # Fails when rustfmt.toml does not give the lines of the arguments, of the elements and of the parameters, or when
@@ -157,19 +156,19 @@ check_rust_choices() {
     if [[ -n "${missing}" ]]; then
       fail "clippy.toml: add to disallowed-methods:${missing} (rule visible-choice)."
     fi
+    # By default, it gives only a warning.
+    if ! in_list "$(clippy_level disallowed_methods "${folder_path}")" "deny forbid"; then
+      fail "Cargo.toml: set disallowed_methods = \"deny\" in [workspace.lints.clippy] or [lints.clippy] (rule visible-choice)."
+    fi
+    # pedantic turns on map_unwrap_or, which asks for map_or.
+    level="$(clippy_level map_unwrap_or "${folder_path}")"
+    if [[ -z "${level}" ]]; then
+      level="$(clippy_level pedantic "${folder_path}")"
+    fi
+    if in_list "${level}" "deny forbid warn"; then
+      fail "Cargo.toml: set map_unwrap_or = \"allow\". It asks for map_or (rule visible-choice)."
+    fi
   done < <(package_folders Cargo.toml)
-  # By default, it gives only a warning.
-  if ! in_list "$(clippy_level disallowed_methods)" "deny forbid"; then
-    fail "Cargo.toml: set disallowed_methods = \"deny\" in [workspace.lints.clippy] or [lints.clippy] (rule visible-choice)."
-  fi
-  # pedantic turns on map_unwrap_or, which asks for map_or.
-  level="$(clippy_level map_unwrap_or)"
-  if [[ -z "${level}" ]]; then
-    level="$(clippy_level pedantic)"
-  fi
-  if in_list "${level}" "deny forbid warn"; then
-    fail "Cargo.toml: set map_unwrap_or = \"allow\". It asks for map_or (rule visible-choice)."
-  fi
 }
 
 # Fails when rustfmt.toml or clippy.toml does not give the value of a setting. The arguments are the file, the rule,
