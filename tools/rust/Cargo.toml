@@ -30,6 +30,8 @@ blanket_clippy_restriction_lints = "allow"
 cargo = { level = "deny", priority = -1 }
 # For the published crates.
 cargo_common_metadata = "allow"
+# clippy.toml gives the methods (visible-choice).
+disallowed_methods = "deny"
 # For the published crates.
 exhaustive_enums = "allow"
 # For the published crates.

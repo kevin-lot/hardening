@@ -158,9 +158,9 @@ check_rust_choices() {
       fail "clippy.toml: add to disallowed-methods:${missing} (rule visible-choice)."
     fi
   done < <(package_folders Cargo.toml)
-  # It is on by default.
-  if [[ "$(clippy_level disallowed_methods)" == allow ]]; then
-    fail "Cargo.toml: remove disallowed_methods = \"allow\". It refuses the methods that hide a choice (rule visible-choice)."
+  # By default, it gives only a warning.
+  if ! in_list "$(clippy_level disallowed_methods)" "deny forbid"; then
+    fail "Cargo.toml: set disallowed_methods = \"deny\" in [workspace.lints.clippy] or [lints.clippy] (rule visible-choice)."
   fi
   # pedantic turns on map_unwrap_or, which asks for map_or.
   level="$(clippy_level map_unwrap_or)"

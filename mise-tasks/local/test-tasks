@@ -1560,18 +1560,20 @@ test_rust_choices_are_refused() {
   assert_reports "${output}" "disallowed-methods: core::result::Result::ok (rule visible-choice)."
   # An entry can be a path alone.
   sed --regexp-extended 's/^  \{ path = ("[^"]+"), .*/  \1,/' "${good}" >"${project_path}/clippy.toml"
-  run_in "${project_path}" check_rust_choices
+  output="$(run_in "${project_path}" check_rust_choices 2>&1 || true)"
+  assert_reports "${output}" 'set disallowed_methods = "deny"'
   rm "${project_path}/clippy.toml"
   cp "${good}" "${project_path}/.clippy.toml"
+  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' 'disallowed_methods = "deny"' >"${project_path}/Cargo.toml"
   run_in "${project_path}" check_rust_choices
-  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' 'pedantic = { level = "deny", priority = -1 }' >"${project_path}/Cargo.toml"
+  echo 'pedantic = { level = "deny", priority = -1 }' >>"${project_path}/Cargo.toml"
   output="$(run_in "${project_path}" check_rust_choices 2>&1 || true)"
   assert_reports "${output}" 'set map_unwrap_or = "allow"'
   echo 'map_unwrap_or = "allow"' >>"${project_path}/Cargo.toml"
   run_in "${project_path}" check_rust_choices
-  echo 'disallowed_methods = "allow"' >>"${project_path}/Cargo.toml"
+  sed --in-place 's/^disallowed_methods = "deny"/disallowed_methods = "warn"/' "${project_path}/Cargo.toml"
   output="$(run_in "${project_path}" check_rust_choices 2>&1 || true)"
-  assert_reports "${output}" 'remove disallowed_methods = "allow"'
+  assert_reports "${output}" 'set disallowed_methods = "deny"'
 }
 
 test_rust_settings_can_be_skipped() {

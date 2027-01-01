@@ -24,7 +24,7 @@ match size {
 }
 ```
 
-Use only these methods for the cases of an `Option` or of a `Result`:
+These methods do not hide a choice:
 
 | Method | On | What it does |
 |---|---|---|
@@ -102,9 +102,10 @@ disallowed-methods = [
 ]
 ```
 
-One clippy lint goes against the rule. Set `map_unwrap_or = "allow"` in `Cargo.toml`, in
-`[workspace.lints.clippy]` or `[lints.clippy]`. The group `pedantic` turns it on, and it asks for `map_or`. Do not
-turn `disallowed_methods` off.
+Set two lints in `Cargo.toml`, in `[workspace.lints.clippy]` or `[lints.clippy]`:
+
+- `disallowed_methods = "deny"`. By default, it gives only a warning.
+- `map_unwrap_or = "allow"`. The group `pedantic` turns it on, and it asks for `map_or`.
 
 ## Exceptions
 
