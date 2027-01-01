@@ -1548,13 +1548,55 @@ test_rust_arguments_are_needed() {
   done
 }
 
+test_rust_choices_are_refused() {
+  local good output project_path
+  project_path="$(new_project rust)"
+  good="${REPO_PATH}/tools/rust/clippy.toml"
+  output="$(run_in "${project_path}" check_rust_choices 2>&1 || true)"
+  assert_reports "${output}" "clippy.toml: add to disallowed-methods: bool::then " " core::result::Result::unwrap_or (rule visible-choice)."
+  # The path of another method, or a path in a comment, is not enough.
+  sed 's/^  { path = "core::result::Result::ok",/  # &/' "${good}" >"${project_path}/clippy.toml"
+  output="$(run_in "${project_path}" check_rust_choices 2>&1 || true)"
+  assert_reports "${output}" "disallowed-methods: core::result::Result::ok (rule visible-choice)."
+  # An entry can be a path alone.
+  sed --regexp-extended 's/^  \{ path = ("[^"]+"), .*/  \1,/' "${good}" >"${project_path}/clippy.toml"
+  output="$(run_in "${project_path}" check_rust_choices 2>&1 || true)"
+  assert_reports "${output}" 'set disallowed_methods = "deny"'
+  rm "${project_path}/clippy.toml"
+  cp "${good}" "${project_path}/.clippy.toml"
+  printf '%s\n' '[package]' 'name = "p"' '' '[lints.clippy]' 'disallowed_methods = "deny"' >"${project_path}/Cargo.toml"
+  run_in "${project_path}" check_rust_choices
+  echo 'pedantic = { level = "deny", priority = -1 }' >>"${project_path}/Cargo.toml"
+  output="$(run_in "${project_path}" check_rust_choices 2>&1 || true)"
+  assert_reports "${output}" 'set map_unwrap_or = "allow"'
+  echo 'map_unwrap_or = "allow"' >>"${project_path}/Cargo.toml"
+  run_in "${project_path}" check_rust_choices
+  sed --in-place 's/^disallowed_methods = "deny"/disallowed_methods = "warn"/' "${project_path}/Cargo.toml"
+  output="$(run_in "${project_path}" check_rust_choices 2>&1 || true)"
+  assert_reports "${output}" 'set disallowed_methods = "deny"'
+}
+
+# The crate of a project can be in a folder, as the one of Hardening.
+test_rust_choices_are_read_in_each_package() {
+  local output project_path
+  project_path="$(new_project)"
+  mkdir -p "${project_path}/tools/rust"
+  cp "${REPO_PATH}/tools/rust/clippy.toml" "${REPO_PATH}/tools/rust/Cargo.toml" "${project_path}/tools/rust"
+  git -C "${project_path}" add .
+  run_in "${project_path}" check_rust_choices
+  sed --in-place '/^map_unwrap_or = /d' "${project_path}/tools/rust/Cargo.toml"
+  output="$(run_in "${project_path}" check_rust_choices 2>&1 || true)"
+  assert_reports "${output}" 'set map_unwrap_or = "allow"'
+}
+
 test_rust_settings_can_be_skipped() {
   local project_path
   project_path="$(new_project dart rust)"
-  printf '%s\n' '[env]' '# This code comes from another project.' 'HARDENING_SKIP = "line-width one-argument-per-line"' >"${project_path}/mise.toml"
+  printf '%s\n' '[env]' '# This code comes from another project.' 'HARDENING_SKIP = "line-width one-argument-per-line visible-choice"' >"${project_path}/mise.toml"
   run_in "${project_path}" check_dart_commas
   run_in "${project_path}" check_dart_width
   run_in "${project_path}" check_rust_arguments
+  run_in "${project_path}" check_rust_choices
   run_in "${project_path}" check_rust_width
 }
 

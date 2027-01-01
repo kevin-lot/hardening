@@ -27,7 +27,6 @@ allow = [
   "no-tuple",
   "one-argument-per-line",
   "one-import",
-  "option-chain",
   "order",
   "order-dart",
   "order-kotlin",
@@ -39,6 +38,7 @@ allow = [
   "short-comments",
   "typed-errors",
   "value-objects",
+  "visible-choice",
 ]
 check = false
 committed = true

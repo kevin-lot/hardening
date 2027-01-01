@@ -30,6 +30,8 @@ blanket_clippy_restriction_lints = "allow"
 cargo = { level = "deny", priority = -1 }
 # For the published crates.
 cargo_common_metadata = "allow"
+# clippy.toml gives the methods (visible-choice).
+disallowed_methods = "deny"
 # For the published crates.
 exhaustive_enums = "allow"
 # For the published crates.
@@ -42,6 +44,8 @@ indexing_slicing = "forbid"
 integer_division_remainder_used = "allow"
 # It asks for `let … else` (no-else).
 manual_let_else = "allow"
+# It asks for `map_or` (visible-choice).
+map_unwrap_or = "allow"
 # It asks for comments that repeat the code (short-comments).
 missing_docs_in_private_items = "allow"
 # For the published crates.

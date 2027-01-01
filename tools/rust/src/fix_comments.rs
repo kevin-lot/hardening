@@ -38,10 +38,12 @@ impl<'source> TextLine<'source> {
             .strip_prefix(' ')
             .or_none()?
             .trim_end();
-        let is_simple = !text.is_empty() && !text.starts_with(' ') && !is_directive(text);
+        if text.is_empty() || text.starts_with(' ') || is_directive(text) {
+            return None;
+        }
         let end = line.trim_end().len().saturating_sub(text.len());
         let prefix = line.get(..end).or_none()?;
-        return is_simple.then_some(Self { prefix, text });
+        return Some(Self { prefix, text });
     }
 }
 
@@ -149,5 +151,8 @@ fn wrap(group: &[TextLine<'_>]) -> Option<Vec<String>> {
         .iter()
         .filter_map(|line| return line.strip_prefix(prefix))
         .any(|text| return starts_with_sign(text) || is_directive(text));
-    return (!changes_meaning).then_some(cut);
+    if changes_meaning {
+        return None;
+    }
+    return Some(cut);
 }

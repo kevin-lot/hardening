@@ -8,10 +8,10 @@
 // hardening-rule: no-nested-match
 // hardening-rule: no-tuple
 // hardening-rule: one-import
-// hardening-rule: option-chain
 // hardening-rule: order-rust
 // hardening-rule: typed-errors
 // hardening-rule: value-objects
+// hardening-rule: visible-choice
 
 mod comments;
 mod exit;
@@ -97,13 +97,13 @@ const LINT_OFF: &str = "`expect_used` or `unwrap_used` is off: write what the co
 /// The message of rule one-import.
 const LIST_OF_IMPORTS: &str = "list of imports: write one `use` for each name";
 
-/// The message of rule option-chain for a closure.
+/// The message of rule visible-choice for a closure.
 const LONG_CLOSURE: &str = "`and_then`: write a function in place of this closure";
 
 /// The message of rule no-nested-match.
 const NESTED_MATCH: &str = "`match` in the arm of a `match`: write a function";
 
-/// The message of rule option-chain for a `match`.
+/// The message of rule visible-choice for a `match`.
 const NONE_STAYS_NONE: &str = "`None => None`: write `and_then`, or a function with `.or_none()?`";
 
 /// The option that gives the rules to check.
@@ -196,11 +196,11 @@ enum Rule {
     NoNestedMatch,
     NoTuple,
     OneImport,
-    OptionChain,
     OrderRust,
     ShortComments,
     TypedErrors,
     ValueObjects,
+    VisibleChoice,
 }
 
 impl Rule {
@@ -215,11 +215,11 @@ impl Rule {
             Self::NoNestedMatch => return "no-nested-match",
             Self::NoTuple => return "no-tuple",
             Self::OneImport => return "one-import",
-            Self::OptionChain => return "option-chain",
             Self::OrderRust => return "order-rust",
             Self::ShortComments => return "short-comments",
             Self::TypedErrors => return "typed-errors",
             Self::ValueObjects => return "value-objects",
+            Self::VisibleChoice => return "visible-choice",
         }
     }
 }
@@ -557,7 +557,7 @@ impl Visit<'_> for Checker<'_> {
     }
 
     /// Reports the arms that are not in order, the arms that end with a `match` (rule
-    /// no-nested-match) and each `None => None` (rule option-chain).
+    /// no-nested-match) and each `None => None` (rule visible-choice).
     fn visit_expr_match(
         &mut self,
         i: &syn::ExprMatch,
@@ -576,7 +576,7 @@ impl Visit<'_> for Checker<'_> {
             }
             if is_none_to_none(arm) {
                 self.report(
-                    Rule::OptionChain,
+                    Rule::VisibleChoice,
                     line(arm.pat.span()),
                     NONE_STAYS_NONE,
                 );
@@ -585,14 +585,14 @@ impl Visit<'_> for Checker<'_> {
         visit::visit_expr_match(self, i);
     }
 
-    /// Reports the closure of an `and_then` that is not one expression (rule option-chain).
+    /// Reports the closure of an `and_then` that is not one expression (rule visible-choice).
     fn visit_expr_method_call(
         &mut self,
         i: &syn::ExprMethodCall,
     ) {
         if i.method == "and_then" && i.args.iter().any(is_long_closure) {
             self.report(
-                Rule::OptionChain,
+                Rule::VisibleChoice,
                 line(i.method.span()),
                 LONG_CLOSURE,
             );

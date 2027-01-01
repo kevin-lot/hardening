@@ -183,11 +183,11 @@ impl<'source> ElseFixer<'source> {
         }
         let inner = self.inner(block);
         if is_last {
-            let ends_function = exit == Some(Exit::Value);
+            if exit != Some(Exit::Value) {
+                return Some(inner.to_owned());
+            }
             return Some(
-                ends_function
-                    .then(|| return self.closed(block, Exit::Value))
-                    .flatten()
+                self.closed(block, Exit::Value)
                     .unwrap_or_else(|| return inner.to_owned()),
             );
         }

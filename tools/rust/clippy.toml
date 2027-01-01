@@ -3,5 +3,21 @@ allow-expect-in-tests = true
 allow-indexing-slicing-in-tests = true
 allow-panic-in-tests = true
 allow-unwrap-in-tests = true
+# They hide a choice (visible-choice).
+disallowed-methods = [
+  { path = "bool::then", reason = "write an if" },
+  { path = "bool::then_some", reason = "write an if" },
+  { path = "core::option::Option::map_or", reason = "write a match" },
+  { path = "core::option::Option::map_or_else", reason = "write a match" },
+  { path = "core::option::Option::ok_or", reason = "write a match" },
+  { path = "core::option::Option::ok_or_else", reason = "write a match" },
+  { path = "core::option::Option::or_else", reason = "write a match" },
+  { path = "core::option::Option::unwrap_or", reason = "write unwrap_or_else" },
+  { path = "core::result::Result::map_or", reason = "write a match" },
+  { path = "core::result::Result::map_or_else", reason = "write a match" },
+  { path = "core::result::Result::ok", reason = "write a match" },
+  { path = "core::result::Result::or_else", reason = "write a match" },
+  { path = "core::result::Result::unwrap_or", reason = "write unwrap_or_else" },
+]
 # One argument on each line makes the functions longer.
 too-many-lines-threshold = 200

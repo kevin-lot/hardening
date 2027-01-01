@@ -46,7 +46,10 @@ impl<'source> Comment<'source> {
             .max()
             .unwrap_or_default();
         let has_long_word = read.iter().any(|text| return has_long_word(text));
-        return (longest > MAX_WIDTH && !has_long_word).then_some(Excess::Characters(longest));
+        if longest <= MAX_WIDTH || has_long_word {
+            return None;
+        }
+        return Some(Excess::Characters(longest));
     }
 
     pub(crate) const fn line(&self) -> usize {
@@ -231,16 +234,20 @@ fn kind(start: &str) -> Option<Kind> {
     if start.starts_with("///") {
         return Some(Kind::Outer);
     }
-    return start.starts_with("//").then_some(Kind::Line);
+    if start.starts_with("//") {
+        return Some(Kind::Line);
+    }
+    return None;
 }
 
 /// The number of lines of a part, without the empty ones around it.
 fn length(part: &[&str]) -> usize {
     let first = part.iter().position(|line| return !line.is_empty());
     let last = part.iter().rposition(|line| return !line.is_empty());
-    return first.zip(last).map_or(0, |(first, last)| {
-        return last.abs_diff(first).saturating_add(1);
-    });
+    match first.zip(last) {
+        None => return 0,
+        Some((first, last)) => return last.abs_diff(first).saturating_add(1),
+    }
 }
 
 /// The kind of a line that can be in a block comment or in a text.
